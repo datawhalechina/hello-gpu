@@ -202,9 +202,23 @@ def compile_kernel(name: str, source: str | Path, *, preset: str = "binary_f32",
         return _compile(name, source, preset, entry, grid_limit)
 
 
+def _ensure_ninja() -> None:
+    """Hosted images (e.g. AUP Learning Cloud) may ship PyTorch without ninja; install it on first use."""
+    from torch.utils.cpp_extension import is_ninja_available
+    if is_ninja_available():
+        return
+    import site, sysconfig
+    in_venv = sys.prefix != sys.base_prefix
+    subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", *([] if in_venv else ["--user"]), "ninja"], check=True)
+    bin_dir = sysconfig.get_path("scripts") if in_venv else os.path.join(site.getuserbase(), "bin")
+    os.environ["PATH"] = bin_dir + os.pathsep + os.environ.get("PATH", "")
+
+
 def _compile(name: str, source: str, preset: str, entry: str,
              grid_limit: int | None) -> HIPKernel:
     from torch.utils.cpp_extension import ROCM_HOME, load
+
+    _ensure_ninja()
 
     previous_arch = os.environ.get("PYTORCH_ROCM_ARCH")
     target_arch = _target_architecture()
