@@ -34,7 +34,8 @@ from .paths import artifact_root
 _MODULES: dict[str, object] = {}
 _TORCH_OPS: dict[str, object] = {}
 _BUILD_LOCK = threading.RLock()
-_FLAGS = ["-O3", "-std=c++17"]
+# No -std here: cpp_extension already passes the standard the installed PyTorch headers require.
+_FLAGS = ["-O3"]
 
 
 def _template(name: str) -> str:
