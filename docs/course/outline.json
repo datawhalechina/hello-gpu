@@ -162,7 +162,7 @@
       "lab": { "stars": [
         { "text": "改写的 GELU 和分步写法算得一样：三种形状都通过校验", "rule": { "checksAll": true } },
         { "text": "数据大时，GPU 上的时间最多是分步写法的一半：少读写几遍显存", "rule": { "ratio": ["steps_gpu_ms", "mine_gpu_ms"], "gte": 2 } },
-        { "text": "数据小时，从开始到算完也最多是分步写法的一半：少启动几个 kernel", "rule": { "ratio": ["steps_small_span_ms", "mine_small_span_ms"], "gte": 2 } }
+        { "text": "数据小时，从开始到算完最多是分步写法的三分之二：少启动几个 kernel", "rule": { "ratio": ["steps_small_span_ms", "mine_small_span_ms"], "gte": 1.5 } }
       ] } },
     { "id": "forge-route-advanced", "zone": "forge", "code": "2-6", "slug": "route-advanced", "kind": "stage", "arc": "B 从 PyTorch 到 kernel",
       "title": "路线进阶", "subtitle": "写法与配置", "lv": 14, "minutes": 30, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",

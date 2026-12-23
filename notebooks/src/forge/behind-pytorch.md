@@ -104,7 +104,7 @@ checks = hg.check(mine, gelu_steps, [1000, (64, 1000), (3, 333, 77)])
 
 ### 数据大、数据小各比一次
 
-★2 比数据大的时候：`mine` 在 GPU 上的时间最多是 `gelu_steps` 的一半。★3 比数据小的时候：从开始到算完也最多是一半。
+★2 比数据大的时候：`mine` 在 GPU 上的时间最多是 `gelu_steps` 的一半。★3 比数据小的时候：从开始到算完最多是三分之二。
 
 ```python
 tiny = torch.randn(1 << 10, device="cuda")  # 1024 个数

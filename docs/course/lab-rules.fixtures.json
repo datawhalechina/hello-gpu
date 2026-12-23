@@ -389,7 +389,7 @@
       "earned": [false, true, true]
     },
     {
-      "name": "2-5：只省掉两步，还剩 6 个 kernel：数据大时快 1.29 倍、数据小时快 1.32 倍，都不到 2 倍：只有 ★1",
+      "name": "2-5：只省掉两步，还剩 6 个 kernel：数据大时快 1.29 倍（不到 2 倍）、数据小时快 1.32 倍（不到 1.5 倍）：只有 ★1",
       "stage": "forge-behind-pytorch",
       "credential": {
         "checks": { "passed": 3, "total": 3 },
@@ -398,20 +398,20 @@
       "earned": [true, false, false]
     },
     {
-      "name": "2-5：数据大时快 8 倍，数据小时只快 1.5 倍：没有 ★3",
+      "name": "2-5：数据大时快 8 倍，数据小时只快 1.45 倍：没有 ★3",
       "stage": "forge-behind-pytorch",
       "credential": {
         "checks": { "passed": 3, "total": 3 },
-        "metrics": { "steps_gpu_ms": 2.4, "mine_gpu_ms": 0.3, "steps_small_span_ms": 0.09, "mine_small_span_ms": 0.06 }
+        "metrics": { "steps_gpu_ms": 2.4, "mine_gpu_ms": 0.3, "steps_small_span_ms": 0.09, "mine_small_span_ms": 0.062 }
       },
       "earned": [true, true, false]
     },
     {
-      "name": "2-5：两边都正好快 2 倍也算（gte 是不小于）：三颗星",
+      "name": "2-5：数据大时正好快 2 倍、数据小时正好快 1.5 倍也算（gte 是不小于）：三颗星",
       "stage": "forge-behind-pytorch",
       "credential": {
         "checks": { "passed": 3, "total": 3 },
-        "metrics": { "steps_gpu_ms": 1.0, "mine_gpu_ms": 0.5, "steps_small_span_ms": 0.1, "mine_small_span_ms": 0.05 }
+        "metrics": { "steps_gpu_ms": 1.0, "mine_gpu_ms": 0.5, "steps_small_span_ms": 0.09, "mine_small_span_ms": 0.06 }
       },
       "earned": [true, true, true]
     },
