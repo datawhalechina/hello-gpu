@@ -203,6 +203,8 @@ def softmax_f32(x: torch.Tensor, y: torch.Tensor, m_part: torch.Tensor, s_part: 
 
 ## 验证状态
 
-这页的代码还没在 AMD 真卡上跑过。我们在 CPU 上核对过结果：HIP 代码用 HIP-CPU 按 wave 大小 64 和 32 各跑一遍，Triton 代码用 Triton 的解释器模式跑；n 从 1 到约 100 万，其中一组输入大到直接算 exp 会溢出，和双精度算出的参考值比，每个输出的误差都没超过 10⁻⁶ + 10⁻⁶ × |参考值|。真卡上的正确性和耗时：[待实测]。
+这页的代码在 AMD 真卡上跑过：一块 AMD Radeon RX 9070 XT（gfx1201，wave 大小 32）。HIP 代码原样从页面上抽出来，用 hipcc 编译；Triton 代码原样运行。n 从 1 到 1000003，含块的边界（255～257、1023～1025），每个 n 一组普通的数据、一组大到直接算 exp 会溢出的；和双精度算出的参考值比，每个输出的误差都没超过 10⁻⁶ + 10⁻⁶ × |参考值|，两条路线全部通过。
+
+在 CPU 上也核对过：HIP 代码用 HIP-CPU 按 wave 大小 64 和 32 各跑一遍，Triton 代码用 Triton 的解释器模式跑，误差的标准同上。耗时以原站为准：原站在 NVIDIA GPU 上判题。
 
 [回到外部练习题](/dungeon/external/#forge)

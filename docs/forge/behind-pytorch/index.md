@@ -2,7 +2,7 @@
 layout: stage
 stage: forge-behind-pytorch
 newTerms: [profiler, trace, launch-overhead]
-evidence: simulated
+evidence: mixed
 description: torch 的一行代码启动了哪些 kernel？哪个最耗时？用 profiler 把一行 PyTorch 记成 trace，看 CPU 怎样一个个交出 kernel、GPU 什么时候在算、什么时候在等；再数一数分步写的 GELU 读写了几遍显存。
 ---
 
@@ -33,6 +33,8 @@ const HW = HARDWARE_DEVICES[DEFAULT_DEVICE_ID]
 const BW = formatParam(HW.params.memoryBandwidth)
 const FP32 = formatParam(HW.params.peakFp32)
 const LAB_PY = githubUrl('notebooks/common/src/hello_gpu/lab.py')
+// 实验档案馆的参考记录在这张卡上测（R-02），硬件参数同样从 hardware.json 读。
+const REF = HARDWARE_DEVICES['rx-9070-xt']
 
 // 热身：按本书那张卡的标称峰值（2-4 的屋顶线），F.gelu(x @ w + b) 三步各自最快多久（trace.ts，示意数据也用它）。
 const MLP = mlpFloor(MLP_SHAPE, SPEC_PEAK)
@@ -96,7 +98,7 @@ const checkpoint = [
 
 {{ PREV.code }} 关的屋顶线回答一个算子最快多快。一行 PyTorch 往往不止一个算子，时间花在哪个 kernel 上，得记下来看。这一关用 [profiler](/handbook/#profiler) 把一行代码记成 [trace](/handbook/#trace)，顺着它找出拖慢这一行的两件事。
 
-这一关只用 PyTorch 自带的算子和 profiler，不编译 kernel，两条路线做的一样。`hg.check_env()` 的前三项是 ✓ 就能做。没有 GPU 也能读完：两个 trace 浏览器先用示意数据，挑战另有观摩模式（这一关的记录还在整理）。
+这一关只用 PyTorch 自带的算子和 profiler，不编译 kernel，两条路线做的一样。`hg.check_env()` 的前三项是 ✓ 就能做。没有 GPU 也能读完：两个 trace 浏览器放的是实验档案馆里的真实 trace，挑战另有观摩模式。
 
 <Mission :stage="S" :goal="GOAL" :stars="STARS">
 
@@ -122,7 +124,9 @@ Notebook 动手第一段记的是神经网络里常见的一层：矩阵乘、�
 
 <TraceBrowser :prefer="['mlp']" title="F.gelu(x @ w + b) 的 trace" />
 
-GPU 上的时间大多花在矩阵乘的 kernel 上：热身按屋顶线算过，它最快也要 GELU 的 {{ MM_TIMES }} 倍。它的名字不是 `aten::mm`：矩阵乘的 kernel 来自 ROCm 的矩阵乘库，名字也是库起的。Notebook「一行启动了哪些 kernel」一段先看 `torch.profiler` 原样打印的表，再用 `hg.trace` 记出这样的时间线。
+GPU 上的时间大多花在矩阵乘的 kernel 上：热身按屋顶线算过，它最快也要 GELU 的 {{ MM_TIMES }} 倍。实验档案馆的参考记录（{{ REF.name }}）里，矩阵乘跑了 9.77 ms，占 GPU 时间的 96.0%；加偏置、GELU 各 0.2 ms 上下。
+
+矩阵乘 kernel 的名字不是 `aten::mm`：它来自 ROCm 的矩阵乘库，名字也是库起的。Notebook「一行启动了哪些 kernel」一段先看 `torch.profiler` 原样打印的表，再用 `hg.trace` 记出这样的时间线。
 
 ## 探索二：启动的开销
 
@@ -133,6 +137,8 @@ GPU 上的时间大多花在矩阵乘的 kernel 上：热身按屋顶线算过�
 <TraceBrowser :prefer="['mlp_small', 'mlp']" title="同一行，数据换小" />
 
 数据大时，CPU 很快交完这一行，kernel 在 GPU 的队列里排着，启动的开销藏在前一个 kernel 的时间里（[异步启动](/handbook/#async-launch)）。数据小时，从开始到算完差不多就是 CPU 交活的时间：要快，就得少启动几个 kernel。点表里的一行，看它是在排队，还是 GPU 空着等它。
+
+参考记录里，mlp 一行 GPU 忙的时间占 99%。换成小数据的 mlp_small，从开始到算完 184 µs，GPU 只忙了 15%：CPU 交完这一行就用了 119 µs。
 
 Notebook 动手的三段各存一份 trace：mlp、mlp_small、steps。导入下面，探索一、二的浏览器就换成你这张卡的数据：
 
@@ -147,6 +153,8 @@ Notebook 动手的三段各存一份 trace：mlp、mlp_small、steps。导入下
 <PassCount />
 
 一步一个 kernel，要读 {{ STEPS.reads }} 遍、写 {{ STEPS.writes }} 遍和 x 一样大的数组（{{ ARRAY }}）；合进一个 kernel，只读 x、写 y 各一遍。这些逐元素运算都在 {{ PREV.code }} 屋顶线的拐点左边，归带宽管：遍数多几倍，耗时也差不多多几倍。Notebook「反复读写显存」一段记下分步写法的 trace；上面的浏览器切到 steps，看 {{ STEP_COUNT }} 个 kernel 各跑了多久。
+
+参考记录里，steps 的 {{ STEP_COUNT }} 个 kernel 在 GPU 上一共 7.9 ms。只读一个数组的 6 步各 0.84–0.87 ms，读两个数组的两步（第 4 步的加法、最后的乘法）各 1.36 ms 上下：多读一遍，多花一半的时间。
 
 ## 原理：一行的时间花在哪，三步看出来
 
@@ -170,7 +178,7 @@ trace 里的时间都从这一行开始算起，单位是微秒。同一个算�
 
 <ConceptCard term="launch-overhead" code="hipLaunchKernel">
 
-同一行代码，数据大时这段开销藏在 GPU 算前一个 kernel 的时间里，数据小时才露出来。省它的办法是少启动 kernel：几步合成一个，或者让 PyTorch 自己合（Notebook 练习里的 `torch.compile`）。
+同一行代码，数据大时这段开销藏在 GPU 算前一个 kernel 的时间里，数据小时才露出来。省它的办法是少启动 kernel：几步合成一个。让 PyTorch 自己合（Notebook 练习里的 `torch.compile`）也只启动一个，可调用它本身在 CPU 上也要花时间，数据很小时省不下多少（见挑战一节）。
 
 `hipLaunchKernel` 再往下，HIP 运行时把这次启动写成一个 AQL 包放进 GPU 的队列，再按门铃（doorbell）通知 GPU 来取；旧版[附录 C「KFD 的一次 dispatch」](/appendix/appendix-c-kfd-bare-metal/#kfd-的一次-dispatch-从-ioctl-到-doorbell)从这一层讲起。
 
@@ -192,12 +200,11 @@ trace 里的时间都从这一行开始算起，单位是微秒。同一个算�
 
 </DeepDive>
 
-<DeepDive title="示意数据怎么来的">
+<DeepDive title="浏览器里的 trace 从哪来">
 
-- 没导入你的 trace、档案馆也没有这一关的记录时，两个浏览器用示意数据：mlp、mlp_small、steps、steps_small 四行，按 Notebook 里的形状排出来，不是实测。
-- GPU 上每个 kernel 的时长，按 {{ HW.name }} 的标称峰值（显存带宽 {{ BW }}、FP32 算力 {{ FP32 }}）算最快多久，同热身。再短也按 {{ C.kernelMin }} µs 算。
-- CPU 上的开销是示意值：一个算子 {{ C.op }} µs，两个算子之间隔 {{ C.gap }} µs；算子开始 {{ C.launchAt }} µs 后调用 `hipLaunchKernel`，调用 {{ C.launch }} µs；GPU 空着时，调用开始 {{ C.gpuDelay }} µs 后 kernel 才开始算。{{ HW.name }} 上实际多少 [待实测]。
-- kernel 的名字也是示意的。实验档案馆有了这一关的真实记录以后，浏览器自动换成那条记录。
+- 两个浏览器默认放实验档案馆里这一关的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，动手三段和挑战记的四份 trace 都收在里面（mlp、mlp_small、steps，和挑战的 steps、mine、steps_small、mine_small）。导入你的 trace 以后，换成你的。
+- 参考记录里 CPU 上的开销，看 steps_small 一行：一个算子在 CPU 上大多走 18–28 µs，两个算子之间隔 3 µs 上下；算子开始 3–15 µs 后调用 `hipLaunchKernel`，一次 7–20 µs；GPU 空着时，调用开始 43–127 µs 后 kernel 才开始算。
+- 档案馆里还没有这一关的记录时，浏览器用示意数据，标「示意」：kernel 的时长按 {{ HW.name }} 的标称峰值算最快多久，CPU 上的开销取几个示意值（一个算子 {{ C.op }} µs、两个算子之间隔 {{ C.gap }} µs 等）。
 
 </DeepDive>
 
@@ -229,7 +236,9 @@ lines = hg.trace({
 metrics = lines.metrics
 ```
 
-数据大时，比的是读写显存的遍数（探索三）；数据小时，比的是启动了几次（探索二）。按读写遍数估，数据大时最多差 {{ STEPS.passes / FUSED.passes }} 倍（{{ STEPS.passes }} 遍对 {{ FUSED.passes }} 遍）；按启动次数估，数据小时最多差 {{ STEP_COUNT }} 倍（{{ STEP_COUNT }} 次对 1 次）。{{ HW.name }} 上实际差几倍 [待实测]。
+数据大时，比的是读写显存的遍数（探索三）；数据小时，比的是启动了几次（探索二）。按读写遍数估，数据大时差 {{ STEPS.passes / FUSED.passes }} 倍上下（{{ STEPS.passes }} 遍对 {{ FUSED.passes }} 遍）；按启动次数估，数据小时最多差 {{ STEP_COUNT }} 倍（{{ STEP_COUNT }} 次对 1 次）。参考记录里（{{ REF.name }}），挑战填参考解，数据大时 GPU 上的时间差 9.05 倍；数据小时从开始到算完差 1.85 倍，没到 ★3 要的 2 倍，拿到前两颗星。在这台机器上，第一个 kernel 从调用到开始算就要等几十到一百多微秒，两种写法都躲不开，少启动几次省下的就显得少。同样的两种写法另外记了 40 遍，差 1.5–2.4 倍，到 2 倍的只有 5 遍：没拿到 ★3 时可以多记几次。
+
+Notebook 练习 1 换成 `torch.compile`：kernel 也只剩一个，数据大时 GPU 上 0.87 ms，和挑战里一个 kernel 的写法一样快。数据小时，从开始到算完却还要 193 µs，只比分步写法的 248 µs 少两成：CPU 交这一个 kernel 就花了 94 µs。
 
 <LabCard />
 
@@ -250,7 +259,7 @@ metrics = lines.metrics
 - 回到基础：[旧版第 5 章 5.1 先确定计时的起点和终点](/part1-profiling/chapter5/#_5-1-先确定计时的起点和终点)：CPU 把任务交进队列就返回，GPU 什么时候算完要另外等。
 - 深入一层：[旧版第 6 章 6.3 让 rocprofv3 记录 kernel 的执行](/part1-profiling/chapter6/#_6-3-让-rocprofv3-记录-kernel-的执行)：不经过 PyTorch，用 ROCm 的工具直接记下 kernel；试炼场的 {{ COUNTERS.code }}「{{ COUNTERS.title }}」再往下看硬件计数器。
 
-<EvidenceCard kind="simulated">这一关的数都不是实测。热身按 {{ HW.name }} 的标称峰值（显存带宽 {{ BW }}、FP32 算力 {{ FP32 }}，出自 AMD 产品页）和工作量公式算最快多久。没导入你的 trace 时，两个 trace 浏览器用示意数据：kernel 的时长按同一组标称峰值算，CPU 上的开销是几个示意值（见「示意数据怎么来的」）。探索三的遍数按算法数，耗时按标称带宽算。导入的 trace 是你在 Notebook 里记的，只存在你的浏览器里。真卡上的 trace、两种写法差几倍 [待实测]，实验档案馆里还没有这一关的记录。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-behind-pytorch/shared-rx-9070-xt-2026-12-23">热身按 {{ HW.name }} 的标称峰值（显存带宽 {{ BW }}、FP32 算力 {{ FP32 }}，出自 AMD 产品页）和工作量公式算最快多久；探索三的遍数按算法数，耗时按标称带宽算。两个 trace 浏览器默认放的 trace、正文里各个 kernel 的耗时和两种写法差几倍，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，末尾接了三道练习，完整输出见档案条目。导入的 trace 是你在 Notebook 里记的，只存在你的浏览器里。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同新手村各关和 2-1 到 2-4 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

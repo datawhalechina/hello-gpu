@@ -1,0 +1,896 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-01 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-1 → 2-2 HIP → 2-2 Triton → 2-3 → 2-4）从空的 artifact 目录开始各跑一遍，末尾另接几个练习单元。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-roofline",
+    "route": "shared",
+    "at": "2026-12-23T05:47:21Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 5,
+      "total": 5
+    },
+    "metrics": {
+      "add_ms": 0.33727899193763733,
+      "add_gbps": 596.914118022581,
+      "add_tflops": 0.04974284316854842,
+      "add_intensity": 0.08333333333333333,
+      "add_roof_tflops": 0.04717697169605109,
+      "mm_ms": 0.5148384869098663,
+      "mm_gbps": 146.6430228500331,
+      "mm_tflops": 16.684717266492658,
+      "mm_intensity": 113.77777777777777,
+      "mm_roof_tflops": 48.89131105810787,
+      "ridge": 86.36153985801556,
+      "peak_gbps": 566.1236603526131,
+      "peak_tflops": 48.89131105810787
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 566.1236603526131,
+      "tflops": 48.89131105810787
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "拷贝 512 MiB",
+      "note": "两块各 512 MiB 的缓冲区之间 copy_",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.887395977973938,
+        1.8933559656143188,
+        1.8841960430145264,
+        1.8835560083389282,
+        1.8853960037231445,
+        1.8912359476089478,
+        1.8903559446334839,
+        1.8923959732055664,
+        1.8911149501800537,
+        1.8855960369110107,
+        1.8906760215759277,
+        1.8835159540176392,
+        1.882275938987732,
+        1.885756015777588,
+        1.892035961151123,
+        1.8825559616088867,
+        1.886234998703003,
+        1.891875982284546,
+        1.885435938835144,
+        1.8930360078811646,
+        1.8985960483551025,
+        1.8912359476089478,
+        1.885956048965454,
+        1.8847960233688354,
+        1.885956048965454,
+        1.8807159662246704,
+        1.8956760168075562,
+        1.8886359930038452,
+        1.8879159688949585,
+        1.8865959644317627
+      ]
+    },
+    {
+      "label": "拷贝 64 KiB",
+      "note": "两块各 64 KiB 的缓冲区之间 copy_",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.007840000092983246,
+        0.007639999967068434,
+        0.007720000110566616,
+        0.007679999805986881,
+        0.007679999805986881,
+        0.007639999967068434,
+        0.007720000110566616,
+        0.007720000110566616,
+        0.007600000128149986,
+        0.007679999805986881,
+        0.007799999788403511,
+        0.0077599999494850636,
+        0.007679999805986881,
+        0.007679999805986881,
+        0.0076790000312030315,
+        0.007679999805986881,
+        0.0075599998235702515,
+        0.007639999967068434,
+        0.0077599999494850636,
+        0.007679999805986881,
+        0.007600000128149986,
+        0.007639999967068434,
+        0.007720000110566616,
+        0.0077599999494850636,
+        0.007679999805986881,
+        0.0077599999494850636,
+        0.007679999805986881,
+        0.007679999805986881,
+        0.007679999805986881,
+        0.007679999805986881
+      ]
+    },
+    {
+      "label": "add",
+      "note": "n = 2²⁴ 的 FP32 加法",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.3379589915275574,
+        0.3378790020942688,
+        0.33827900886535645,
+        0.33771899342536926,
+        0.33715900778770447,
+        0.33715900778770447,
+        0.33727899193763733,
+        0.3370789885520935,
+        0.3373590111732483,
+        0.33715900778770447,
+        0.33723801374435425,
+        0.33743900060653687,
+        0.3370789885520935,
+        0.337678998708725,
+        0.33727899193763733,
+        0.33719900250434875,
+        0.33723899722099304,
+        0.3373990058898926,
+        0.3375990092754364,
+        0.3373590111732483,
+        0.3373590111732483,
+        0.3373180031776428,
+        0.3371190130710602,
+        0.3367989957332611,
+        0.33747899532318115,
+        0.33723899722099304,
+        0.3379589915275574,
+        0.33727899193763733,
+        0.3370389938354492,
+        0.33727899193763733
+      ]
+    },
+    {
+      "label": "mm",
+      "note": "4096×256 乘 256×4096 的 FP32 矩阵乘",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.4645189940929413,
+        0.46375900506973267,
+        0.5147979855537415,
+        0.5141189694404602,
+        0.5143979787826538,
+        0.5159580111503601,
+        0.5162389874458313,
+        0.5487980246543884,
+        0.518917977809906,
+        0.5177990198135376,
+        0.5184379816055298,
+        0.5161579847335815,
+        0.5147190093994141,
+        0.5133579969406128,
+        0.5149179697036743,
+        0.5143190026283264,
+        0.5140780210494995,
+        0.5122389793395996,
+        0.5128380060195923,
+        0.5122780203819275,
+        0.5153589844703674,
+        0.5154780149459839,
+        0.5177980065345764,
+        0.5155990123748779,
+        0.5183179974555969,
+        0.5164380073547363,
+        0.5148789882659912,
+        0.5135980248451233,
+        0.5128390192985535,
+        0.5127180218696594
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：FMA 测试要编译 HIP kernel，两条路线都要「HIP 编译工具」是 ✓",
+      "code": "import torch\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "峰值带宽：拷贝 512 MiB",
+      "code": "src = torch.randn(1 << 27, device=\"cuda\")  # 2²⁷ 个 FP32 数，512 MiB\ndst = torch.empty_like(src)\ncopy = hg.bench(lambda: dst.copy_(src), label=\"拷贝 512 MiB\")\nmoved = 2 * src.numel() * 4  # 读一遍 src、写一遍 dst，每个数 4 字节\nprint(f\"有效带宽：{moved / copy.median_ms / 1e6:.1f} GB/s\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "拷贝 512 MiB：中位数 1.887 ms（p10 1.883，p90 1.893；预热 5 次，计时 30 次）\n有效带宽：569.0 GB/s"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "换成 64 KiB 再拷一次：量到的大多是启动的开销",
+      "code": "small = torch.randn(1 << 14, device=\"cuda\")  # 64 KiB\nsmall_dst = torch.empty_like(small)\ntiny = hg.bench(lambda: small_dst.copy_(small), label=\"拷贝 64 KiB\")\nprint(f\"有效带宽：{2 * small.numel() * 4 / tiny.median_ms / 1e6:.1f} GB/s\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "拷贝 64 KiB：中位数 0.00768 ms（p10 0.007636，p90 0.00776；预热 5 次，计时 30 次）\n有效带宽：17.1 GB/s"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "峰值算力：hg.peak() 把拷贝测试和 FMA 测试各做一遍",
+      "code": "peak = hg.peak()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "现场测峰值：先做拷贝测试，再做 FMA 测试。第一次运行要编译 FMA 测试的 kernel，要等一会儿。\nAMD Radeon RX 9070 XT（gfx1201）的实测峰值，刚测出，已缓存：/work/repo/notebooks/.artifacts/lab/peak/gfx1201-64cu-amd-radeon-rx-9070-xt.json\n  峰值带宽：566.1 GB/s\n    拷贝测试：两块各 512 MiB 的缓冲区之间 copy_，一次读写 1.07 GB，中位数 1.897 ms\n  峰值算力：48.89 TFLOPS\n    FMA 测试：839 万个线程，每个 16 条链 × 256 次 FMA，一次 687 亿次浮点运算，中位数 1.406 ms\n    每个线程只读两个数、写一个数：算术强度约 683 FLOP/字节，几乎全是计算"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "屋顶线：2²⁶ 个数的加法和 4096×4096 的矩阵乘",
+      "code": "n = 1 << 26\nx = torch.randn(n, device=\"cuda\")\ny = torch.randn_like(x)\nz = torch.empty_like(x)\na = torch.randn(4096, 4096, device=\"cuda\")\nb = torch.randn_like(a)\nc = torch.empty_like(a)\nroof = hg.roofline({\n    \"add\": (lambda: torch.add(x, y, out=z), n, 12 * n),\n    \"mm\": (lambda: torch.mm(a, b, out=c), 2 * 4096**3, 3 * 4 * 4096**2),\n})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "屋顶线（这张卡的实测峰值）：带宽 566.1 GB/s，算力 48.89 TFLOPS\n拐点在算术强度 86.4 FLOP/字节：左边的算子归带宽管，最快是峰值带宽 × 算术强度；右边的归算力管，最快是峰值算力\n    算术强度 中位数 ms 算力 TFLOPS 带宽 GB/s 屋顶 TFLOPS 占屋顶 归谁管\nadd   0.0833     1.323      0.0507     608.7      0.0472 107.5%   带宽\nmm       683     8.986        15.3      22.4        48.9  31.3%   算力\nadd 比带宽屋顶还快：屋顶是拷贝测试量出来的参考，不是硬上限。高出一点，可能是测量的波动；高出很多，多半是数据装进了缓存（2-3 的缓存冷热），或者字节数数多了"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "Notebook 里的图画成数据：两条轴都是对数刻度，点是实测，线是用实测峰值画的屋顶",
+          "x": {
+            "label": "算术强度",
+            "unit": "FLOP/字节",
+            "scale": "log",
+            "values": [
+              0.0625,
+              0.083333,
+              0.125,
+              0.25,
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              16.0,
+              32.0,
+              64.0,
+              86.36154,
+              128.0,
+              256.0,
+              512.0,
+              682.666667,
+              1024.0,
+              2048.0
+            ]
+          },
+          "y": {
+            "label": "算力",
+            "unit": "TFLOPS",
+            "scale": "log"
+          },
+          "series": [
+            {
+              "name": "这张卡的屋顶（实测峰值）",
+              "values": [
+                0.035383,
+                0.047177,
+                0.070765,
+                0.141531,
+                0.283062,
+                0.566124,
+                1.132247,
+                2.264495,
+                4.528989,
+                9.057979,
+                18.115957,
+                36.231914,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311
+              ]
+            },
+            {
+              "name": "add",
+              "values": [
+                null,
+                0.0507,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "mm",
+              "values": [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                15.3,
+                null,
+                null
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "再打一次 GPU 卡片：带上了刚测的峰值",
+      "code": "card = hg.device_card()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：566.1 GB/s · 48.89 TFLOPS\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TZDBasMwDIZfJei61Ei2Yzu-DXrtpfRQdhmu62RhS1wyL1spefcppw2BhPRJv4QesICnGkIBDxKl2ZHcSXXCxmvryb1ADde0DDGBf8AURo7wfNhXx3BNeaqO56pFi9X5xI1998OUPUkkzuPXJ3ija_gOC88pWcOYxjzfXy_3kpiRxbZpnSLUaw1pWrYlc44jyxAKNlYpeY5v23WClMCnDf-xeSh5YqiEY9YPRceuc1ZG8a-PtW8pvG_i_eXGextjBEllDKpGGlL8gNJ95A1pJ1zLFcLGEVpn1_UX"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "数工作量：五种形状的浮点运算次数和字节数",
+      "code": "def mm_cost(m, k, n):\n    flops = 2 * m * k * n  # TODO：C 的每个数要做几次乘加？一次乘加算 2 次浮点运算\n    bytes_moved = 4 * (m * k + k * n + m * n)  # TODO：A、B、C 一共多少个数？每个 FP32 数 4 字节\n    return flops, bytes_moved\n\nchecks = hg.check_mm_cost(mm_cost)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "核对 mm_cost：5 种形状，浮点运算次数和字节数都对，这种形状才算通过\n  ✓ 4096×4096 乘 4096×4096：1374 亿次浮点运算，201 MB\n  ✓ 4096×16 乘 16×4096：5.37 亿次浮点运算，67.6 MB\n  ✓ 8192×8192 乘 8192×1：1.34 亿次浮点运算，269 MB\n  ✓ 512×64 乘 64×2048：1.34 亿次浮点运算，4.85 MB\n  ✓ 1×1 乘 1×1：2 次浮点运算，12 字节\n通过 5/5"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "拐点两边各放一个点：n = 2²⁴、k = 256",
+      "code": "n = 1 << 24  # TODO：加法的长度。改大，直到 add 的「占屋顶」到 80%\nk = 256  # TODO：矩阵乘中间那一维。改大，直到 mm 过了拐点\nx, y = torch.randn(n, device=\"cuda\"), torch.randn(n, device=\"cuda\")\nz = torch.empty_like(x)\na, b = torch.randn(4096, k, device=\"cuda\"), torch.randn(k, 4096, device=\"cuda\")\nc = torch.empty(4096, 4096, device=\"cuda\")\nmine = hg.roofline({\n    \"add\": (lambda: torch.add(x, y, out=z), n, 12 * n),\n    \"mm\": (lambda: torch.mm(a, b, out=c), *mm_cost(4096, k, 4096)),\n})\nmetrics = mine.metrics",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "屋顶线（这张卡的实测峰值）：带宽 566.1 GB/s，算力 48.89 TFLOPS\n拐点在算术强度 86.4 FLOP/字节：左边的算子归带宽管，最快是峰值带宽 × 算术强度；右边的归算力管，最快是峰值算力\n    算术强度 中位数 ms 算力 TFLOPS 带宽 GB/s 屋顶 TFLOPS 占屋顶 归谁管\nadd   0.0833    0.3373      0.0497     596.9      0.0472 105.4%   带宽\nmm       114    0.5148        16.7     146.6        48.9  34.1%   算力\nadd 比带宽屋顶还快：屋顶是拷贝测试量出来的参考，不是硬上限。高出一点，可能是测量的波动；高出很多，多半是数据装进了缓存（2-3 的缓存冷热），或者字节数数多了"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "Notebook 里的图画成数据：两条轴都是对数刻度，点是实测，线是用实测峰值画的屋顶",
+          "x": {
+            "label": "算术强度",
+            "unit": "FLOP/字节",
+            "scale": "log",
+            "values": [
+              0.0625,
+              0.083333,
+              0.125,
+              0.25,
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              16.0,
+              32.0,
+              64.0,
+              86.36154,
+              113.777778,
+              128.0,
+              256.0,
+              512.0,
+              1024.0,
+              2048.0
+            ]
+          },
+          "y": {
+            "label": "算力",
+            "unit": "TFLOPS",
+            "scale": "log"
+          },
+          "series": [
+            {
+              "name": "这张卡的屋顶（实测峰值）",
+              "values": [
+                0.035383,
+                0.047177,
+                0.070765,
+                0.141531,
+                0.283062,
+                0.566124,
+                1.132247,
+                2.264495,
+                4.528989,
+                9.057979,
+                18.115957,
+                36.231914,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311
+              ]
+            },
+            {
+              "name": "add",
+              "values": [
+                null,
+                0.0497,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "mm",
+              "values": [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                16.7,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-roofline\", \"shared\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-4 性能的天花板（两条路线共用）\n  校验：5/5 通过\n  测量：add_ms 0.3373 · add_gbps 596.9 · add_tflops 0.04974 · add_intensity 0.08333 · add_roof_tflops 0.04718 · mm_ms 0.5148 · mm_gbps 146.6 · mm_tflops 16.68 · mm_intensity 113.8 · mm_roof_tflops 48.89 · ridge 86.36 · peak_gbps 566.1 · peak_tflops 48.89\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/roofline/#lab=HGPU1.dZJBb9swDIX_SqDrHEEUJYryrcCuuxQ9FLsMni07RhM7sNWgRZH_PspZseYwGTAkfY_PT7Q-1EXVUKk1N0NSternZUj7ZZ774zglVallfs0FrIdmSZ1sNFlW1ljag91bfDK-dqG28FNYly5jK-oPNTWnUvXw4_vusenSPO0en3fRBLN7fhLh0L8JlTdYA7JuX1dVk7tWKk2XUr_M7UkUYLQ8Isjz0h7KhzWgNt8K_seWMc-TQNQsbBiza_ueg231F514t4fUvqzF_tysq5ym9sU5N0eZCT8lsWo3QdN1v04yMxox2MAxQsRAGBCrDQ6_z4J9JB3BAbCx1jPcWO6P83krNi4GZ9khEHvHzt4E45TTtI75fdMw3o-bpvyDO6cAgWIAimQ8mChxT38jenCM7JiiiUyEG7oFBEeaHEo69sYgwsY-bUEgF2NL5KIlzxv-Eg-k3eFubIq7cI41R0AAIx0wgUWyjF25TkwaCTxG9mzAe6rUOTUvn80j0mCRyKC3BCXbRv_re73-AQ\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.dZJBb9swDIX_SqDrHEEUJYryrcCuuxQ9FLsMni07RhM7sNWgRZH_PspZseYwGTAkfY_PT7Q-1EXVUKk1N0NSternZUj7ZZ774zglVallfs0FrIdmSZ1sNFlW1ljag91bfDK-dqG28FNYly5jK-oPNTWnUvXw4_vusenSPO0en3fRBLN7fhLh0L8JlTdYA7JuX1dVk7tWKk2XUr_M7UkUYLQ8Isjz0h7KhzWgNt8K_seWMc-TQNQsbBiza_ueg231F514t4fUvqzF_tysq5ym9sU5N0eZCT8lsWo3QdN1v04yMxox2MAxQsRAGBCrDQ6_z4J9JB3BAbCx1jPcWO6P83krNi4GZ9khEHvHzt4E45TTtI75fdMw3o-bpvyDO6cAgWIAimQ8mChxT38jenCM7JiiiUyEG7oFBEeaHEo69sYgwsY-bUEgF2NL5KIlzxv-Eg-k3eFubIq7cI41R0AAIx0wgUWyjF25TkwaCTxG9mzAe6rUOTUvn80j0mCRyKC3BCXbRv_re73-AQ\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-roofline/20261223T054721Z-6fe01c0c.json\n星级由关卡页按本关规则计算。\nSubmission('forge-roofline'，两条路线共用)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：加法换几个长度，有的比带宽的屋顶还快",
+      "code": "adds = {}\nfor e in (12, 14, 16, 18, 20, 22, 24, 26):\n    t = [torch.randn(1 << e, device=\"cuda\") for _ in range(3)]\n    adds[f\"add{e}\"] = (lambda t=t: torch.add(t[0], t[1], out=t[2]), 1 << e, 12 << e)\nlengths = hg.roofline(adds)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "屋顶线（这张卡的实测峰值）：带宽 566.1 GB/s，算力 48.89 TFLOPS\n拐点在算术强度 86.4 FLOP/字节：左边的算子归带宽管，最快是峰值带宽 × 算术强度；右边的归算力管，最快是峰值算力\n      算术强度 中位数 ms 算力 TFLOPS 带宽 GB/s 屋顶 TFLOPS 占屋顶 归谁管\nadd12   0.0833   0.00768    0.000533       6.4      0.0472   1.1%   带宽\nadd14   0.0833   0.00764     0.00214      25.7      0.0472   4.5%   带宽\nadd16   0.0833   0.00788     0.00832      99.8      0.0472  17.6%   带宽\nadd18   0.0833   0.01972      0.0133     159.5      0.0472  28.2%   带宽\nadd20   0.0833    0.0147      0.0713     856.0      0.0472 151.2%   带宽\nadd22   0.0833   0.03364       0.125    1496.2      0.0472 264.3%   带宽\nadd24   0.0833    0.3375      0.0497     596.5      0.0472 105.4%   带宽\nadd26   0.0833     1.329      0.0505     606.1      0.0472 107.1%   带宽\nadd20 比带宽屋顶还快：屋顶是拷贝测试量出来的参考，不是硬上限。高出一点，可能是测量的波动；高出很多，多半是数据装进了缓存（2-3 的缓存冷热），或者字节数数多了\nadd22 比带宽屋顶还快：屋顶是拷贝测试量出来的参考，不是硬上限。高出一点，可能是测量的波动；高出很多，多半是数据装进了缓存（2-3 的缓存冷热），或者字节数数多了\nadd24 比带宽屋顶还快：屋顶是拷贝测试量出来的参考，不是硬上限。高出一点，可能是测量的波动；高出很多，多半是数据装进了缓存（2-3 的缓存冷热），或者字节数数多了\nadd26 比带宽屋顶还快：屋顶是拷贝测试量出来的参考，不是硬上限。高出一点，可能是测量的波动；高出很多，多半是数据装进了缓存（2-3 的缓存冷热），或者字节数数多了"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "Notebook 里的图画成数据：两条轴都是对数刻度，点是实测，线是用实测峰值画的屋顶",
+          "x": {
+            "label": "算术强度",
+            "unit": "FLOP/字节",
+            "scale": "log",
+            "values": [
+              0.0625,
+              0.083333,
+              0.125,
+              0.25,
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              16.0,
+              32.0,
+              64.0,
+              86.36154,
+              128.0,
+              256.0,
+              512.0,
+              1024.0,
+              2048.0
+            ]
+          },
+          "y": {
+            "label": "算力",
+            "unit": "TFLOPS",
+            "scale": "log"
+          },
+          "series": [
+            {
+              "name": "这张卡的屋顶（实测峰值）",
+              "values": [
+                0.035383,
+                0.047177,
+                0.070765,
+                0.141531,
+                0.283062,
+                0.566124,
+                1.132247,
+                2.264495,
+                4.528989,
+                9.057979,
+                18.115957,
+                36.231914,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311
+              ]
+            },
+            {
+              "name": "add12",
+              "values": [
+                null,
+                0.000533,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "add14",
+              "values": [
+                null,
+                0.002145,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "add16",
+              "values": [
+                null,
+                0.008317,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "add18",
+              "values": [
+                null,
+                0.013293,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "add20",
+              "values": [
+                null,
+                0.071332,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "add22",
+              "values": [
+                null,
+                0.124682,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "add24",
+              "values": [
+                null,
+                0.049705,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "add26",
+              "values": [
+                null,
+                0.050506,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：矩阵乘换成 FP16，冒出了 FP32 FMA 的屋顶",
+      "code": "a16 = torch.randn(4096, 4096, device=\"cuda\", dtype=torch.half)\nb16 = torch.randn_like(a16)\nc16 = torch.empty_like(a16)\nhalf = hg.roofline({\"mm16\": (lambda: torch.mm(a16, b16, out=c16), 2 * 4096**3, 3 * 2 * 4096**2)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "屋顶线（这张卡的实测峰值）：带宽 566.1 GB/s，算力 48.89 TFLOPS\n拐点在算术强度 86.4 FLOP/字节：左边的算子归带宽管，最快是峰值带宽 × 算术强度；右边的归算力管，最快是峰值算力\n     算术强度 中位数 ms 算力 TFLOPS 带宽 GB/s 屋顶 TFLOPS 占屋顶 归谁管\nmm16     1365     1.091         126      92.2        48.9 257.6%   算力\nmm16 比算力屋顶还快：FMA 测试量的是 FP32 的向量运算，低精度的矩阵乘可能用上矩阵核心，不归这条线管。也检查一下浮点运算次数有没有数多"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "Notebook 里的图画成数据：两条轴都是对数刻度，点是实测，线是用实测峰值画的屋顶",
+          "x": {
+            "label": "算术强度",
+            "unit": "FLOP/字节",
+            "scale": "log",
+            "values": [
+              0.0625,
+              0.125,
+              0.25,
+              0.5,
+              1.0,
+              2.0,
+              4.0,
+              8.0,
+              16.0,
+              32.0,
+              64.0,
+              86.36154,
+              128.0,
+              256.0,
+              512.0,
+              1024.0,
+              1365.333333,
+              2048.0
+            ]
+          },
+          "y": {
+            "label": "算力",
+            "unit": "TFLOPS",
+            "scale": "log"
+          },
+          "series": [
+            {
+              "name": "这张卡的屋顶（实测峰值）",
+              "values": [
+                0.035383,
+                0.070765,
+                0.141531,
+                0.283062,
+                0.566124,
+                1.132247,
+                2.264495,
+                4.528989,
+                9.057979,
+                18.115957,
+                36.231914,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311,
+                48.891311
+              ]
+            },
+            {
+              "name": "mm16",
+              "values": [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                126.0,
+                null
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

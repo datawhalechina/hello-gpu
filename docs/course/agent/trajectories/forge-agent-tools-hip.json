@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "stage": "forge-agent-tools",
+  "task": "bias_gelu",
+  "route": "hip",
+  "illustrative": true,
+  "note": "示意轨迹：思考是教程作者照工具交回的观察写的，不是大模型的原话。每一步的源码都用这套工具真跑过：没有 GPU 的机器上（HIP 用 HIP-CPU 编译，Triton 用解释器），和 AMD Radeon RX 9070 XT 真卡上，交回的观察都一样。这里只留下和平台无关的字段，没有耗时。以后会换成大模型在真卡上的录制。",
+  "model": null,
+  "recorded_at": null,
+  "goal": "你是一个写 GPU kernel 的 Agent，在 HIP 路线上工作。任务：写一个融合的 bias + GELU，out = GELU(x + bias)，GELU(v) = 0.5·v·(1 + erf(v/√2))，和 torch.nn.functional.gelu 的默认公式一样；bias 每列一个数，加到每一行上。\n源码的约定：一个 HIP kernel：__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols)。n 是 x 的元素个数，cols 是 x 的列数（最后一维），x 的第 i 个元素在第 i % cols 列；每组 256 个线程，派 ⌈n / 256⌉ 组（hello_gpu 的 bias_f32 写法，同 2-7）。\n你只能通过工具在真卡上编译、校验、计时、分析源码。每个工具只收一个参数 source（完整源码），交回一个 JSON：ok 表示通过；失败时 stage 是停在哪一步，reason 是原因，message 是一句说明，其余字段指出位置（line 是源码里的行号；shape、index、row、col 是第一个出错的形状和元素）。没过校验的源码，bench、analyze 不给耗时。\n做法：每次只改一处，先 check 再 bench 或 analyze；所有形状都对、量过耗时以后，用一段话收尾（不再调用工具），说明最后一版改了什么、为什么。",
+  "start": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) out[i] = x[i] + bias[i % cols];      // 第 i 个元素在第 i % cols 列\n}\n",
+  "steps": [
+    {
+      "thought": "先用 check 看起点。它现在只加了偏置，还没有 GELU，应该过不了；看工具说错在哪。",
+      "tool": "check",
+      "source": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) out[i] = x[i] + bias[i % cols];      // 第 i 个元素在第 i % cols 列\n}\n",
+      "observation": {
+        "ok": false,
+        "stage": "check",
+        "reason": "wrong_value",
+        "shape": "1×4096",
+        "passed": 0,
+        "total": 7,
+        "index": 0,
+        "row": 0,
+        "col": 0,
+        "bad": 4094,
+        "of": 4096
+      }
+    },
+    {
+      "thought": "第 0 个元素就不对：算出来的是 x + bias，参考答案是 GELU(x + bias)。写出 out 之前先套上 GELU。",
+      "tool": "check",
+      "source": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) out[i] = gelu(x[i] + bias[i % cols]);  // 第 i 个元素在第 i % cols 列\n}\n",
+      "observation": {
+        "ok": false,
+        "stage": "compile",
+        "reason": "compile_error",
+        "line": 3
+      }
+    },
+    {
+      "thought": "第 3 行编译不过：HIP 里没有现成的 gelu。照公式 GELU(v) = 0.5·v·(1 + erf(v/√2)) 自己算，erf 用 float 版的 erff，常数都带 f。",
+      "tool": "check",
+      "source": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n    out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n}\n",
+      "observation": {
+        "ok": false,
+        "stage": "check",
+        "reason": "out_of_bounds",
+        "shape": "3×1000",
+        "passed": 1,
+        "total": 7,
+        "of": 3000,
+        "before": 0,
+        "after": 72,
+        "first": 3000,
+        "last": 3071
+      }
+    },
+    {
+      "thought": "1×4096 过了，3×1000 却写到了 out 后面 72 个位置：n 不是 256 的整数倍时，最后一组里 i ≥ n 的线程也写了。改写时把 if (i < n) 弄丢了，加回来。",
+      "tool": "check",
+      "source": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) {\n        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n    }\n}\n",
+      "observation": {
+        "ok": true,
+        "stage": "check",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "thought": "7 种形状都对了。量一量它在 16384×4096 上要多久。",
+      "tool": "bench",
+      "source": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) {\n        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n    }\n}\n",
+      "observation": {
+        "ok": true,
+        "stage": "bench",
+        "shape": "16384×4096",
+        "passed": 7,
+        "total": 7
+      }
+    }
+  ],
+  "final": {
+    "source": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) {\n        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n    }\n}\n",
+    "report": "交这一版：7 种形状都对，耗时看第 5 步。它读 x、bias 各一遍，写 out 一遍，搬的字节和起点一样多，只多算了 GELU。比 torch 的分步写法快多少、离拷贝一遍 x 的速度还差多少，bench 没有告诉我：要和别的写法放在一起量。"
+  }
+}

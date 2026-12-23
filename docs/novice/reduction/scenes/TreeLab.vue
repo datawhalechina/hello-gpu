@@ -3,26 +3,31 @@
  * 1-10 探索二「树搬上货架」（关卡自己的 scenes，不用登记组件）：tree_sum 工作单写死，派 1 组 64 个线程（两支小队），
  * 在货架上搭树：第 1 轮隔 1 格配对，之后每轮翻倍，6 轮把 64 个数加成一个，线程 0 存进 out[0]。
  *
- * 旋钮只开放一个：每一轮之后同步，或者不同步。一段是一支小队放数、走完一轮、或者走完循环（challenge.ts 的 treeMoves）；
- * 上一段、下一段一段一段看，下面一句话说清这一段（moveStory），货架板（TreeBoard）画出每一格现在的数。
- * 一开始从头一段一段看；拨了旋钮先看跑完的样子。跑完写解读（labText）：同步时 6 轮加对；不同步时小队 0 第 6 轮取早了。
- * 上面是工作单（跟着写法偏好，跑的就是这一段）：这一段写数的那一行标「▶」，停在同步上时同步那一行标「‖」。
- * 旋钮一动、换写法，就在 Web Worker 里重跑模拟器（docs/sim/client.ts）。
- * 键盘：按钮都是原生的；焦点在货架板上时 ← → 换一段，Home 回到开头，End 跳到最后。
+ * 支持两种观察粒度：
+ * - 「逐拍细看每行」（默认）：一步一拍走过每一条语句（取显存、过闸门、while 判断、if 筛人、配对相加、s 翻倍、写 out[0]），
+ *   也可切换「并行齐步 / 逐小队」或点「自动连播」；
+ * - 「按轮泳道总览」：按同步闸门切段，在并排泳道里纵览整棵求和树的 6 轮推进。
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
-import { buildRequest, stepGroups } from '@kit/sandbox/run.ts'
+import { lazy } from '@kit/lazy.ts'
+import { parallelSteps, type ParallelStep } from '@kit/sandbox/parallel.ts'
+import { buildRequest, describeStep, stepGroups, type SandboxStep, type StepGroup } from '@kit/sandbox/run.ts'
 import { codeLines } from '@kit/sandbox/template.ts'
+import { buildBlockTimeline } from '@kit/wave-view/swimlane.ts'
 import { createSimClient, type SimClient } from '@sim/client.ts'
 import type { RunResult } from '@sim/lockstep.ts'
 import type { Lang } from '@sim/syntax/ast.ts'
 import { useProgress } from '@course/useProgress.ts'
-import TreeBoard from './TreeBoard.vue'
 import {
-  DEFAULT_ROUND_WAIT, LAB_ARGS, LAB_LAUNCH, LAB_TOTAL, ROUND_WAITS, WAVE, labText, launchLine, loopLine, moveStory, treeCode,
-  treeMoves, type RoundWait,
+  DEFAULT_ROUND_WAIT, LAB_ARGS, LAB_LAUNCH, LAB_TOTAL, ROUND_WAITS, SHELF, WAVE, labText, launchLine, treeCode,
+  type RoundWait,
 } from '../challenge.ts'
+import { inspectReductionState } from '../stepDetail.ts'
+
+// 货架板（连同逐拍细看、同步泳道）有几千行，单独打包，不放进首屏要等的 JS（09 第 6 节）：
+// 页面先显示服务端渲染好的货架板，脚本在后台下载，滚到它附近才接管点击。
+const TreeBoard = lazy(() => import('./TreeBoard.vue'))
 
 const progress = useProgress()
 const titleId = `${useId()}-title`
@@ -30,86 +35,223 @@ const WAIT_OPTIONS = [...ROUND_WAITS]
 const EXT: Record<Lang, string> = { hip: 'hip', python: 'py' }
 
 const wait = ref<RoundWait>(DEFAULT_ROUND_WAIT)
-
-/** 挂载之前（服务端渲染、水合）按 HIP 写；挂载以后跟着写法偏好（同 1-9 的实验台）。 */
 const mounted = ref(false)
 const lang = computed<Lang>(() => (mounted.value ? progress.state.prefs.lang : 'hip'))
 
 const run = shallowRef<{ wait: RoundWait; lang: Lang; result: RunResult } | null>(null)
 const problem = ref('')
-/** 走完了几段：0 是还没开始 */
-const position = ref(0)
-/** 看整段：拨了旋钮以后先看跑完的样子，一动单步就换成一段一段看 */
-const whole = ref(false)
+
+/** 观察粒度：默认逐拍细看每行（beat），也可切到按轮泳道总览（epoch） */
+const viewMode = ref<'beat' | 'epoch'>('beat')
+/** 逐拍模式下的推进方式：并行齐步（默认） vs 逐小队 */
+const beatFlow = ref<'parallel' | 'serial'>('parallel')
+/** 逐拍模式下的当前拍下标；-1 表示看跑完终态 */
+const beatIndex = ref(0)
+/** 按轮模式下的当前同步段下标；-1 表示看全貌 */
+const epoch = ref(1)
+
+const autoPlaying = ref(false)
+const playSpeed = ref<'slow' | 'normal' | 'fast'>('normal')
+const SPEED_MS: Record<'slow' | 'normal' | 'fast', number> = { slow: 1100, normal: 680, fast: 360 }
+let autoTimer: ReturnType<typeof setTimeout> | null = null
 let client: SimClient | null = null
 
-/** keep：换写法时留在原来那一段（两种写法的段数一样）；拨了旋钮先看整段。 */
-async function simulate(view: 'start' | 'whole' | 'keep') {
-  if (!client) return
-  const l = lang.value
-  const w = wait.value
-  try {
-    const result = await client.run(buildRequest(treeCode(w, l), l, LAB_LAUNCH, LAB_ARGS))
-    run.value = { wait: w, lang: l, result }
-    if (view !== 'keep') {
-      position.value = 0
-      whole.value = view === 'whole'
-    }
-    problem.value = ''
-  } catch (err) {
-    // 一个 client 同时只跑一次：连着拨旋钮时，上一次以 AbortError 结束，不算出错
-    if ((err as Error).name !== 'AbortError') problem.value = `实验没跑起来：${(err as Error).message}。刷新页面再试一次。`
-  }
+function stopAuto() {
+  if (autoTimer !== null) clearTimeout(autoTimer)
+  autoTimer = null
+  autoPlaying.value = false
 }
 
-watch(wait, () => simulate('whole'))
-watch(lang, () => simulate('keep'))
-
-onMounted(() => {
-  mounted.value = true
-  client = createSimClient()
-  simulate('start')
-})
-
-onBeforeUnmount(() => client?.dispose())
-
-// ── 这一段 ──────────────────────────────────────────────────────────────
-
-/** 结果和旋钮、写法对得上才用（拨旋钮以后、新结果回来之前，先不画旧的） */
 const result = computed(() => {
   const r = run.value
   return r && r.wait === wait.value && r.lang === lang.value && r.result.ok ? r.result : null
 })
 const source = computed(() => treeCode(wait.value, lang.value))
-const moves = computed(() => (result.value ? treeMoves(result.value, loopLine(source.value)) : []))
-const count = computed(() => moves.value.length)
-const atEnd = computed(() => !whole.value && count.value > 0 && position.value >= count.value)
 
-function go(to: number) {
-  whole.value = false
-  position.value = Math.max(0, Math.min(to, count.value))
-}
+const pBeats = computed<ParallelStep[]>(() => (result.value ? parallelSteps(result.value, LAB_LAUNCH) : []))
+const sGroups = computed<StepGroup[]>(() => (result.value ? stepGroups(result.value.events) : []))
+const totalBeats = computed(() => (beatFlow.value === 'parallel' ? pBeats.value.length : sGroups.value.length))
 
-/** 焦点在货架板上时：← → 换一段，Home 回到开头，End 跳到最后。 */
-function onKey(e: KeyboardEvent) {
-  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !count.value) return
-  const from = whole.value ? count.value : position.value
-  const targets: Record<string, number> = { ArrowLeft: from - 1, ArrowRight: whole.value ? 1 : from + 1, Home: 0, End: count.value }
-  if (!(e.key in targets)) return
-  e.preventDefault()
-  go(targets[e.key])
-}
-
-/** 这一段（看整段、还没开始时没有） */
-const move = computed(() => (!whole.value && position.value > 0 ? moves.value[position.value - 1] ?? null : null))
-/** 货架板画到哪：看整段是全部；还没开始画空的货架 */
-const range = computed(() => {
-  const m = move.value
-  if (m) return { from: m.from, to: m.to, block: m.block }
-  return whole.value ? null : { from: 0, to: 0, block: 0 }
+const stepList = computed(() => {
+  if (beatFlow.value === 'parallel') return pBeats.value.map((p) => ({ groups: p.groups, group: p.primary }))
+  return sGroups.value.map((g) => ({ group: g }))
 })
 
-// ── 代码 ────────────────────────────────────────────────────────────────
+const activeStep = computed<SandboxStep | null>(() => {
+  const r = result.value
+  if (!r || viewMode.value !== 'beat' || beatIndex.value < 0 || totalBeats.value <= 0) return null
+  const idx = Math.min(beatIndex.value, totalBeats.value - 1)
+  if (beatFlow.value === 'parallel') {
+    const p = pBeats.value[idx]
+    if (!p) return null
+    return {
+      index: p.index,
+      count: p.count,
+      group: p.primary,
+      groups: p.groups,
+      doneEvents: p.doneEvents,
+      nowEvents: p.nowEvents,
+      lines: p.lines,
+      summary: p.summary,
+      result: r,
+    }
+  }
+  const g = sGroups.value[idx]
+  if (!g) return null
+  return {
+    index: idx,
+    count: sGroups.value.length,
+    group: g,
+    lines: [g.line],
+    summary: `第 ${idx + 1} / ${sGroups.value.length} 步：${describeStep(g, r.events, LAB_LAUNCH)}`,
+    result: r,
+  }
+})
+
+const epochs = computed(() => (result.value
+  ? buildBlockTimeline(result.value, LAB_LAUNCH, 0, { source: source.value, shelfSize: SHELF, mode: 'reduction' })
+  : []))
+const curEpoch = computed(() => (viewMode.value === 'epoch' && epoch.value >= 0 ? epochs.value[epoch.value] ?? null : null))
+
+/** 找出第 1 轮配对相加或发生数据竞争的那一拍，供初始化与拨旋钮时精准定位 */
+function findInitialBeat(res: RunResult, mode: 'start' | 'knob'): number {
+  const beats = beatFlow.value === 'parallel'
+    ? parallelSteps(res, LAB_LAUNCH).map((p) => p.groups)
+    : stepGroups(res.events).map((g) => [g])
+  if (!beats.length) return 0
+
+  if (mode === 'knob') {
+    const raceSteps = new Set<number>()
+    for (const d of res.diagnostics) {
+      if (d.kind === 'race' && d.space === 'lds' && d.first.op === 'read') raceSteps.add(d.first.step)
+    }
+    if (raceSteps.size) {
+      const rIdx = beats.findIndex((gs) => gs.some((g) => raceSteps.has(g.step)))
+      if (rIdx >= 0) return rIdx
+    }
+  }
+
+  // 默认停在第 1 轮两两相加那一拍（一打开就能看见 32 条配对弧线和 32 个活跃线程；点「从头」可从第 1 拍看起）
+  const firstPairIdx = beats.findIndex((gs) =>
+    gs.some((g) => {
+      const own = res.events.slice(g.from, g.to)
+      return own.some((e) => e.op === 'load' && e.space === 'lds') && own.some((e) => e.op === 'store' && e.space === 'lds')
+    }),
+  )
+  return firstPairIdx >= 0 ? firstPairIdx : 0
+}
+
+async function simulate(reason: 'start' | 'knob' | 'keep') {
+  if (!client) return
+  stopAuto()
+  const l = lang.value
+  const w = wait.value
+  try {
+    const res = await client.run(buildRequest(treeCode(w, l), l, LAB_LAUNCH, LAB_ARGS))
+    run.value = { wait: w, lang: l, result: res }
+    const tl = buildBlockTimeline(res, LAB_LAUNCH, 0, { source: treeCode(w, l), shelfSize: SHELF, mode: 'reduction' })
+    if (reason === 'start') {
+      beatIndex.value = findInitialBeat(res, 'start')
+      epoch.value = Math.min(1, Math.max(0, tl.length - 1))
+    } else if (reason === 'knob') {
+      beatIndex.value = findInitialBeat(res, 'knob')
+      const raceIdx = tl.findIndex((ep) => ep.raceNote)
+      epoch.value = raceIdx >= 0 ? raceIdx : Math.min(1, Math.max(0, tl.length - 1))
+    } else {
+      if (beatIndex.value >= totalBeats.value) beatIndex.value = Math.max(0, totalBeats.value - 1)
+      if (epoch.value >= tl.length) epoch.value = Math.max(0, tl.length - 1)
+    }
+    problem.value = ''
+  } catch (err) {
+    if ((err as Error).name !== 'AbortError') problem.value = `实验没跑起来：${(err as Error).message}。刷新页面再试一次。`
+  }
+}
+
+function currentBeatDwellMs(): number {
+  const base = SPEED_MS[playSpeed.value]
+  const st = activeStep.value
+  const evs = result.value?.events ?? []
+  if (!st) return base
+  const gs = st.groups ?? [st.group]
+  const hasBar = gs.some((g) => evs.slice(g.from, g.to).some((e) => e.op === 'barrier'))
+  return hasBar ? Math.max(base, 1720) : base
+}
+
+function scheduleAuto() {
+  if (!autoPlaying.value) return
+  autoTimer = setTimeout(() => {
+    if (!autoPlaying.value || viewMode.value !== 'beat') {
+      stopAuto()
+      return
+    }
+    const total = totalBeats.value
+    if (beatIndex.value >= 0 && beatIndex.value + 1 < total) {
+      beatIndex.value++
+      if (beatIndex.value + 1 < total) scheduleAuto()
+      else stopAuto()
+    } else {
+      stopAuto()
+    }
+  }, currentBeatDwellMs())
+}
+
+function toggleAuto() {
+  if (autoPlaying.value) {
+    stopAuto()
+    return
+  }
+  if (viewMode.value !== 'beat') viewMode.value = 'beat'
+  if (totalBeats.value <= 1) return
+  if (beatIndex.value < 0 || beatIndex.value >= totalBeats.value - 1) beatIndex.value = 0
+  autoPlaying.value = true
+  scheduleAuto()
+}
+
+function stepBy(delta: -1 | 1) {
+  stopAuto()
+  if (!totalBeats.value) return
+  if (beatIndex.value < 0) {
+    beatIndex.value = delta > 0 ? 0 : totalBeats.value - 1
+    return
+  }
+  beatIndex.value = Math.max(0, Math.min(totalBeats.value - 1, beatIndex.value + delta))
+}
+
+function jumpBeat(idx: number) {
+  stopAuto()
+  if (idx < 0) {
+    beatIndex.value = -1
+    return
+  }
+  beatIndex.value = Math.max(0, Math.min(Math.max(0, totalBeats.value - 1), idx))
+}
+
+function setFlow(flow: 'parallel' | 'serial') {
+  if (beatFlow.value === flow) return
+  stopAuto()
+  beatFlow.value = flow
+  beatIndex.value = 0
+}
+
+watch(wait, () => simulate('knob'))
+watch(lang, () => simulate('keep'))
+
+function onVis() {
+  if (document.hidden) stopAuto()
+}
+
+onMounted(() => {
+  mounted.value = true
+  document.addEventListener('visibilitychange', onVis)
+  client = createSimClient()
+  simulate('start')
+})
+
+onBeforeUnmount(() => {
+  stopAuto()
+  document.removeEventListener('visibilitychange', onVis)
+  client?.dispose()
+})
 
 const lines = computed(() => codeLines({ source: source.value, ranges: [] }, lang.value, false)
   .map((segs, k) => ({
@@ -119,34 +261,82 @@ const lines = computed(() => codeLines({ source: source.value, ranges: [] }, lan
 const fileName = computed(() => `tree_sum.${EXT[lang.value]}`)
 const launchText = computed(() => launchLine('tree_sum', LAB_LAUNCH, lang.value))
 
-/** 这一段写数的那一行（放数、加、存 out），没写数就是这一段最后一步的那一行 */
-const currentLine = computed(() => {
-  const m = move.value
-  const r = result.value
-  if (!m || !r) return null
-  const own = r.events.slice(m.from, m.to)
-  const write = [...own].reverse().find((e) => e.op === 'store' || e.op === 'atomic')
-  return write?.line ?? stepGroups(r.events)[m.last]?.line ?? null
-})
-/** 这一段停在同步上：同步那一行 */
-const waitLine = computed(() => {
-  const m = move.value
-  const r = result.value
-  return m?.barrier && r ? stepGroups(r.events)[m.last]?.line ?? null : null
+const liveInsp = computed(() => inspectReductionState({
+  result: result.value,
+  launch: LAB_LAUNCH,
+  args: LAB_ARGS,
+  source: source.value,
+  step: activeStep.value,
+  epoch: curEpoch.value,
+}))
+
+/** 代码行右侧实时芯片标签：跟着逐拍或按轮实时刷新 */
+const lineInfo = computed(() => {
+  const active = new Set<number>()
+  const badges = new Map<number, { text: string; kind: 'wave' | 'idle' | 'sync' | 'bad' }[]>()
+  const push = (ln: number, text: string, kind: 'wave' | 'idle' | 'sync' | 'bad') => {
+    const list = badges.get(ln) ?? []
+    list.push({ text, kind })
+    badges.set(ln, list)
+  }
+
+  if (viewMode.value === 'beat') {
+    const st = activeStep.value
+    const det = liveInsp.value?.blocks[0] ?? null
+    if (!st || !det) return { active, barrier: null as number | null, race: false, badges }
+    for (const ln of st.lines ?? [st.group.line]) active.add(ln)
+
+    const isBar = det.phaseKind === 'barrier-wait' || det.phaseKind === 'barrier-release'
+    const barLn = isBar ? (det.gate.line ?? st.group.line) : null
+    const hasRace = det.pairs.some((p) => !p.preview && p.early)
+
+    const primaryLn = st.group.line
+    if (isBar && barLn !== null) {
+      push(barLn, det.gate.state === 'waiting' ? `‖ ${det.gate.arrived}/${det.gate.total} 等待` : `✓ ${det.gate.arrived}/${det.gate.total} 到齐放行`, 'sync')
+    } else {
+      for (const sq of det.squads) {
+        if (!sq.threads || sq.line !== primaryLn) continue
+        push(primaryLn, `小队${sq.wave}:${sq.activeCount}/${sq.threads}`, sq.activeCount === 0 ? 'idle' : 'wave')
+      }
+      if (det.prevStride !== null) {
+        push(primaryLn, `s: ${det.prevStride}→${det.stride}`, 'wave')
+      } else if (det.loopCheck) {
+        push(primaryLn, `s=${det.loopCheck.sVal} ${det.loopCheck.passed ? '✓真' : '✗假'}`, det.loopCheck.passed ? 'sync' : 'idle')
+      } else if (hasRace) {
+        push(primaryLn, '! 取早了', 'bad')
+      }
+    }
+    return { active, barrier: barLn, race: hasRace, badges }
+  }
+
+  const ep = curEpoch.value
+  if (!ep) return { active, barrier: null as number | null, race: false, badges }
+  for (const c of ep.cells) {
+    if (!c.present) continue
+    for (const st of c.subSteps) active.add(st.line)
+    const nonBar = c.subSteps.filter((s) => s.kind !== 'barrier')
+    const keyStep = c.workActive === 0
+      ? nonBar[nonBar.length - 1]
+      : ([...nonBar].reverse().find((s) => s.kind === 'stmt') ?? nonBar[nonBar.length - 1])
+    if (keyStep) push(keyStep.line, `小队${c.wave}:${c.workActive}`, c.workActive === 0 ? 'idle' : 'wave')
+  }
+  const barrier = ep.barrier?.line ?? null
+  if (barrier !== null) {
+    active.add(barrier)
+    push(barrier, `‖ ${ep.barrier!.total}/${ep.barrier!.total} 到齐`, 'sync')
+  }
+  return { active, barrier, race: Boolean(ep.raceNote), badges }
 })
 
-// ── 文字 ────────────────────────────────────────────────────────────────
-
-const caption = computed(() => {
-  const r = result.value
-  if (!r) return problem.value ? '' : '模拟器准备中……'
-  if (whole.value) return `跑完了：一共 ${count.value} 段。点「从头」或「下一段」，可以一段一段看。`
-  if (position.value === 0) return `还没开始：一共 ${count.value} 段，一支小队放好数、走完一轮，各算一段。点「下一段」。`
-  return `第 ${position.value} / ${count.value} 段。${moveStory(r, LAB_LAUNCH, moves.value, position.value - 1)}`
+const showReadout = computed(() => {
+  if (!result.value) return false
+  if (viewMode.value === 'beat') {
+    const det = liveInsp.value?.blocks[0]
+    return beatIndex.value < 0 || beatIndex.value >= totalBeats.value - 1 || Boolean(det?.pairs.some((p) => !p.preview && p.early))
+  }
+  return epoch.value < 0 || epoch.value >= epochs.value.length - 1 || Boolean(curEpoch.value?.raceNote)
 })
-
-/** 跑完（看整段，或者走到最后一段）才写解读：一段一段看的时候不先说结论。 */
-const readout = computed(() => (result.value && (whole.value || atEnd.value) ? labText(result.value) : ''))
+const readout = computed(() => (showReadout.value && result.value ? labText(result.value) : ''))
 const wrong = computed(() => (result.value?.arrays.out?.[0] ?? LAB_TOTAL) !== LAB_TOTAL)
 </script>
 
@@ -154,70 +344,103 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? LAB_TOTAL) !== LA
   <section class="tl" :aria-labelledby="titleId">
     <header class="tl__head">
       <span class="tl__eyebrow" aria-hidden="true">LAB</span>
-      <strong :id="titleId" class="tl__title">一段一段看：树搬上货架</strong>
+      <strong :id="titleId" class="tl__title">单步细看：树搬上货架与同步闸门</strong>
       <span class="tl__tag">模拟</span>
     </header>
-    <p class="tl__rules">派 1 组 {{ LAB_LAUNCH.block }} 个线程，排成两支小队：线程 0～{{ WAVE - 1 }} 是小队 0，{{ WAVE }}～{{ 2 * WAVE - 1 }} 是小队 1。每人先把一个数放上货架，再一轮一轮两两相加；旋钮决定每一轮之后等不等整组。</p>
+    <p class="tl__rules">派 1 组 {{ LAB_LAUNCH.block }} 个线程，排成两支并行小队：线程 0～{{ WAVE - 1 }} 是小队 0（管货架左半区），{{ WAVE }}～{{ 2 * WAVE - 1 }} 是小队 1（管货架右半区）。点「下一拍」逐行看条件筛人、配对相加与同步闸门。</p>
 
     <div class="tl__knobs">
       <Knob label="每一轮之后" :code="lang === 'hip' ? '__syncthreads()' : 'syncthreads()'" :options="WAIT_OPTIONS" v-model="wait" />
+
+      <div class="tl__granularity" role="group" aria-label="调试观察模式">
+        <button type="button" class="tl__mode-btn" :aria-pressed="viewMode === 'beat'" @click="stopAuto(); viewMode = 'beat'">逐拍细看每行</button>
+        <button type="button" class="tl__mode-btn" :aria-pressed="viewMode === 'epoch'" @click="stopAuto(); viewMode = 'epoch'">按轮泳道总览</button>
+      </div>
     </div>
 
-    <!-- 代码区在亮暗主题下都是深色（01 第 2.4 节），同 1-9 的实验台 -->
     <div class="tl__code" data-hg-theme="dark" role="group" :aria-label="`${fileName} 的代码`">
-      <p class="tl__file">{{ fileName }}</p>
+      <p class="tl__file">
+        <span>{{ fileName }}</span>
+        <span class="tl__file-launch">{{ launchText }}</span>
+      </p>
       <div class="tl__listing" translate="no">
         <div class="tl__lines">
           <div
             v-for="row in lines"
             :key="row.n"
             class="tl__line"
-            :class="{ 'is-current': currentLine === row.n, 'is-wait': waitLine === row.n && currentLine !== row.n }"
+            :class="{
+              'is-wait': lineInfo.barrier === row.n,
+              'is-race': lineInfo.race && lineInfo.active.has(row.n) && lineInfo.barrier !== row.n,
+              'is-current': lineInfo.active.has(row.n) && lineInfo.barrier !== row.n,
+            }"
           >
             <span class="tl__ln" aria-hidden="true">{{ row.n }}</span>
             <span class="tl__lc"><span
               v-for="(seg, k) in row.segs"
               :key="k"
               :class="seg.tone ? `is-${seg.tone}` : undefined"
-            >{{ seg.text }}</span><span v-if="currentLine === row.n" class="tl__sr">（这一段在这一行写数）</span><span
-              v-else-if="waitLine === row.n"
-              class="tl__sr"
-            >（这一段停在这一行的同步上）</span></span>
+            >{{ seg.text }}</span></span>
+            <span v-if="lineInfo.badges.get(row.n)?.length" class="tl__chips" aria-hidden="true">
+              <span
+                v-for="(b, idx) in lineInfo.badges.get(row.n)"
+                :key="idx"
+                class="tl__chip"
+                :class="`is-${b.kind}`"
+              >{{ b.text }}</span>
+            </span>
           </div>
         </div>
       </div>
     </div>
-    <p class="tl__launch">
-      <span class="tl__launch-label">启动时这样写：</span>
-      <code translate="no">{{ launchText }}</code>
-    </p>
 
-    <div class="tl__transport" role="group" aria-label="一段一段走">
-      <button type="button" class="tl__button" :disabled="!count || (!whole && position === 0)" @click="go(0)">从头</button>
-      <button type="button" class="tl__button" :disabled="whole || position === 0" @click="go(position - 1)">上一段</button>
-      <button type="button" class="tl__button is-primary" :disabled="!count || atEnd" @click="go(whole ? 1 : position + 1)">下一段</button>
-      <button type="button" class="tl__button" :disabled="!count || whole || atEnd" @click="go(count)">跳到最后</button>
+    <!-- 逐拍调试控制栏 -->
+    <div v-if="viewMode === 'beat' && totalBeats > 0" class="tl__stepper" role="group" aria-label="逐拍单步控制器">
+      <div class="tl__step-btns">
+        <button type="button" class="tl__btn is-primary" :aria-pressed="autoPlaying" @click="toggleAuto">
+          {{ autoPlaying ? '暂停连播' : '自动连播' }}
+        </button>
+        <button type="button" class="tl__btn" :disabled="beatIndex === 0" @click="jumpBeat(0)">从第 1 拍</button>
+        <button type="button" class="tl__btn" :disabled="beatIndex === 0" @click="stepBy(-1)">← 上一拍</button>
+        <button type="button" class="tl__btn" :disabled="beatIndex >= totalBeats - 1 && beatIndex >= 0" @click="stepBy(1)">下一拍 →</button>
+        <button type="button" class="tl__btn" :aria-pressed="beatIndex < 0" @click="jumpBeat(-1)">看终态</button>
+      </div>
+
+      <div class="tl__step-opts">
+        <div class="tl__seg" role="group" aria-label="自动连播速度">
+          <button type="button" class="tl__seg-btn" :aria-pressed="playSpeed === 'slow'" @click="playSpeed = 'slow'">慢</button>
+          <button type="button" class="tl__seg-btn" :aria-pressed="playSpeed === 'normal'" @click="playSpeed = 'normal'">标准</button>
+          <button type="button" class="tl__seg-btn" :aria-pressed="playSpeed === 'fast'" @click="playSpeed = 'fast'">快</button>
+        </div>
+        <div class="tl__seg" role="group" aria-label="小队推进方式">
+          <button type="button" class="tl__seg-btn" :aria-pressed="beatFlow === 'parallel'" @click="setFlow('parallel')">并行齐步</button>
+          <button type="button" class="tl__seg-btn" :aria-pressed="beatFlow === 'serial'" @click="setFlow('serial')">逐小队</button>
+        </div>
+      </div>
     </div>
-    <p class="tl__caption" aria-live="polite">{{ caption }}</p>
+
     <p v-if="problem" class="tl__problem" role="alert">{{ problem }}</p>
 
-    <div
-      class="tl__board"
-      role="group"
-      aria-label="货架板：焦点在这里时，← → 换一段，Home 回到开头，End 跳到最后"
-      tabindex="0"
-      @keydown="onKey"
-    >
-      <TreeBoard :result="result" :launch="LAB_LAUNCH" :args="LAB_ARGS" :expected="LAB_TOTAL" :range="range" empty-text="模拟器准备中……" />
-    </div>
+    <TreeBoard
+      v-model:epoch="epoch"
+      :result="result"
+      :launch="LAB_LAUNCH"
+      :args="LAB_ARGS"
+      :expected="LAB_TOTAL"
+      :source="source"
+      :step="activeStep"
+      :step-list="viewMode === 'beat' ? stepList : null"
+      :jump-step="viewMode === 'beat' ? jumpBeat : null"
+      :swimlane="viewMode === 'epoch'"
+      empty-text="模拟器准备中……"
+    />
 
     <p v-if="readout" class="tl__readout" :class="{ 'is-wrong': wrong }">{{ readout }}</p>
-    <p v-if="readout && wrong" class="tl__note">模拟器总让小队 0 先走到同步或者走完，所以每次都是它取早。真卡上两支小队交错着走，谁先谁后说不准：这一次取早了，下一次也许又赶上了。</p>
+    <p v-if="readout && wrong" class="tl__note">模拟器为了稳定复现问题，在缺少同步时让小队 0 先走到底；真卡上两支小队同时交错往前跑，谁快谁慢每次都可能不同，只要没同步就随时会取早。</p>
   </section>
 </template>
 
 <style scoped>
-/* 卡片、眉标、「模拟」标签、深色代码区、按钮同 1-9 的实验台（ShelfLab）。 */
 .tl {
   display: flex;
   flex-direction: column;
@@ -269,11 +492,41 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? LAB_TOTAL) !== LA
 .tl__knobs {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 24px;
-  padding: 14px 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 12px 16px;
   border: var(--hg-border-width) solid var(--hg-border);
   border-radius: var(--hg-radius-control);
   background: var(--hg-surface-2);
+}
+
+.tl__granularity {
+  display: inline-flex;
+  padding: 3px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-control);
+  background: var(--hg-surface);
+  gap: 2px;
+}
+
+.tl__mode-btn {
+  min-height: 30px;
+  padding: 0 11px;
+  border: var(--hg-border-width) solid transparent;
+  border-radius: var(--hg-radius-tag);
+  background: transparent;
+  color: var(--hg-ink-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tl__mode-btn[aria-pressed='true'] {
+  border-color: var(--hg-border-strong);
+  background: var(--hg-surface-2);
+  color: var(--hg-ink);
 }
 
 .tl__code {
@@ -286,218 +539,256 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? LAB_TOTAL) !== LA
 }
 
 .tl__file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 0;
-  padding: 6px 12px;
+  padding: 8px 14px;
   border-bottom: var(--hg-border-width) solid var(--hg-code-dot);
   color: var(--hg-code-file);
   font-family: var(--hg-font-mono);
   font-size: var(--hg-text-label);
-  line-height: 1.6;
 }
 
-/* 代码太宽时整块横向滚动（01 第 7 节允许），行号钉在左边。读屏用的说明是绝对定位的，留在这一块里，不把页面撑宽 */
+.tl__file-launch {
+  color: var(--hg-code-safe);
+}
+
 .tl__listing {
-  position: relative;
   overflow-x: auto;
+  padding: 8px 0;
 }
 
 .tl__lines {
-  width: max-content;
-  min-width: 100%;
-  padding: 8px 0;
+  min-width: max-content;
   font-family: var(--hg-font-mono);
   font-size: 13px;
   line-height: 1.75;
 }
 
 .tl__line {
-  display: grid;
-  grid-template-columns: 3.2em minmax(0, 1fr);
-  white-space: pre;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 0;
+  border-left: 2px solid transparent;
+}
+
+.tl__line.is-current {
+  border-left-color: var(--hg-code-highlight);
+  background: color-mix(in srgb, var(--hg-code-highlight) 13%, transparent);
+}
+
+.tl__line.is-wait {
+  border-left-color: var(--hg-code-safe);
+  background: color-mix(in srgb, var(--hg-code-safe) 15%, transparent);
+}
+
+.tl__line.is-race {
+  border-left-color: var(--hg-error);
+  background: color-mix(in srgb, var(--hg-error) 18%, transparent);
+}
+
+.tl__line.is-current .tl__ln::before,
+.tl__line.is-wait .tl__ln::before {
+  content: '▶';
+  position: absolute;
+  left: 3px;
+  font-size: 9px;
+  color: var(--hg-code-highlight);
+}
+
+.tl__line.is-wait .tl__ln::before {
+  color: var(--hg-code-safe);
 }
 
 .tl__ln {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  padding: 0 10px 0 14px;
-  background: var(--hg-code-bg);
+  width: 34px;
+  padding-right: 4px;
   color: var(--hg-code-line-number);
+  font-size: 11.5px;
   text-align: right;
   user-select: none;
 }
 
 .tl__lc {
-  padding: 0 14px 0 6px;
+  white-space: pre;
+  flex: 1;
 }
 
-.is-keyword {
+.tl__lc .is-keyword {
   color: var(--hg-code-keyword);
 }
 
-.is-comment {
+.tl__lc .is-comment {
   color: var(--hg-code-file);
 }
 
-/* 这一段写数的那一行：琥珀色的底和行号旁的「▶」；停在同步上的那一行：行号旁的「‖」（不只靠颜色） */
-.tl__line.is-current > span,
-.tl__line.is-wait > span {
-  background-image: linear-gradient(color-mix(in srgb, var(--hg-code-highlight) 16%, transparent), color-mix(in srgb, var(--hg-code-highlight) 16%, transparent));
+.tl__chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
 }
 
-.tl__line.is-wait > span {
-  background-image: linear-gradient(color-mix(in srgb, var(--hg-code-highlight) 8%, transparent), color-mix(in srgb, var(--hg-code-highlight) 8%, transparent));
-}
-
-.tl__line.is-current .tl__ln,
-.tl__line.is-wait .tl__ln {
-  color: var(--hg-code-highlight);
-}
-
-.tl__line.is-current .tl__ln::before,
-.tl__line.is-wait .tl__ln::before {
-  position: absolute;
-  left: 3px;
-  width: 10px;
-  color: var(--hg-code-highlight);
-  font-size: 9px;
+.tl__chip {
+  padding: 0 6px;
+  border: var(--hg-border-width) solid color-mix(in srgb, var(--hg-group-0) 45%, transparent);
+  border-radius: var(--hg-radius-pill);
+  background: color-mix(in srgb, var(--hg-group-0) 18%, transparent);
+  color: var(--hg-sky-ink);
+  font-size: 10.5px;
   font-weight: 700;
-  text-align: center;
+  line-height: 1.5;
 }
 
-.tl__line.is-current .tl__ln::before {
-  content: '▶';
+.tl__chip.is-idle {
+  border-style: dashed;
+  border-color: var(--hg-code-line-number);
+  background: transparent;
+  color: var(--hg-code-file);
 }
 
-.tl__line.is-wait .tl__ln::before {
-  content: '‖';
+.tl__chip.is-sync {
+  border-color: color-mix(in srgb, var(--hg-code-safe) 50%, transparent);
+  background: color-mix(in srgb, var(--hg-code-safe) 18%, transparent);
+  color: var(--hg-code-safe);
 }
 
-.tl__launch {
+.tl__chip.is-bad {
+  border-color: var(--hg-error);
+  background: color-mix(in srgb, var(--hg-error) 24%, transparent);
+  color: #FCA5A5;
+}
+
+/* ── 逐拍单步条 ── */
+.tl__stepper {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 6px;
-  margin: -4px 0 0;
-  font-size: 14px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-control);
+  background: var(--hg-surface-2);
 }
 
-.tl__launch-label {
-  color: var(--hg-ink-2);
-}
-
-.tl__launch code {
-  overflow-wrap: anywhere;
-  font-family: var(--hg-font-mono);
-  font-size: 13px;
-}
-
-.tl__transport {
+.tl__step-btns {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 10px;
+  align-items: center;
+  gap: 6px;
 }
 
-.tl__button {
-  min-height: 40px;
-  padding: 0 16px;
+.tl__btn {
+  min-height: 34px;
+  padding: 0 12px;
   border: var(--hg-border-width) solid var(--hg-border-strong);
   border-radius: var(--hg-radius-control);
   background: var(--hg-surface);
   color: var(--hg-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color var(--motion-fast) var(--motion-ease-out);
 }
 
-.tl__button.is-primary {
-  min-width: 6em;
+.tl__btn.is-primary {
   border-color: var(--hg-ink);
   background: var(--hg-ink);
   color: var(--hg-surface);
 }
 
-.tl__button:hover:not(:disabled) {
+.tl__btn[aria-pressed='true']:not(.is-primary) {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent-ink);
+}
+
+.tl__btn:not(:disabled):hover {
   border-color: var(--hg-accent);
 }
 
-.tl__button:disabled {
+.tl__btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.tl__button:focus-visible,
-.tl__board:focus-visible {
-  outline: 2px solid var(--hg-accent-ink);
-  outline-offset: 2px;
+.tl__step-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
-.tl__caption {
-  min-height: 4.8em;
-  margin: 0;
-  color: var(--hg-ink);
-  font-size: 15px;
+.tl__seg {
+  display: inline-flex;
+  padding: 2px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-control);
+  background: var(--hg-surface);
+  gap: 2px;
+}
+
+.tl__seg-btn {
+  min-height: 28px;
+  padding: 0 9px;
+  border: var(--hg-border-width) solid transparent;
+  border-radius: var(--hg-radius-tag);
+  background: transparent;
+  color: var(--hg-ink-2);
+  font: inherit;
+  font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
+}
+
+.tl__seg-btn[aria-pressed='true'] {
+  border-color: var(--hg-border-strong);
+  background: var(--hg-surface-2);
+  color: var(--hg-ink);
 }
 
 .tl__problem {
   margin: 0;
-  color: var(--hg-error-ink);
-  font-size: 15px;
-}
-
-.tl__board {
-  min-width: 0;
+  padding: 10px 12px;
+  border: var(--hg-border-width) solid var(--hg-error);
   border-radius: var(--hg-radius-control);
+  background: var(--hg-error-soft);
+  color: var(--hg-error-ink);
+  font-size: 14px;
 }
 
 .tl__readout {
   margin: 0;
-  color: var(--hg-ink);
-  font-size: 15px;
+  padding: 10px 14px;
+  border: var(--hg-border-width) solid var(--hg-accent);
+  border-radius: var(--hg-radius-control);
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent-ink);
+  font-size: 14px;
   font-weight: 600;
 }
 
 .tl__readout.is-wrong {
-  padding: 12px 14px;
-  border: var(--hg-border-width) solid var(--hg-error);
-  border-radius: var(--hg-radius-control);
+  border-color: var(--hg-error);
   background: var(--hg-error-soft);
+  color: var(--hg-error-ink);
 }
 
 .tl__note {
   margin: 0;
-  color: var(--hg-ink-2);
+  color: var(--hg-ink-3);
   font-size: 13px;
 }
 
-.tl__sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-@media (max-width: 639px) {
+@media (max-width: 640px) {
   .tl {
-    padding: 16px 14px;
-  }
-
-  .tl__knobs {
-    padding: 12px 10px;
-  }
-
-  .tl__lines {
-    font-size: 12px;
-  }
-
-  .tl__ln {
-    padding: 0 8px 0 12px;
+    padding: 16px;
   }
 }
 </style>

@@ -1,0 +1,437 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-03 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-8 → 2-9 → 2-10 → 行求和与列求和 → Top-K → GELU / SiLU 融合 → LayerNorm 变体，每关 HIP 在前）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。末尾另接几个单元：标「附」的是挑战换配置的对比，其余是练习。挑战的 config 换成 block = 512（默认 256），附的换配置单元里有 256、512、1024 三种。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-softmax",
+    "route": "hip",
+    "at": "2026-12-23T06:08:37Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 0.8929775059223175,
+      "p10_ms": 0.8896779000759125,
+      "p90_ms": 0.9020899772644043,
+      "gbps": 601.2143737545656,
+      "peak_gbps": 567.3141236891893,
+      "torch_ms": 0.8996769785881042
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 567.3141236891893,
+      "tflops": 48.257519345523505
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "torch",
+      "note": "16384 × 4096 的 FP32，每三行依次加 1000、0、-1000；有效带宽按读一遍 x、写一遍结果算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.8995180130004883,
+        0.899757981300354,
+        0.8995969891548157,
+        0.8988779783248901,
+        0.9003580212593079,
+        0.9006770253181458,
+        0.9002779722213745,
+        0.9107570052146912,
+        0.8994380235671997,
+        0.8995169997215271,
+        0.8996779918670654,
+        0.8996769785881042,
+        0.8977980017662048,
+        0.899196982383728,
+        0.8985180258750916,
+        0.8997169733047485,
+        0.8991580009460449,
+        0.8990370035171509,
+        0.9002779722213745,
+        0.8995180130004883,
+        0.8990780115127563,
+        0.8994380235671997,
+        0.8998770117759705,
+        0.8992379903793335,
+        0.8996769785881042,
+        0.8999180197715759,
+        0.905197024345398,
+        0.9004380106925964,
+        0.9003170132637024,
+        0.8997179865837097
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "16384 × 4096 的 FP32，每三行依次加 1000、0、-1000；有效带宽按读一遍 x、写一遍结果算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9032779932022095,
+        0.9016379714012146,
+        0.8917170166969299,
+        0.8987979888916016,
+        0.9020379781723022,
+        0.9003180265426636,
+        0.8924379944801331,
+        0.8927969932556152,
+        0.8869180083274841,
+        0.9036769866943359,
+        0.8896780014038086,
+        0.8918769955635071,
+        0.9010379910469055,
+        0.8952770233154297,
+        0.8924779891967773,
+        0.8926770091056824,
+        0.8909180164337158,
+        0.8896380066871643,
+        0.9013180136680603,
+        0.8909580111503601,
+        0.8896769881248474,
+        0.8926780223846436,
+        0.8994370102882385,
+        0.9025579690933228,
+        0.8908370137214661,
+        0.8934779763221741,
+        0.8898770213127136,
+        0.8942779898643494,
+        0.8950769901275635,
+        0.8931580185890198
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：前三项都是 ✓ 才能做；再看你这条路线的工具",
+      "code": "import math\nimport torch\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "指数会溢出：FP32 最大约 3.4 × 10³⁸，e¹⁰⁰⁰ 是 inf；四个结果依次是直接取指数、照公式直接算、先减最大值、torch.softmax",
+      "code": "print(torch.finfo(torch.float32).max, math.log(torch.finfo(torch.float32).max))  # FP32 最大的数，和它的自然对数\nfor row in ([1000.0, 1001.0, 1002.0], [-1002.0, -1001.0, -1000.0]):\n    x = torch.tensor(row, device=\"cuda\")\n    naive = torch.exp(x) / torch.exp(x).sum()  # 照公式直接算\n    y = x - x.max()  # 先减最大值\n    print(torch.exp(x), naive, torch.exp(y) / torch.exp(y).sum(), torch.softmax(x, dim=0), sep=\"\\n\", end=\"\\n\\n\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "3.4028234663852886e+38 88.72283905206835\ntensor([inf, inf, inf], device='cuda:0')\ntensor([nan, nan, nan], device='cuda:0')\ntensor([0.0900, 0.2447, 0.6652], device='cuda:0')\ntensor([0.0900, 0.2447, 0.6652], device='cuda:0')\n\ntensor([0., 0., 0.], device='cuda:0')\ntensor([nan, nan, nan], device='cuda:0')\ntensor([0.0900, 0.2447, 0.6652], device='cuda:0')\ntensor([0.0900, 0.2447, 0.6652], device='cuda:0')"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "数据：16384 × 4096，每三行依次加 1000、0、-1000；参考答案是 torch.softmax",
+      "code": "def shifted(v):  # 第 0、1、2 行分别加 1000、0、-1000，往下每三行一轮\n    return v + 1000.0 * (1 - torch.arange(v.shape[0], device=v.device) % 3)[:, None]\n\nx = shifted(torch.randn(16384, 4096, device=\"cuda\"))\nrounds = hg.rounds(torch.softmax(x, dim=-1), bytes_moved=8 * x.numel(),  # 带宽按读一遍 x、写一遍结果算\n                   rtol=1.3e-6, atol=1e-5)  # 误差同 hg.check 对 FP32 的默认值",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "逐轮记录：参考答案的形状是 (16384, 4096)。每轮先算两遍，都和它在误差以内（rtol=1.3e-06，atol=1e-05）才计时；带宽按一次读写 537 MB 算"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "一行交给一组：三遍，每遍各把这一行读一遍；组里合用 rows_f32 自带的 block_max、block_sum",
+      "lang": "hip",
+      "code": "%%hip three_pass --preset rows_f32 --entry three_pass\n__global__ void three_pass(const float* x, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行\n    float m = -INFINITY, s = 0.0f;\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) m = fmaxf(m, row[c]);  // 第一遍：每个线程先看自己那几列\n    m = block_max(m);  // 组里合成整行的最大值，每个线程都拿到一份\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) s += expf(row[c] - m);  // 第二遍：指数和\n    s = block_sum(s);\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) out[blockIdx.x * cols + c] = expf(row[c] - m) / s;  // 第三遍：写\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "three_pass · 编译完成 · 22.87 s · 现在可以用 three_pass(x) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "第一轮：带宽按读一遍、写一遍算",
+      "code": "rounds.add({\"three_pass\": lambda: three_pass(x)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "           中位数 ms 带宽 GB/s 占峰值带宽 比上一轮快 比第一轮快\nthree_pass    0.9852     544.9      96.1%          —          —"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "少读一遍：在线算法边读边换基准，组里合的时候也换基准",
+      "lang": "hip",
+      "code": "%%hip online --preset rows_f32 --entry online\n__global__ void online(const float* x, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;\n    float m = -INFINITY, s = 0.0f;  // 见过的最大值 m，以 m 为基准的指数和 s\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) {  // 第一遍同时求 m 和 s\n        float v = row[c], bigger = fmaxf(m, v);\n        s = s * expf(m - bigger) + expf(v - bigger);  // 最大值变了，旧的 s 先换到新的基准上\n        m = bigger;\n    }\n    float row_max = block_max(m);\n    s = block_sum(s * expf(m - row_max));  // 每个线程的 s 先换到整行的基准上，再合起来\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) out[blockIdx.x * cols + c] = expf(row[c] - row_max) / s;  // 第二遍\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "online · 编译完成 · 22.79 s · 现在可以用 online(x) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "再记两轮：online 和 torch.softmax",
+      "code": "rounds.add({\"online\": lambda: online(x), \"torch\": lambda: torch.softmax(x, dim=-1)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "           中位数 ms 带宽 GB/s 占峰值带宽 比上一轮快 比第一轮快\nthree_pass    0.9852     544.9      96.1%          —          —\nonline        0.9309     576.7     101.7%      1.06×      1.06×\ntorch         0.9005     596.2     105.1%      1.03×      1.09×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "三轮的有效带宽：three_pass 每行读三遍，online 读两遍",
+          "x": {
+            "label": "这一轮",
+            "values": [
+              "three_pass",
+              "online",
+              "torch"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                544.9,
+                576.7,
+                596.2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "挑战：只读一遍（参考解）：空位填 -INFINITY，先减最大值",
+      "lang": "hip",
+      "code": "%%hip one_read --preset rows_f32 --entry one_read\n__global__ void one_read(const float* x, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;\n    float v[16], m = -INFINITY, s = 0.0f;  // 每个线程拿 16 个数，都留在寄存器里：一行最多 16 × blockDim.x 个\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {  // 只读这一遍：第 k 个数在第 c 列\n        v[k] = c < cols ? row[c] : -INFINITY;  // TODO：没有数的位置填 -INFINITY\n        m = fmaxf(m, v[k]);\n    }\n    m = block_max(m);\n    for (int k = 0; k < 16; ++k) s += expf(v[k] - m);  // TODO：先减最大值：expf(v[k] - m)\n    s = block_sum(s);\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)\n        if (c < cols) out[blockIdx.x * cols + c] = expf(v[k] - m) / s;  // TODO：同上\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "one_read · 编译完成 · 22.69 s · 现在可以用 one_read(x) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "配置：参考解把 block 从 256 换成 512，一个线程只用上 16 个位置里的 8 个",
+      "code": "config = {\"block\": 512}  # 换配置就改这里，校验和比较都用它；16 × block 要装得下一行",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "七种形状加护栏校验，输入都过 shifted：全 ✓ 才拿得到 ★1",
+      "code": "shapes = [(1, 1), (3, 31), (3, 1000), (5, 333), (6, 4095), (64, 4096), (300, 777)]\nchecks = hg.check(lambda v, out: one_read(shifted(v), out=out, **config),\n                  lambda v: torch.softmax(shifted(v), dim=-1), shapes, guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1（最大绝对误差 0）\n  ✓ 3×31（最大绝对误差 0）\n  ✓ 3×1000（最大绝对误差 5.59e-09）\n  ✓ 5×333（最大绝对误差 3.73e-09）\n  ✓ 6×4095（最大绝对误差 1.4e-09）\n  ✓ 64×4096（最大绝对误差 1.86e-09）\n  ✓ 300×777（最大绝对误差 7.45e-09）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "在 16384 × 4096 上和 torch.softmax 比：两边字节数一样",
+      "code": "out = torch.empty_like(x)\nresult = hg.compare({\"torch\": lambda: torch.softmax(x, dim=-1), \"mine\": lambda: one_read(x, out=out, **config)},\n                    bytes_moved=8 * x.numel())  # 读一遍 x、写一遍结果\nmetrics = result.metrics(\"mine\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch    0.8997  0.899 0.9005     596.7     105.2%      1.00×\nmine      0.893 0.8897 0.9021     601.2     106.0%      1.01×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-softmax\", \"hip\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-9 Softmax（HIP 路线）\n  校验：7/7 通过\n  测量：median_ms 0.893 · p10_ms 0.8897 · p90_ms 0.9021 · gbps 601.2 · peak_gbps 567.3 · torch_ms 0.8997\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/softmax/#lab=HGPU1.TY_NasMwEIRfxehaR6z-Jd8KvfYScgi9BFWWHZPaMrYSAiHv3lXbtEUgdvXNzGpv5EIaVpM1-z6ShnRp6eNmTV0e_ZXUZEnnXN6Pw4ydz1hy4HrD-IaLHegGbCPMG7I2XoaA0huZ_Fgsz68v1da3MU3Vdl85MFDtdyjsuytSvBkHhn04r6TR8l6TOF2Kf0lhRAUDigcFOS3hWAZTJig8FfzHliGnCaGgFlk_ZBm6zhoe6D8dZodjDKe1xM9-XWNLGlOSs__ACvkYMSp8CcbYDn46jNgAtY47YxQox7lgRtVkZvBg1mljHAAY5RgvzD2YAw7WoZVrKUEK3Pt9LosCo5xJYYRRUmml0RT96fBNlTZUMMm40NYx68TP9r-fwYHaGausZSD5_f4J\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TY_NasMwEIRfxehaR6z-Jd8KvfYScgi9BFWWHZPaMrYSAiHv3lXbtEUgdvXNzGpv5EIaVpM1-z6ShnRp6eNmTV0e_ZXUZEnnXN6Pw4ydz1hy4HrD-IaLHegGbCPMG7I2XoaA0huZ_Fgsz68v1da3MU3Vdl85MFDtdyjsuytSvBkHhn04r6TR8l6TOF2Kf0lhRAUDigcFOS3hWAZTJig8FfzHliGnCaGgFlk_ZBm6zhoe6D8dZodjDKe1xM9-XWNLGlOSs__ACvkYMSp8CcbYDn46jNgAtY47YxQox7lgRtVkZvBg1mljHAAY5RgvzD2YAw7WoZVrKUEK3Pt9LosCo5xJYYRRUmml0RT96fBNlTZUMMm40NYx68TP9r-fwYHaGausZSD5_f4J\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-softmax/20261223T060837Z-6e00a146.json\n星级由关卡页按本关规则计算。\nSubmission('forge-softmax'，HIP 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：挑战换配置，和 torch.softmax 比",
+      "code": "configs = hg.compare({\"torch\": lambda: torch.softmax(x, dim=-1),  # 挑战换配置：block 256、512、1024\n                      **{f\"block_{b}\": (lambda b=b: one_read(x, out=out, block=b)) for b in (256, 512, 1024)}},\n                     bytes_moved=8 * x.numel())",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "           中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch         0.8993 0.8976 0.9004     597.0     105.2%      1.00×\nblock_256     0.9258 0.9242 0.9269     579.9     102.2%      0.97×\nblock_512     0.8937 0.8906 0.9015     600.7     105.9%      1.01×\nblock_1024     1.164   1.16  1.172     461.2      81.3%      0.77×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "换配置：只读一遍的 one_read 和 torch.softmax 比",
+          "x": {
+            "label": "配置",
+            "values": [
+              "torch",
+              "block_256",
+              "block_512",
+              "block_1024"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                597.0,
+                579.9,
+                600.7,
+                461.2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：行短的时候，一行交给一个 wave",
+      "code": "y = shifted(torch.randn(262144, 256, device=\"cuda\"))  # 练习 1：行短的时候，一行交给一个 wave\nwave = hg.device_card()[\"wave\"]\nshort = hg.rounds(torch.softmax(y, dim=-1), bytes_moved=8 * y.numel(), rtol=1.3e-6, atol=1e-5)\nshort.add({\"block\": lambda: one_read(y), \"wave\": lambda: one_read(y, block=wave)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：567.3 GB/s · 48.26 TFLOPS\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TY7BasMwDEB_Jei61Eiyndi-DXrtpfRQdhmp62RhS1yyLFsp-fcppw2BhHjSkx6wQKASmhkCMHK1I96xPmEV0AXDL1DCNS19TBAeMDaDVHg-7Itjc015LI7nwmONxfkkg137I1QyMZL08esTQmVK-G4W2dNcwpCGPN1fL_c5CaMavfVOE5q1hDQu25Epx0E0hEpCLHOe4tv2nSKt8GnDf2zq5zwK1MoJ6_rZxLZ1NUf1b07ct9S8b_LucpO7tqqVJkOsK-fJeS2m9iNvyDjFtrbktbGWtUW7rr8\n逐轮记录：参考答案的形状是 (262144, 256)。每轮先算两遍，都和它在误差以内（rtol=1.3e-06，atol=1e-05）才计时；带宽按一次读写 537 MB 算\n      中位数 ms 带宽 GB/s 占峰值带宽 比上一轮快 比第一轮快\nblock     2.591     207.2      36.5%          —          —\nwave     0.9113     589.2     103.8%      2.84×      2.84×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "行短（262144 × 256）：一组 256 个线程管一行，还是一个 wave 管一行",
+          "x": {
+            "label": "这一轮",
+            "values": [
+              "block",
+              "wave"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                207.2,
+                589.2
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：行太长，寄存器放不下，只能读两三遍",
+      "code": "z = shifted(torch.randn(256, 262144, device=\"cuda\"))  # 练习 2：行太长，寄存器放不下\nlong = hg.rounds(torch.softmax(z, dim=-1), bytes_moved=8 * z.numel(), rtol=1.3e-6, atol=1e-5)\nlong.add({\"three_pass\": lambda: three_pass(z), \"online\": lambda: online(z), \"torch\": lambda: torch.softmax(z, dim=-1)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "逐轮记录：参考答案的形状是 (256, 262144)。每轮先算两遍，都和它在误差以内（rtol=1.3e-06，atol=1e-05）才计时；带宽按一次读写 537 MB 算\n           中位数 ms 带宽 GB/s 占峰值带宽 比上一轮快 比第一轮快\nthree_pass     1.844     291.1      51.3%          —          —\nonline         1.416     379.0      66.8%      1.30×      1.30×\ntorch          1.834     292.7      51.6%      0.77×      1.01×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "行很长（256 × 262144）：三遍、在线算法和 torch.softmax",
+          "x": {
+            "label": "这一轮",
+            "values": [
+              "three_pass",
+              "online",
+              "torch"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                291.1,
+                379.0,
+                292.7
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：换个结尾写 log_softmax",
+      "lang": "hip",
+      "code": "%%hip one_read_log --preset rows_f32 --entry one_read_log\n__global__ void one_read_log(const float* x, float* out, int rows, int cols) {  // 练习 3：log_softmax\n    const float* row = x + blockIdx.x * cols;\n    float v[16], m = -INFINITY, s = 0.0f;\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {\n        v[k] = c < cols ? row[c] : -INFINITY;\n        m = fmaxf(m, v[k]);\n    }\n    m = block_max(m);\n    for (int k = 0; k < 16; ++k) s += expf(v[k] - m);\n    s = block_sum(s);\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)\n        if (c < cols) out[blockIdx.x * cols + c] = v[k] - m - logf(s);\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "one_read_log · 编译完成 · 22.86 s · 现在可以用 one_read_log(x) 调用"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：log_softmax 七种形状都对；先 softmax 再取对数，-200 那一项成了 -inf",
+      "code": "log_checks = hg.check(lambda v, out: one_read_log(shifted(v), out=out),\n                      lambda v: torch.log_softmax(shifted(v), dim=-1), shapes, guard=True)\nt = torch.tensor([0.0, -200.0])\nprint(torch.log(torch.softmax(t, dim=0)), torch.log_softmax(t, dim=0))",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1（最大绝对误差 0）\n  ✓ 3×31（最大绝对误差 0）\n  ✓ 3×1000（最大绝对误差 0）\n  ✓ 5×333（最大绝对误差 9.54e-07）\n  ✓ 6×4095（最大绝对误差 9.54e-07）\n  ✓ 64×4096（最大绝对误差 9.54e-07）\n  ✓ 300×777（最大绝对误差 9.54e-07）\n通过 7/7\ntensor([0., -inf]) tensor([   0., -200.])"
+        }
+      ]
+    }
+  ]
+}

@@ -273,6 +273,24 @@ test('副本检查：运行环境只能是 sim 或 gpu，状态只能是 planned
   assert.equal(hasError(sort({ status: 'pilot' }), 'status 只能是 planned、draft、ready，现在是「pilot」'), true)
 })
 
+test('副本检查：只有真卡副本写 lab，规则同关卡；真卡副本上线时必须写（X-04）', () => {
+  const lab = data.outline.exercises.flatMap((g) => g.items).find((e) => e.id === 'dungeon-row-col-sum').lab
+  const transpose = checkExercises(exerciseWith('dungeon-transpose', { lab }))
+  assert.equal(hasError(transpose, 'outline.json 副本 dungeon-transpose：只有真卡副本（env: gpu）写 lab'), true)
+
+  const rowCol = (patch) => checkExercises(exerciseWith('dungeon-row-col-sum', patch))
+  assert.deepEqual(rowCol({}), [])
+  // 上线了没写规则：副本页的 LabCard 算不了星。还没上线的真卡副本可以先不写。
+  assert.equal(hasError(rowCol({ lab: undefined }), 'dungeon-row-col-sum：真卡副本上线（status 是 draft）要写 lab.stars'), true)
+  assert.deepEqual(rowCol({ lab: undefined, status: 'planned' }), [])
+  assert.equal(hasError(rowCol({ lab: { ...lab, note: '草稿' } }), 'lab 只写 stars 一项'), true)
+  // 绝对数字的规则（07 第 9 节只允许相对值）、★1 不是 checksAll，都和关卡的 lab 一样报错。
+  const absolute = { stars: [lab.stars[0], { text: '带宽超过 500 GB/s', rule: { metric: 'gbps', gte: 500 } }] }
+  assert.equal(hasError(rowCol({ lab: absolute }), 'lab.stars 写错了：第 2 颗星：不认识的规则'), true)
+  const swapped = { stars: [lab.stars[1], lab.stars[0], lab.stars[2]] }
+  assert.equal(hasError(rowCol({ lab: swapped }), 'lab.stars 写错了：第 1 颗星的规则要写 {"checksAll": true}'), true)
+})
+
 test('副本分组检查：区域要在大纲里、每个区域一组、按大纲里区域的顺序排，练的是什么不能空，组里至少一道题', () => {
   // 无尽之塔本版不做，大纲里没有这个区域。
   const tower = checkExercises(groupWith('trial', { zone: 'tower' }))
@@ -468,11 +486,16 @@ test('图鉴收集家：收齐一个关卡全部上线的区域的术语才发�
 })
 
 test('图鉴收集家：关卡没有全部上线的区域，收齐已经录的术语也不发（读完头一关不会白拿）', () => {
-  const open = Object.keys(ZONE_TERMS).filter((zone) => !ZONE_PUBLISHED[zone] && ZONE_TERMS[zone].length)
-  assert.ok(open.length > 0)
+  // 用真实术语表，但把每个区域都当成「还有关卡没上线」：不依赖眼下哪些区域已经全部上线
+  // （铸造城全部上线、试炼场还没录术语时，真实数据里就没有「录了术语但没上线」的区域了）
+  const zones = Object.keys(ZONE_TERMS).filter((zone) => ZONE_TERMS[zone].length)
+  assert.ok(zones.length > 0)
   const s = fresh()
-  for (const zone of open) for (const key of ZONE_TERMS[zone]) collectTerm(s, key, { stage: ZONE_STAGES[zone][0], at: AT })
-  assert.equal(BADGE_RULES['codex-collector'](s, {}), false)
+  for (const zone of zones) for (const key of ZONE_TERMS[zone]) collectTerm(s, key, { stage: ZONE_STAGES[zone][0], at: AT })
+  const unpublished = Object.fromEntries(Object.keys(ZONE_TERMS).map((zone) => [zone, false]))
+  assert.equal(codexCollected(s.codex, ZONE_TERMS, unpublished), false)
+  // 对照：同样的收集进度，换成真实的上线状态，有全部上线的区域就该发
+  assert.equal(codexCollected(s.codex, ZONE_TERMS, ZONE_PUBLISHED), Object.values(ZONE_PUBLISHED).some(Boolean))
 })
 
 test('一次性事件的徽章只认调用方报上来的事实', () => {

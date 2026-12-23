@@ -1,0 +1,388 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-02 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-5 → 2-6 HIP → 2-6 Triton → 2-7 HIP → 2-7 Triton）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。末尾另接几个练习单元。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-fusion",
+    "route": "triton",
+    "at": "2026-12-23T05:53:35Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 0.9039574861526489,
+      "p10_ms": 0.9013619959354401,
+      "p90_ms": 0.905685979127884,
+      "gbps": 593.9298077889221,
+      "peak_gbps": 578.6197724617638,
+      "steps_ms": 1.763194978237152,
+      "copy_ms": 0.9118574857711792
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 578.6197724617638,
+      "tflops": 48.22910193251009
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "steps",
+      "note": "x 是 16384×4096 的 FP32，偏置 4096 个数；有效带宽按最少要搬的字节算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.7631160020828247,
+        1.7630360126495361,
+        1.7635959386825562,
+        1.7629950046539307,
+        1.7635550498962402,
+        1.7627949714660645,
+        1.763314962387085,
+        1.7689549922943115,
+        1.7646750211715698,
+        1.7636350393295288,
+        1.7625149488449097,
+        1.7696750164031982,
+        1.7627559900283813,
+        1.7632349729537964,
+        1.7636350393295288,
+        1.7667150497436523,
+        1.762915015220642,
+        1.7626750469207764,
+        1.7625949382781982,
+        1.7633949518203735,
+        1.7631150484085083,
+        1.7629549503326416,
+        1.7627960443496704,
+        1.763916015625,
+        1.7641149759292603,
+        1.7631549835205078,
+        1.7630749940872192,
+        1.7627149820327759,
+        1.7635149955749512,
+        1.7702749967575073
+      ]
+    },
+    {
+      "label": "copy",
+      "note": "x 是 16384×4096 的 FP32，偏置 4096 个数；有效带宽按最少要搬的字节算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.914277970790863,
+        0.9102780222892761,
+        0.9129570126533508,
+        0.9113979935646057,
+        0.9128369688987732,
+        0.9141579866409302,
+        0.9092770218849182,
+        0.913398027420044,
+        0.9106770157814026,
+        0.913677990436554,
+        0.9101570248603821,
+        0.913398027420044,
+        0.9103170037269592,
+        0.9107980132102966,
+        0.9117969870567322,
+        0.9111980199813843,
+        0.9101970195770264,
+        0.9124379754066467,
+        0.9175170063972473,
+        0.9099169969558716,
+        0.9141579866409302,
+        0.9144369959831238,
+        0.9120780229568481,
+        0.9143970012664795,
+        0.9115579724311829,
+        0.910556972026825,
+        0.9119179844856262,
+        0.9104369878768921,
+        0.9119579792022705,
+        0.9111170172691345
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "x 是 16384×4096 的 FP32，偏置 4096 个数；有效带宽按最少要搬的字节算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9171980023384094,
+        0.9047579765319824,
+        0.9006770253181458,
+        0.904118001461029,
+        0.9020779728889465,
+        0.9044780135154724,
+        0.9047579765319824,
+        0.9057580232620239,
+        0.9035980105400085,
+        0.9047970175743103,
+        0.9038379788398743,
+        0.9045169949531555,
+        0.9020779728889465,
+        0.9023969769477844,
+        0.9001979827880859,
+        0.9040769934654236,
+        0.9020779728889465,
+        0.9037169814109802,
+        0.9049980044364929,
+        0.9047970175743103,
+        0.9045979976654053,
+        0.9030770063400269,
+        0.901557981967926,
+        0.9061170220375061,
+        0.9014379978179932,
+        0.905036985874176,
+        0.9056779742240906,
+        0.9006779789924622,
+        0.9024379849433899,
+        0.9025179743766785
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：前三项都是 ✓ 才能做；再看你这条路线的工具",
+      "code": "import torch\nimport torch.nn.functional as F\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "准备",
+      "code": "import triton\nimport triton.language as tl",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "数据：x 是 16384×4096 的 FP32（268 MB），偏置每列一个数",
+      "code": "x = torch.randn(16384, 4096, device=\"cuda\")  # 2²⁶ 个 FP32 数，4 字节一个，一共 268 MB\nb = torch.randn(4096, device=\"cuda\")  # 偏置：每列一个数",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "数一数 F.gelu(x + b) 搬了多少：中间结果写回去、再读回来，是最少要搬的 2 倍",
+      "code": "one = hg.traffic({\"bias_gelu\": lambda: F.gelu(x + b)}, plot=False)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "bias_gelu：2 个算子读写显存，一共 1.07 GB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 2.00 倍\n  #  算子        读输入  读中间结果  写中间结果  写输出\n  1  aten::add   268 MB           —      268 MB       —\n  2  aten::gelu       —      268 MB           —  268 MB\n  中位数 1.763 ms；按一共搬的字节算，带宽 609.1 GB/s"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "再数四行并计时：耗时跟着一共搬的字节走",
+      "code": "def gelu_steps(v):  # 2-5 里照 tanh 近似公式一步一步写的 GELU：8 个算子\n    return 0.5 * v * (1 + torch.tanh(0.7978845608 * (v + 0.044715 * v**3)))\n\nlines = hg.traffic({\n    \"copy\": lambda: x.clone(),\n    \"gelu\": lambda: F.gelu(x),\n    \"bias_gelu\": lambda: F.gelu(x + b),\n    \"steps\": lambda: gelu_steps(x + b),\n})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "copy：1 个算子读写显存，一共 537 MB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 1.00 倍\n  #  算子         读输入  读中间结果  写中间结果  写输出\n  1  aten::clone  268 MB           —           —  268 MB\n  中位数 0.9139 ms；按一共搬的字节算，带宽 587.5 GB/s\n\ngelu：1 个算子读写显存，一共 537 MB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 1.00 倍\n  #  算子        读输入  读中间结果  写中间结果  写输出\n  1  aten::gelu  268 MB           —           —  268 MB\n  中位数 0.8857 ms；按一共搬的字节算，带宽 606.2 GB/s\n\nbias_gelu：2 个算子读写显存，一共 1.07 GB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 2.00 倍\n  #  算子        读输入  读中间结果  写中间结果  写输出\n  1  aten::add   268 MB           —      268 MB       —\n  2  aten::gelu       —      268 MB           —  268 MB\n  中位数 1.762 ms；按一共搬的字节算，带宽 609.3 GB/s\n\nsteps：9 个算子读写显存，一共 5.37 GB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 10.00 倍\n  #  算子        读输入  读中间结果  写中间结果  写输出\n  1  aten::add   268 MB           —      268 MB       —\n  2  aten::mul        —      268 MB      268 MB       —\n  3  aten::pow        —      268 MB      268 MB       —\n  4  aten::mul        —      268 MB      268 MB       —\n  5  aten::add        —      537 MB      268 MB       —\n  6  aten::mul        —      268 MB      268 MB       —\n  7  aten::tanh       —      268 MB      268 MB       —\n  8  aten::add        —      268 MB      268 MB       —\n  9  aten::mul        —      537 MB           —  268 MB\n  中位数 8.85 ms；按一共搬的字节算，带宽 606.6 GB/s\n\n           算子   一共搬  其中中间结果  最少要搬  一共 ÷ 最少  中位数 ms  带宽 GB/s\ncopy          1   537 MB             —    537 MB        1.00×     0.9139      587.5\ngelu          1   537 MB             —    537 MB        1.00×     0.8857      606.2\nbias_gelu     2  1.07 GB        537 MB    537 MB        2.00×      1.762      609.3\nsteps         9  5.37 GB       4.83 GB    537 MB       10.00×       8.85      606.6\n按一共搬的字节算，这 4 行的带宽最低 587.5 GB/s，最高 609.3 GB/s"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "Notebook 里的字节—耗时图画成数据：四个点差不多落在一条过原点的直线上",
+          "x": {
+            "label": "一共搬的字节",
+            "unit": "GB",
+            "values": [
+              0.0,
+              0.537,
+              1.07,
+              5.37
+            ]
+          },
+          "y": {
+            "label": "中位数",
+            "unit": "ms"
+          },
+          "series": [
+            {
+              "name": "过原点的拟合（1 GB/s）",
+              "values": [
+                0.0,
+                0.885351,
+                1.764107,
+                8.853509
+              ]
+            },
+            {
+              "name": "copy",
+              "values": [
+                null,
+                0.913897,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "gelu",
+              "values": [
+                null,
+                0.885677,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "bias_gelu",
+              "values": [
+                null,
+                null,
+                1.762155,
+                null
+              ]
+            },
+            {
+              "name": "steps",
+              "values": [
+                null,
+                null,
+                null,
+                8.850075
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "自己加偏置：偏置的下标是 offsets % cols",
+      "code": "@triton.jit\ndef bias_add_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < n\n    x = tl.load(x_ptr + offsets, mask=mask)\n    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n    tl.store(out_ptr + offsets, x + bias, mask=mask)\n\ndef bias_add(x, b, out=None, BLOCK=1024):\n    out = torch.empty_like(x) if out is None else out\n    grid = (triton.cdiv(x.numel(), BLOCK),)\n    bias_add_kernel[grid](x, b, out, x.numel(), b.numel(), BLOCK=BLOCK)\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "和 x + b 逐位相同",
+      "code": "torch.equal(bias_add(x, b), x + b)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "True"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "融合：加完偏置的 v 留在寄存器里，接着算 GELU，只写一次结果",
+      "code": "@triton.jit\ndef bias_gelu_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < n\n    v = tl.load(x_ptr + offsets, mask=mask) + tl.load(b_ptr + offsets % cols, mask=mask)  # 留在寄存器里\n    y = 0.5 * v * (1 + tl.erf(v * 0.7071067811865476))  # TODO：改成 GELU(v)。erf 是 tl.erf，1/√2 ≈ 0.7071067811865476\n    tl.store(out_ptr + offsets, y, mask=mask)\n\ndef bias_gelu(x, b, out=None, BLOCK=1024):\n    out = torch.empty_like(x) if out is None else out\n    grid = (triton.cdiv(x.numel(), BLOCK),)\n    bias_gelu_kernel[grid](x, b, out, x.numel(), b.numel(), BLOCK=BLOCK)\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "七种形状加护栏校验，参考答案是 F.gelu(x + b)：全 ✓ 才拿得到 ★1",
+      "code": "shapes = [[(1, 4096), (4096,)], [(3, 1000), (1000,)], [(7, 333), (333,)], [(64, 4096), (4096,)],\n          [(4, 16, 768), (768,)], [(5, 1), (1,)], [(1000,), (1000,)]]  # 每项是 x 的形状、偏置的形状\nchecks = hg.check(bias_gelu, lambda x, b: F.gelu(x + b), shapes, guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×4096, 4096（最大绝对误差 2.38e-07）\n  ✓ 3×1000, 1000（最大绝对误差 2.38e-07）\n  ✓ 7×333, 333（最大绝对误差 2.38e-07）\n  ✓ 64×4096, 4096（最大绝对误差 2.38e-07）\n  ✓ 4×16×768, 768（最大绝对误差 2.38e-07）\n  ✓ 5×1, 1（最大绝对误差 0）\n  ✓ 1000（最大绝对误差 1.19e-07）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "和 torch 分步写法、拷贝一遍比耗时：有效带宽按最少要搬的字节算",
+      "code": "out = torch.empty_like(x)\nresult = hg.compare(\n    {\"steps\": lambda: F.gelu(x + b),  # torch 分步：两个 kernel，中间结果进出显存\n     \"copy\": lambda: out.copy_(x),  # 只拷贝一遍\n     \"mine\": lambda: bias_gelu(x, b, out=out)},\n    bytes_moved=lines.least[\"bias_gelu\"],  # 读 x、读 b、写结果各一遍\n)\nmetrics = result.metrics(\"mine\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 steps\nsteps     1.763  1.763  1.767     304.5      52.6%      1.00×\ncopy     0.9119 0.9102 0.9143     588.8     101.8%      1.93×\nmine      0.904 0.9014 0.9057     593.9     102.6%      1.95×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-fusion\", \"triton\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-7 少搬一次数据（Triton 路线）\n  校验：7/7 通过\n  测量：median_ms 0.904 · p10_ms 0.9014 · p90_ms 0.9057 · gbps 593.9 · peak_gbps 578.6 · steps_ms 1.763 · copy_ms 0.9119\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/fusion/#lab=HGPU1.TZHLbsMgEEV_xWJbBzE8POBdpW67ibKIuokoxo6V-iGbRK2i_HuH9CkkxMy5c2eAK7uwGkq2Jt9FVrN2Wrq4ac9rP42sZMt0Tjmdlj7dEz5RJIWsNiA3Uu2EqY2qlXkh1sRLH0h9ZaMfctXj81Ox9U2cxmK7L5xAUex3JOzad6K0gxRAcTivrK70rWRxvOT6ZQoDKUBwWiRI0xKOuTEHxcVDxn_sa7SaKW6JdX3SoW0tysD_6cg7HGM4rdl-9usaG1Zjdk7-jU7Eh0hW4S4YYtP78TBQILgTyhnUtgIjK21dyWYQvwxUBc4Zp4zWgh5ydn_MVNY4dCDRWk3Xfp0JkJQ76axAyjopc030p8M3RcvJEFHqCrBSNn9NnNe7J3DKgNMOrVRI49Clpvnjpx-AzXMaRAB08nb7BA\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZHLbsMgEEV_xWJbBzE8POBdpW67ibKIuokoxo6V-iGbRK2i_HuH9CkkxMy5c2eAK7uwGkq2Jt9FVrN2Wrq4ac9rP42sZMt0Tjmdlj7dEz5RJIWsNiA3Uu2EqY2qlXkh1sRLH0h9ZaMfctXj81Ox9U2cxmK7L5xAUex3JOzad6K0gxRAcTivrK70rWRxvOT6ZQoDKUBwWiRI0xKOuTEHxcVDxn_sa7SaKW6JdX3SoW0tysD_6cg7HGM4rdl-9usaG1Zjdk7-jU7Eh0hW4S4YYtP78TBQILgTyhnUtgIjK21dyWYQvwxUBc4Zp4zWgh5ydn_MVNY4dCDRWk3Xfp0JkJQ76axAyjopc030p8M3RcvJEFHqCrBSNn9NnNe7J3DKgNMOrVRI49Clpvnjpx-AzXMaRAB08nb7BA\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-fusion/20261223T055335Z-d9b453af.json\n星级由关卡页按本关规则计算。\nSubmission('forge-fusion'，Triton 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：分步写法里换上自己的 bias_add，计数器看不见它，耗时也没变",
+      "code": "own = hg.traffic({\"own_add\": lambda: F.gelu(bias_add(x, b)), \"steps\": lambda: F.gelu(x + b)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "own_add：有计数器看不见的读写，多半是自己写的 kernel（%%hip、Triton）。计数器只看得见 PyTorch 的算子，下面只是看得见的那部分；kernel 读写了多少，要照它的代码自己数\n  #  算子        读输入  读中间结果  写中间结果  写输出\n  1  aten::gelu       —      268 MB           —  268 MB\n  中位数 1.785 ms\n\nsteps：2 个算子读写显存，一共 1.07 GB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 2.00 倍\n  #  算子        读输入  读中间结果  写中间结果  写输出\n  1  aten::add   268 MB           —      268 MB       —\n  2  aten::gelu       —      268 MB           —  268 MB\n  中位数 1.763 ms；按一共搬的字节算，带宽 608.9 GB/s\n\n         算子    一共搬  其中中间结果  最少要搬  一共 ÷ 最少  中位数 ms  带宽 GB/s\nown_add     1  ≥ 537 MB             —         —            —      1.785          —\nsteps       2   1.07 GB        537 MB    537 MB        2.00×      1.763      608.9"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：算 GELU 之前把 v 换成 FP64",
+      "code": "@triton.jit\ndef bias_gelu64_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < n\n    v = tl.load(x_ptr + offsets, mask=mask) + tl.load(b_ptr + offsets % cols, mask=mask)\n    v = v.to(tl.float64)  # 练习 2：GELU 按 double 算\n    y = 0.5 * v * (1 + tl.erf(v * 0.7071067811865476))\n    tl.store(out_ptr + offsets, y, mask=mask)\n\ndef bias_gelu64(x, b, out=None, BLOCK=1024):\n    out = torch.empty_like(x) if out is None else out\n    bias_gelu64_kernel[(triton.cdiv(x.numel(), BLOCK),)](x, b, out, x.numel(), b.numel(), BLOCK=BLOCK)\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：按 double 算慢了十倍多，不再归带宽管",
+      "code": "fp64 = hg.compare({\"mine\": lambda: bias_gelu(x, b, out=out), \"fp64\": lambda: bias_gelu64(x, b, out=out)},\n                  bytes_moved=lines.least[\"bias_gelu\"], baseline=\"mine\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "     中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 mine\nmine    0.9038 0.9016 0.9071     594.1     102.7%     1.00×\nfp64     9.822  9.821  9.835      54.7       9.4%     0.09×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：原地运算少占一块显存，搬的字节一样多",
+      "code": "inplace = hg.traffic({\"new\": lambda: (x + b) * 2, \"inplace\": lambda: (x + b).mul_(2)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "new：2 个算子读写显存，一共 1.07 GB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 2.00 倍\n  #  算子       读输入  读中间结果  写中间结果  写输出\n  1  aten::add  268 MB           —      268 MB       —\n  2  aten::mul       —      268 MB           —  268 MB\n  中位数 1.764 ms；按一共搬的字节算，带宽 608.7 GB/s\n\ninplace：2 个算子读写显存，一共 1.07 GB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 2.00 倍\n  #  算子        读输入  读中间结果  写中间结果  写输出\n  1  aten::add   268 MB           —           —  268 MB\n  2  aten::mul_       —      268 MB           —  268 MB\n  中位数 1.822 ms；按一共搬的字节算，带宽 589.2 GB/s\n\n         算子   一共搬  其中中间结果  最少要搬  一共 ÷ 最少  中位数 ms  带宽 GB/s\nnew         2  1.07 GB        537 MB    537 MB        2.00×      1.764      608.7\ninplace     2  1.07 GB        268 MB    537 MB        2.00×      1.822      589.2\n按一共搬的字节算，这 2 行的带宽最低 589.2 GB/s，最高 608.7 GB/s"
+        }
+      ]
+    }
+  ]
+}

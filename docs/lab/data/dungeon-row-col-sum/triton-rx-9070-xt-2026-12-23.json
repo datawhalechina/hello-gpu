@@ -1,0 +1,419 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-03 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-8 → 2-9 → 2-10 → 行求和与列求和 → Top-K → GELU / SiLU 融合 → LayerNorm 变体，每关 HIP 在前）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。末尾另接几个单元：标「附」的是挑战换配置的对比，其余是练习。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "dungeon-row-col-sum",
+    "route": "triton",
+    "at": "2026-12-23T05:59:56Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 14,
+      "total": 14
+    },
+    "metrics": {
+      "row_median_ms": 0.43119898438453674,
+      "row_p10_ms": 0.43074301183223723,
+      "row_p90_ms": 0.43166698813438414,
+      "row_gbps": 622.5326722027094,
+      "row_peak_gbps": 567.3141236891893,
+      "row_torch_ms": 0.43185900151729584,
+      "col_median_ms": 0.42819899320602417,
+      "col_p10_ms": 0.42802698612213136,
+      "col_p90_ms": 0.4285710036754608,
+      "col_gbps": 626.8941783121958,
+      "col_peak_gbps": 567.3141236891893,
+      "col_torch_ms": 0.4375389963388443
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 567.3141236891893,
+      "tflops": 48.257519345523505
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "row_torch",
+      "note": "1024 × 65536 的 -8 到 8 的整数（FP32，256 MiB），每次读一遍 x",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.4312790036201477,
+        0.4315989911556244,
+        0.43199899792671204,
+        0.4318790137767792,
+        0.43167901039123535,
+        0.43199899792671204,
+        0.43171900510787964,
+        0.4325590133666992,
+        0.4320789873600006,
+        0.4319179952144623,
+        0.43195900321006775,
+        0.4377189874649048,
+        0.4318389892578125,
+        0.43195900321006775,
+        0.43195900321006775,
+        0.4325590133666992,
+        0.4316389858722687,
+        0.4317589998245239,
+        0.43167799711227417,
+        0.4316389858722687,
+        0.4315589964389801,
+        0.43167901039123535,
+        0.4318790137767792,
+        0.43143901228904724,
+        0.4318790137767792,
+        0.4318790137767792,
+        0.4323189854621887,
+        0.43143799901008606,
+        0.4318389892578125,
+        0.4317589998245239
+      ]
+    },
+    {
+      "label": "row_mine",
+      "note": "1024 × 65536 的 -8 到 8 的整数（FP32，256 MiB），每次读一遍 x",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.431318998336792,
+        0.43199899792671204,
+        0.4312390089035034,
+        0.4315190017223358,
+        0.43783900141716003,
+        0.4310790002346039,
+        0.43111899495124817,
+        0.43091899156570435,
+        0.43119898438453674,
+        0.43147900700569153,
+        0.43111899495124817,
+        0.4310790002346039,
+        0.43119898438453674,
+        0.43119898438453674,
+        0.43059900403022766,
+        0.43191900849342346,
+        0.43111899495124817,
+        0.4316389858722687,
+        0.43115898966789246,
+        0.4311180114746094,
+        0.4307590126991272,
+        0.43091899156570435,
+        0.43143901228904724,
+        0.4305590093135834,
+        0.4316389858722687,
+        0.4305590093135834,
+        0.43095898628234863,
+        0.43147900700569153,
+        0.431318998336792,
+        0.4316380023956299
+      ]
+    },
+    {
+      "label": "col_torch",
+      "note": "1024 × 65536 的 -8 到 8 的整数（FP32，256 MiB），每次读一遍 x",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.4378789961338043,
+        0.4374389946460724,
+        0.4371989965438843,
+        0.43807899951934814,
+        0.4395590126514435,
+        0.4371190071105957,
+        0.43619900941848755,
+        0.43619900941848755,
+        0.4376389980316162,
+        0.43943899869918823,
+        0.43723899126052856,
+        0.4390789866447449,
+        0.43727898597717285,
+        0.4379589855670929,
+        0.440079003572464,
+        0.4365989863872528,
+        0.43715900182724,
+        0.43623900413513184,
+        0.4363589882850647,
+        0.4371989965438843,
+        0.4387589991092682,
+        0.43799901008605957,
+        0.43703898787498474,
+        0.43883898854255676,
+        0.4384790062904358,
+        0.43883898854255676,
+        0.43707799911499023,
+        0.43779900670051575,
+        0.43799901008605957,
+        0.4358789920806885
+      ]
+    },
+    {
+      "label": "col_mine",
+      "note": "1024 × 65536 的 -8 到 8 的整数（FP32，256 MiB），每次读一遍 x",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.42951899766921997,
+        0.4292390048503876,
+        0.4281190037727356,
+        0.4279190003871918,
+        0.4286789894104004,
+        0.42851901054382324,
+        0.4278390109539032,
+        0.4284389913082123,
+        0.42827901244163513,
+        0.4283190071582794,
+        0.4283190071582794,
+        0.42819899320602417,
+        0.4278790056705475,
+        0.4281190037727356,
+        0.4280790090560913,
+        0.42855900526046753,
+        0.4280790090560913,
+        0.42823898792266846,
+        0.4281190037727356,
+        0.42819899320602417,
+        0.42819899320602417,
+        0.42823898792266846,
+        0.4280790090560913,
+        0.42851901054382324,
+        0.42819899320602417,
+        0.42819899320602417,
+        0.42819899320602417,
+        0.42819899320602417,
+        0.42803898453712463,
+        0.4280790090560913
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查和 GPU 卡片：卡片上的 wave 大小，是一起行动的一队有几个线程",
+      "code": "import torch\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()\ncard = hg.device_card()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。\n我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：567.3 GB/s · 48.26 TFLOPS\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TY7BasMwDEB_Jeg611i2ldi-DXrtpfRQdhmp62RhS1wyL1sp-fcppw2BhHjSkx6wQEABbYEAWul6h3qnzUlRIB8svYCAa1qGmCA8YGpHrvB82FfH9pryVB3PlVeNqs4nHuy7H6acUSvkPn59QqitgO924T2jBYxpzPP99XIviRk2ypN3BpVdBaRp2Y7MOY6sQSU52FLyHN-27yQaqZ42_MfmoeSJoZGOWT8UG7vONTrKf3PsvqX2fZP3lxvfpbqRBi1qUzuPzhs2dR95Q9ZJTQ2hN5ZIG1K0rr8"
+        }
+      ]
+    },
+    {
+      "section": "准备",
+      "code": "import triton\nimport triton.language as tl",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "表在显存里怎么排：一队读一行相邻的列，32 个数挨在 128 字节里；读一列相邻的行，散在 8 MB 多里",
+      "code": "x = torch.randint(-8, 9, (1024, 65536), device=\"cuda\", dtype=torch.float32)\nprint(x.stride())  # 往下一行隔几个数，往右一列隔几个数\nlane = torch.arange(card[\"wave\"])  # 一队线程的编号\nfor how, at in ((\"一队读同一行相邻的列\", 0 * 65536 + lane), (\"一队读同一列相邻的行\", lane * 65536 + 0)):\n    print(f\"{how}：{card['wave']} 个数散在 {4 * int(at.max() - at.min() + 1)} 字节里\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "(65536, 1)\n一队读同一行相邻的列：32 个数散在 128 字节里\n一队读同一列相邻的行：32 个数散在 8126468 字节里"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "torch 的两个方向：读的字节一样多，两个都贴着峰值带宽",
+      "code": "hg.compare({\"torch_rows\": lambda: x.sum(dim=1), \"torch_cols\": lambda: x.sum(dim=0)}, bytes_moved=4 * x.numel())",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "           中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch_rows\ntorch_rows    0.4313  0.431 0.4316     622.4     109.7%           1.00×\ntorch_cols    0.4371 0.4358 0.4382     614.1     108.2%           0.99×\nComparison(2 个实现，基线 'torch_rows')"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "一组管一列：一个 program 管一列，一次往下读 BLOCK 行",
+      "code": "@triton.jit\ndef col_by_group_kernel(x_ptr, out_ptr, rows, cols, BLOCK: tl.constexpr):\n    c = tl.program_id(0)  # 第 g 个 program 管第 g 列\n    acc = tl.zeros([BLOCK], tl.float32)\n    for start in tl.range(0, rows, BLOCK):  # 一次往下读 BLOCK 行\n        r = start + tl.arange(0, BLOCK)\n        acc += tl.load(x_ptr + r * cols + c, mask=r < rows, other=0.0)\n    tl.store(out_ptr + c, tl.sum(acc, axis=0))\n\ndef col_by_group(x, out, BLOCK=1024):  # 调用方式同 HIP 版：一个 program 管一列，派「列数」个\n    col_by_group_kernel[(x.shape[1],)](x, out, x.shape[0], x.shape[1], BLOCK=BLOCK)\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "和 x.sum(dim=0) 逐位相同，可耗时是 torch 的十几倍",
+      "code": "col_out = torch.empty(x.shape[1], device=\"cuda\")\nprint(torch.equal(col_by_group(x, out=col_out), x.sum(dim=0)))  # 整数怎么加都精确：要逐位相同\nhg.compare({\"torch\": lambda: x.sum(dim=0), \"col_by_group\": lambda: col_by_group(x, out=col_out)},\n           bytes_moved=4 * x.numel())",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "True\n             中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch           0.4379 0.4373 0.4394     613.0     108.0%      1.00×\ncol_by_group     5.558  5.497  5.607      48.3       8.5%      0.08×\nComparison(2 个实现，基线 'torch')"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "挑战（参考解）：行求和一段一段读完这一行；列求和第 r 行第 c 列在 r * cols + c",
+      "code": "@triton.jit\ndef row_sum_kernel(x_ptr, out_ptr, cols, BLOCK: tl.constexpr):\n    row = x_ptr + tl.program_id(0) * cols  # 第 g 个 program 管第 g 行\n    c = tl.arange(0, BLOCK)  # 一次读 BLOCK 个挨着的数\n    acc = tl.zeros([BLOCK], tl.float32)\n    for start in tl.range(0, cols, BLOCK):  # TODO：现在只读了前 BLOCK 列。改成循环，一段一段读完这一行\n        acc += tl.load(row + start + c, mask=start + c < cols, other=0.0)\n    tl.store(out_ptr + tl.program_id(0), tl.sum(acc, axis=0))\n\n@triton.jit\ndef col_sum_kernel(x_ptr, out_ptr, rows, cols, BLOCK: tl.constexpr):\n    c = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)  # 第 g 个 program 管 BLOCK 列：相邻的位置管相邻的列\n    acc = tl.zeros([BLOCK], tl.float32)\n    for r in tl.range(0, rows):  # 从上往下一行一行加\n        acc += tl.load(x_ptr + r * cols + c, mask=c < cols, other=0.0)  # TODO：第 r 行第 c 列在 x 里排第几个？\n    tl.store(out_ptr + c, acc, mask=c < cols)",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "行求和一个 program 管一行，列求和一个 program 管 BLOCK 列",
+      "code": "def row_sum(x, out, BLOCK=1024):  # 调用方式同 HIP 版：一个 program 管一行，派「行数」个\n    row_sum_kernel[(x.shape[0],)](x, out, x.shape[1], BLOCK=BLOCK)\n    return out\n\ndef col_sum(x, out, BLOCK=256):  # 一个 program 管 BLOCK 列，派 ⌈列数 / BLOCK⌉ 个\n    col_sum_kernel[(triton.cdiv(x.shape[1], BLOCK),)](x, out, x.shape[0], x.shape[1], BLOCK=BLOCK)\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "七种形状，两个方向各校验一遍（随机数乘 4 取整，要逐位相同）：14 个都 ✓ 才拿得到 ★1",
+      "code": "def whole(v):  # 随机小数乘 4 取整：小整数怎么加都精确\n    return torch.round(4 * v)\n\nshapes = [(1, 1), (1, 5000), (1000, 1), (3, 31), (64, 4097), (300, 1777), (2000, 65)]\nby_row = hg.check(lambda v, out: row_sum(whole(v), out=out), lambda v: whole(v).sum(dim=1), shapes,\n                  guard=True, rtol=0, atol=0)\nby_col = hg.check(lambda v, out: col_sum(whole(v), out=out), lambda v: whole(v).sum(dim=0), shapes,\n                  guard=True, rtol=0, atol=0)\nchecks = by_row + by_col  # 两份合成一份交上去：14 个都 ✓ 才拿得到 ★1",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=0，atol=0；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1（最大绝对误差 0）\n  ✓ 1×5000（最大绝对误差 0）\n  ✓ 1000×1（最大绝对误差 0）\n  ✓ 3×31（最大绝对误差 0）\n  ✓ 64×4097（最大绝对误差 0）\n  ✓ 300×1777（最大绝对误差 0）\n  ✓ 2000×65（最大绝对误差 0）\n通过 7/7\n校验 7 个形状（float32，rtol=0，atol=0；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1（最大绝对误差 0）\n  ✓ 1×5000（最大绝对误差 0）\n  ✓ 1000×1（最大绝对误差 0）\n  ✓ 3×31（最大绝对误差 0）\n  ✓ 64×4097（最大绝对误差 0）\n  ✓ 300×1777（最大绝对误差 0）\n  ✓ 2000×65（最大绝对误差 0）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "两个方向各和 torch 比，测量项加 row_、col_ 前缀合成一份",
+      "code": "row_out, col_out = torch.empty(x.shape[0], device=\"cuda\"), torch.empty(x.shape[1], device=\"cuda\")\nrow_cmp = hg.compare({\"torch\": lambda: x.sum(dim=1), \"mine\": lambda: row_sum(x, out=row_out)}, bytes_moved=4 * x.numel())\ncol_cmp = hg.compare({\"torch\": lambda: x.sum(dim=0), \"mine\": lambda: col_sum(x, out=col_out)}, bytes_moved=4 * x.numel())\nmetrics = row_cmp.metrics(\"mine\", prefix=\"row_\") | col_cmp.metrics(\"mine\", prefix=\"col_\")  # 行的数加 row_，列的加 col_",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch    0.4319 0.4315 0.4323     621.6     109.6%      1.00×\nmine     0.4312 0.4307 0.4317     622.5     109.7%      1.00×\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch    0.4375 0.4362 0.4391     613.5     108.1%      1.00×\nmine     0.4282  0.428 0.4286     626.9     110.5%      1.02×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"dungeon-row-col-sum\", \"triton\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：副本 行求和与列求和（Triton 路线）\n  校验：14/14 通过\n  测量：row_median_ms 0.4312 · row_p10_ms 0.4307 · row_p90_ms 0.4317 · row_gbps 622.5 · row_peak_gbps 567.3 · row_torch_ms 0.4319 · col_median_ms 0.4282 · col_p10_ms 0.428 · col_p90_ms 0.4286 · col_gbps 626.9 · col_peak_gbps 567.3 · col_torch_ms 0.4375\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/dungeon/row-col-sum/#lab=HGPU1.fZFPb9swDMW_SqDrYkEk9YfybcCuvRQ9FLsUnqy4QWs7sJ20QJHvPqpxl2yHwbBh6f34xEd9qJOqYavmpemyqlV7HLo8DtU0vlVpfK3mY6-2ahqPS1GXab-Mg2w0i6zQoK8AK6QH42oXa-d_itbm0z4J_aGGpi9V3-9-bO6bVmw394-baILZPD4I2O3eRZUvoAFZp-Osam_PW5WHU6mfxtQLAUbLI8AyTum5HKyBtPlW5Kt2aa1WpFm0br_YtNtxwKRvOPFOzzm9zMX-0MxzbiW-LdZL81p-heizmKX50sHbU5_bfTM89bJhtCWAyJEtsXXkg91-MgcwfwAT5AVgQqSAtALxCoD3PjIDFRNYHbpfh5IeUTtCH1CGG0z8ss_Ny0o4HzSBBSTPETiu_p-juZ7ALhoDDgJGx2IiV_lPDuSSIxIab9BCuDA3OZDleiN7QAQC8isQbwAXwBgZgrPe8EX_iuE1R3FlAgRpYS3-b4xC_B0jOJIWPRGztXQ-_wY\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.fZFPb9swDMW_SqDrYkEk9YfybcCuvRQ9FLsUnqy4QWs7sJ20QJHvPqpxl2yHwbBh6f34xEd9qJOqYavmpemyqlV7HLo8DtU0vlVpfK3mY6-2ahqPS1GXab-Mg2w0i6zQoK8AK6QH42oXa-d_itbm0z4J_aGGpi9V3-9-bO6bVmw394-baILZPD4I2O3eRZUvoAFZp-Osam_PW5WHU6mfxtQLAUbLI8AyTum5HKyBtPlW5Kt2aa1WpFm0br_YtNtxwKRvOPFOzzm9zMX-0MxzbiW-LdZL81p-heizmKX50sHbU5_bfTM89bJhtCWAyJEtsXXkg91-MgcwfwAT5AVgQqSAtALxCoD3PjIDFRNYHbpfh5IeUTtCH1CGG0z8ss_Ny0o4HzSBBSTPETiu_p-juZ7ALhoDDgJGx2IiV_lPDuSSIxIab9BCuDA3OZDleiN7QAQC8isQbwAXwBgZgrPe8EX_iuE1R3FlAgRpYS3-b4xC_B0jOJIWPRGztXQ-_wY\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/dungeon-row-col-sum/20261223T055956Z-20ea37e2.json\n星级由关卡页按本关规则计算。\nSubmission('dungeon-row-col-sum'，Triton 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习：换一张 65536 × 1024 的表，一样是 2²⁶ 个数",
+      "code": "y = torch.randint(-8, 9, (65536, 1024), device=\"cuda\", dtype=torch.float32)  # 练习：换一张 65536 × 1024 的表",
+      "outputs": []
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：列少行多，把行切成 64 段，每段各求一遍列和",
+      "code": "@triton.jit\ndef col_split_kernel(x_ptr, out_ptr, rows, cols, per, BLOCK: tl.constexpr):  # 练习 1：行切成 S 段\n    c = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    s = tl.program_id(1)  # 第几段\n    acc = tl.zeros([BLOCK], tl.float32)\n    for r in tl.range(s * per, tl.minimum(rows, (s + 1) * per)):\n        acc += tl.load(x_ptr + r * cols + c, mask=c < cols, other=0.0)\n    tl.store(out_ptr + s * cols + c, acc, mask=c < cols)\n\ndef col_split(x, out, BLOCK=256):  # out 开成 (S, 列数)\n    S, per = out.shape[0], triton.cdiv(x.shape[0], out.shape[0])\n    col_split_kernel[(triton.cdiv(x.shape[1], BLOCK), S)](x, out, x.shape[0], x.shape[1], per, BLOCK=BLOCK)\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：只有 1024 个位置在干活时列求和慢得多，切段以后追上 torch",
+      "code": "parts, y_col = torch.empty(64, 1024, device=\"cuda\"), torch.empty(1024, device=\"cuda\")\nprint(torch.equal(col_split(y, out=parts).sum(dim=0), y.sum(dim=0)))\nfew_cols = hg.compare({\"torch\": lambda: y.sum(dim=0), \"col_sum\": lambda: col_sum(y, out=y_col),\n                       \"split_64\": lambda: col_split(y, out=parts).sum(dim=0)}, bytes_moved=4 * y.numel())",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "True\n         中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch       0.4497 0.4449  0.452     597.0     105.2%      1.00×\ncol_sum      2.222  2.207  2.238     120.8      21.3%      0.20×\nsplit_64    0.4364 0.4359 0.4372     615.1     108.4%      1.03×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：行求和也排反：一个位置管一行，每次往右读一列",
+      "code": "@triton.jit\ndef row_by_thread_kernel(x_ptr, out_ptr, rows, cols, BLOCK: tl.constexpr):  # 练习 2：一个位置管一行\n    r = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    acc = tl.zeros([BLOCK], tl.float32)\n    for c in tl.range(0, cols):  # 每次往右读一列\n        acc += tl.load(x_ptr + r * cols + c, mask=r < rows, other=0.0)\n    tl.store(out_ptr + r, acc, mask=r < rows)\n\ndef row_by_thread(x, out, BLOCK=256):\n    row_by_thread_kernel[(triton.cdiv(x.shape[0], BLOCK),)](x, out, x.shape[0], x.shape[1], BLOCK=BLOCK)\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：一个位置管一行，比一个 program 管一行慢得多",
+      "code": "y_row = torch.empty(65536, device=\"cuda\")\nprint(torch.equal(row_by_thread(y, out=y_row), y.sum(dim=1)))\nreversed_rows = hg.compare({\"torch\": lambda: y.sum(dim=1), \"row_sum\": lambda: row_sum(y, out=y_row),\n                            \"row_by_thread\": lambda: row_by_thread(y, out=y_row)}, bytes_moved=4 * y.numel())",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "True\n              中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch            0.4313 0.4311 0.4315     622.4     109.7%      1.00×\nrow_sum          0.4292 0.4291 0.4294     625.4     110.2%      1.00×\nrow_by_thread     6.995  6.643  7.396      38.4       6.8%      0.06×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：换 BLOCK，两个方向都和 torch 差不多",
+      "code": "blocks = hg.compare({\"torch_rows\": lambda: x.sum(dim=1), \"torch_cols\": lambda: x.sum(dim=0),  # 练习 3：换配置\n                     **{f\"row_{k}\": (lambda k=k: row_sum(x, out=row_out, BLOCK=k)) for k in (512, 1024, 2048, 4096)},\n                     **{f\"col_{k}\": (lambda k=k: col_sum(x, out=col_out, BLOCK=k)) for k in (64, 128, 256, 512)}},\n                    bytes_moved=4 * x.numel())",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "           中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch_rows\ntorch_rows    0.4318 0.4314 0.4321     621.7     109.6%           1.00×\ntorch_cols    0.4374 0.4363 0.4382     613.7     108.2%           0.99×\nrow_512       0.4339 0.4333  0.435     618.6     109.0%           1.00×\nrow_1024      0.4312 0.4308 0.4314     622.6     109.7%           1.00×\nrow_2048      0.4322 0.4317 0.4329     621.1     109.5%           1.00×\nrow_4096      0.4324  0.432 0.4328     620.8     109.4%           1.00×\ncol_64        0.4498 0.4475  0.453     596.8     105.2%           0.96×\ncol_128       0.4374  0.436 0.4385     613.7     108.2%           0.99×\ncol_256       0.4282 0.4281 0.4286     626.9     110.5%           1.01×\ncol_512       0.4282  0.428 0.4285     626.9     110.5%           1.01×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "换配置：两个方向各几种配置，和 torch 的两个方向比",
+          "x": {
+            "label": "实现",
+            "values": [
+              "torch_rows",
+              "torch_cols",
+              "row_512",
+              "row_1024",
+              "row_2048",
+              "row_4096",
+              "col_64",
+              "col_128",
+              "col_256",
+              "col_512"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                621.7,
+                613.7,
+                618.6,
+                622.6,
+                621.1,
+                620.8,
+                596.8,
+                613.7,
+                626.9,
+                626.9
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,351 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-08 的参考运行：Notebook 里标了 TODO 的地方换成参考解（排序 HIP 版 sort_rows 换成副本页题解的写法，config 不变），按读者的顺序（3-7 → 3-8 → 3-9 → 卷积 → 量化矩阵乘 → SpMV → 排序，每道 HIP 在前、Triton 在后）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "dungeon-sort",
+    "route": "hip",
+    "at": "2026-12-23T07:18:17Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 0.45382149517536163,
+      "p10_ms": 0.45335300266742706,
+      "p90_ms": 0.45558899343013765,
+      "gbps": 591.5000916743126,
+      "peak_gbps": 570.6887966827534,
+      "torch_ms": 6.053276538848877,
+      "copy_ms": 0.45172150433063507
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 570.6887966827534,
+      "tflops": 48.31686018293711
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "动手 · torch",
+      "note": "131072 × 256 的 FP32，每行从小到大；copy 是 copy_，带宽都按读一遍、写一遍算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        6.096457004547119,
+        6.0866570472717285,
+        6.097056865692139,
+        6.079377174377441,
+        6.070696830749512,
+        6.0612568855285645,
+        6.070296764373779,
+        6.06637716293335,
+        6.073976993560791,
+        6.076097011566162,
+        6.086775779724121,
+        6.076776027679443,
+        6.077936172485352,
+        6.079336166381836,
+        6.077816009521484,
+        6.07481575012207,
+        6.078136920928955,
+        6.080057144165039,
+        6.077657222747803,
+        6.086337089538574,
+        6.07949686050415,
+        6.081535816192627,
+        6.087975978851318,
+        6.0809760093688965,
+        6.074175834655762,
+        6.0606560707092285,
+        6.064096927642822,
+        6.069457054138184,
+        6.075936794281006,
+        6.070056915283203
+      ]
+    },
+    {
+      "label": "动手 · copy",
+      "note": "131072 × 256 的 FP32，每行从小到大；copy 是 copy_，带宽都按读一遍、写一遍算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.4558410048484802,
+        0.4508810043334961,
+        0.45176100730895996,
+        0.45128199458122253,
+        0.452800989151001,
+        0.45180100202560425,
+        0.45228201150894165,
+        0.4519209861755371,
+        0.4529210031032562,
+        0.45172199606895447,
+        0.4538410007953644,
+        0.45072099566459656,
+        0.45260199904441833,
+        0.4510810077190399,
+        0.4519209861755371,
+        0.4508819878101349,
+        0.45232099294662476,
+        0.4525209963321686,
+        0.45128199458122253,
+        0.45100098848342896,
+        0.4519610106945038,
+        0.4514009952545166,
+        0.45124098658561707,
+        0.45180198550224304,
+        0.4510810077190399,
+        0.4518809914588928,
+        0.45092201232910156,
+        0.45176100730895996,
+        0.4522010087966919,
+        0.4516820013523102
+      ]
+    },
+    {
+      "label": "torch",
+      "note": "131072 × 256 的 FP32，每行从小到大；copy 是 copy_，带宽都按读一遍、写一遍算；mine 是题解：一个 lane 拿 8 个挨着的数，跨 lane 用 DPP 和 permlanex16（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        6.070136070251465,
+        6.062857151031494,
+        6.065536975860596,
+        6.054336071014404,
+        6.049336910247803,
+        6.050296783447266,
+        6.047656059265137,
+        6.054136753082275,
+        6.034097194671631,
+        6.05949592590332,
+        6.049736022949219,
+        6.065576076507568,
+        6.059697151184082,
+        6.0523362159729,
+        6.051095962524414,
+        6.052657127380371,
+        6.054255962371826,
+        6.042497158050537,
+        6.044257164001465,
+        6.044295787811279,
+        6.036777019500732,
+        6.054895877838135,
+        6.045095920562744,
+        6.059617042541504,
+        6.053895950317383,
+        6.0633769035339355,
+        6.055857181549072,
+        6.05677604675293,
+        6.052657127380371,
+        6.052617073059082
+      ]
+    },
+    {
+      "label": "copy",
+      "note": "131072 × 256 的 FP32，每行从小到大；copy 是 copy_，带宽都按读一遍、写一遍算；mine 是题解：一个 lane 拿 8 个挨着的数，跨 lane 用 DPP 和 permlanex16（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.45316100120544434,
+        0.45076099038124084,
+        0.4532809853553772,
+        0.4514009952545166,
+        0.45252200961112976,
+        0.45048099756240845,
+        0.450641006231308,
+        0.45388200879096985,
+        0.45288100838661194,
+        0.4529609978199005,
+        0.4572010040283203,
+        0.45020198822021484,
+        0.4538010060787201,
+        0.45076099038124084,
+        0.45100200176239014,
+        0.4518809914588928,
+        0.4514809846878052,
+        0.4540410041809082,
+        0.4516420066356659,
+        0.45204100012779236,
+        0.4524010121822357,
+        0.4522019922733307,
+        0.45100098848342896,
+        0.4508410096168518,
+        0.45180100202560425,
+        0.45128199458122253,
+        0.451321005821228,
+        0.45184099674224854,
+        0.45080098509788513,
+        0.45124098658561707
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "131072 × 256 的 FP32，每行从小到大；copy 是 copy_，带宽都按读一遍、写一遍算；mine 是题解：一个 lane 拿 8 个挨着的数，跨 lane 用 DPP 和 permlanex16（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.45504099130630493,
+        0.46164101362228394,
+        0.4535210132598877,
+        0.45364099740982056,
+        0.4542419910430908,
+        0.45344099402427673,
+        0.4540010094642639,
+        0.45392200350761414,
+        0.45336100459098816,
+        0.45396098494529724,
+        0.4537610113620758,
+        0.454041987657547,
+        0.4532809853553772,
+        0.45368099212646484,
+        0.45388200879096985,
+        0.45496100187301636,
+        0.453480988740921,
+        0.4540809988975525,
+        0.4538019895553589,
+        0.45416098833084106,
+        0.4532009959220886,
+        0.45340201258659363,
+        0.45368099212646484,
+        0.4548009932041168,
+        0.45336100459098816,
+        0.45316198468208313,
+        0.4538410007953644,
+        0.45360100269317627,
+        0.46208199858665466,
+        0.46052101254463196
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查和 GPU 卡片",
+      "code": "import torch\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()\ncard = hg.device_card()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。\n我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：570.7 GB/s · 48.32 TFLOPS\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TY5Ba8MwDIX_StB1rpFsx3Z8G_TaS-mh7DJS18nClrhkXrZS8t-nnDYEEuKT3nsPWCCQgLZAAIXK7kjtlD6hC-SCMS8g4JqWISYID5jakSc8H_bVsb2mPFXHc9Wgw-p84sO--2HKnRQS7_HrE4I1Ar7bhf-0EjCmMc_318u9JGbksKkbrwnNKiBNy2Yy5ziyDKHkYpWS5_i2pZOkJT5t-I_NQ8kTQy09s34oJnaddyrKf3esfUvt-ybeX27sWzuU1nvXWOuVqzVHLN1H3pDxUpP1FsmrRjuidf0F"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "双调排序：一步一步比",
+      "code": "def bitonic(v):  # v 的每一行有 2 的幂个数：照双调排序一步一步比，返回排好的 v 和走了几步\n    i = torch.arange(v.shape[1], device=v.device)\n    k, steps = 2, 0\n    while k <= v.shape[1]:\n        j = k // 2\n        while j > 0:\n            other = v[:, i ^ j]  # 第 i 个和第 i ^ j 个比\n            keep_min = ((i & k) == 0) == ((i & j) == 0)  # 这一对里，该留小的那个\n            v = torch.where(keep_min, torch.minimum(v, other), torch.maximum(v, other))\n            j, steps = j // 2, steps + 1\n        k *= 2\n    return v, steps",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "一行 256 个数走几步，和 torch.sort 排的一样吗",
+      "code": "v = torch.randn(4, 256, device=\"cuda\")\ny, steps = bitonic(v)\nprint(f\"一行 256 个数，{steps} 步；和 torch.sort 排的一样吗：{torch.equal(y, torch.sort(v, dim=1).values)}\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "一行 256 个数，36 步；和 torch.sort 排的一样吗：True"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "torch.sort 有多快：和 copy_ 比，hg.trace 看它启动的 kernel",
+      "code": "x = torch.randn(131072, 256, device=\"cuda\")\nout, copied = torch.empty_like(x), torch.empty_like(x)\nboard = hg.compare({\"torch\": lambda: torch.sort(x, dim=1), \"copy\": lambda: copied.copy_(x)},\n                   bytes_moved=8 * x.numel())  # 带宽都按读一遍 x、写一遍算\ntrace = hg.trace({\"torch.sort\": lambda: torch.sort(x, dim=1)}, plot=False)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch     6.078  6.066  6.087      44.2       7.7%      1.00×\ncopy     0.4518 0.4509 0.4528     594.2     104.1%     13.45×\ntorch.sort：启动了 5 个 kernel，GPU 忙了 7.075 ms\n  这一行从开始到算完 7.162 ms，GPU 忙的时间占 99%；CPU 交完这一行用了 236.8 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                                    GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::sort  __amd_rocclr_copyBuffer.kd                         71.5    428.3         6.1%\n  2  aten::sort  elementwise_kernel_with_index_grid_stri…          504.5      1.6         0.0%\n  3  aten::sort  elementwise_kernel_manual_unroll                  510.2    342.4         4.8%\n  4  aten::sort  __amd_rocclr_copyBuffer.kd                        856.3    514.1         7.3%\n  5  aten::sort  radixSortKVInPlace                               1374.0   5788.5        81.8%\n最耗时的是第 5 个：aten::sort 启动的 radixSortKVInPlace，占 GPU 时间的 81.8%\n\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T071749840448Z-1d50a43c.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "sort_rows（题解）：一个 lane 拿 8 个挨着的数，跨 lane 用 DPP 和 permlanex16",
+      "lang": "hip",
+      "code": "%%hip sort_rows --preset rows_f32 --entry sort_rows\ntemplate <int M> __device__ float from_lane(float v) {  // 拿 lane ^ M 手里的 v：不经过 LDS\n    if constexpr (M < 16) return __builtin_amdgcn_update_dpp(v, v, 0x160 + M, 0xf, 0xf, false);  // DPP row_xmask:M：一行 16 个 lane 里换\n    int bits = __float_as_int(v);  // M = 16：另一行的同一个位置；permlanex16 只收整数，按位传\n    return __int_as_float(__builtin_amdgcn_permlanex16(bits, bits, 0x76543210, 0xfedcba98, false, false));\n}\n\ntemplate <int K, int J> __device__ void step(float (&v)[8], int lane) {  // 第 e 个和第 e ^ J 个比，每 K 个一段；接着 J / 2、J / 4……\n    float w[8];\n    for (int r = 0; r < 8; ++r) {\n        int e = 8 * lane + r;  // 一个 lane 拿 8 个挨着的数：第 r 个寄存器是这一行的第 8 · lane + r 个\n        float other;\n        if constexpr (J < 8) other = v[r ^ J];  // 另一个数在同一个 lane 里\n        else other = from_lane<J / 8>(v[r]);  // 另一个数在 lane ^ (J / 8) 的第 r 个寄存器里\n        w[r] = ((e & K) == 0) == ((e & J) == 0) ? fminf(v[r], other) : fmaxf(v[r], other);  // 这一对里留小的还是大的\n    }\n    for (int r = 0; r < 8; ++r) v[r] = w[r];\n    if constexpr (J > 1) step<K, J / 2>(v, lane);\n}\n\ntemplate <int K> __device__ void bitonic(float (&v)[8], int lane) {  // 先排好 K / 2 个一段，再合成 K 个一段\n    if constexpr (K > 2) bitonic<K / 2>(v, lane);\n    step<K, K / 2>(v, lane);\n}\n\n__global__ void sort_rows(const float* x, float* out, int rows, int cols) {  // 一组一个 wave 排一行：最多 256 个数\n    int lane = threadIdx.x, base = blockIdx.x * cols;\n    float v[8];\n    if (cols == 256) {  // 一行正好 256 个：一个 lane 读 8 个挨着的，两条 16 字节的读\n        float4 a = *(const float4*)(x + base + 8 * lane), b = *(const float4*)(x + base + 8 * lane + 4);\n        v[0] = a.x; v[1] = a.y; v[2] = a.z; v[3] = a.w; v[4] = b.x; v[5] = b.y; v[6] = b.z; v[7] = b.w;\n    } else {\n        for (int r = 0; r < 8; ++r) v[r] = 8 * lane + r < cols ? x[base + 8 * lane + r] : INFINITY;  // 补的放 +∞，排完在最后\n    }\n    bitonic<256>(v, lane);\n    if (cols == 256) {\n        *(float4*)(out + base + 8 * lane) = make_float4(v[0], v[1], v[2], v[3]);\n        *(float4*)(out + base + 8 * lane + 4) = make_float4(v[4], v[5], v[6], v[7]);\n    } else {\n        for (int r = 0; r < 8; ++r) if (8 * lane + r < cols) out[base + 8 * lane + r] = v[r];\n    }\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "sort_rows · 编译完成 · 22.99 s · 现在可以用 sort_rows(x) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "一组一个 wave",
+      "code": "config = {\"block\": 32}  # 一组一个 wave；校验和比较都用它",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "七种形状加护栏校验",
+      "code": "shapes = [(1, 1), (1000, 3), (7, 31), (33, 32), (64, 100), (300, 255), (2049, 256)]\nchecks = hg.check(lambda x, out: sort_rows(x, out=out, **config), lambda x: torch.sort(x, dim=1).values, shapes,\n                  atol=0, rtol=0, guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=0，atol=0；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1（最大绝对误差 0）\n  ✓ 1000×3（最大绝对误差 0）\n  ✓ 7×31（最大绝对误差 0）\n  ✓ 33×32（最大绝对误差 0）\n  ✓ 64×100（最大绝对误差 0）\n  ✓ 300×255（最大绝对误差 0）\n  ✓ 2049×256（最大绝对误差 0）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "和 torch.sort、copy_ 比；跨 lane 换数的指令（hg.exchanges）",
+      "code": "board = hg.compare({\"torch\": lambda: torch.sort(x, dim=1), \"copy\": lambda: copied.copy_(x),\n                    \"mine\": sort_rows.prepare(x, out=out, **config)}, bytes_moved=8 * x.numel())\nmetrics = board.metrics(\"mine\")\nmoves = hg.exchanges(sort_rows)  # 跨 lane 换数的指令（3-6）",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch     6.053  6.044  6.064      44.3       7.8%      1.00×\ncopy     0.4517 0.4507 0.4538     594.2     104.1%     13.40×\nmine     0.4538 0.4534 0.4556     591.5     103.6%     13.34×\nlane 之间换数的指令，汇编里写了几条（不是执行了几次；循环展开几份，同一条就写几遍）：\n             DPP  permlane  readlane  ds_bpermute 等  读写 LDS  等 LDS  barrier\n  sort_rows  112         8         –               –         –       –        –\n按源码一行一行看：\n  sort_rows：\n    行  源码                    指令\n    34  bitonic<256>(v, lane);  v_mov_b32_dpp row_xmask:1 ×40 · v_mov_b32_dpp row_xmask:2 ×32 · v_mov_b32_dpp row_xmask:4 ×24 · v_mov_b32_dpp row_xmask:8 ×16 · v_permlanex16_b32 ×8"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"dungeon-sort\", \"hip\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：副本 排序（HIP 路线）\n  校验：7/7 通过\n  测量：median_ms 0.4538 · p10_ms 0.4534 · p90_ms 0.4556 · gbps 591.5 · peak_gbps 570.7 · torch_ms 6.053 · copy_ms 0.4517\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/dungeon/sort/#lab=HGPU1.TZDLasMwEEV_JWhbR8xo9LJ3hW67CVmEboIqK45J_cBWQkvIv3ccQlMEQqNz7x1mruIiKizEnEOTRCXqc9-koV_Pw5RFIabhnJfvYztyFTI_FSi7RrVWtAVXoa_QfTCr06WNLL2KPnSL5fX9bbUJNYetNrtVCQ5Wuy0Lm8M3U75RAXIdz7OorL4VIvWXxT8NsWMFguTDgjxM8bg0lkgSXhb8ZFObh54hSc-sabOOh4N3Ksp_Os6OxxRP8xI_hnlOtajckpzDF7-Yd4mj4l3QpboN_b7jAqQ25BXq0qAzZNFSIUaEJyRDwAuxTisHlmH5hMZ4X5akCZCcNTz658jIlCgNAJTILkK1uFI47R_UgbTeu9Jar7infizgnmolGFKcRd5rFvEMcRh__jqiU2hAE4ElA-52-wU\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZDLasMwEEV_JWhbR8xo9LJ3hW67CVmEboIqK45J_cBWQkvIv3ccQlMEQqNz7x1mruIiKizEnEOTRCXqc9-koV_Pw5RFIabhnJfvYztyFTI_FSi7RrVWtAVXoa_QfTCr06WNLL2KPnSL5fX9bbUJNYetNrtVCQ5Wuy0Lm8M3U75RAXIdz7OorL4VIvWXxT8NsWMFguTDgjxM8bg0lkgSXhb8ZFObh54hSc-sabOOh4N3Ksp_Os6OxxRP8xI_hnlOtajckpzDF7-Yd4mj4l3QpboN_b7jAqQ25BXq0qAzZNFSIUaEJyRDwAuxTisHlmH5hMZ4X5akCZCcNTz658jIlCgNAJTILkK1uFI47R_UgbTeu9Jar7infizgnmolGFKcRd5rFvEMcRh__jqiU2hAE4ElA-52-wU\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/dungeon-sort/20261223T071817Z-f2875498.json\n星级由关卡页按本关规则计算。\nSubmission('dungeon-sort'，HIP 路线)"
+        }
+      ]
+    }
+  ]
+}

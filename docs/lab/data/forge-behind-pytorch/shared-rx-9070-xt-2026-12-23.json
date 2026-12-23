@@ -1,0 +1,1123 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-02 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-5 → 2-6 HIP → 2-6 Triton → 2-7 HIP → 2-7 Triton）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。末尾另接几个练习单元。traces 收的是动手三段和挑战记的四份 trace；练习里记的 trace 没有收，输出见练习的单元。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-behind-pytorch",
+    "route": "shared",
+    "at": "2026-12-23T05:48:17Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 3,
+      "total": 3
+    },
+    "metrics": {
+      "steps_kernels": 8.0,
+      "steps_gpu_ms": 7.891245,
+      "steps_span_ms": 8.052246,
+      "mine_kernels": 1.0,
+      "mine_gpu_ms": 0.872236,
+      "mine_span_ms": 0.9231849999999999,
+      "steps_small_kernels": 8.0,
+      "steps_small_gpu_ms": 0.020512,
+      "steps_small_span_ms": 0.24779900000000002,
+      "mine_small_kernels": 1.0,
+      "mine_small_gpu_ms": 0.0031190000000000002,
+      "mine_small_span_ms": 0.134132
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 578.6197724617638,
+      "tflops": 48.22910193251009
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：这一关只用 PyTorch 自带的算子和 profiler，前三项都是 ✓ 就能做",
+      "code": "import torch\nimport torch.nn.functional as F\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "准备一层：矩阵乘、加偏置、过 GELU，先运行一次（不记）",
+      "code": "x = torch.randn(4096, 4096, device=\"cuda\")\nw = torch.randn(4096, 4096, device=\"cuda\")\nb = torch.randn(4096, device=\"cuda\")\ny = F.gelu(x @ w + b)\ntorch.cuda.synchronize()",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "torch.profiler 原样打印的表：按名字汇总，看不出先后",
+      "code": "from torch.profiler import ProfilerActivity, profile\n\nwith profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]) as prof:\n    y = F.gelu(x @ w + b)\n    torch.cuda.synchronize()  # 等 GPU 算完再停止记录\nprint(prof.key_averages().table(sort_by=\"device_time_total\", row_limit=12))",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \n                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  \n-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \n                                           aten::matmul         0.04%       5.336us         3.15%     416.095us     416.095us       0.000us         0.00%      12.266ms      12.266ms             1  \n                                               aten::mm         2.22%     293.826us         3.10%     410.759us     410.759us      12.266ms        96.47%      12.266ms      12.266ms             1  \nCijk_Ailk_Bljk_S_B_Bias_HA_S_SAV_UserArgs_MT32x64x16...         0.00%       0.000us         0.00%       0.000us       0.000us      12.266ms        96.47%      12.266ms      12.266ms             1  \n                                             aten::gelu         0.10%      12.989us         0.14%      18.520us      18.520us     232.118us         1.83%     232.118us     232.118us             1  \nvoid at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us     232.118us         1.83%     232.118us     232.118us             1  \n                                              aten::add         0.33%      43.873us         1.09%     144.564us     144.564us     216.437us         1.70%     216.437us     216.437us             1  \nvoid at::native::elementwise_kernel_manual_unroll<12...         0.00%       0.000us         0.00%       0.000us       0.000us     216.437us         1.70%     216.437us     216.437us             1  \n                               hipExtModuleLaunchKernel         0.88%     116.933us         0.88%     116.933us     116.933us       0.000us         0.00%       0.000us       0.000us             1  \n                                   hipStreamIsCapturing         0.01%       1.787us         0.01%       1.787us       1.787us       0.000us         0.00%       0.000us       0.000us             1  \n                                              hipMalloc         0.64%      84.476us         0.64%      84.476us      84.476us       0.000us         0.00%       0.000us       0.000us             1  \n                                        hipLaunchKernel         0.15%      19.959us         0.15%      19.959us       9.979us       0.000us         0.00%       0.000us       0.000us             2  \n                                   hipDeviceSynchronize        95.62%      12.651ms        95.62%      12.651ms       6.325ms       0.000us         0.00%       0.000us       0.000us             2  \n-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \nSelf CPU time total: 13.230ms\nSelf CUDA time total: 12.715ms"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "hg.trace 记下这一行：3 个 kernel，矩阵乘最耗时",
+      "code": "mlp = hg.trace({\"mlp\": lambda: F.gelu(x @ w + b)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "mlp：启动了 3 个 kernel，GPU 忙了 10.171 ms\n  这一行从开始到算完 10.290 ms，GPU 忙的时间占 99%；CPU 交完这一行用了 128.3 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子          kernel                                    GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::matmul  Cijk_Ailk_Bljk_S_B_Bias_HA_S_SAV_UserAr…          102.2   9767.0        96.0%\n  2  aten::add     elementwise_kernel_manual_unroll                 9882.0    196.6         1.9%\n  3  aten::gelu    vectorized_elementwise_kernel                   10082.4    207.6         2.0%\n最耗时的是第 1 个：aten::matmul 启动的 Cijk_Ailk_Bljk_S_B_Bias_HA_S_SAV_UserAr…，占 GPU 时间的 96.0%\n\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T054808024622Z-4385dc02.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "同一行，数据换成 8×256：GPU 大部分时间空着",
+      "code": "xs = torch.randn(8, 256, device=\"cuda\")\nws = torch.randn(256, 256, device=\"cuda\")\nbs = torch.randn(256, device=\"cuda\")\nmlp_small = hg.trace({\"mlp_small\": lambda: F.gelu(xs @ ws + bs)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "mlp_small：启动了 3 个 kernel，GPU 忙了 27.8 µs\n  这一行从开始到算完 183.7 µs，GPU 忙的时间占 15%；CPU 交完这一行用了 119.2 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子          kernel                                    GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::matmul  Cijk_Ailk_Bljk_S_B_Bias_HA_S_SAV_UserAr…          148.3     23.6        84.9%\n  2  aten::add     elementwise_kernel_manual_unroll                  175.9      2.6         9.2%\n  3  aten::gelu    vectorized_elementwise_kernel                     182.0      1.6         5.9%\n最耗时的是第 1 个：aten::matmul 启动的 Cijk_Ailk_Bljk_S_B_Bias_HA_S_SAV_UserAr…，占 GPU 时间的 84.9%\n\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T054810372962Z-5870d17d.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "照 tanh 公式一步一步写的 GELU：8 个 kernel，每个都把整个数组读进来、写回去",
+      "code": "def gelu_steps(x):  # GELU 的 tanh 近似，照公式一步一步写\n    return 0.5 * x * (1 + torch.tanh(0.7978845608 * (x + 0.044715 * x**3)))\n\nbig = torch.randn(1 << 26, device=\"cuda\")  # 2²⁶ 个 FP32 数，256 MiB\nchain = hg.trace({\"steps\": lambda: gelu_steps(big)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "steps：启动了 8 个 kernel，GPU 忙了 7.894 ms\n  这一行从开始到算完 8.055 ms，GPU 忙的时间占 98%；CPU 交完这一行用了 229.7 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::mul   vectorized_elementwise_kernel           74.1    839.0        10.6%\n  2  aten::pow   vectorized_elementwise_kernel          926.0    873.6        11.1%\n  3  aten::mul   vectorized_elementwise_kernel         1812.0    868.8        11.0%\n  4  aten::add   vectorized_elementwise_kernel         2692.9   1362.8        17.3%\n  5  aten::mul   vectorized_elementwise_kernel         4067.8    843.8        10.7%\n  6  aten::tanh  vectorized_elementwise_kernel         4923.8    873.3        11.1%\n  7  aten::add   vectorized_elementwise_kernel         5809.3    867.6        11.0%\n  8  aten::mul   vectorized_elementwise_kernel         6689.2   1365.7        17.3%\n最耗时的是第 8 个：aten::mul 启动的 vectorized_elementwise_kernel，占 GPU 时间的 17.3%\n\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T054811856909Z-9f7f63c3.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "改写成一个 kernel：三种形状都 ✓ 才拿得到 ★1",
+      "code": "def mine(x):\n    return F.gelu(x, approximate=\"tanh\")  # TODO：和 gelu_steps 结果一样，kernel 更少\n\nchecks = hg.check(mine, gelu_steps, [1000, (64, 1000), (3, 333, 77)])",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 3 个形状（float32，rtol=1.3e-06，atol=1e-05）\n  ✓ 1000（最大绝对误差 1.19e-07）\n  ✓ 64×1000（最大绝对误差 2.38e-07）\n  ✓ 3×333×77（最大绝对误差 2.38e-07）\n通过 3/3"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "数据大、数据小各比一次：★2 比 GPU 上的时间，★3 比从开始到算完",
+      "code": "tiny = torch.randn(1 << 10, device=\"cuda\")  # 1024 个数\nlines = hg.trace({\n    \"steps\": lambda: gelu_steps(big),\n    \"mine\": lambda: mine(big),\n    \"steps_small\": lambda: gelu_steps(tiny),\n    \"mine_small\": lambda: mine(tiny),\n})\nmetrics = lines.metrics",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "steps：启动了 8 个 kernel，GPU 忙了 7.891 ms\n  这一行从开始到算完 8.052 ms，GPU 忙的时间占 98%；CPU 交完这一行用了 234.2 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::mul   vectorized_elementwise_kernel           74.8    841.5        10.7%\n  2  aten::pow   vectorized_elementwise_kernel          929.3    866.3        11.0%\n  3  aten::mul   vectorized_elementwise_kernel         1808.0    868.5        11.0%\n  4  aten::add   vectorized_elementwise_kernel         2688.7   1363.3        17.3%\n  5  aten::mul   vectorized_elementwise_kernel         4064.1    843.1        10.7%\n  6  aten::tanh  vectorized_elementwise_kernel         4919.4    867.1        11.0%\n  7  aten::add   vectorized_elementwise_kernel         5798.6    875.4        11.1%\n  8  aten::mul   vectorized_elementwise_kernel         6686.2   1366.1        17.3%\n最耗时的是第 8 个：aten::mul 启动的 vectorized_elementwise_kernel，占 GPU 时间的 17.3%\n\nmine：启动了 1 个 kernel，GPU 忙了 872.2 µs\n  这一行从开始到算完 923.2 µs，GPU 忙的时间占 94%；CPU 交完这一行用了 21.0 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::gelu  vectorized_elementwise_kernel           50.9    872.2       100.0%\n最耗时的是第 1 个：aten::gelu 启动的 vectorized_elementwise_kernel，占 GPU 时间的 100.0%\n\nsteps_small：启动了 8 个 kernel，GPU 忙了 20.5 µs\n  这一行从开始到算完 247.8 µs，GPU 忙的时间占 8%；CPU 交完这一行用了 242.1 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::mul   vectorized_elementwise_kernel          166.0      3.0        14.8%\n  2  aten::pow   vectorized_elementwise_kernel          175.8      2.0         9.6%\n  3  aten::mul   vectorized_elementwise_kernel          183.3      2.2        10.5%\n  4  aten::add   vectorized_elementwise_kernel          190.9      3.0        14.8%\n  5  aten::mul   vectorized_elementwise_kernel          200.0      2.0         9.9%\n  6  aten::tanh  vectorized_elementwise_kernel          207.3      2.4        11.9%\n  7  aten::add   vectorized_elementwise_kernel          215.2      2.9        14.2%\n  8  aten::mul   vectorized_elementwise_kernel          244.9      2.9        14.2%\n最耗时的是第 1 个：aten::mul 启动的 vectorized_elementwise_kernel，占 GPU 时间的 14.8%\n\nmine_small：启动了 1 个 kernel，GPU 忙了 3.1 µs\n  这一行从开始到算完 134.1 µs，GPU 忙的时间占 2%；CPU 交完这一行用了 15.4 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::gelu  vectorized_elementwise_kernel          131.0      3.1       100.0%\n最耗时的是第 1 个：aten::gelu 启动的 vectorized_elementwise_kernel，占 GPU 时间的 100.0%\n\n             kernel 数    GPU 忙  从开始到算完  GPU 忙的比例  CPU 交完\nsteps                8  7.891 ms      8.052 ms           98%  234.2 µs\nmine                 1  872.2 µs      923.2 µs           94%   21.0 µs\nsteps_small          8   20.5 µs      247.8 µs            8%  242.1 µs\nmine_small           1    3.1 µs      134.1 µs            2%   15.4 µs\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T054817187546Z-8f25a0f8.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-behind-pytorch\", \"shared\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-5 一行 PyTorch 背后（两条路线共用）\n  校验：3/3 通过\n  测量：steps_kernels 8 · steps_gpu_ms 7.891 · steps_span_ms 8.052 · mine_kernels 1 · mine_gpu_ms 0.8722 · mine_span_ms 0.9232 · steps_small_kernels 8 · steps_small_gpu_ms 0.02051 · steps_small_span_ms 0.2478 · mine_small_kernels 1 · mine_small_gpu_ms 0.003119 · mine_small_span_ms 0.1341\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/behind-pytorch/#lab=HGPU1.bY_LboMwFER_BXlbsOxrEx67St12E2URdRO5xgEUMAg7Uaso_95LUh59GMnCM-Mz11dyITkPifOqNCQnx24oTfRuqtoWUf_pu0FXJCRDd_aj7So1mAIF5fEEDDYRhwjEjsW5THOevKFXmEutMX0lVrXjrefXl2CrCtPZYLsPMpawYL_DYHn8QBd3DozjWZ8dyTfyFhJjL-P9odMtJjij-GHgMQ4WUy4oexrtxRtq31k0BU3RK2sv9fGYJqDpKodsXRl9ciO-V87ha3Ixkr1q8A_91iBK3wPOm94dTmawpkEBueG3VvbnQ4tSQtOMg4wn3fXK3g3MxgByg7zamoXBR8ZdmhCM4pAgpuRMYDQDwVOZzWsuaVXT_DvWw1nIDFjM4ae7KgCZJFnG5gXTDD8Llpn_8JngfAX4jVh1cSG5gNvtCw\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.bY_LboMwFER_BXlbsOxrEx67St12E2URdRO5xgEUMAg7Uaso_95LUh59GMnCM-Mz11dyITkPifOqNCQnx24oTfRuqtoWUf_pu0FXJCRDd_aj7So1mAIF5fEEDDYRhwjEjsW5THOevKFXmEutMX0lVrXjrefXl2CrCtPZYLsPMpawYL_DYHn8QBd3DozjWZ8dyTfyFhJjL-P9odMtJjij-GHgMQ4WUy4oexrtxRtq31k0BU3RK2sv9fGYJqDpKodsXRl9ciO-V87ha3Ixkr1q8A_91iBK3wPOm94dTmawpkEBueG3VvbnQ4tSQtOMg4wn3fXK3g3MxgByg7zamoXBR8ZdmhCM4pAgpuRMYDQDwVOZzWsuaVXT_DvWw1nIDFjM4ae7KgCZJFnG5gXTDD8Llpn_8JngfAX4jVh1cSG5gNvtCw\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-behind-pytorch/20261223T054817Z-108c2db7.json\n星级由关卡页按本关规则计算。\nSubmission('forge-behind-pytorch'，两条路线共用)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：torch.compile 把 8 步并成一个 Triton kernel",
+      "code": "compiled = torch.compile(gelu_steps)  # 练习 1：让 PyTorch 自己把这几步并起来\ncompiled_checks = hg.check(compiled, gelu_steps, [1000, (64, 1000), (3, 333, 77)])\nfused = hg.trace({\"compiled\": lambda: compiled(big), \"compiled_small\": lambda: compiled(tiny)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 3 个形状（float32，rtol=1.3e-06，atol=1e-05）\n  ✓ 1000（最大绝对误差 1.19e-07）\n  ✓ 64×1000（最大绝对误差 2.38e-07）\n  ✓ 3×333×77（最大绝对误差 2.38e-07）\n通过 3/3\ncompiled：启动了 1 个 kernel，GPU 忙了 865.6 µs\n  这一行从开始到算完 1.010 ms，GPU 忙的时间占 86%；CPU 交完这一行用了 134.0 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子                        kernel                                  GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  Torch-Compiled Region: 0/3  triton_poi_fused_add_mul_pow_tanh_0.kd          144.8    865.6       100.0%\n最耗时的是第 1 个：Torch-Compiled Region: 0/3 启动的 triton_poi_fused_add_mul_pow_tanh_0.kd，占 GPU 时间的 100.0%\n\ncompiled_small：启动了 1 个 kernel，GPU 忙了 3.0 µs\n  这一行从开始到算完 193.1 µs，GPU 忙的时间占 2%；CPU 交完这一行用了 93.6 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子                        kernel                                  GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  Torch-Compiled Region: 0/3  triton_poi_fused_add_mul_pow_tanh_0.kd          190.1      3.0       100.0%\n最耗时的是第 1 个：Torch-Compiled Region: 0/3 启动的 triton_poi_fused_add_mul_pow_tanh_0.kd，占 GPU 时间的 100.0%\n\n                kernel 数    GPU 忙  从开始到算完  GPU 忙的比例  CPU 交完\ncompiled                1  865.6 µs      1.010 ms           86%  134.0 µs\ncompiled_small          1    3.0 µs      193.1 µs            2%   93.6 µs\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T054821887102Z-edb07b9d.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：没用过的形状，第一次调用和再调用一次",
+      "code": "p = torch.randn(96, 512, device=\"cuda\")\nq = torch.randn(512, 384, device=\"cuda\")\nfirst = hg.trace({\"first\": lambda: p @ q}, warmup=0, repeat=1)\nagain = hg.trace({\"again\": lambda: p @ q})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "first：启动了 1 个 kernel，GPU 忙了 39.6 µs\n  这一行从开始到算完 296.4 µs，GPU 忙的时间占 13%；CPU 交完这一行用了 173.9 µs（记了 1 遍，这是从开始到算完排在中间的一遍）\n  #  算子          kernel                                    GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::matmul  Cijk_Ailk_Bljk_S_B_Bias_HA_S_SAV_UserAr…          256.8     39.6       100.0%\n最耗时的是第 1 个：aten::matmul 启动的 Cijk_Ailk_Bljk_S_B_Bias_HA_S_SAV_UserAr…，占 GPU 时间的 100.0%\n\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T054823296295Z-cd3a48fb.json（格式见实验档案馆 docs/lab/schema.json 的 trace）\nagain：启动了 1 个 kernel，GPU 忙了 34.5 µs\n  这一行从开始到算完 185.1 µs，GPU 忙的时间占 19%；CPU 交完这一行用了 73.9 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子          kernel                                    GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::matmul  Cijk_Ailk_Bljk_S_B_Bias_HA_S_SAV_UserAr…          150.6     34.5       100.0%\n最耗时的是第 1 个：aten::matmul 启动的 Cijk_Ailk_Bljk_S_B_Bias_HA_S_SAV_UserAr…，占 GPU 时间的 100.0%\n\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T054824520260Z-9d0b8188.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：长度从 2¹⁰ 到 2²⁶，GPU 忙的比例和两种写法之比怎么变",
+      "code": "sizes = {k: torch.randn(1 << k, device=\"cuda\") for k in (10, 14, 18, 22, 26)}\nladder = hg.trace({f\"steps_{k}\": (lambda v=v: gelu_steps(v)) for k, v in sizes.items()}, plot=False)\nladder_mine = hg.trace({f\"mine_{k}\": (lambda v=v: mine(v)) for k, v in sizes.items()}, plot=False)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "steps_10：启动了 8 个 kernel，GPU 忙了 13.3 µs\n  这一行从开始到算完 240.7 µs，GPU 忙的时间占 6%；CPU 交完这一行用了 197.7 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::mul   vectorized_elementwise_kernel          100.9      1.9        14.1%\n  2  aten::pow   vectorized_elementwise_kernel          106.9      1.5        11.4%\n  3  aten::mul   vectorized_elementwise_kernel          112.0      1.4        10.5%\n  4  aten::add   vectorized_elementwise_kernel          116.8      1.6        11.7%\n  5  aten::mul   vectorized_elementwise_kernel          121.8      1.8        13.5%\n  6  aten::tanh  vectorized_elementwise_kernel          228.1      2.1        15.6%\n  7  aten::add   vectorized_elementwise_kernel          234.1      1.5        11.4%\n  8  aten::mul   vectorized_elementwise_kernel          239.2      1.6        11.7%\n最耗时的是第 6 个：aten::tanh 启动的 vectorized_elementwise_kernel，占 GPU 时间的 15.6%\n\nsteps_14：启动了 8 个 kernel，GPU 忙了 12.7 µs\n  这一行从开始到算完 239.5 µs，GPU 忙的时间占 5%；CPU 交完这一行用了 196.8 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::mul   vectorized_elementwise_kernel          100.5      1.8        13.8%\n  2  aten::pow   vectorized_elementwise_kernel          106.2      1.4        10.7%\n  3  aten::mul   vectorized_elementwise_kernel          111.1      1.6        12.3%\n  4  aten::add   vectorized_elementwise_kernel          116.1      1.5        11.6%\n  5  aten::mul   vectorized_elementwise_kernel          121.0      1.8        14.5%\n  6  aten::tanh  vectorized_elementwise_kernel          227.2      1.9        15.1%\n  7  aten::add   vectorized_elementwise_kernel          233.1      1.4        10.7%\n  8  aten::mul   vectorized_elementwise_kernel          238.1      1.4        11.3%\n最耗时的是第 6 个：aten::tanh 启动的 vectorized_elementwise_kernel，占 GPU 时间的 15.1%\n\nsteps_18：启动了 8 个 kernel，GPU 忙了 111.0 µs\n  这一行从开始到算完 226.0 µs，GPU 忙的时间占 49%；CPU 交完这一行用了 207.4 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::mul   vectorized_elementwise_kernel           54.3     14.0        12.6%\n  2  aten::pow   vectorized_elementwise_kernel           72.2     13.1        11.8%\n  3  aten::mul   vectorized_elementwise_kernel           90.0     14.1        12.7%\n  4  aten::add   vectorized_elementwise_kernel          108.0     14.2        12.8%\n  5  aten::mul   vectorized_elementwise_kernel          126.0     14.3        12.9%\n  6  aten::tanh  vectorized_elementwise_kernel          144.0     14.1        12.7%\n  7  aten::add   vectorized_elementwise_kernel          178.4     14.3        12.9%\n  8  aten::mul   vectorized_elementwise_kernel          213.1     12.9        11.6%\n最耗时的是第 5 个：aten::mul 启动的 vectorized_elementwise_kernel，占 GPU 时间的 12.9%\n\nsteps_22：启动了 8 个 kernel，GPU 忙了 199.9 µs\n  这一行从开始到算完 281.2 µs，GPU 忙的时间占 71%；CPU 交完这一行用了 220.0 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::mul   vectorized_elementwise_kernel           56.0     19.7         9.9%\n  2  aten::pow   vectorized_elementwise_kernel           79.9     21.4        10.7%\n  3  aten::mul   vectorized_elementwise_kernel          104.9     23.2        11.6%\n  4  aten::add   vectorized_elementwise_kernel          131.5     32.5        16.2%\n  5  aten::mul   vectorized_elementwise_kernel          167.5     21.5        10.8%\n  6  aten::tanh  vectorized_elementwise_kernel          192.4     23.4        11.7%\n  7  aten::add   vectorized_elementwise_kernel          219.5     22.9        11.4%\n  8  aten::mul   vectorized_elementwise_kernel          245.8     35.4        17.7%\n最耗时的是第 8 个：aten::mul 启动的 vectorized_elementwise_kernel，占 GPU 时间的 17.7%\n\nsteps_26：启动了 8 个 kernel，GPU 忙了 7.901 ms\n  这一行从开始到算完 8.061 ms，GPU 忙的时间占 98%；CPU 交完这一行用了 228.0 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::mul   vectorized_elementwise_kernel           73.8    846.0        10.7%\n  2  aten::pow   vectorized_elementwise_kernel          932.9    873.8        11.1%\n  3  aten::mul   vectorized_elementwise_kernel         1819.1    873.4        11.1%\n  4  aten::add   vectorized_elementwise_kernel         2704.7   1367.2        17.3%\n  5  aten::mul   vectorized_elementwise_kernel         4084.0    845.3        10.7%\n  6  aten::tanh  vectorized_elementwise_kernel         4941.5    862.2        10.9%\n  7  aten::add   vectorized_elementwise_kernel         5815.9    870.0        11.0%\n  8  aten::mul   vectorized_elementwise_kernel         6698.1   1363.3        17.3%\n最耗时的是第 4 个：aten::add 启动的 vectorized_elementwise_kernel，占 GPU 时间的 17.3%\n\n          kernel 数    GPU 忙  从开始到算完  GPU 忙的比例  CPU 交完\nsteps_10          8   13.3 µs      240.7 µs            6%  197.7 µs\nsteps_14          8   12.7 µs      239.5 µs            5%  196.8 µs\nsteps_18          8  111.0 µs      226.0 µs           49%  207.4 µs\nsteps_22          8  199.9 µs      281.2 µs           71%  220.0 µs\nsteps_26          8  7.901 ms      8.061 ms           98%  228.0 µs\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T054830897914Z-218184f1.json（格式见实验档案馆 docs/lab/schema.json 的 trace）\nmine_10：启动了 1 个 kernel，GPU 忙了 3.1 µs\n  这一行从开始到算完 134.0 µs，GPU 忙的时间占 2%；CPU 交完这一行用了 15.7 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::gelu  vectorized_elementwise_kernel          130.9      3.1       100.0%\n最耗时的是第 1 个：aten::gelu 启动的 vectorized_elementwise_kernel，占 GPU 时间的 100.0%\n\nmine_14：启动了 1 个 kernel，GPU 忙了 1.9 µs\n  这一行从开始到算完 101.8 µs，GPU 忙的时间占 2%；CPU 交完这一行用了 17.3 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::gelu  vectorized_elementwise_kernel           99.9      1.9       100.0%\n最耗时的是第 1 个：aten::gelu 启动的 vectorized_elementwise_kernel，占 GPU 时间的 100.0%\n\nmine_18：启动了 1 个 kernel，GPU 忙了 15.2 µs\n  这一行从开始到算完 119.0 µs，GPU 忙的时间占 13%；CPU 交完这一行用了 15.4 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::gelu  vectorized_elementwise_kernel          103.8     15.2       100.0%\n最耗时的是第 1 个：aten::gelu 启动的 vectorized_elementwise_kernel，占 GPU 时间的 100.0%\n\nmine_22：启动了 1 个 kernel，GPU 忙了 21.4 µs\n  这一行从开始到算完 72.6 µs，GPU 忙的时间占 30%；CPU 交完这一行用了 18.8 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::gelu  vectorized_elementwise_kernel           51.1     21.4       100.0%\n最耗时的是第 1 个：aten::gelu 启动的 vectorized_elementwise_kernel，占 GPU 时间的 100.0%\n\nmine_26：启动了 1 个 kernel，GPU 忙了 867.4 µs\n  这一行从开始到算完 920.5 µs，GPU 忙的时间占 94%；CPU 交完这一行用了 22.7 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子        kernel                         GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::gelu  vectorized_elementwise_kernel           53.1    867.4       100.0%\n最耗时的是第 1 个：aten::gelu 启动的 vectorized_elementwise_kernel，占 GPU 时间的 100.0%\n\n         kernel 数    GPU 忙  从开始到算完  GPU 忙的比例  CPU 交完\nmine_10          1    3.1 µs      134.0 µs            2%   15.7 µs\nmine_14          1    1.9 µs      101.8 µs            2%   17.3 µs\nmine_18          1   15.2 µs      119.0 µs           13%   15.4 µs\nmine_22          1   21.4 µs       72.6 µs           30%   18.8 µs\nmine_26          1  867.4 µs      920.5 µs           94%   22.7 µs\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T054836991479Z-99f3ecb3.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "两种写法从开始到算完各用了多久：长度小的时候差在启动了几次，长度大的时候差在读写了几遍显存",
+          "x": {
+            "label": "元素个数",
+            "scale": "log",
+            "values": [
+              1024,
+              16384,
+              262144,
+              4194304,
+              67108864
+            ]
+          },
+          "y": {
+            "label": "从开始到算完",
+            "unit": "µs",
+            "scale": "log"
+          },
+          "series": [
+            {
+              "name": "steps（分步写法，8 个 kernel）",
+              "values": [
+                240.717,
+                239.512,
+                225.997,
+                281.18,
+                8061.402
+              ]
+            },
+            {
+              "name": "mine（一个 kernel）",
+              "values": [
+                133.999,
+                101.825,
+                118.963,
+                72.575,
+                920.469
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "GPU 忙的时间占从开始到算完的多少：超过 50% 以后，时间才主要花在 kernel 里",
+          "x": {
+            "label": "元素个数",
+            "scale": "log",
+            "values": [
+              1024,
+              16384,
+              262144,
+              4194304,
+              67108864
+            ]
+          },
+          "y": {
+            "label": "GPU 忙的比例",
+            "unit": "%"
+          },
+          "series": [
+            {
+              "name": "steps（分步写法，8 个 kernel）",
+              "values": [
+                5.5,
+                5.3,
+                49.1,
+                71.1,
+                98.0
+              ]
+            },
+            {
+              "name": "mine（一个 kernel）",
+              "values": [
+                2.3,
+                1.9,
+                12.8,
+                29.5,
+                94.2
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "traces": [
+    {
+      "v": 1,
+      "at": "2026-12-23T05:48:06Z",
+      "device": {
+        "name": "AMD Radeon RX 9070 XT",
+        "gfx": "gfx1201",
+        "cus": 64
+      },
+      "env": {
+        "rocm": "10.0.0",
+        "torch": "2.13.0+rocm10.0.0",
+        "triton": "3.8.0+git4cff872c.rocm10.0.0"
+      },
+      "lines": [
+        {
+          "name": "mlp",
+          "runs": 5,
+          "span_us": 10289.968,
+          "cpu_us": 128.274,
+          "gpu_us": 10171.241,
+          "ops": [
+            {
+              "name": "aten::matmul",
+              "start": 12.061,
+              "dur": 60.861,
+              "parent": null
+            },
+            {
+              "name": "aten::mm",
+              "start": 12.633,
+              "dur": 59.911,
+              "parent": 0
+            },
+            {
+              "name": "aten::add",
+              "start": 75.517,
+              "dur": 18.003,
+              "parent": null
+            },
+            {
+              "name": "aten::gelu",
+              "start": 96.779,
+              "dur": 21.017,
+              "parent": null
+            }
+          ],
+          "launches": [
+            {
+              "name": "hipExtModuleLaunchKernel",
+              "start": 54.273,
+              "dur": 10.126,
+              "op": 1
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 83.664,
+              "dur": 7.071,
+              "op": 2
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 100.864,
+              "dur": 14.292,
+              "op": 3
+            }
+          ],
+          "gpu": [
+            {
+              "name": "Cijk_Ailk_Bljk_S_B_Bias_HA_S_SAV_UserArgs_MT32x64x16_SN_LDSB0_AFC0_AG0_AGGSUA0_AGNTAB0_AFEM4_AFEM4_ASEM1_BL1_BS1_CD1_1_CLR0_CLS0_CADS0_DTLA0_DTLB0_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA4_GRVWB4_GSUAMB_GLS0_HPLR0_ISA1201_ICIW0_IU1_K1_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB0_LPMXSA0_LPMXSB0_LPM0_LRVW4_LWPMn1_MIAV0_MXLIBL_MXSFNS_MO40_MGRIPM1_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL1_PAP0_PGL0_PGR2_PLR1_PKA0_SGROB0_SIA1_SS0_SPO0_SRVW0_SSO0_SVW2_SK0_SKFTR0_SKFDPO0_SKWS0_SKXCCM0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THMXSA0_THMXSB0_THM0_THWS0_TT8_8_TLDS0_TLDSM1_ULSGRO0_USL1_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI0_VSn1_VWA4_VWB4_WSGRA0_WSGRB0_WS32_WG4_8_1_WGMXCC1.kd",
+              "start": 102.205,
+              "dur": 9767.004,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 1,
+              "launch": 0
+            },
+            {
+              "name": "void at::native::elementwise_kernel_manual_unroll<128, 4, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<float> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<float> const&)::{lambda(int, bool)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<float> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<float> const&)::{lambda(int, bool)#1}) [clone .kd]",
+              "start": 9881.97,
+              "dur": 196.639,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 2,
+              "launch": 1
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>) [clone .kd]",
+              "start": 10082.37,
+              "dur": 207.598,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 3,
+              "launch": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "at": "2026-12-23T05:48:08Z",
+      "device": {
+        "name": "AMD Radeon RX 9070 XT",
+        "gfx": "gfx1201",
+        "cus": 64
+      },
+      "env": {
+        "rocm": "10.0.0",
+        "torch": "2.13.0+rocm10.0.0",
+        "triton": "3.8.0+git4cff872c.rocm10.0.0"
+      },
+      "lines": [
+        {
+          "name": "mlp_small",
+          "runs": 5,
+          "span_us": 183.665,
+          "cpu_us": 119.173,
+          "gpu_us": 27.837,
+          "ops": [
+            {
+              "name": "aten::matmul",
+              "start": 6.203,
+              "dur": 60.678,
+              "parent": null
+            },
+            {
+              "name": "aten::mm",
+              "start": 6.658,
+              "dur": 59.9,
+              "parent": 0
+            },
+            {
+              "name": "aten::add",
+              "start": 68.64,
+              "dur": 19.418,
+              "parent": null
+            },
+            {
+              "name": "aten::gelu",
+              "start": 90.11,
+              "dur": 22.08,
+              "parent": null
+            }
+          ],
+          "launches": [
+            {
+              "name": "hipExtModuleLaunchKernel",
+              "start": 55.129,
+              "dur": 6.022,
+              "op": 1
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 72.665,
+              "dur": 13.161,
+              "op": 2
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 92.95,
+              "dur": 17.428,
+              "op": 3
+            }
+          ],
+          "gpu": [
+            {
+              "name": "Cijk_Ailk_Bljk_S_B_Bias_HA_S_SAV_UserArgs_MT64x64x32_SN_LDSB0_AFC1_AG0_AGGSUA0_AGNTAB0_AFEM1_AFEM1_ASEM1_BL1_BS1_CD1_1_CLR0_CLS0_CADS0_DTLA0_DTLB0_DTLM0_DTVA0_DTVB0_DTVMXSA0_DTVMXSB0_DTVSM0_DPLB0_EPS0_ELFLR0_EMLLn1_FDSI0_GRPM1_GRVWA1_GRVWB1_GSUAMB_GLS0_HPLR0_ISA1201_ICIW0_IU1_K1_LDSTI0_LBSPPA0_LBSPPB0_LBSPPMXSA0_LBSPPMXSB0_LBSPPM0_LPA0_LPB1_LPMXSA0_LPMXSB0_LPM0_LRVW1_LWPMn1_MIAV0_MXLIBL_MXSFNS_MO40_MGRIPM1_NTn1_NTA0_NTB0_NTC0_NTD0_NTE0_NTMXSA0_NTMXSB0_NTM0_NTWS0_NVn1_NVA0_NVB0_NVC0_NVD0_NVE0_NVMXSA0_NVMXSB0_NVM0_NVWS0_NEPBS0_NLCA1_NLCB1_ONLL1_PAP0_PGL0_PGR0_PLR1_PKA0_SGROB0_SIA1_SS0_SPO0_SRVW0_SSO0_SVW1_SK0_SKFTR0_SKFDPO0_SKWS0_SKXCCM0_SNLL0_SIP1_SGRO0_TDMI0_TDMIM0_TDMS0_TIN0_THn1_THA0_THB0_THC0_THD0_THE0_THMXSA0_THMXSB0_THM0_THWS0_TT8_8_TLDS0_TLDSM1_ULSGRO0_USL1_USLMX0_UDFMAC0_UIOFGRO0_UPLRP0_USFGROn1_USI0_VSn1_VWA1_VWB1_WSGRA0_WSGRB0_WS32_WG8_8_1_WGMXCC1.kd",
+              "start": 148.306,
+              "dur": 23.639,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 1,
+              "launch": 0
+            },
+            {
+              "name": "void at::native::elementwise_kernel_manual_unroll<128, 4, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<float> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<float> const&)::{lambda(int, bool)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<float> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<float> const&)::{lambda(int, bool)#1}) [clone .kd]",
+              "start": 175.866,
+              "dur": 2.559,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 2,
+              "launch": 1
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>) [clone .kd]",
+              "start": 182.026,
+              "dur": 1.639,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 3,
+              "launch": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "at": "2026-12-23T05:48:10Z",
+      "device": {
+        "name": "AMD Radeon RX 9070 XT",
+        "gfx": "gfx1201",
+        "cus": 64
+      },
+      "env": {
+        "rocm": "10.0.0",
+        "torch": "2.13.0+rocm10.0.0",
+        "triton": "3.8.0+git4cff872c.rocm10.0.0"
+      },
+      "lines": [
+        {
+          "name": "steps",
+          "runs": 5,
+          "span_us": 8054.89,
+          "cpu_us": 229.683,
+          "gpu_us": 7894.484,
+          "ops": [
+            {
+              "name": "aten::mul",
+              "start": 14.781,
+              "dur": 24.495,
+              "parent": null
+            },
+            {
+              "name": "aten::pow",
+              "start": 44.13,
+              "dur": 18.231,
+              "parent": null
+            },
+            {
+              "name": "aten::mul",
+              "start": 65.049,
+              "dur": 21.814,
+              "parent": null
+            },
+            {
+              "name": "aten::add",
+              "start": 89.975,
+              "dur": 43.818,
+              "parent": null
+            },
+            {
+              "name": "aten::mul",
+              "start": 136.252,
+              "dur": 8.901,
+              "parent": null
+            },
+            {
+              "name": "aten::tanh",
+              "start": 147.097,
+              "dur": 22.501,
+              "parent": null
+            },
+            {
+              "name": "aten::add",
+              "start": 171.965,
+              "dur": 22.646,
+              "parent": null
+            },
+            {
+              "name": "aten::mul",
+              "start": 196.276,
+              "dur": 22.842,
+              "parent": null
+            }
+          ],
+          "launches": [
+            {
+              "name": "hipLaunchKernel",
+              "start": 27.025,
+              "dur": 8.897,
+              "op": 0
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 50.51,
+              "dur": 9.515,
+              "op": 1
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 67.659,
+              "dur": 17.175,
+              "op": 2
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 93.484,
+              "dur": 38.309,
+              "op": 3
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 138.496,
+              "dur": 4.694,
+              "op": 4
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 149.863,
+              "dur": 18.012,
+              "op": 5
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 174.511,
+              "dur": 18.134,
+              "op": 6
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 198.677,
+              "dur": 18.722,
+              "op": 7
+            }
+          ],
+          "gpu": [
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul>) [clone .kd]",
+              "start": 74.119,
+              "dur": 838.996,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 0,
+              "launch": 0
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#2}, std::array<char*, 2ul> >(int, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#2}, std::array<char*, 2ul>) [clone .kd]",
+              "start": 925.956,
+              "dur": 873.596,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 1,
+              "launch": 1
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul>) [clone .kd]",
+              "start": 1811.993,
+              "dur": 868.756,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 2,
+              "launch": 2
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul>) [clone .kd]",
+              "start": 2692.91,
+              "dur": 1362.794,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 3,
+              "launch": 3
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul>) [clone .kd]",
+              "start": 4067.785,
+              "dur": 843.796,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 4,
+              "launch": 4
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::tanh_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::tanh_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>) [clone .kd]",
+              "start": 4923.822,
+              "dur": 873.276,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 5,
+              "launch": 5
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul> >(int, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul>) [clone .kd]",
+              "start": 5809.299,
+              "dur": 867.556,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 6,
+              "launch": 6
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul> >(int, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul>) [clone .kd]",
+              "start": 6689.176,
+              "dur": 1365.714,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 7,
+              "launch": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "at": "2026-12-23T05:48:12Z",
+      "device": {
+        "name": "AMD Radeon RX 9070 XT",
+        "gfx": "gfx1201",
+        "cus": 64
+      },
+      "env": {
+        "rocm": "10.0.0",
+        "torch": "2.13.0+rocm10.0.0",
+        "triton": "3.8.0+git4cff872c.rocm10.0.0"
+      },
+      "lines": [
+        {
+          "name": "steps",
+          "runs": 5,
+          "span_us": 8052.246,
+          "cpu_us": 234.184,
+          "gpu_us": 7891.245,
+          "ops": [
+            {
+              "name": "aten::mul",
+              "start": 15.155,
+              "dur": 24.976,
+              "parent": null
+            },
+            {
+              "name": "aten::pow",
+              "start": 44.989,
+              "dur": 18.147,
+              "parent": null
+            },
+            {
+              "name": "aten::mul",
+              "start": 65.46,
+              "dur": 22.021,
+              "parent": null
+            },
+            {
+              "name": "aten::add",
+              "start": 90.765,
+              "dur": 46.07,
+              "parent": null
+            },
+            {
+              "name": "aten::mul",
+              "start": 139.679,
+              "dur": 18.984,
+              "parent": null
+            },
+            {
+              "name": "aten::tanh",
+              "start": 160.982,
+              "dur": 12.027,
+              "parent": null
+            },
+            {
+              "name": "aten::add",
+              "start": 175.475,
+              "dur": 22.385,
+              "parent": null
+            },
+            {
+              "name": "aten::mul",
+              "start": 199.549,
+              "dur": 23.283,
+              "parent": null
+            }
+          ],
+          "launches": [
+            {
+              "name": "hipLaunchKernel",
+              "start": 27.742,
+              "dur": 9.209,
+              "op": 0
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 51.45,
+              "dur": 9.231,
+              "op": 1
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 67.958,
+              "dur": 17.627,
+              "op": 2
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 94.173,
+              "dur": 40.663,
+              "op": 3
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 142.028,
+              "dur": 14.746,
+              "op": 4
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 164.099,
+              "dur": 7.204,
+              "op": 5
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 178.101,
+              "dur": 18.003,
+              "op": 6
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 201.928,
+              "dur": 19.188,
+              "op": 7
+            }
+          ],
+          "gpu": [
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul>) [clone .kd]",
+              "start": 74.754,
+              "dur": 841.476,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 0,
+              "launch": 0
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#2}, std::array<char*, 2ul> >(int, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#2}, std::array<char*, 2ul>) [clone .kd]",
+              "start": 929.271,
+              "dur": 866.316,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 1,
+              "launch": 1
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul>) [clone .kd]",
+              "start": 1807.988,
+              "dur": 868.516,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 2,
+              "launch": 2
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul>) [clone .kd]",
+              "start": 2688.705,
+              "dur": 1363.274,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 3,
+              "launch": 3
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul>) [clone .kd]",
+              "start": 4064.1,
+              "dur": 843.116,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 4,
+              "launch": 4
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::tanh_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::tanh_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>) [clone .kd]",
+              "start": 4919.377,
+              "dur": 867.116,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 5,
+              "launch": 5
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul> >(int, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul>) [clone .kd]",
+              "start": 5798.614,
+              "dur": 875.356,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 6,
+              "launch": 6
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul> >(int, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul>) [clone .kd]",
+              "start": 6686.171,
+              "dur": 1366.075,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 7,
+              "launch": 7
+            }
+          ]
+        },
+        {
+          "name": "mine",
+          "runs": 5,
+          "span_us": 923.185,
+          "cpu_us": 20.984,
+          "gpu_us": 872.236,
+          "ops": [
+            {
+              "name": "aten::gelu",
+              "start": 4.609,
+              "dur": 10.928,
+              "parent": null
+            }
+          ],
+          "launches": [
+            {
+              "name": "hipLaunchKernel",
+              "start": 7.826,
+              "dur": 5.504,
+              "op": 0
+            }
+          ],
+          "gpu": [
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>) [clone .kd]",
+              "start": 50.949,
+              "dur": 872.236,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 0,
+              "launch": 0
+            }
+          ]
+        },
+        {
+          "name": "steps_small",
+          "runs": 5,
+          "span_us": 247.799,
+          "cpu_us": 242.142,
+          "gpu_us": 20.512,
+          "ops": [
+            {
+              "name": "aten::mul",
+              "start": 24.347,
+              "dur": 28.237,
+              "parent": null
+            },
+            {
+              "name": "aten::pow",
+              "start": 58.061,
+              "dur": 17.917,
+              "parent": null
+            },
+            {
+              "name": "aten::mul",
+              "start": 78.32,
+              "dur": 21.731,
+              "parent": null
+            },
+            {
+              "name": "aten::add",
+              "start": 103.281,
+              "dur": 22.296,
+              "parent": null
+            },
+            {
+              "name": "aten::mul",
+              "start": 127.994,
+              "dur": 20.73,
+              "parent": null
+            },
+            {
+              "name": "aten::tanh",
+              "start": 151.399,
+              "dur": 22.078,
+              "parent": null
+            },
+            {
+              "name": "aten::add",
+              "start": 175.858,
+              "dur": 23.334,
+              "parent": null
+            },
+            {
+              "name": "aten::mul",
+              "start": 200.781,
+              "dur": 24.769,
+              "parent": null
+            }
+          ],
+          "launches": [
+            {
+              "name": "hipLaunchKernel",
+              "start": 39.345,
+              "dur": 10.005,
+              "op": 0
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 66.178,
+              "dur": 7.433,
+              "op": 1
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 81.454,
+              "dur": 16.681,
+              "op": 2
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 107.33,
+              "dur": 16.492,
+              "op": 3
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 130.232,
+              "dur": 16.824,
+              "op": 4
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 154.735,
+              "dur": 17.084,
+              "op": 5
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 178.865,
+              "dur": 18.683,
+              "op": 6
+            },
+            {
+              "name": "hipLaunchKernel",
+              "start": 203.336,
+              "dur": 20.457,
+              "op": 7
+            }
+          ],
+          "gpu": [
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul>) [clone .kd]",
+              "start": 165.96,
+              "dur": 3.039,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 0,
+              "launch": 0
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#2}, std::array<char*, 2ul> >(int, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#2}, std::array<char*, 2ul>) [clone .kd]",
+              "start": 175.8,
+              "dur": 1.959,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 1,
+              "launch": 1
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul>) [clone .kd]",
+              "start": 183.32,
+              "dur": 2.159,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 2,
+              "launch": 2
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<float>, std::array<char*, 3ul>) [clone .kd]",
+              "start": 190.92,
+              "dur": 3.039,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 3,
+              "launch": 3
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul> >(int, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 2ul>) [clone .kd]",
+              "start": 200.04,
+              "dur": 2.039,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 4,
+              "launch": 4
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::tanh_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::tanh_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>) [clone .kd]",
+              "start": 207.28,
+              "dur": 2.439,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 5,
+              "launch": 5
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul> >(int, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul>) [clone .kd]",
+              "start": 215.16,
+              "dur": 2.919,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 6,
+              "launch": 6
+            },
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul> >(int, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul>) [clone .kd]",
+              "start": 244.88,
+              "dur": 2.919,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 7,
+              "launch": 7
+            }
+          ]
+        },
+        {
+          "name": "mine_small",
+          "runs": 5,
+          "span_us": 134.132,
+          "cpu_us": 15.404,
+          "gpu_us": 3.119,
+          "ops": [
+            {
+              "name": "aten::gelu",
+              "start": 2.949,
+              "dur": 9.033,
+              "parent": null
+            }
+          ],
+          "launches": [
+            {
+              "name": "hipLaunchKernel",
+              "start": 5.026,
+              "dur": 5.082,
+              "op": 0
+            }
+          ],
+          "gpu": [
+            {
+              "name": "void at::native::vectorized_elementwise_kernel<4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#1}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>) [clone .kd]",
+              "start": 131.013,
+              "dur": 3.119,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 0,
+              "launch": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

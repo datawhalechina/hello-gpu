@@ -1,25 +1,30 @@
 {
-  "note": "硬件参数（09 第 4 节）：正文和组件从这里读，不手写参数。每个参数写清出处：source 指向 sources 里的一条，where 写在出处的哪个位置；单位照出处的写法。查不到的值写成 \"[待实测]\"，不写 source。只收官方资料（产品页、ROCm 文档、ISA 指南、白皮书）；实测数字放实验档案馆 docs/lab/data/，不放这里。scripts/course/course-data-check.mjs 检查这份文件。",
+  "note": "硬件参数（09 第 4 节）：正文和组件从这里读，不手写参数。每个参数写清出处：source 指向 sources 里的一条，where 写在出处的哪个位置；单位照出处的写法。查不到的值写成 \"[待实测]\"，不写 source。只收官方资料（产品页、ROCm 文档、ISA 指南、白皮书、AMD 自己发布的技术报告）；实测数字放实验档案馆 docs/lab/data/，不放这里。scripts/course/course-data-check.mjs 检查这份文件。",
   "sources": {
     "amd-rx-9070-xt": {
       "title": "AMD Radeon RX 9070 XT 产品规格",
       "url": "https://www.amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9070xt.html",
-      "checked": "2026-11-11"
+      "checked": "2026-11-26"
     },
     "amd-radeon-ai-pro-r9700": {
       "title": "AMD Radeon AI PRO R9700 产品规格",
       "url": "https://www.amd.com/en/products/graphics/workstations/radeon-ai-pro/ai-9000-series/amd-radeon-ai-pro-r9700.html",
-      "checked": "2026-11-11"
+      "checked": "2026-11-26"
     },
     "rocm-gpu-specs": {
       "title": "AMD GPU specifications（ROCm 文档）",
       "url": "https://rocm.docs.amd.com/en/latest/reference/gpu-specs.html",
-      "checked": "2026-11-11"
+      "checked": "2026-11-25"
     },
     "rdna4-isa": {
       "title": "\"RDNA4\" Instruction Set Architecture Reference Guide（AMD，2025-04-07）",
       "url": "https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf",
-      "checked": "2026-11-10"
+      "checked": "2026-11-25"
+    },
+    "amd-hotchips-2025-rdna4": {
+      "title": "AMD RDNA 4 Radeon 9000 Series GPU（AMD 在 Hot Chips 2025 的报告，2025-08）",
+      "url": "https://hc2025.hotchips.org/assets/program/conference/day1/8_amd_pomianowski_final.pdf",
+      "checked": "2026-11-25"
     }
   },
   "devices": {
@@ -52,6 +57,13 @@
           "source": "amd-rx-9070-xt",
           "where": "GPU › Stream Processors"
         },
+        "shaderEngines": {
+          "label": "着色器引擎（SE）",
+          "value": 4,
+          "unit": "个",
+          "source": "amd-hotchips-2025-rdna4",
+          "where": "第 20 页 SOC RDNA 4 Product SKUs 表，Radeon RX 9070 XT 一行的 #SEs (Shader Engines) 列"
+        },
         "cusPerWgp": {
           "label": "每个 WGP 的计算单元",
           "value": 2,
@@ -73,6 +85,27 @@
           "source": "rdna4-isa",
           "where": "1.1 节表 2 Basic Terms：SIMD32 — operates on 32 work-items in parallel"
         },
+        "valuFma": {
+          "label": "每条 SIMD 的 FMA 单元",
+          "value": 32,
+          "unit": "个",
+          "source": "amd-hotchips-2025-rdna4",
+          "where": "第 5 页 Compute Engine：每条 SIMD 一排 32 Arithmetic Logic Units (FMA)；第 11 页 Math Pipelines 写作 32 Wide FMA SIMD Unit"
+        },
+        "valuFmaInt": {
+          "label": "每条 SIMD 的 FMA/INT 单元",
+          "value": 32,
+          "unit": "个",
+          "source": "amd-hotchips-2025-rdna4",
+          "where": "第 5 页 Compute Engine：每条 SIMD 另一排 32 Arithmetic Logic Units (FMA/INT)；第 11 页写作 32 Wide FMA/INT SIMD Unit"
+        },
+        "tluPerSimd": {
+          "label": "每条 SIMD 的超越函数单元（TLU）",
+          "value": 8,
+          "unit": "个",
+          "source": "amd-hotchips-2025-rdna4",
+          "where": "第 5 页 Compute Engine：每条 SIMD 8 Transcendental Logic Units (TLU)；第 11 页写作 8 Wide TLU"
+        },
         "waveSizes": {
           "label": "wave 大小",
           "value": [32, 64],
@@ -87,6 +120,48 @@
           "source": "rdna4-isa",
           "where": "3.3.2.1 节 VGPR Allocation and Alignment：a shader may have up to 256 VGPRs"
         },
+        "vgprPerSimd": {
+          "label": "每条 SIMD 的向量寄存器（VGPR）",
+          "value": 192,
+          "unit": "KB",
+          "source": "amd-hotchips-2025-rdna4",
+          "where": "第 5 页 Compute Engine：每条 SIMD 一块 Vector GPR (192 KB)"
+        },
+        "vgprFile": {
+          "label": "VGPR 文件（规格表）",
+          "value": 768,
+          "unit": "KiB",
+          "source": "rocm-gpu-specs",
+          "where": "AMD Radeon GPUs 表，Radeon RX 9070 XT 一行的 VGPR File (KiB) 列（表里没写按哪一级算）"
+        },
+        "vgprGranule": {
+          "label": "VGPR 分配块（wave32）",
+          "value": 24,
+          "unit": "个",
+          "source": "rdna4-isa",
+          "where": "3.3.2.1 节 VGPR Allocation and Alignment：Devices that have 1536 VGPRs per SIMD allocate in blocks of 24 for wave32 and 12 for wave64（RX 9070 XT 每条 SIMD 192 KB，wave32 下一个 VGPR 是 32 × 4 字节，正好 1536 个）"
+        },
+        "sgprPerSimd": {
+          "label": "每条 SIMD 的标量寄存器（SGPR）",
+          "value": 8,
+          "unit": "KB",
+          "source": "amd-hotchips-2025-rdna4",
+          "where": "第 5 页 Compute Engine：每条 SIMD 一块 Scalar GPR (8KB)"
+        },
+        "sgprFile": {
+          "label": "SGPR 文件（规格表）",
+          "value": 32,
+          "unit": "KiB",
+          "source": "rocm-gpu-specs",
+          "where": "AMD Radeon GPUs 表，Radeon RX 9070 XT 一行的 SGPR File (KiB) 列（表里没写按哪一级算）"
+        },
+        "sgprsPerWave": {
+          "label": "每个 wave 的标量寄存器",
+          "value": 106,
+          "unit": "个",
+          "source": "rdna4-isa",
+          "where": "3.3.1.1 节 SGPR Allocation and storage：Every wave is allocated a fixed number of SGPRs: 106 normal SGPRs（另有 VCC 和 16 个陷阱处理用的 TTMP）"
+        },
         "ldsPerWgp": {
           "label": "每个 WGP 的 LDS",
           "value": 128,
@@ -100,6 +175,68 @@
           "unit": "KB",
           "source": "rdna4-isa",
           "where": "2.3 节 Work-groups：Waves in a work-group may share an allocation of LDS space up to 64kB"
+        },
+        "ldsGranule": {
+          "label": "LDS 分配块",
+          "value": 1024,
+          "unit": "字节",
+          "source": "rdna4-isa",
+          "where": "3.3.5 节 Local Data Share (LDS)：A wave may have 0 - 64kbyte of LDS space allocated, and it is allocated in blocks of 1024 bytes"
+        },
+        "groupsPerWgp": {
+          "label": "每个 WGP 最多的线程块",
+          "value": 32,
+          "unit": "个",
+          "source": "rdna4-isa",
+          "where": "2.3 节 Work-groups：The WGP supports up to 32 work-groups（Work-groups consisting of a single wave do not count against the limit of 32）"
+        },
+        "threadsPerGroup": {
+          "label": "每个线程块最多的线程",
+          "value": 1024,
+          "unit": "个",
+          "source": "rdna4-isa",
+          "where": "2.3 节 Work-groups：a maximum of 1024 work-items per work-group"
+        },
+        "ldsBanks": {
+          "label": "LDS 的 bank",
+          "value": 64,
+          "unit": "个",
+          "source": "rdna4-isa",
+          "where": "1.2.2.1 节 Local Data Share (LDS)：This memory is configured with 64 banks, each with 512 entries of 4 bytes"
+        },
+        "l0PerCu": {
+          "label": "每个 CU 的 L0 缓存",
+          "value": 32,
+          "unit": "KB",
+          "source": "amd-hotchips-2025-rdna4",
+          "where": "第 5 页 Compute Engine：上下两个 CU 各一块 L0 32 KB"
+        },
+        "l0Total": {
+          "label": "全部 CU 的 L0 缓存",
+          "value": 2,
+          "unit": "MB",
+          "source": "amd-hotchips-2025-rdna4",
+          "where": "第 3 页 Optimized Cache System：2MB Aggregate CU Cache"
+        },
+        "scalarCache": {
+          "label": "每个 WGP 的标量缓存",
+          "value": 16,
+          "unit": "KB",
+          "source": "amd-hotchips-2025-rdna4",
+          "where": "第 5 页 Compute Engine：两个 CU 中间的 Scalar Cache 16KB"
+        },
+        "instructionCache": {
+          "label": "每个 WGP 的指令缓存",
+          "value": 32,
+          "unit": "KB",
+          "source": "amd-hotchips-2025-rdna4",
+          "where": "第 5 页 Compute Engine：两个 CU 中间的 Shader Instruction Cache 32 KB"
+        },
+        "gl1Cache": {
+          "label": "图形 L1 缓存（GL1）",
+          "value": "N/A",
+          "source": "rocm-gpu-specs",
+          "where": "AMD Radeon GPUs 表，Radeon RX 9070 XT 一行的 Graphics L1 Cache (KiB) 列"
         },
         "l2Cache": {
           "label": "L2 缓存",
@@ -128,6 +265,13 @@
           "source": "amd-rx-9070-xt",
           "where": "GPU Memory › Memory Type"
         },
+        "memoryBusWidth": {
+          "label": "显存位宽",
+          "value": 256,
+          "unit": "bit",
+          "source": "amd-hotchips-2025-rdna4",
+          "where": "第 20 页 SOC RDNA 4 Product SKUs 表，Radeon RX 9070 XT 一行的 GDDR size (#bits) 列"
+        },
         "bus": {
           "label": "和 CPU 之间的通道",
           "value": "PCIe 5.0 x16",
@@ -154,6 +298,34 @@
           "unit": "TFLOPS",
           "source": "amd-rx-9070-xt",
           "where": "GPU › Peak Half Precision (FP16 Matrix) Performance（写作 195 TFLOPs）"
+        },
+        "peakFp16MatrixSparse": {
+          "label": "FP16 矩阵算力（结构化稀疏，标称峰值）",
+          "value": 389,
+          "unit": "TFLOPS",
+          "source": "amd-rx-9070-xt",
+          "where": "GPU › Peak Half Precision (FP16 Matrix) Performance with Structured Sparsity（写作 389 TFLOPs）"
+        },
+        "peakFp8Matrix": {
+          "label": "FP8 矩阵算力（标称峰值）",
+          "value": 389,
+          "unit": "TFLOPS",
+          "source": "amd-rx-9070-xt",
+          "where": "GPU › Peak 8-bit Precision (FP8 Matrix) Performance (E5M2, E4M3)（写作 389 TFLOPs）"
+        },
+        "peakInt8Matrix": {
+          "label": "INT8 矩阵算力（标称峰值）",
+          "value": 389,
+          "unit": "TOPS",
+          "source": "amd-rx-9070-xt",
+          "where": "GPU › Peak 8-bit Precision (INT8 Matrix) Performance（写作 389 TOPs）"
+        },
+        "peakInt4Matrix": {
+          "label": "INT4 矩阵算力（标称峰值）",
+          "value": 779,
+          "unit": "TOPS",
+          "source": "amd-rx-9070-xt",
+          "where": "GPU › Peak 4-bit Precision (INT4 Matrix) Performance（写作 779 TOPs）"
         },
         "boostClock": {
           "label": "加速频率（标称最高）",
@@ -220,6 +392,13 @@
           "unit": "TFLOPS",
           "source": "amd-radeon-ai-pro-r9700",
           "where": "GPU Specifications › Peak Single Precision (FP32 Vector) Performance（写作 47.8 TFLOPs）"
+        },
+        "peakFp16Matrix": {
+          "label": "FP16 矩阵算力（标称峰值）",
+          "value": 191,
+          "unit": "TFLOPS",
+          "source": "amd-radeon-ai-pro-r9700",
+          "where": "GPU Specifications › Peak Half Precision (FP16 Matrix) Performance（写作 191 TFLOPs）"
         },
         "boostClock": {
           "label": "加速频率（标称最高）",

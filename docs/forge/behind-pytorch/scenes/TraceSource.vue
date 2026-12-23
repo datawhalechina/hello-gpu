@@ -32,7 +32,7 @@ const entryHref = computed(() => (props.entry ? withBase(archiveHref(props.entry
     <p class="ts__text">
       <template v-if="source === 'mine'">{{ device }}：你导入的 trace（{{ date }} 记的），只存在这个浏览器里。</template>
       <template v-else-if="source === 'archive'">{{ device }}：实验档案馆里<a :href="entryHref">这条记录</a>（{{ date }}）的 trace。</template>
-      <template v-else>按 {{ SAMPLE_DEVICE.name }} 的标称峰值和几个示意的开销排出来的，不是实测（怎么排的见本页「示意数据怎么来的」）。</template>
+      <template v-else>按 {{ SAMPLE_DEVICE.name }} 的标称峰值和几个示意的开销排出来的，不是实测（怎么排的见本页「浏览器里的 trace 从哪来」）。</template>
       <template v-if="hasMine && source !== 'mine'">你导入的 trace 先收起来了。</template>
       <template v-else-if="!hasMine"><a href="#my-trace">导入你在 Notebook 里记的 trace</a>，换成你的卡。</template>
     </p>

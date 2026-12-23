@@ -8,7 +8,7 @@
  * - 浏览器读哪份 trace：读者导入的 → 实验档案馆里这一关最新的真实记录（traces.data.ts 构建时用 archiveTraceSet 挑好，
  *   示例条目不算）→ 示意数据。读者导入的文件先过 parseTraceJson：字段、类型和序号都对得上才收。
  * - 示意数据（sampleTraceSet）：GPU 上每个 kernel 的时长按本书那张卡的标称峰值算最快多久（2-4 的屋顶线），CPU 上的开销
- *   取几个示意值（SAMPLE_COST）。页面上标「示意」；R-02 往档案馆加了这一关的记录以后，浏览器自动换成那条记录。
+ *   取几个示意值（SAMPLE_COST）。页面上标「示意」；R-02 往档案馆加了这一关的记录（RX 9070 XT），档案馆里有记录时不用它。
  * - 探索三：GELU 的 tanh 近似照公式拆成 8 步（同 Notebook 的 gelu_steps），几步合进一个 kernel，按算法数读写显存的遍数：
  *   一步一个 kernel 时读 10 遍、写 8 遍（同 Notebook），合成一个时各 1 遍。
  */

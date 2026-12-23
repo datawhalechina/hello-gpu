@@ -29,7 +29,7 @@ const ROUTE_ADV = stageById('forge-route-advanced')
 // 硬件参数从 hardware.json 读（09 第 4 节），正文不手写。
 const HW = HARDWARE_DEVICES[DEFAULT_DEVICE_ID]
 // 实验档案馆的参考记录在这张卡上测（R-01），硬件参数同样从 hardware.json 读。
-const REF = HARDWARE_DEVICES['ai-pro-r9700']
+const REF = HARDWARE_DEVICES['rx-9070-xt']
 // hello_gpu 的源码在 GitHub 上的位置（同 LabCard 的「在 GitHub 查看」）。
 const HIP_PY = githubUrl('notebooks/common/src/hello_gpu/hip.py')
 const LAB_PY = githubUrl('notebooks/common/src/hello_gpu/lab.py')
@@ -266,7 +266,7 @@ HIP 路线没有新词：线程块、网格、全局下标都是 {{ GROUPS.code 
 
 </RouteBlock>
 
-计时由 `hg.compare` 负责，GPU 计时的门道在 {{ NEXT.code }} 关；组大小怎么选，{{ ROUTE_ADV.code }} 关再讲。参考记录里（{{ REF.name }}，n = 2²⁶），补上边界检查以后 HIP 版的「相对 torch」是 1.01，Triton 版 0.99，三颗星都拿得到；Triton 版的块大小换成 4096，还有 0.96。
+计时由 `hg.compare` 负责，GPU 计时的门道在 {{ NEXT.code }} 关；组大小怎么选，{{ ROUTE_ADV.code }} 关再讲。参考记录里（{{ REF.name }}，n = 2²⁶），补上边界检查以后 HIP 版的「相对 torch」是 1.01，Triton 版 0.99，三颗星都拿得到；Triton 版的块大小换成 4096，还有 0.97。
 
 <LabCard />
 
@@ -287,9 +287,9 @@ HIP 路线没有新词：线程块、网格、全局下标都是 {{ GROUPS.code 
 - 回到基础：[{{ GROUPS.code }}「{{ GROUPS.title }}」](/novice/thread-groups/)：组数向上取整、多出来的线程和 `if (i < n)`，就是这一关校验要查的事。
 - 深入一层：[旧版第 8 章 8.4 实现向量加法](/part2-kernels/chapter8/#_8-4-实现向量加法)：同一个 vector add 的 HIP、Triton 基线，再一轮轮试 grid-stride、`float4` 和不同的 tile 大小。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon AI PRO R9700" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-11-11" entry="forge-first-real-kernel/hip-ai-pro-r9700-2026-11-11">探索一的线程数按 Triton 3.8.0 AMD 后端默认的 num_warps（4）和 wave 大小算出来；探索二的时间线只看先后，长短是示意；探索三越界写的个数按代码算，等于派出去的位置减去长度。正文里的「相对 torch」和真卡上越界写的样子，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解。两条路线 hg.check 报的越界个数和探索三算的一样。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-first-real-kernel/hip-rx-9070-xt-2026-12-23">探索一的线程数按 Triton 3.8.0 AMD 后端默认的 num_warps（4）和 wave 大小算出来；探索二的时间线只看先后，长短是示意；探索三越界写的个数按代码算，等于派出去的位置减去长度。正文里的「相对 torch」和真卡上越界写的样子，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解。两条路线 hg.check 报的越界个数和探索三算的一样。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
 
-<EvidenceCard kind="measured" hardware="AMD Radeon AI PRO R9700" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-11-11" entry="forge-first-real-kernel/triton-ai-pro-r9700-2026-11-11">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍。</EvidenceCard>
+<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-first-real-kernel/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同新手村各关和 2-1 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

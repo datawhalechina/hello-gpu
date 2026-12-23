@@ -1,0 +1,1277 @@
+{
+ "note": "参考运行（档案条目 trial-multi-agent/shared-rx-9070-xt-2026-12-23）：Notebook 在真卡上回放录好的角色输出（bias_gelu，示意轨迹），编排器量起点、验证每个方向，每次请求的输入是它那一次真拼出来的：测量是真卡上的数，角色的回复照录。字数按请求正文里 messages（和 tools）的 JSON 数，同 Notebook 的 team.context()。生成：scripts/course/multi-agent-samples.py --run。",
+ "entry": "trial-multi-agent/shared-rx-9070-xt-2026-12-23",
+ "kinds": [
+  "fixed",
+  "source",
+  "measure",
+  "memory",
+  "other"
+ ],
+ "routes": {
+  "hip": {
+   "team": [
+    {
+     "role": "plan",
+     "round": 1,
+     "key": null,
+     "verified": 0,
+     "chars": 1583,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 512
+      },
+      {
+       "kind": "fixed",
+       "label": "任务和约定",
+       "chars": 462
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 392
+      },
+      {
+       "kind": "measure",
+       "label": "测量和预算",
+       "chars": 117
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 10
+      },
+      {
+       "kind": "memory",
+       "label": "假设台账",
+       "chars": 8
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "implement",
+     "round": 1,
+     "key": "fp32-gelu",
+     "verified": 0,
+     "chars": 965,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 155
+      },
+      {
+       "kind": "memory",
+       "label": "方向",
+       "chars": 116
+      },
+      {
+       "kind": "fixed",
+       "label": "源码的约定",
+       "chars": 223
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 389
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "implement",
+     "round": 1,
+     "key": "mod-to-and",
+     "verified": 1,
+     "chars": 954,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 155
+      },
+      {
+       "kind": "memory",
+       "label": "方向",
+       "chars": 105
+      },
+      {
+       "kind": "fixed",
+       "label": "源码的约定",
+       "chars": 223
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 389
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "remember",
+     "round": 1,
+     "key": null,
+     "verified": 2,
+     "chars": 601,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 293
+      },
+      {
+       "kind": "measure",
+       "label": "这一轮的结果",
+       "chars": 202
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 13
+      },
+      {
+       "kind": "memory",
+       "label": "之前几轮的台账",
+       "chars": 11
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "plan",
+     "round": 2,
+     "key": null,
+     "verified": 2,
+     "chars": 2010,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 512
+      },
+      {
+       "kind": "fixed",
+       "label": "任务和约定",
+       "chars": 462
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 420
+      },
+      {
+       "kind": "measure",
+       "label": "测量和预算",
+       "chars": 118
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 157
+      },
+      {
+       "kind": "memory",
+       "label": "假设台账",
+       "chars": 259
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "implement",
+     "round": 2,
+     "key": "restrict",
+     "verified": 2,
+     "chars": 1088,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 155
+      },
+      {
+       "kind": "memory",
+       "label": "方向",
+       "chars": 105
+      },
+      {
+       "kind": "fixed",
+       "label": "源码的约定",
+       "chars": 223
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 387
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 136
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "implement",
+     "round": 2,
+     "key": "fewer-mul",
+     "verified": 3,
+     "chars": 1091,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 155
+      },
+      {
+       "kind": "memory",
+       "label": "方向",
+       "chars": 108
+      },
+      {
+       "kind": "fixed",
+       "label": "源码的约定",
+       "chars": 223
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 387
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 136
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "remember",
+     "round": 2,
+     "key": null,
+     "verified": 4,
+     "chars": 993,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 293
+      },
+      {
+       "kind": "measure",
+       "label": "这一轮的结果",
+       "chars": 196
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 160
+      },
+      {
+       "kind": "memory",
+       "label": "之前几轮的台账",
+       "chars": 262
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "plan",
+     "round": 3,
+     "key": null,
+     "verified": 4,
+     "chars": 2304,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 512
+      },
+      {
+       "kind": "fixed",
+       "label": "任务和约定",
+       "chars": 462
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 420
+      },
+      {
+       "kind": "measure",
+       "label": "测量和预算",
+       "chars": 118
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 229
+      },
+      {
+       "kind": "memory",
+       "label": "假设台账",
+       "chars": 481
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    }
+   ],
+   "solo": [
+    {
+     "candidates": 0,
+     "chars": 3800,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 766
+      },
+      {
+       "kind": "fixed",
+       "label": "工具说明",
+       "chars": 2532
+      },
+      {
+       "kind": "source",
+       "label": "起点的源码",
+       "chars": 409
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 93
+      }
+     ]
+    },
+    {
+     "candidates": 1,
+     "chars": 4857,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 766
+      },
+      {
+       "kind": "fixed",
+       "label": "工具说明",
+       "chars": 2532
+      },
+      {
+       "kind": "source",
+       "label": "起点的源码",
+       "chars": 409
+      },
+      {
+       "kind": "memory",
+       "label": "候选 1 的思路",
+       "chars": 84
+      },
+      {
+       "kind": "source",
+       "label": "候选 1 的源码",
+       "chars": 427
+      },
+      {
+       "kind": "measure",
+       "label": "候选 1 的观察",
+       "chars": 345
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 294
+      }
+     ]
+    },
+    {
+     "candidates": 2,
+     "chars": 5977,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 766
+      },
+      {
+       "kind": "fixed",
+       "label": "工具说明",
+       "chars": 2532
+      },
+      {
+       "kind": "source",
+       "label": "起点的源码",
+       "chars": 409
+      },
+      {
+       "kind": "memory",
+       "label": "候选 1 的思路",
+       "chars": 84
+      },
+      {
+       "kind": "source",
+       "label": "候选 1 的源码",
+       "chars": 427
+      },
+      {
+       "kind": "measure",
+       "label": "候选 1 的观察",
+       "chars": 345
+      },
+      {
+       "kind": "memory",
+       "label": "候选 2 的思路",
+       "chars": 80
+      },
+      {
+       "kind": "source",
+       "label": "候选 2 的源码",
+       "chars": 457
+      },
+      {
+       "kind": "measure",
+       "label": "候选 2 的观察",
+       "chars": 382
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 495
+      }
+     ]
+    },
+    {
+     "candidates": 3,
+     "chars": 7114,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 766
+      },
+      {
+       "kind": "fixed",
+       "label": "工具说明",
+       "chars": 2532
+      },
+      {
+       "kind": "source",
+       "label": "起点的源码",
+       "chars": 409
+      },
+      {
+       "kind": "memory",
+       "label": "候选 1 的思路",
+       "chars": 84
+      },
+      {
+       "kind": "source",
+       "label": "候选 1 的源码",
+       "chars": 427
+      },
+      {
+       "kind": "measure",
+       "label": "候选 1 的观察",
+       "chars": 345
+      },
+      {
+       "kind": "memory",
+       "label": "候选 2 的思路",
+       "chars": 80
+      },
+      {
+       "kind": "source",
+       "label": "候选 2 的源码",
+       "chars": 457
+      },
+      {
+       "kind": "measure",
+       "label": "候选 2 的观察",
+       "chars": 382
+      },
+      {
+       "kind": "memory",
+       "label": "候选 3 的思路",
+       "chars": 70
+      },
+      {
+       "kind": "source",
+       "label": "候选 3 的源码",
+       "chars": 504
+      },
+      {
+       "kind": "measure",
+       "label": "候选 3 的观察",
+       "chars": 362
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 696
+      }
+     ]
+    },
+    {
+     "candidates": 4,
+     "chars": 8207,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 766
+      },
+      {
+       "kind": "fixed",
+       "label": "工具说明",
+       "chars": 2532
+      },
+      {
+       "kind": "source",
+       "label": "起点的源码",
+       "chars": 409
+      },
+      {
+       "kind": "memory",
+       "label": "候选 1 的思路",
+       "chars": 84
+      },
+      {
+       "kind": "source",
+       "label": "候选 1 的源码",
+       "chars": 427
+      },
+      {
+       "kind": "measure",
+       "label": "候选 1 的观察",
+       "chars": 345
+      },
+      {
+       "kind": "memory",
+       "label": "候选 2 的思路",
+       "chars": 80
+      },
+      {
+       "kind": "source",
+       "label": "候选 2 的源码",
+       "chars": 457
+      },
+      {
+       "kind": "measure",
+       "label": "候选 2 的观察",
+       "chars": 382
+      },
+      {
+       "kind": "memory",
+       "label": "候选 3 的思路",
+       "chars": 70
+      },
+      {
+       "kind": "source",
+       "label": "候选 3 的源码",
+       "chars": 504
+      },
+      {
+       "kind": "measure",
+       "label": "候选 3 的观察",
+       "chars": 362
+      },
+      {
+       "kind": "memory",
+       "label": "候选 4 的思路",
+       "chars": 85
+      },
+      {
+       "kind": "source",
+       "label": "候选 4 的源码",
+       "chars": 446
+      },
+      {
+       "kind": "measure",
+       "label": "候选 4 的观察",
+       "chars": 361
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 897
+      }
+     ]
+    }
+   ]
+  },
+  "triton": {
+   "team": [
+    {
+     "role": "plan",
+     "round": 1,
+     "key": null,
+     "verified": 0,
+     "chars": 1973,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 512
+      },
+      {
+       "kind": "fixed",
+       "label": "任务和约定",
+       "chars": 419
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 827
+      },
+      {
+       "kind": "measure",
+       "label": "测量和预算",
+       "chars": 115
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 10
+      },
+      {
+       "kind": "memory",
+       "label": "假设台账",
+       "chars": 8
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "implement",
+     "round": 1,
+     "key": "fp32-gelu",
+     "verified": 0,
+     "chars": 1321,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 155
+      },
+      {
+       "kind": "memory",
+       "label": "方向",
+       "chars": 80
+      },
+      {
+       "kind": "fixed",
+       "label": "源码的约定",
+       "chars": 180
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 824
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "implement",
+     "round": 1,
+     "key": "mod-to-and",
+     "verified": 1,
+     "chars": 1364,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 155
+      },
+      {
+       "kind": "memory",
+       "label": "方向",
+       "chars": 123
+      },
+      {
+       "kind": "fixed",
+       "label": "源码的约定",
+       "chars": 180
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 824
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "remember",
+     "round": 1,
+     "key": null,
+     "verified": 2,
+     "chars": 601,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 293
+      },
+      {
+       "kind": "measure",
+       "label": "这一轮的结果",
+       "chars": 202
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 13
+      },
+      {
+       "kind": "memory",
+       "label": "之前几轮的台账",
+       "chars": 11
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "plan",
+     "round": 2,
+     "key": null,
+     "verified": 2,
+     "chars": 2350,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 512
+      },
+      {
+       "kind": "fixed",
+       "label": "任务和约定",
+       "chars": 419
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 805
+      },
+      {
+       "kind": "measure",
+       "label": "测量和预算",
+       "chars": 118
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 155
+      },
+      {
+       "kind": "memory",
+       "label": "假设台账",
+       "chars": 259
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "implement",
+     "round": 2,
+     "key": "hints",
+     "verified": 2,
+     "chars": 1474,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 155
+      },
+      {
+       "kind": "memory",
+       "label": "方向",
+       "chars": 151
+      },
+      {
+       "kind": "fixed",
+       "label": "源码的约定",
+       "chars": 180
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 772
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 134
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "implement",
+     "round": 2,
+     "key": "fewer-mul",
+     "verified": 3,
+     "chars": 1400,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 155
+      },
+      {
+       "kind": "memory",
+       "label": "方向",
+       "chars": 77
+      },
+      {
+       "kind": "fixed",
+       "label": "源码的约定",
+       "chars": 180
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 772
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 134
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "remember",
+     "round": 2,
+     "key": null,
+     "verified": 4,
+     "chars": 978,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 293
+      },
+      {
+       "kind": "measure",
+       "label": "这一轮的结果",
+       "chars": 183
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 158
+      },
+      {
+       "kind": "memory",
+       "label": "之前几轮的台账",
+       "chars": 262
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    },
+    {
+     "role": "plan",
+     "round": 3,
+     "key": null,
+     "verified": 4,
+     "chars": 2605,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 512
+      },
+      {
+       "kind": "fixed",
+       "label": "任务和约定",
+       "chars": 419
+      },
+      {
+       "kind": "source",
+       "label": "当前版本的源码",
+       "chars": 805
+      },
+      {
+       "kind": "measure",
+       "label": "测量和预算",
+       "chars": 118
+      },
+      {
+       "kind": "memory",
+       "label": "洞察黑板",
+       "chars": 225
+      },
+      {
+       "kind": "memory",
+       "label": "假设台账",
+       "chars": 444
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 82
+      }
+     ]
+    }
+   ],
+   "solo": [
+    {
+     "candidates": 0,
+     "chars": 4023,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 726
+      },
+      {
+       "kind": "fixed",
+       "label": "工具说明",
+       "chars": 2360
+      },
+      {
+       "kind": "source",
+       "label": "起点的源码",
+       "chars": 844
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 93
+      }
+     ]
+    },
+    {
+     "candidates": 1,
+     "chars": 5438,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 726
+      },
+      {
+       "kind": "fixed",
+       "label": "工具说明",
+       "chars": 2360
+      },
+      {
+       "kind": "source",
+       "label": "起点的源码",
+       "chars": 844
+      },
+      {
+       "kind": "memory",
+       "label": "候选 1 的思路",
+       "chars": 48
+      },
+      {
+       "kind": "source",
+       "label": "候选 1 的源码",
+       "chars": 821
+      },
+      {
+       "kind": "measure",
+       "label": "候选 1 的观察",
+       "chars": 345
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 294
+      }
+     ]
+    },
+    {
+     "candidates": 2,
+     "chars": 7044,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 726
+      },
+      {
+       "kind": "fixed",
+       "label": "工具说明",
+       "chars": 2360
+      },
+      {
+       "kind": "source",
+       "label": "起点的源码",
+       "chars": 844
+      },
+      {
+       "kind": "memory",
+       "label": "候选 1 的思路",
+       "chars": 48
+      },
+      {
+       "kind": "source",
+       "label": "候选 1 的源码",
+       "chars": 821
+      },
+      {
+       "kind": "measure",
+       "label": "候选 1 的观察",
+       "chars": 345
+      },
+      {
+       "kind": "memory",
+       "label": "候选 2 的思路",
+       "chars": 98
+      },
+      {
+       "kind": "source",
+       "label": "候选 2 的源码",
+       "chars": 925
+      },
+      {
+       "kind": "measure",
+       "label": "候选 2 的观察",
+       "chars": 382
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 495
+      }
+     ]
+    },
+    {
+     "candidates": 3,
+     "chars": 8650,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 726
+      },
+      {
+       "kind": "fixed",
+       "label": "工具说明",
+       "chars": 2360
+      },
+      {
+       "kind": "source",
+       "label": "起点的源码",
+       "chars": 844
+      },
+      {
+       "kind": "memory",
+       "label": "候选 1 的思路",
+       "chars": 48
+      },
+      {
+       "kind": "source",
+       "label": "候选 1 的源码",
+       "chars": 821
+      },
+      {
+       "kind": "measure",
+       "label": "候选 1 的观察",
+       "chars": 345
+      },
+      {
+       "kind": "memory",
+       "label": "候选 2 的思路",
+       "chars": 98
+      },
+      {
+       "kind": "source",
+       "label": "候选 2 的源码",
+       "chars": 925
+      },
+      {
+       "kind": "measure",
+       "label": "候选 2 的观察",
+       "chars": 382
+      },
+      {
+       "kind": "memory",
+       "label": "候选 3 的思路",
+       "chars": 128
+      },
+      {
+       "kind": "source",
+       "label": "候选 3 的源码",
+       "chars": 919
+      },
+      {
+       "kind": "measure",
+       "label": "候选 3 的观察",
+       "chars": 358
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 696
+      }
+     ]
+    },
+    {
+     "candidates": 4,
+     "chars": 10109,
+     "parts": [
+      {
+       "kind": "fixed",
+       "label": "系统提示",
+       "chars": 726
+      },
+      {
+       "kind": "fixed",
+       "label": "工具说明",
+       "chars": 2360
+      },
+      {
+       "kind": "source",
+       "label": "起点的源码",
+       "chars": 844
+      },
+      {
+       "kind": "memory",
+       "label": "候选 1 的思路",
+       "chars": 48
+      },
+      {
+       "kind": "source",
+       "label": "候选 1 的源码",
+       "chars": 821
+      },
+      {
+       "kind": "measure",
+       "label": "候选 1 的观察",
+       "chars": 345
+      },
+      {
+       "kind": "memory",
+       "label": "候选 2 的思路",
+       "chars": 98
+      },
+      {
+       "kind": "source",
+       "label": "候选 2 的源码",
+       "chars": 925
+      },
+      {
+       "kind": "measure",
+       "label": "候选 2 的观察",
+       "chars": 382
+      },
+      {
+       "kind": "memory",
+       "label": "候选 3 的思路",
+       "chars": 128
+      },
+      {
+       "kind": "source",
+       "label": "候选 3 的源码",
+       "chars": 919
+      },
+      {
+       "kind": "measure",
+       "label": "候选 3 的观察",
+       "chars": 358
+      },
+      {
+       "kind": "memory",
+       "label": "候选 4 的思路",
+       "chars": 54
+      },
+      {
+       "kind": "source",
+       "label": "候选 4 的源码",
+       "chars": 845
+      },
+      {
+       "kind": "measure",
+       "label": "候选 4 的观察",
+       "chars": 359
+      },
+      {
+       "kind": "other",
+       "label": "JSON 的括号和字段名",
+       "chars": 897
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

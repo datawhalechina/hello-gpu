@@ -219,6 +219,18 @@ test('组件：本页 import 的 scenes 组件放行', () => {
   assert.ok(hasError(check(page({ body: noImport })), '<GroupPlay> 不在组件登记表里'))
 })
 
+test('组件：本页按需加载的 scenes 组件放行', () => {
+  const body = [
+    '<script setup>',
+    "import { lazy } from '@kit/lazy.ts'",
+    "const GroupPlay = lazy(() => import('./scenes/GroupPlay.vue'))",
+    '</script>',
+    '',
+    goodBody().replace('## 热身', '## 热身\n\n<GroupPlay :n="10" />'),
+  ].join('\n')
+  assert.deepEqual(messages(check(page({ body }))), [])
+})
+
 // ── 代码块长度（05 第 1 节、06 第 4 节）───────────────────────────────────
 
 test('新手村单个代码块不超过 10 行', () => {

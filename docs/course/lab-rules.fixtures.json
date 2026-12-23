@@ -414,6 +414,1670 @@
         "metrics": { "steps_gpu_ms": 1.0, "mine_gpu_ms": 0.5, "steps_small_span_ms": 0.1, "mine_small_span_ms": 0.05 }
       },
       "earned": [true, true, true]
+    },
+    {
+      "name": "2-6：补好循环，每个 CU 派 4 组、组数只等于 CU 数（每组 1024 个线程）都和派满组差不多快：三颗星",
+      "stage": "forge-route-advanced",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.36, "p10_ms": 1.35, "p90_ms": 1.38, "gbps": 592.1, "torch_ms": 1.27, "full_ms": 1.3, "four_ms": 1.32 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-6：TODO 原样交上来：没有循环，比一轮长的四个长度都有元素没写到（3/7），four、one 只算了一小部分，快得出奇：没有 ★1；★2、★3 按规则成立（网页上 ★1 没过一颗星都不发）",
+      "stage": "forge-route-advanced",
+      "credential": {
+        "checks": { "passed": 3, "total": 7 },
+        "metrics": { "median_ms": 0.005, "torch_ms": 1.27, "full_ms": 1.3, "four_ms": 0.006 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "2-6：组数只等于 CU 数，每组还是 256 个线程：每个 CU 只分到 8 个 wave，有效带宽只有派满组的一半：没有 ★3",
+      "stage": "forge-route-advanced",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 2.6, "torch_ms": 1.27, "full_ms": 1.3, "four_ms": 1.33 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-6：步长写成了 blockDim.x，每个元素被好几组重复算：结果对（7/7），但慢得多：只有 ★1",
+      "stage": "forge-route-advanced",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 12.0, "torch_ms": 1.27, "full_ms": 1.3, "four_ms": 9.0 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "2-6：两个比值都正好是 0.9 也算（gte 是不小于）：三颗星",
+      "stage": "forge-route-advanced",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "full_ms": 0.9, "four_ms": 1.0 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-6：比较里没放 four，凭证里没有 four_ms：★2 不算，★3 照常判",
+      "stage": "forge-route-advanced",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.36, "torch_ms": 1.27, "full_ms": 1.3 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "2-7：GELU 放进了加偏置的同一个 kernel，只搬最少的字节，和拷贝一遍差不多快：三颗星",
+      "stage": "forge-fusion",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.95, "p10_ms": 0.94, "p90_ms": 0.97, "gbps": 565.1, "steps_ms": 1.8, "copy_ms": 0.88 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-7：TODO 原样交上来：kernel 只加了偏置、没算 GELU（0/7），搬的字节和融合版一样多，也一样快：没有 ★1；★2、★3 按规则成立（网页上 ★1 没过一颗星都不发）",
+      "stage": "forge-fusion",
+      "credential": {
+        "checks": { "passed": 0, "total": 7 },
+        "metrics": { "median_ms": 0.92, "steps_ms": 1.8, "copy_ms": 0.88 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "2-7：融合对了，比分步写法快 1.5 倍多，带宽却只有拷贝的 77%：没有 ★3",
+      "stage": "forge-fusion",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.15, "steps_ms": 1.8, "copy_ms": 0.88 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-7：算对了（7/7），却比分步写法还慢：只有 ★1",
+      "stage": "forge-fusion",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 2.5, "steps_ms": 1.8, "copy_ms": 0.88 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "2-7：两个比值正好是 1.5 和 0.8 也算（gte 是不小于）：三颗星",
+      "stage": "forge-fusion",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "steps_ms": 1.5, "copy_ms": 0.8 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-7：比较里没放 copy，凭证里没有 copy_ms：★3 不算，★2 照常判",
+      "stage": "forge-fusion",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.95, "steps_ms": 1.8 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-8：两阶段的求最大值写对了，和 torch.amax 差不多快：三颗星",
+      "stage": "forge-reduction-practice",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.45, "p10_ms": 0.44, "p90_ms": 0.47, "gbps": 596.5, "torch_ms": 0.44 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-8：TODO 原样交上来：两阶段算的还是和，只有一个数的那个长度碰巧对（1/7）；读的字节一样多，也一样快：没有 ★1；★2、★3 按规则成立（网页上 ★1 没过一颗星都不发）",
+      "stage": "forge-reduction-practice",
+      "credential": {
+        "checks": { "passed": 1, "total": 7 },
+        "metrics": { "median_ms": 0.45, "torch_ms": 0.44 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "2-8：算对了，有效带宽是 torch.amax 的 85%：没有 ★3",
+      "stage": "forge-reduction-practice",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.52, "torch_ms": 0.44 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-8：算对了，有效带宽只有 torch.amax 的六成多：只有 ★1",
+      "stage": "forge-reduction-practice",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.7, "torch_ms": 0.44 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "2-8：比值正好是 0.8 也算（gte 是不小于）：★1、★2",
+      "stage": "forge-reduction-practice",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 0.8 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-8：比值正好是 0.95：三颗星",
+      "stage": "forge-reduction-practice",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 0.95 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-8：比较里没放 torch，凭证里没有 torch_ms：★2、★3 都不算",
+      "stage": "forge-reduction-practice",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.45, "gbps": 596.5 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "2-9：只读一遍的 softmax 写对了，比 torch.softmax 快一点：三颗星",
+      "stage": "forge-softmax",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.88, "p10_ms": 0.87, "p90_ms": 0.9, "gbps": 610.1, "torch_ms": 0.9 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-9：TODO 原样交上来：没减最大值，加 1000 的行算出 nan，七种形状都没过（0/7）；搬的字节一样多，也一样快：没有 ★1；★2、★3 按规则成立（网页上 ★1 没过一颗星都不发）",
+      "stage": "forge-softmax",
+      "credential": {
+        "checks": { "passed": 0, "total": 7 },
+        "metrics": { "median_ms": 0.88, "torch_ms": 0.9 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "2-9：算对了，有效带宽是 torch.softmax 的 90%：没有 ★3",
+      "stage": "forge-softmax",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 0.9 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-9：算对了，耗时是 torch.softmax 的两倍：只有 ★1",
+      "stage": "forge-softmax",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.8, "torch_ms": 0.9 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "2-9：比值正好是 0.8 也算（gte 是不小于）：★1、★2",
+      "stage": "forge-softmax",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 0.8 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-9：比值正好是 1，和 torch.softmax 一样快也算：三颗星",
+      "stage": "forge-softmax",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.9, "torch_ms": 0.9 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-9：比较里没放 torch，凭证里没有 torch_ms：★2、★3 都不算",
+      "stage": "forge-softmax",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.88, "gbps": 610.1 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "2-10：一次读完的 LayerNorm 写对了，比 F.layer_norm 快 2% 以上：三颗星",
+      "stage": "forge-norm",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.88, "p10_ms": 0.87, "p90_ms": 0.9, "gbps": 610.1, "steps_ms": 4.6, "torch_ms": 0.9 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-10：TODO 原样交上来：方差用平方的均值减均值的平方，偏 1000 的行算不准；GPU 上编译成一条 FMA，1 × 1 也算出 NaN，七种形状都不对（0/7）；搬的字节一样多，也一样快：没有 ★1；★2 按规则成立，★3 要快 2% 才算（网页上 ★1 没过一颗星都不发）",
+      "stage": "forge-norm",
+      "credential": {
+        "checks": { "passed": 0, "total": 7 },
+        "metrics": { "median_ms": 0.94, "torch_ms": 0.94 }
+      },
+      "earned": [false, true, false]
+    },
+    {
+      "name": "2-10：算对了，有效带宽是 F.layer_norm 的 90%：没有 ★3",
+      "stage": "forge-norm",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 0.9 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-10：算对了，耗时是 F.layer_norm 的两倍：只有 ★1",
+      "stage": "forge-norm",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.8, "steps_ms": 4.6, "torch_ms": 0.9 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "2-10：比值正好是 0.8 也算（gte 是不小于）：★1、★2",
+      "stage": "forge-norm",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 0.8 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-10：比值正好是 1，和 F.layer_norm 一样快：★1、★2；F.layer_norm 贴着峰值带宽，一样快只差在噪声里，★3 要快 2%",
+      "stage": "forge-norm",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.9, "torch_ms": 0.9 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-10：比值正好是 1.02 也算（gte 是不小于）：三颗星",
+      "stage": "forge-norm",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 1.02 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-10：比较里只放了分步写法，凭证里有 steps_ms、没有 torch_ms：比分步写法快多少都不算，★2、★3 都没有",
+      "stage": "forge-norm",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.88, "gbps": 610.1, "steps_ms": 4.6 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "2-11：fake 补上了，换进模型也算对；数据大、数据小时，一次前向都比原模型快：三颗星",
+      "stage": "forge-torch-integration",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": {
+          "median_ms": 26.6, "p10_ms": 26.4, "p90_ms": 26.9, "torch_ms": 29.7, "none_ms": 25.4,
+          "small_median_ms": 0.31, "small_p10_ms": 0.3, "small_p90_ms": 0.33, "small_torch_ms": 0.42
+        }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-11：TODO 原样交上来：五种形状都是 opcheck 的 test_faketensor 没过，模型的三种输入都对（3/8）；前向照样快：没有 ★1；★2、★3 按规则成立（网页上 ★1 没过一颗星都不发）",
+      "stage": "forge-torch-integration",
+      "credential": {
+        "checks": { "passed": 3, "total": 8 },
+        "metrics": { "median_ms": 26.6, "torch_ms": 29.7, "small_median_ms": 0.31, "small_torch_ms": 0.42 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "2-11：数据小时比原模型慢：每次调用多走的那段 Python 吃掉了省下的启动，只有 ★1、★2",
+      "stage": "forge-torch-integration",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": { "median_ms": 26.6, "torch_ms": 29.7, "small_median_ms": 0.47, "small_torch_ms": 0.42 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-11：数据大时反而比原模型慢（例如 kernel 太慢）：没有 ★2；数据小时快，照样有 ★3",
+      "stage": "forge-torch-integration",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": { "median_ms": 30.1, "torch_ms": 29.7, "small_median_ms": 0.31, "small_torch_ms": 0.42 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "2-11：两个比值都正好是 1，和原模型一样快也算：三颗星",
+      "stage": "forge-torch-integration",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": { "median_ms": 29.7, "torch_ms": 29.7, "small_median_ms": 0.42, "small_torch_ms": 0.42 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-11：只测了数据大的那张表，凭证里没有 small_ 开头的数：★3 不算",
+      "stage": "forge-torch-integration",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": { "median_ms": 26.6, "torch_ms": 29.7, "none_ms": 25.4 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-12：分析工具六个样例都对；Agent 交的融合 kernel 比 torch 分步写法快一倍，和拷贝一遍差不多快：三颗星",
+      "stage": "forge-agent-tools",
+      "credential": {
+        "checks": { "passed": 6, "total": 6 },
+        "metrics": { "median_ms": 0.9, "p10_ms": 0.89, "p90_ms": 0.92, "gbps": 596.5, "torch_ms": 1.8, "copy_ms": 0.85 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-12：TODO 原样交上来：分析函数六个样例都没过（0/6），测量照样做了：没有 ★1；★2、★3 按规则成立（网页上 ★1 没过一颗星都不发）",
+      "stage": "forge-agent-tools",
+      "credential": {
+        "checks": { "passed": 0, "total": 6 },
+        "metrics": { "median_ms": 0.9, "torch_ms": 1.8, "copy_ms": 0.85 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "2-12：分析写对了，交的 kernel 却比 torch 分步写法还慢（例如 GELU 按 double 算）：只有 ★1",
+      "stage": "forge-agent-tools",
+      "credential": {
+        "checks": { "passed": 6, "total": 6 },
+        "metrics": { "median_ms": 2.4, "torch_ms": 1.8, "copy_ms": 0.85 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "2-12：比 torch 分步写法快 1.5 倍多，带宽却只有拷贝的 77%：没有 ★3",
+      "stage": "forge-agent-tools",
+      "credential": {
+        "checks": { "passed": 6, "total": 6 },
+        "metrics": { "median_ms": 1.15, "torch_ms": 1.8, "copy_ms": 0.88 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-12：两个比值正好是 1.5 和 0.8 也算（gte 是不小于）：三颗星",
+      "stage": "forge-agent-tools",
+      "credential": {
+        "checks": { "passed": 6, "total": 6 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 1.5, "copy_ms": 0.8 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-12：只用 bench 量了 Agent 的 kernel，凭证里没有 torch_ms、copy_ms：★2、★3 都不算",
+      "stage": "forge-agent-tools",
+      "credential": {
+        "checks": { "passed": 6, "total": 6 },
+        "metrics": { "median_ms": 0.9, "p10_ms": 0.89, "p90_ms": 0.92, "gbps": 596.5 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "2-13：裁决七个样例都对；闭环收下了 GELU 按 float 算的那一版，复测比起点快 2.7 倍，有效带宽到了拷贝的 94%：三颗星",
+      "stage": "forge-reliable-loop",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "start_ms": 2.4, "median_ms": 0.9, "p10_ms": 0.89, "p90_ms": 0.92, "gbps": 596.5, "copy_ms": 0.85 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-13：TODO 原样交上来：裁决函数出错，七个样例都没过（0/7），闭环一个候选都没收，复测是起点自己和自己比：一颗星都没有",
+      "stage": "forge-reliable-loop",
+      "credential": {
+        "checks": { "passed": 0, "total": 7 },
+        "metrics": { "start_ms": 2.4, "median_ms": 2.41, "copy_ms": 0.85 }
+      },
+      "earned": [false, false, false]
+    },
+    {
+      "name": "2-13：裁决写对了，耐心却只给了 2：位与、加提示两个候选没收，闭环在 GELU 按 float 算之前就停了：只有 ★1",
+      "stage": "forge-reliable-loop",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "start_ms": 2.4, "median_ms": 2.4, "copy_ms": 0.85 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "2-13：收下了真加速，最终版本离屋顶却还远（有效带宽只有拷贝的 57%）：没有 ★3",
+      "stage": "forge-reliable-loop",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "start_ms": 2.4, "median_ms": 1.5, "copy_ms": 0.85 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "2-13：两个比值正好是 1.2 和 0.8 也算（gte 是不小于）：三颗星",
+      "stage": "forge-reliable-loop",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "start_ms": 1.2, "median_ms": 1.0, "copy_ms": 0.8 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "2-13：拿 2-12 的 tools.metrics() 交成绩，凭证里没有 start_ms：★2 不算",
+      "stage": "forge-reliable-loop",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.9, "p10_ms": 0.89, "p90_ms": 0.92, "gbps": 596.5, "torch_ms": 1.8, "copy_ms": 0.85 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "Boss：两版都对，复测里你的版本比 torch 快 18%、Agent 的版本快 12%，噪声带 ±1.5%：三颗星",
+      "stage": "forge-boss",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "median_ms": 0.8, "p10_ms": 0.79, "p90_ms": 0.82, "gbps": 671.1, "torch_ms": 0.97, "noise": 0.015, "gain": 0.18, "agent_ms": 0.86, "agent_gain": 0.12, "copy_ms": 0.76 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "Boss：TODO 原样交上来：你的版本七种形状都没过，报告不计时，凭证里没有测量（Agent 的版本 7/7）：一颗星都没有",
+      "stage": "forge-boss",
+      "credential": {
+        "checks": { "passed": 7, "total": 14 },
+        "metrics": {}
+      },
+      "earned": [false, false, false]
+    },
+    {
+      "name": "Boss：你的版本只快 0.8%，没到 ±1.5% 的噪声带；Agent 的版本快 12%：没有 ★2，有 ★3",
+      "stage": "forge-boss",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "median_ms": 0.962, "torch_ms": 0.97, "noise": 0.015, "gain": 0.008, "agent_ms": 0.86, "agent_gain": 0.12, "copy_ms": 0.76 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "Boss：你的版本比 torch 慢，凭证里没有 gain；Agent 的版本只快 1%，在噪声带里：只有 ★1",
+      "stage": "forge-boss",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "median_ms": 1.05, "torch_ms": 0.97, "noise": 0.015, "agent_ms": 0.96, "agent_gain": 0.01, "copy_ms": 0.76 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "Boss：两版的配对改进都正好等于噪声带也算（gte 是不小于）：三颗星",
+      "stage": "forge-boss",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "median_ms": 0.955, "torch_ms": 0.97, "noise": 0.015, "gain": 0.015, "agent_ms": 0.955, "agent_gain": 0.015 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "Boss：报告里没放 Agent 的版本，只校验了你的 7 种形状：★3 不算",
+      "stage": "forge-boss",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.8, "torch_ms": 0.97, "noise": 0.015, "gain": 0.18, "copy_ms": 0.76 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "Boss：拿 2-10 那样的 result.metrics(\"mine\") 交成绩，只有耗时、没有 gain 和 noise：比 torch 快也不算 ★2",
+      "stage": "forge-boss",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.8, "p10_ms": 0.79, "p90_ms": 0.82, "gbps": 671.1, "torch_ms": 0.97, "copy_ms": 0.76 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "副本 行求和与列求和：两个方向都写对，有效带宽都在 torch 的 80% 以上：三颗星",
+      "stage": "dungeon-row-col-sum",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "row_median_ms": 0.5, "row_p10_ms": 0.49, "row_p90_ms": 0.52, "row_gbps": 536.9, "row_torch_ms": 0.45,
+                     "col_median_ms": 0.5, "col_p10_ms": 0.49, "col_p90_ms": 0.51, "col_gbps": 536.9, "col_torch_ms": 0.46 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本 行求和与列求和：TODO 原样交上来，14 个里碰巧对 7 个：没有 ★1；★2、★3 按规则判（网页上 ★1 没过一颗星都不发）",
+      "stage": "dungeon-row-col-sum",
+      "credential": {
+        "checks": { "passed": 7, "total": 14 },
+        "metrics": { "row_median_ms": 0.45, "row_torch_ms": 0.45, "col_median_ms": 3.2, "col_torch_ms": 0.46 }
+      },
+      "earned": [false, true, false]
+    },
+    {
+      "name": "副本 行求和与列求和：列求和照搬一组管一列，算对了，只有 torch 的两成：没有 ★3",
+      "stage": "dungeon-row-col-sum",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "row_median_ms": 0.5, "row_torch_ms": 0.45, "col_median_ms": 2.3, "col_torch_ms": 0.46 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本 行求和与列求和：行求和每个线程读挨着的一段，算对了，只有 torch 的一半：没有 ★2，★3 照样判",
+      "stage": "dungeon-row-col-sum",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "row_median_ms": 0.9, "row_torch_ms": 0.45, "col_median_ms": 0.5, "col_torch_ms": 0.46 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "副本 行求和与列求和：两个比值都正好是 0.8 也算（gte 是不小于）：三颗星",
+      "stage": "dungeon-row-col-sum",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "row_median_ms": 1.0, "row_torch_ms": 0.8, "col_median_ms": 1.0, "col_torch_ms": 0.8 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本 行求和与列求和：只交了行求和那张表，没有 col_ 开头的几项：★3 不算",
+      "stage": "dungeon-row-col-sum",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "row_median_ms": 0.5, "row_gbps": 536.9, "row_torch_ms": 0.45 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本 行求和与列求和：两张表合起来时忘了加前缀，交上来的是 median_ms、torch_ms：★2、★3 都不算",
+      "stage": "dungeon-row-col-sum",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "median_ms": 0.5, "gbps": 536.9, "torch_ms": 0.46 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "副本 Top-K：找对了，一行只读一遍，比 torch.topk 快 5 倍多：三颗星",
+      "stage": "dungeon-top-k",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.56, "p10_ms": 0.54, "p90_ms": 0.57, "gbps": 484.4, "torch_ms": 3.1 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本 Top-K：TODO 原样交上来，每一轮找到的都是同一个数（0/7），算得也快：没有 ★1；★2、★3 按规则判",
+      "stage": "dungeon-top-k",
+      "credential": {
+        "checks": { "passed": 0, "total": 7 },
+        "metrics": { "median_ms": 0.4, "torch_ms": 3.1 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "副本 Top-K：找对了，有效带宽是 torch.topk 的 85%：没有 ★3",
+      "stage": "dungeon-top-k",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.88, "torch_ms": 0.75 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本 Top-K：找对了，只有 torch.topk 的一半快：只有 ★1",
+      "stage": "dungeon-top-k",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.5, "torch_ms": 0.75 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "副本 Top-K：找对了，可每一轮都把整行重新读一遍，只和 torch.topk 一样快（比值正好是 1）：★1、★2",
+      "stage": "dungeon-top-k",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 3.1, "torch_ms": 3.1 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本 Top-K：比值正好是 3 也算（gte 是不小于）：三颗星",
+      "stage": "dungeon-top-k",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 3.0 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本 Top-K：比值正好是 0.8：★1、★2",
+      "stage": "dungeon-top-k",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 0.8 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本 GELU / SiLU 融合：两种门控都写对，SwiGLU 比两步快 1.43 倍，GeGLU 是 F.glu 的 94%：三颗星",
+      "stage": "dungeon-gelu-silu-fusion",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "swiglu_median_ms": 0.7, "swiglu_p10_ms": 0.69, "swiglu_p90_ms": 0.72, "swiglu_gbps": 575.2,
+                     "swiglu_steps_ms": 1.0, "swiglu_glu_ms": 0.68,
+                     "geglu_median_ms": 0.72, "geglu_p10_ms": 0.71, "geglu_p90_ms": 0.74, "geglu_gbps": 559.2,
+                     "geglu_steps_ms": 1.02, "geglu_glu_ms": 0.68 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本 GELU / SiLU 融合：TODO 原样交上来，只有一行的 2 个形状碰巧对（2/14），geglu 什么也没写所以很快：没有 ★1；★2、★3 按规则判",
+      "stage": "dungeon-gelu-silu-fusion",
+      "credential": {
+        "checks": { "passed": 2, "total": 14 },
+        "metrics": { "swiglu_median_ms": 0.7, "swiglu_steps_ms": 1.0, "swiglu_glu_ms": 0.68,
+                     "geglu_median_ms": 0.05, "geglu_glu_ms": 0.68 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "副本 GELU / SiLU 融合：都写对了，SwiGLU 只比两步快 1.11 倍：没有 ★2，★3 照样判",
+      "stage": "dungeon-gelu-silu-fusion",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "swiglu_median_ms": 0.9, "swiglu_steps_ms": 1.0, "geglu_median_ms": 0.72, "geglu_glu_ms": 0.68 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "副本 GELU / SiLU 融合：GeGLU 的常数没带 f，按 double 算，只有 F.glu 的一半快：没有 ★3",
+      "stage": "dungeon-gelu-silu-fusion",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "swiglu_median_ms": 0.7, "swiglu_steps_ms": 1.0, "geglu_median_ms": 1.4, "geglu_glu_ms": 0.68 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本 GELU / SiLU 融合：比值正好是 1.25 和 0.9 也算（gte 是不小于）：三颗星",
+      "stage": "dungeon-gelu-silu-fusion",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "swiglu_median_ms": 1.0, "swiglu_steps_ms": 1.25, "geglu_median_ms": 1.0, "geglu_glu_ms": 0.9 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本 GELU / SiLU 融合：两张表合起来时忘了加前缀，交上来的是 median_ms、steps_ms、glu_ms：★2、★3 都不算",
+      "stage": "dungeon-gelu-silu-fusion",
+      "credential": {
+        "checks": { "passed": 14, "total": 14 },
+        "metrics": { "median_ms": 0.7, "steps_ms": 1.0, "glu_ms": 0.68 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "副本 LayerNorm 变体：算对了，比 F.group_norm 快 1.47 倍，是 F.layer_norm 的 94%：三颗星",
+      "stage": "dungeon-layernorm-variants",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.85, "p10_ms": 0.84, "p90_ms": 0.87, "gbps": 631.7, "torch_ms": 1.25, "layer_norm_ms": 0.8 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本 LayerNorm 变体：HIP 版 TODO 原样交上来，每个 lane 只拿自己那几个数当整段（0/7）：没有 ★1；★2、★3 按规则判",
+      "stage": "dungeon-layernorm-variants",
+      "credential": {
+        "checks": { "passed": 0, "total": 7 },
+        "metrics": { "median_ms": 0.85, "torch_ms": 1.25, "layer_norm_ms": 0.8 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "副本 LayerNorm 变体：Triton 版 TODO 原样交上来，按整行算统计量，只有一段的 2 个形状碰巧对（2/7）：没有 ★1",
+      "stage": "dungeon-layernorm-variants",
+      "credential": {
+        "checks": { "passed": 2, "total": 7 },
+        "metrics": { "median_ms": 0.82, "torch_ms": 1.25, "layer_norm_ms": 0.8 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "副本 LayerNorm 变体：算对了，比 F.group_norm 快，只有 F.layer_norm 的 80%：没有 ★3",
+      "stage": "dungeon-layernorm-variants",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 1.25, "layer_norm_ms": 0.8 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本 LayerNorm 变体：算对了，比 F.group_norm 还慢：只有 ★1",
+      "stage": "dungeon-layernorm-variants",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.3, "torch_ms": 1.25, "layer_norm_ms": 0.8 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "副本 LayerNorm 变体：比值正好是 1 和 0.9 也算（gte 是不小于）：三颗星",
+      "stage": "dungeon-layernorm-variants",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 1.0, "layer_norm_ms": 0.9 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本 LayerNorm 变体：比较表里没放 F.layer_norm，没有 layer_norm_ms：★3 不算",
+      "stage": "dungeon-layernorm-variants",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.85, "torch_ms": 1.25 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-2：HIP 版一圈算 4 个，先读 8 个数再写：每个 lane 同时在路上 32 字节，是 add_loop 的 4 倍，耗时不到一半：三颗星",
+      "stage": "trial-read-isa",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.1, "p10_ms": 1.08, "p90_ms": 1.13, "gbps": 183.0, "base_ms": 4.2, "inflight": 32, "base_inflight": 8 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-2：TODO 原样交上来：add_more 和 add_loop 一样，算对了，在路上的读和耗时也一样：只有 ★1",
+      "stage": "trial-read-isa",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 4.2, "base_ms": 4.2, "inflight": 8, "base_inflight": 8 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-2：一圈只算 2 个：在路上 16 字节，是 add_loop 的 2 倍，没有 ★2；耗时正好一半，有 ★3（gte 是不小于）",
+      "stage": "trial-read-isa",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 2.1, "base_ms": 4.2, "inflight": 16, "base_inflight": 8 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "3-2：一圈算 4 个，忘了算凑不满整圈的尾巴（4/7）：没有 ★1；★2、★3 按规则成立（网页上 ★1 没过一颗星都不发）",
+      "stage": "trial-read-isa",
+      "credential": {
+        "checks": { "passed": 4, "total": 7 },
+        "metrics": { "median_ms": 1.1, "base_ms": 4.2, "inflight": 32, "base_inflight": 8 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "3-2：Triton 版 BLOCK 改成 256：在路上 64 字节，是 add_loop 的 8 倍，耗时三分之一：三颗星",
+      "stage": "trial-read-isa",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.4, "base_ms": 4.2, "inflight": 64, "base_inflight": 8 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-2：在路上的读正好 4 倍、耗时正好一半也算（gte 是不小于）：三颗星",
+      "stage": "trial-read-isa",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 2.0, "base_ms": 4.0, "inflight": 32, "base_inflight": 8 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-2：凭证里没有 inflight 和 base_inflight（没交汇编那两个数）：★2 不算，★3 照常判",
+      "stage": "trial-read-isa",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.1, "base_ms": 4.2 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "3-3：同一圈 32 个 lane 读挨着的数：每个 wave 的访存周期降到 chunks 的六分之一，耗时是 vector_add 的 1.1 倍：三颗星",
+      "stage": "trial-counters-trace",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.37, "p10_ms": 0.365, "p90_ms": 0.38, "gbps": 544, "add_ms": 0.334, "chunks_ms": 2.54,
+                     "cycles": 2100, "mem_cycles": 1700, "base_cycles": 11800, "base_mem_cycles": 10500 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-3：TODO 原样交上来：mine 就是 chunks，算对了，访存周期和耗时都没变：只有 ★1",
+      "stage": "trial-counters-trace",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 2.54, "add_ms": 0.334, "chunks_ms": 2.54, "cycles": 11700, "mem_cycles": 10400,
+                     "base_cycles": 11800, "base_mem_cycles": 10500 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-3：访存周期正好三分之一、耗时正好是 vector_add 的 1.25 倍也算（gte 是不小于）：三颗星",
+      "stage": "trial-counters-trace",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.5, "add_ms": 0.4, "mem_cycles": 3000, "base_mem_cycles": 9000 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-3：只改对一半（同一圈相邻 lane 隔 8 个数）：访存周期降到一半，耗时是 vector_add 的 1.6 倍：只有 ★1",
+      "stage": "trial-counters-trace",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.53, "add_ms": 0.334, "chunks_ms": 2.54, "mem_cycles": 5200, "base_mem_cycles": 10500 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-3：下标改错了，七个长度里三个算错：快了也没有 ★1",
+      "stage": "trial-counters-trace",
+      "credential": {
+        "checks": { "passed": 4, "total": 7 },
+        "metrics": { "median_ms": 0.36, "add_ms": 0.334, "mem_cycles": 1600, "base_mem_cycles": 10500 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "3-3：指令追踪没成功，凭证里没有 mem_cycles 和 base_mem_cycles：★2 不算，★3 照常判",
+      "stage": "trial-counters-trace",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.37, "add_ms": 0.334, "chunks_ms": 2.54 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "3-4：HIP 版给 mine 写上 __launch_bounds__(256)：C = 64 放得下（256 个 VGPR，不用 scratch），速度是 add 的九成五：三颗星",
+      "stage": "trial-occupancy",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.35, "p10_ms": 0.348, "p90_ms": 0.353, "gbps": 575, "add_ms": 0.333, "heavy_ms": 0.52, "vgpr": 256, "vgpr_needed": 256, "waves": 5 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-4：TODO 原样交上来：mine 就是 heavy，用了 scratch（192 个 VGPR，要 257 个），也比 add 慢：只有 ★1",
+      "stage": "trial-occupancy",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.52, "add_ms": 0.333, "heavy_ms": 0.52, "vgpr": 192, "vgpr_needed": 257, "waves": 8 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-4：Triton 版 num_warps 改成 4：放得下、住满 16 个，速度正好是 add 的九成也算（gte 是不小于）：三颗星",
+      "stage": "trial-occupancy",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "add_ms": 0.9, "vgpr": 90, "vgpr_needed": 90, "waves": 16 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-4：__launch_bounds__(256, 12) 硬要 12 个 wave：住得多了，却用了 scratch，也慢：只有 ★1",
+      "stage": "trial-occupancy",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.6, "add_ms": 0.333, "vgpr": 120, "vgpr_needed": 257, "waves": 12 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-4：放得下了，速度只有 add 的八成：★1、★2",
+      "stage": "trial-occupancy",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.42, "add_ms": 0.333, "vgpr": 185, "vgpr_needed": 185, "waves": 8 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-4：下标写错，七个长度里两个算错：放得下、也快，没有 ★1",
+      "stage": "trial-occupancy",
+      "credential": {
+        "checks": { "passed": 5, "total": 7 },
+        "metrics": { "median_ms": 0.34, "add_ms": 0.333, "vgpr": 33, "vgpr_needed": 33, "waves": 16 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "3-4：metrics 只交了 hg.compare 的，没有 hg.occupancy 的 vgpr、vgpr_needed：★2 不算，★3 照常判",
+      "stage": "trial-occupancy",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.34, "add_ms": 0.333, "heavy_ms": 0.52 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "3-5：HIP 版 mine 经过 LDS、每行多留一个：大矩阵是 copy 的九成，小矩阵是八成：三颗星",
+      "stage": "trial-memory-advanced",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.95, "p10_ms": 0.94, "p90_ms": 0.97, "gbps": 565, "copy_ms": 0.86, "naive_ms": 3.2, "small_median_ms": 0.02, "small_copy_ms": 0.016, "small_naive_ms": 0.07 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-5：TODO 原样交上来，mine 就是直接转置：两张表都远不到 copy：只有 ★1",
+      "stage": "trial-memory-advanced",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 3.2, "copy_ms": 0.86, "naive_ms": 3.2, "small_median_ms": 0.07, "small_copy_ms": 0.016, "small_naive_ms": 0.07 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-5：经过了 LDS，tile 却不留空（按列读有 bank 冲突）：大矩阵够八成，小矩阵不到七成：★1、★2",
+      "stage": "trial-memory-advanced",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "copy_ms": 0.86, "small_median_ms": 0.03, "small_copy_ms": 0.016 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-5：Triton 版块形状改成 64 × 64：小矩阵正好是 copy 的七成也算（gte 是不小于）：三颗星",
+      "stage": "trial-memory-advanced",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.9, "copy_ms": 0.86, "small_median_ms": 0.02, "small_copy_ms": 0.014 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-5：一种形状转错了（七种里过了六种）：再快也没有 ★1",
+      "stage": "trial-memory-advanced",
+      "credential": {
+        "checks": { "passed": 6, "total": 7 },
+        "metrics": { "median_ms": 0.9, "copy_ms": 0.86, "small_median_ms": 0.02, "small_copy_ms": 0.016 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "3-5：metrics 只交了大矩阵那张表，没有 small_ 开头的数：★3 不算，★2 照常判",
+      "stage": "trial-memory-advanced",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.95, "copy_ms": 0.86, "naive_ms": 3.2 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-6：HIP 版 mine 一组 8 个 wave、每个 lane 拿 4 个数、lane 之间用 DPP：大矩阵是 copy 的九成，小矩阵是七成半：三颗星",
+      "stage": "trial-wave-cooperation",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "p10_ms": 0.99, "p90_ms": 1.02, "gbps": 268, "copy_ms": 0.9, "cumsum_ms": 1.5, "naive_ms": 3.0,
+                     "small_median_ms": 0.04, "small_copy_ms": 0.03, "small_cumsum_ms": 0.08, "small_naive_ms": 0.2 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-6：TODO 原样交上来，mine 就是 naive：两张表都远不到 copy：只有 ★1",
+      "stage": "trial-wave-cooperation",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 3.0, "copy_ms": 0.9, "naive_ms": 3.0, "small_median_ms": 0.2, "small_copy_ms": 0.03, "small_naive_ms": 0.2 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-6：Triton 版只把 BLOCK 改成 1024、num_warps 改成 4：大矩阵够八成，小矩阵不到七成：★1、★2",
+      "stage": "trial-wave-cooperation",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.1, "copy_ms": 0.9, "small_median_ms": 0.05, "small_copy_ms": 0.03 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-6：大矩阵正好是 copy 的八成、小矩阵正好七成也算（gte 是不小于）：三颗星",
+      "stage": "trial-wave-cooperation",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "copy_ms": 0.8, "small_median_ms": 0.05, "small_copy_ms": 0.035 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-6：一种形状扫错了（七种里过了六种，例如一行 4097 个数的最后一段漏了）：再快也没有 ★1",
+      "stage": "trial-wave-cooperation",
+      "credential": {
+        "checks": { "passed": 6, "total": 7 },
+        "metrics": { "median_ms": 1.0, "copy_ms": 0.9, "small_median_ms": 0.04, "small_copy_ms": 0.03 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "3-6：metrics 只交了大矩阵那张表，没有 small_ 开头的数：★3 不算，★2 照常判",
+      "stage": "trial-wave-cooperation",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "copy_ms": 0.9, "cumsum_ms": 1.5, "naive_ms": 3.0 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-7：HIP 版 mine 每个线程算 4 × 4 个数、LDS 放两份：大矩阵是 torch.mm 的七成，小矩阵是五成：三颗星",
+      "stage": "trial-gemm-tiling",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": {
+          "median_ms": 13.0, "p10_ms": 12.9, "p90_ms": 13.2, "tflops": 10.57, "peak_tflops": 47.97, "torch_ms": 9.1,
+          "small_median_ms": 0.3, "small_p10_ms": 0.29, "small_p90_ms": 0.31, "small_tflops": 7.16,
+          "small_peak_tflops": 47.97, "small_torch_ms": 0.15
+        }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-7：TODO 原样交上来，mine 就是 naive：两张表都远不到 torch.mm：只有 ★1",
+      "stage": "trial-gemm-tiling",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 250.0, "torch_ms": 9.1, "small_median_ms": 3.0, "small_torch_ms": 0.15 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-7：Triton 版的块选 128 × 128、8 个 wave：大矩阵够一半，小矩阵只有 64 组、不到一半：★1、★2",
+      "stage": "trial-gemm-tiling",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 15.0, "torch_ms": 9.1, "small_median_ms": 0.5, "small_torch_ms": 0.15 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-7：大矩阵、小矩阵都正好是 torch.mm 的一半也算（gte 是不小于）：三颗星",
+      "stage": "trial-gemm-tiling",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 18.0, "torch_ms": 9.0, "small_median_ms": 0.4, "small_torch_ms": 0.2 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-7：Triton 版 TODO 原样（16 × 16、一个 wave）：小矩阵也有 torch.mm 的四成多，可不到一半：只有 ★1",
+      "stage": "trial-gemm-tiling",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 38.0, "torch_ms": 9.0, "small_median_ms": 0.307, "small_torch_ms": 0.136 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-7：一种形状算错了（七种里过了六种，例如 K = 4097 的最后一圈出界的没放 0）：再快也没有 ★1",
+      "stage": "trial-gemm-tiling",
+      "credential": {
+        "checks": { "passed": 6, "total": 7 },
+        "metrics": { "median_ms": 13.0, "torch_ms": 9.1, "small_median_ms": 0.3, "small_torch_ms": 0.15 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "3-7：metrics 只交了大矩阵那张表，没有 small_ 开头的数：★3 不算，★2 照常判",
+      "stage": "trial-gemm-tiling",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 13.0, "tflops": 10.57, "torch_ms": 9.1 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-8：HIP 版 mine 一组 8 个 wave 算 128 × 128、A 一次读 16 字节：大矩阵是 torch.mm 的四成多，K 长的三成：三颗星",
+      "stage": "trial-gemm-matrix-cores",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": {
+          "median_ms": 2.3, "p10_ms": 2.28, "p90_ms": 2.34, "tflops": 59.8, "torch_ms": 1.0,
+          "long_median_ms": 0.75, "long_p10_ms": 0.74, "long_p90_ms": 0.76, "long_tflops": 22.9, "long_torch_ms": 0.24
+        }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-8：TODO 原样交上来，一个 wave 算一块 16 × 16、每个数都查越界：两张表都远不到 torch.mm：只有 ★1",
+      "stage": "trial-gemm-matrix-cores",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 10.0, "torch_ms": 1.0, "long_median_ms": 2.5, "long_torch_ms": 0.2 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-8：Triton 版只选了 128 × 128、8 个 wave：大矩阵够四成，K 长的只有 64 组、不到四分之一：★1、★2",
+      "stage": "trial-gemm-matrix-cores",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.6, "torch_ms": 1.0, "long_median_ms": 0.9, "long_torch_ms": 0.2 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-8：正好四成、正好四分之一也算",
+      "stage": "trial-gemm-matrix-cores",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 2.0, "torch_ms": 0.8, "long_median_ms": 1.0, "long_torch_ms": 0.25 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-8：一种形状算错了（七种里过了六种，例如 K = 4097 时最后一圈出界的没放 0）：再快也没有 ★1",
+      "stage": "trial-gemm-matrix-cores",
+      "credential": {
+        "checks": { "passed": 6, "total": 7 },
+        "metrics": { "median_ms": 2.0, "torch_ms": 1.0, "long_median_ms": 0.6, "long_torch_ms": 0.2 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "3-8：metrics 只交了大矩阵那张表，没有 long_ 开头的数：★3 不算，★2 照常判",
+      "stage": "trial-gemm-matrix-cores",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 2.0, "tflops": 68.7, "torch_ms": 1.0 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-9：HIP 版 mine 一组 4 个 wave、各管 16 个 query、共用 LDS 里的 K、V：比 naive 快 2.5 倍，到 SDPA 的六成：三颗星",
+      "stage": "trial-attention",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 6.0, "p10_ms": 5.9, "p90_ms": 6.2, "tflops": 22.9, "torch_ms": 3.6, "naive_ms": 15.0 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-9：TODO 原样交上来，一个线程管一个 query（动手第二段的 row）：比 naive 还慢：只有 ★1",
+      "stage": "trial-attention",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 40.0, "torch_ms": 3.6, "naive_ms": 15.0 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-9：分块了，但一个 wave 自己读 K、V、不经过 LDS：比 naive 快一倍多，不到 SDPA 的一半：★1、★2",
+      "stage": "trial-attention",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 9.0, "torch_ms": 3.6, "naive_ms": 20.0 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-9：正好快一倍、正好一半也算",
+      "stage": "trial-attention",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 7.2, "torch_ms": 3.6, "naive_ms": 14.4 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-9：一种形状算错了（七种里过了六种，例如 L = 4097 时最后一圈出界的 key 没记 -∞）：再快也没有 ★1",
+      "stage": "trial-attention",
+      "credential": {
+        "checks": { "passed": 6, "total": 7 },
+        "metrics": { "median_ms": 6.0, "torch_ms": 3.6, "naive_ms": 15.0 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "3-9：比的时候没放 naive，metrics 里没有 naive_ms：★2 不算，★3 照常判",
+      "stage": "trial-attention",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 6.0, "tflops": 22.9, "torch_ms": 3.6 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "副本卷积（implicit GEMM）：HIP 版一组 4 个 wave、经过 LDS、下标只拆一次：比先展开再乘快 3 倍，是 F.conv2d 的六成：三颗星",
+      "stage": "dungeon-implicit-gemm-conv",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.3, "p10_ms": 0.29, "p90_ms": 0.31, "tflops": 49.3, "torch_ms": 0.18, "im2col_ms": 0.9 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本卷积（implicit GEMM）：TODO 原样交上来，只读窗口中间那一格（1 × 1 卷积），只有两种 1 × 1 的图碰巧对（2/7）：没有 ★1",
+      "stage": "dungeon-implicit-gemm-conv",
+      "credential": {
+        "checks": { "passed": 2, "total": 7 },
+        "metrics": { "median_ms": 2.5, "torch_ms": 0.18, "im2col_ms": 0.9 }
+      },
+      "earned": [false, false, false]
+    },
+    {
+      "name": "副本卷积（implicit GEMM）：改对了地址、还是一个 wave 算 16 × 16 的骨架：比先展开再乘还慢，只有 ★1",
+      "stage": "dungeon-implicit-gemm-conv",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 3.0, "torch_ms": 0.18, "im2col_ms": 0.9 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "副本卷积（implicit GEMM）：分了块、比先展开再乘快，只有 F.conv2d 的四成：没有 ★3",
+      "stage": "dungeon-implicit-gemm-conv",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.45, "torch_ms": 0.18, "im2col_ms": 0.9 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本卷积（implicit GEMM）：和先展开再乘一样快、正好是 F.conv2d 的一半也算（gte 是不小于）：三颗星",
+      "stage": "dungeon-implicit-gemm-conv",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.4, "torch_ms": 0.2, "im2col_ms": 0.4 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本卷积（implicit GEMM）：比较表里没放 im2col，没有 im2col_ms：★2 不算，★3 照常判",
+      "stage": "dungeon-implicit-gemm-conv",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.3, "tflops": 49.3, "torch_ms": 0.18 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "副本量化矩阵乘：HIP 版一组 4 个 wave、经过 LDS 的 INT8：比不量化的 torch.mm 快 1.2 倍：三颗星",
+      "stage": "dungeon-quantized-matmul",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.85, "p10_ms": 0.84, "p90_ms": 0.87, "tflops": 161.7, "torch_ms": 1.02 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本量化矩阵乘：HIP 版 TODO 原样交上来，A、B 当无符号读、没乘 scale（0/7）：没有 ★1",
+      "stage": "dungeon-quantized-matmul",
+      "credential": {
+        "checks": { "passed": 0, "total": 7 },
+        "metrics": { "median_ms": 9.0, "torch_ms": 1.02 }
+      },
+      "earned": [false, false, false]
+    },
+    {
+      "name": "副本量化矩阵乘：算对了，有 torch.mm（FP16）的七成，还没它快：★1、★2",
+      "stage": "dungeon-quantized-matmul",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.45, "torch_ms": 1.02 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本量化矩阵乘：正好是 torch.mm 的六成也算（gte 是不小于）：★1、★2",
+      "stage": "dungeon-quantized-matmul",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 0.6 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本量化矩阵乘：和 torch.mm 正好一样快也算 ★3（gte 是不小于）",
+      "stage": "dungeon-quantized-matmul",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 1.0 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本量化矩阵乘：一种形状算错了（七种里过了六种，例如 sb 按行读成了 sa 的下标）：再快也没有 ★1",
+      "stage": "dungeon-quantized-matmul",
+      "credential": {
+        "checks": { "passed": 6, "total": 7 },
+        "metrics": { "median_ms": 0.85, "torch_ms": 1.02 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "副本量化矩阵乘：比较表里没放 torch，没有 torch_ms：★2、★3 都不算",
+      "stage": "dungeon-quantized-matmul",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.85, "tflops": 161.7 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "副本稀疏矩阵向量乘：参考解（短行几个 lane 一行、长行整组一起算）：两个矩阵都过线：三颗星",
+      "stage": "dungeon-spmv",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.55, "p10_ms": 0.54, "p90_ms": 0.57, "gbps": 396.4, "copy_ms": 0.4, "torch_ms": 0.6,
+                     "skew_median_ms": 0.8, "skew_copy_ms": 0.38, "skew_torch_ms": 2.1 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本稀疏矩阵向量乘：TODO 原样交上来，一行的几个 lane 没把部分和合起来（1/7）：没有 ★1",
+      "stage": "dungeon-spmv",
+      "credential": {
+        "checks": { "passed": 1, "total": 7 },
+        "metrics": { "median_ms": 0.9, "copy_ms": 0.4, "skew_median_ms": 3.5, "skew_copy_ms": 0.38 }
+      },
+      "earned": [false, false, false]
+    },
+    {
+      "name": "副本稀疏矩阵向量乘：合对了，还是一个 wave 一行：规整矩阵的短行用不满 32 个 lane，长行也拖着整个 wave：只有 ★1",
+      "stage": "dungeon-spmv",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.7, "copy_ms": 0.4, "skew_median_ms": 1.6, "skew_copy_ms": 0.38 }
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "副本稀疏矩阵向量乘：按平均行长挑几个 lane 一行：规整矩阵过线（★2），行长悬殊的矩阵还被最长的几行拖着：没有 ★3",
+      "stage": "dungeon-spmv",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.55, "copy_ms": 0.4, "skew_median_ms": 1.2, "skew_copy_ms": 0.38 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本稀疏矩阵向量乘：正好是拷贝的六成、四成也算（gte 是不小于）：三颗星",
+      "stage": "dungeon-spmv",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "copy_ms": 0.6, "skew_median_ms": 1.0, "skew_copy_ms": 0.4 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本稀疏矩阵向量乘：只交了规整矩阵那张表，没有 skew_ 开头的测量项：★3 不算",
+      "stage": "dungeon-spmv",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.55, "copy_ms": 0.4 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本排序：参考解（一个 lane 拿 8 个挨着的数，跨 lane 用 DPP 和 permlanex16）：三颗星",
+      "stage": "dungeon-sort",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.55, "p10_ms": 0.54, "p90_ms": 0.57, "gbps": 488.1, "torch_ms": 4.2, "copy_ms": 0.49 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本排序：TODO 原样交上来，跨 lane 的那几步没换数（1/7）：再快也没有 ★1",
+      "stage": "dungeon-sort",
+      "credential": {
+        "checks": { "passed": 1, "total": 7 },
+        "metrics": { "median_ms": 0.65, "torch_ms": 4.2, "copy_ms": 0.49 }
+      },
+      "earned": [false, true, false]
+    },
+    {
+      "name": "副本排序：改好了，跨 lane 还是 __shfl_xor：比 torch.sort 快，离拷贝的八成还差：★1、★2",
+      "stage": "dungeon-sort",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.7, "torch_ms": 4.2, "copy_ms": 0.49 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本排序：和 torch.sort 正好一样快也算 ★2（gte 是不小于）",
+      "stage": "dungeon-sort",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 1.0, "copy_ms": 0.49 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "副本排序：正好是拷贝的八成也算 ★3",
+      "stage": "dungeon-sort",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 1.0, "torch_ms": 4.2, "copy_ms": 0.8 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "副本排序：比较表里没放 torch，没有 torch_ms：★2 不算，★3 照常判",
+      "stage": "dungeon-sort",
+      "credential": {
+        "checks": { "passed": 7, "total": 7 },
+        "metrics": { "median_ms": 0.55, "copy_ms": 0.49 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "3-11：编排器的一轮六个样例都对；团队换上了 GELU 按 float 算的那一版，复测比起点快 2.7 倍，有效带宽到了拷贝的 94%：三颗星",
+      "stage": "trial-multi-agent",
+      "credential": {
+        "checks": { "passed": 6, "total": 6 },
+        "metrics": { "start_ms": 2.4, "median_ms": 0.9, "p10_ms": 0.89, "p90_ms": 0.92, "gbps": 596.5, "copy_ms": 0.85 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-11：TODO 原样交上来：第 1 轮换当前版本时编排器出错停下，团队一次也没换上，复测是起点自己和自己比：一颗星都没有",
+      "stage": "trial-multi-agent",
+      "credential": {
+        "checks": { "passed": 0, "total": 6 },
+        "metrics": { "start_ms": 2.4, "median_ms": 2.41, "copy_ms": 0.85 }
+      },
+      "earned": [false, false, false]
+    },
+    {
+      "name": "3-11：赢家挑的是第一个收下的，不是配对改进最大的（六个样例过了五个）；回放里每轮只收下一个，最终版本照样是真加速：★2、★3",
+      "stage": "trial-multi-agent",
+      "credential": {
+        "checks": { "passed": 5, "total": 6 },
+        "metrics": { "start_ms": 2.4, "median_ms": 0.9, "copy_ms": 0.85 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "3-11：团队换上了真加速，最终版本离屋顶却还远（有效带宽只有拷贝的 57%）：没有 ★3",
+      "stage": "trial-multi-agent",
+      "credential": {
+        "checks": { "passed": 6, "total": 6 },
+        "metrics": { "start_ms": 2.4, "median_ms": 1.5, "copy_ms": 0.85 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-11：两个比值正好是 1.2 和 0.8 也算（gte 是不小于）：三颗星",
+      "stage": "trial-multi-agent",
+      "credential": {
+        "checks": { "passed": 6, "total": 6 },
+        "metrics": { "start_ms": 1.2, "median_ms": 1.0, "copy_ms": 0.8 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-11：复测时最终版本只比起点快 1.1 倍（起点在这张卡上本来就不慢）：没有 ★2，★3 照常判",
+      "stage": "trial-multi-agent",
+      "credential": {
+        "checks": { "passed": 6, "total": 6 },
+        "metrics": { "start_ms": 0.99, "median_ms": 0.9, "copy_ms": 0.85 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "3-12：收尾八个样例都对；GEAK 换上了两次，复测起点 ÷ 最终 2.5，Director 报 2.6（复测是它的 96%）：三颗星",
+      "stage": "trial-geak",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": { "start_ms": 4.0, "median_ms": 1.6, "speedup": 2.5, "geak_speedup": 2.6 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "3-12：TODO 原样交上来，也没跑 GEAK（metrics 是空的）：一颗星都没有",
+      "stage": "trial-geak",
+      "credential": {
+        "checks": { "passed": 0, "total": 8 },
+        "metrics": {}
+      },
+      "earned": [false, false, false]
+    },
+    {
+      "name": "3-12：收尾都写对了，没跑 GEAK（没有 Key 或 docker）：只有 ★1",
+      "stage": "trial-geak",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": {}
+      },
+      "earned": [true, false, false]
+    },
+    {
+      "name": "3-12：GEAK 报得太乐观：Director 报 2.4，复测只有 1.6（是它的 67%）：★1、★2",
+      "stage": "trial-geak",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": { "start_ms": 4.0, "median_ms": 2.5, "speedup": 1.6, "geak_speedup": 2.4 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-12：GEAK 两轮都没换上，交回的就是起点；Director 报 1.0，复测 1.01：★1、★3（结论站得住，可不是加速）",
+      "stage": "trial-geak",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": { "start_ms": 4.0, "median_ms": 3.96, "speedup": 1.0101010101010102, "geak_speedup": 1.0 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "3-12：Director 没写加速比（凭证里没有 geak_speedup）：★3 算没拿到，不报错",
+      "stage": "trial-geak",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": { "start_ms": 4.0, "median_ms": 2.0, "speedup": 2.0 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "3-12：收尾按工程师自报的挑赢家（八个样例过了七个）；两个比值正好是 1.2 和 0.9 也算（gte 是不小于）：★2、★3",
+      "stage": "trial-geak",
+      "credential": {
+        "checks": { "passed": 7, "total": 8 },
+        "metrics": { "start_ms": 2.4, "median_ms": 2.0, "speedup": 1.2, "geak_speedup": 1.3333333333333333 }
+      },
+      "earned": [false, true, true]
+    },
+    {
+      "name": "试炼场 Boss：两版都对、联合版本贴着屋顶、换进模型前向快了 4%：三颗星（数是编的）",
+      "stage": "trial-boss",
+      "credential": {
+        "checks": { "passed": 16, "total": 16 },
+        "metrics": { "median_ms": 0.25, "p10_ms": 0.248, "p90_ms": 0.256, "gbps": 536.9, "copy_ms": 0.22, "model_ms": 0.9,
+                     "torch_ms": 0.24, "mine_ms": 0.27, "forward_ms": 92.0, "swapped_ms": 88.3, "forward_noise": 0.008,
+                     "forward_gain": 0.04 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "试炼场 Boss：TODO 原样，你的版本没过校验，团队量起点就停了：报告不计时，凭证里没有测量，一颗星都没有",
+      "stage": "trial-boss",
+      "credential": {
+        "checks": { "passed": 0, "total": 8 },
+        "metrics": {}
+      },
+      "earned": [false, false, false]
+    },
+    {
+      "name": "试炼场 Boss：读两遍 x 的版本，团队没换上新的：离屋顶还差（拷贝 ÷ 它 0.7），可换进模型前向也快过噪声带：★1、★3",
+      "stage": "trial-boss",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": { "median_ms": 0.3, "p10_ms": 0.298, "p90_ms": 0.31, "gbps": 447.4, "copy_ms": 0.21, "model_ms": 0.9,
+                     "torch_ms": 0.24, "forward_ms": 92.0, "swapped_ms": 89.0, "forward_noise": 0.01, "forward_gain": 0.032 }
+      },
+      "earned": [true, false, true]
+    },
+    {
+      "name": "试炼场 Boss：两个比值正好是 0.8 和 1 也算（gte 是不小于）：三颗星",
+      "stage": "trial-boss",
+      "credential": {
+        "checks": { "passed": 16, "total": 16 },
+        "metrics": { "median_ms": 0.25, "copy_ms": 0.2, "model_ms": 0.9, "forward_ms": 92.0, "swapped_ms": 90.9,
+                     "forward_noise": 0.012, "forward_gain": 0.012 }
+      },
+      "earned": [true, true, true]
+    },
+    {
+      "name": "试炼场 Boss：kernel 贴着屋顶，可换进模型以后前向的改进落在噪声带里（RMSNorm 在这一前向里占得太少）：★1、★2",
+      "stage": "trial-boss",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": { "median_ms": 0.25, "copy_ms": 0.22, "model_ms": 0.9, "forward_ms": 92.0, "swapped_ms": 91.7,
+                     "forward_noise": 0.006, "forward_gain": 0.003 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "试炼场 Boss：换进模型以后前向反而慢了（凭证里没有 forward_gain）：★3 算没拿到，不报错",
+      "stage": "trial-boss",
+      "credential": {
+        "checks": { "passed": 8, "total": 8 },
+        "metrics": { "median_ms": 0.25, "copy_ms": 0.22, "model_ms": 0.9, "forward_ms": 92.0, "swapped_ms": 93.1,
+                     "forward_noise": 0.006 }
+      },
+      "earned": [true, true, false]
+    },
+    {
+      "name": "试炼场 Boss：联合版本换进模型以后前向对不上（16 项过了 15 项）：它不计时，凭证里没有它的耗时和前向改进，一颗星都没有",
+      "stage": "trial-boss",
+      "credential": {
+        "checks": { "passed": 15, "total": 16 },
+        "metrics": { "copy_ms": 0.22, "model_ms": 0.9, "torch_ms": 0.24, "mine_ms": 0.3, "forward_ms": 92.0,
+                     "forward_noise": 0.008 }
+      },
+      "earned": [false, false, false]
     }
   ],
   "invalid": [

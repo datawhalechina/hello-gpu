@@ -27,6 +27,8 @@ export interface EditorMarks {
   error: { line: number; col: number } | null
   /** 单步执行到的行 */
   step: number | null
+  /** 并行拍下同时执行的多行（例如不同小队分别走 if 和 else 分支） */
+  steps?: readonly number[]
 }
 
 export interface EditorOptions {
@@ -128,10 +130,13 @@ function lineAt(state: EditorState, line: number | undefined) {
 }
 
 const markDecorations = EditorView.decorations.compute([markField], (state) => {
-  const { error, step } = state.field(markField)
+  const { error, step, steps } = state.field(markField)
   const out: Range<Decoration>[] = []
-  const stepLine = lineAt(state, step ?? undefined)
-  if (stepLine) out.push(STEP_LINE.range(stepLine.from))
+  const lines = steps?.length ? [...new Set(steps)].sort((a, b) => a - b) : (step !== null ? [step] : [])
+  for (const ln of lines) {
+    const stepLine = lineAt(state, ln)
+    if (stepLine) out.push(STEP_LINE.range(stepLine.from))
+  }
   const errorLine = lineAt(state, error?.line)
   if (error && errorLine) {
     out.push(ERROR_LINE.range(errorLine.from))
@@ -144,11 +149,14 @@ const markDecorations = EditorView.decorations.compute([markField], (state) => {
 })
 
 const markGutters = gutterLineClass.compute([markField], (state) => {
-  const { error, step } = state.field(markField)
+  const { error, step, steps } = state.field(markField)
   const out: Range<GutterMarker>[] = []
-  const stepLine = lineAt(state, step ?? undefined)
+  const lines = steps?.length ? [...new Set(steps)].sort((a, b) => a - b) : (step !== null ? [step] : [])
+  for (const ln of lines) {
+    const stepLine = lineAt(state, ln)
+    if (stepLine) out.push(STEP_GUTTER.range(stepLine.from))
+  }
   const errorLine = lineAt(state, error?.line)
-  if (stepLine) out.push(STEP_GUTTER.range(stepLine.from))
   if (errorLine) out.push(ERROR_GUTTER.range(errorLine.from))
   return RangeSet.of(out, true)
 })

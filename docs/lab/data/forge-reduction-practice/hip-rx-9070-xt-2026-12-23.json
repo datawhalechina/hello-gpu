@@ -1,0 +1,436 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-03 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-8 → 2-9 → 2-10 → 行求和与列求和 → Top-K → GELU / SiLU 融合 → LayerNorm 变体，每关 HIP 在前）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。末尾另接几个单元：标「附」的是挑战换配置的对比，其余是练习。另在一块 R9700（同为 gfx1201，软件版本相同）上看了 hipcc（ROCm 10.0.0，AMD clang 23）把 atomic_sum、block_sum 编成的 gfx1201 指令：只带 -O3，原子加编成硬件的 global_atomic_add_f32，没有比较并交换的循环；atomic_sum 先在 wave 里把各 lane 的数一个一个读出来加好（s_ctz、v_readlane、s_add_f32 的循环），再由一个 lane 发一次原子加，每个 wave（32 个数）一次。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-reduction-practice",
+    "route": "hip",
+    "at": "2026-12-23T05:56:03Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 0.44363799691200256,
+      "p10_ms": 0.441914889216423,
+      "p90_ms": 0.44677488803863524,
+      "gbps": 605.0776936792574,
+      "peak_gbps": 567.3141236891893,
+      "torch_ms": 0.44349849224090576
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 567.3141236891893,
+      "tflops": 48.257519345523505
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "torch",
+      "note": "n = 2²⁶ 个 -8 到 8 的整数（FP32），求最大值，每次读一遍 x",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.44367900490760803,
+        0.44391900300979614,
+        0.44315800070762634,
+        0.4443190097808838,
+        0.4435189962387085,
+        0.44367799162864685,
+        0.4442789852619171,
+        0.4443579912185669,
+        0.4440380036830902,
+        0.4390789866447449,
+        0.44395798444747925,
+        0.44419801235198975,
+        0.44339901208877563,
+        0.4427579939365387,
+        0.44519901275634766,
+        0.439998984336853,
+        0.44315800070762634,
+        0.4390789866447449,
+        0.4451580047607422,
+        0.4432379901409149,
+        0.4437589943408966,
+        0.443477988243103,
+        0.44415900111198425,
+        0.43963900208473206,
+        0.44339799880981445,
+        0.44395899772644043,
+        0.443477988243103,
+        0.442797988653183,
+        0.4430390000343323,
+        0.43939799070358276
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "n = 2²⁶ 个 -8 到 8 的整数（FP32），求最大值，每次读一遍 x",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.44307899475097656,
+        0.44311800599098206,
+        0.44283899664878845,
+        0.446397989988327,
+        0.4429979920387268,
+        0.444038987159729,
+        0.4426780045032501,
+        0.44415798783302307,
+        0.44099900126457214,
+        0.4432379901409149,
+        0.445919007062912,
+        0.4467589855194092,
+        0.4409579932689667,
+        0.4427190124988556,
+        0.44363799691200256,
+        0.4456380009651184,
+        0.4432390034198761,
+        0.4440779983997345,
+        0.44659799337387085,
+        0.4450390040874481,
+        0.4422779977321625,
+        0.44947901368141174,
+        0.44199898838996887,
+        0.44583800435066223,
+        0.4471989870071411,
+        0.44363799691200256,
+        0.4411579966545105,
+        0.44543901085853577,
+        0.4469180107116699,
+        0.4432779848575592
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查和 GPU 卡片：卡片上的 CU 数后面用来定组数，wave 大小是 wave 内一次能合几个数",
+      "code": "import torch\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()\ncard = hg.device_card()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。\n我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：567.3 GB/s · 48.26 TFLOPS\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TY5Na8MwDED_StB1rpH8Fdu3Qa-9lB7KLiN1nSxsiUuWZSsl_33KaUMgIZ70pAcsEElAM0MEhcrtSO2UPqGN1kRyLyDgmpc-ZYgPGJuBKzwf9tWxueYyVsdzFbDG6nziwa79YcqZFBL36esTojMCvpuF97QSMOShTPfXy33OzKjGYIPXhGYVkMdlOzKVNLCGUHKwZS5Tetu-k6QlPm34j039XEaGWnpmXT-b1La-Vkn-m2P3LTfvm7y73PiudbXUZEhp5wP5oNnUfpQNGS-VrS0FbaxV2qJd118"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "抢同一个地址：每个线程把自己的数原子加到 out[0]",
+      "lang": "hip",
+      "code": "%%hip atomic_sum --preset reduce_f32 --entry atomic_sum\n__global__ void atomic_sum(const float* x, float* out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) atomicAdd(out, x[i]);  // 读 out[0]、加上 x[i]、写回，一次做完\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "atomic_sum · 编译完成 · 22.88 s · 现在可以用 atomic_sum(x) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "数据：2²⁶ 个 -8 到 8 的整数（FP32，256 MiB），加到哪一步都精确；参考答案是 x.sum()",
+      "code": "n = 1 << 26\nx = torch.randint(-8, 9, (n,), device=\"cuda\", dtype=torch.float32)\nrounds = hg.rounds(x.sum(), bytes_moved=4 * n)  # 参考答案是 torch 的 x.sum()；每一轮都只读一遍 x",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "逐轮记录：参考答案是 38633。每轮先算两遍，都和它逐位相同才计时；带宽按一次读写 268 MB 算"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "第一轮：同一个地址上的原子加一个接一个做",
+      "code": "rounds.add({\"atomic\": lambda: atomic_sum(x)[0]})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "       中位数 ms 带宽 GB/s 占峰值带宽 比上一轮快 比第一轮快\natomic     143.7       1.9       0.3%          —          —"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "先在组里合起来：wave 内用 __shfl_down 交换，几个 wave 经 LDS 合，每组只原子加一次",
+      "lang": "hip",
+      "code": "%%hip block_sum --preset reduce_f32 --entry block_sum\n__global__ void block_sum(const float* x, float* out, int n) {\n    extern __shared__ float lds[];  // reduce_f32 给每组 blockDim.x 个 float 的 LDS\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    float v = i < n ? x[i] : 0.0f;  // 没有数的线程拿 0：加 0 不改变和\n    for (int d = warpSize / 2; d > 0; d /= 2) v += __shfl_down(v, d);  // wave 内：加上往后第 d 个 lane 的 v\n    if (threadIdx.x % warpSize == 0) lds[threadIdx.x / warpSize] = v;  // 每个 wave 的和在它的 lane 0，放进 LDS\n    __syncthreads();  // 等这一组的 wave 都放好\n    if (threadIdx.x == 0) {  // 线程 0 手里是第 0 个 wave 的和，再加上别的 wave 的\n        for (int w = 1; w < blockDim.x / warpSize; ++w) v += lds[w];\n        atomicAdd(out, v);  // 每组只原子加一次\n    }\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "block_sum · 编译完成 · 22.99 s · 现在可以用 block_sum(x) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "第二轮：原子加少到每组一次",
+      "code": "rounds.add({\"block\": lambda: block_sum(x)[0]})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "       中位数 ms 带宽 GB/s 占峰值带宽 比上一轮快 比第一轮快\natomic     143.7       1.9       0.3%          —          —\nblock      17.51      15.3       2.7%      8.21×      8.21×"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "每组只交一个数：组数少时，一个线程隔一轮取一个数，最后每组写自己的 partial",
+      "lang": "hip",
+      "code": "%%hip partial_sum --preset reduce_f32 --entry partial_sum\n__global__ void partial_sum(const float* x, float* out, int n) {\n    extern __shared__ float lds[];\n    float v = 0.0f;\n    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += gridDim.x * blockDim.x)\n        v += x[i];  // 组数少时，一个线程隔一轮（全部线程数）取一个数，先在寄存器里加起来\n    for (int d = warpSize / 2; d > 0; d /= 2) v += __shfl_down(v, d);  // 组里怎么合，同 block_sum\n    if (threadIdx.x % warpSize == 0) lds[threadIdx.x / warpSize] = v;\n    __syncthreads();\n    if (threadIdx.x == 0) {\n        for (int w = 1; w < blockDim.x / warpSize; ++w) v += lds[w];\n        out[blockIdx.x] = v;  // 每组写自己的那一格：不用原子加\n    }\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "partial_sum · 编译完成 · 22.71 s · 现在可以用 partial_sum(x) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "两个阶段连起来：第二阶段只派一组，用同一个 kernel 把 partial 合成一个",
+      "code": "def two_stage(x, groups=None, stage=partial_sum):  # groups 不写就派满 ⌈n / 256⌉ 组\n    partials = stage(x, grid_limit=groups)  # 第一阶段：每组写一格 partial\n    return stage(partials, grid_limit=1)[0]  # 第二阶段：只派一组，同一个 kernel 把 partial 合成一个",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "再记三轮：派满组、每个 CU 4 组和 torch 的 x.sum()",
+      "code": "cus = card[\"cus\"]\nrounds.add({\n    \"two_stage\": lambda: two_stage(x),  # 派满组：一个线程只读一个数\n    \"fixed\": lambda: two_stage(x, groups=4 * cus),  # 组数定死：一个线程读好多个数\n    \"torch\": lambda: x.sum(),\n})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "          中位数 ms 带宽 GB/s 占峰值带宽 比上一轮快 比第一轮快\natomic        143.7       1.9       0.3%          —          —\nblock         17.51      15.3       2.7%      8.21×      8.21×\ntwo_stage    0.8831     304.0      53.6%      19.8×       163×\nfixed        0.4437     605.0     106.7%      1.99×       324×\ntorch        0.4429     606.1     106.8%      1.00×       325×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "前五轮的有效带宽：原子加排队的两轮差了两三个数量级，两阶段归约追上 torch",
+          "x": {
+            "label": "这一轮",
+            "values": [
+              "atomic",
+              "block",
+              "two_stage",
+              "fixed",
+              "torch"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                1.9,
+                15.3,
+                304.0,
+                605.0,
+                606.1
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "挑战：换成求最大值（参考解）：起点换成 -INFINITY，合并都换成 fmaxf",
+      "lang": "hip",
+      "code": "%%hip partial_max --preset reduce_f32 --entry partial_max\n__global__ void partial_max(const float* x, float* out, int n) {\n    extern __shared__ float lds[];\n    float v = -INFINITY;  // TODO：起点换成单位元 -INFINITY\n    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += gridDim.x * blockDim.x)\n        v = fmaxf(v, x[i]);  // TODO：换成取大的那个：v = fmaxf(v, x[i]);\n    for (int d = warpSize / 2; d > 0; d /= 2) v = fmaxf(v, __shfl_down(v, d));  // TODO：同上\n    if (threadIdx.x % warpSize == 0) lds[threadIdx.x / warpSize] = v;\n    __syncthreads();\n    if (threadIdx.x == 0) {\n        for (int w = 1; w < blockDim.x / warpSize; ++w) v = fmaxf(v, lds[w]);  // TODO：同上\n        out[blockIdx.x] = v;\n    }\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "partial_max · 编译完成 · 22.67 s · 现在可以用 partial_max(x) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "七个长度校验，数都先减去 10，全是负数：全 ✓ 才拿得到 ★1",
+      "code": "groups = 4 * cus\nlengths = [1, 31, 1000, 256 * groups + 1, 1024 * groups + 1, 1 << 20, (1 << 22) + 3]\nchecks = hg.check(lambda v: two_stage(v - 10, groups, stage=partial_max),  # 数都先减去 10，全是负数\n                  lambda v: torch.amax(v - 10), lengths)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05）\n  ✓ 1（最大绝对误差 0）\n  ✓ 31（最大绝对误差 0）\n  ✓ 1000（最大绝对误差 0）\n  ✓ 65537（最大绝对误差 0）\n  ✓ 262145（最大绝对误差 0）\n  ✓ 1048576（最大绝对误差 0）\n  ✓ 4194307（最大绝对误差 0）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "和 torch.amax 比：两边都只读一遍 x，耗时之比就是有效带宽之比",
+      "code": "result = hg.compare(\n    {\"torch\": lambda: torch.amax(x), \"mine\": lambda: two_stage(x, groups, stage=partial_max)},\n    bytes_moved=4 * n,  # 读一遍 x\n)\nmetrics = result.metrics(\"mine\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch    0.4435 0.4396 0.4443     605.3     106.7%      1.00×\nmine     0.4436 0.4419 0.4468     605.1     106.7%      1.00×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-reduction-practice\", \"hip\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-8 归约实战（HIP 路线）\n  校验：7/7 通过\n  测量：median_ms 0.4436 · p10_ms 0.4419 · p90_ms 0.4468 · gbps 605.1 · peak_gbps 567.3 · torch_ms 0.4435\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/reduction-practice/#lab=HGPU1.TY_LasMwEEV_xWhbW4zej12h225CFqGboMqyY1I_sJVQCPn3jtrSFIGYy7lzZ-ZGrsSzmmw59Il40s1rn5o1tZeYh3lqljVgEROpyTpfcrGchgVVyFhy4LphvOFiD8or7UG8IWvTtbT4G5nCWFqeX1-qXWjTPFW7Q-XAQHXYo7HvPpHizzgw1PGyEa_lvSZpupb-dY4jOhhQfGjI8xpPZTBlgsJTwQ-2DnmeEApqkfVDlrHrrOGR_vNhdjyleN5K_BK2LbXEm5KcwwdWyMeEUfHbMKZ2CNNxRAFUSqGFcU47XBe40jVZGPxB5pi01nGmJReI3ANpYxBZEFYLxSUe_r6US0FRMEY7oY3jyiBYUjgff6jShgomGRfaOmad-D3_sY10VjrOJThQRt_vXw\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TY_LasMwEEV_xWhbW4zej12h225CFqGboMqyY1I_sJVQCPn3jtrSFIGYy7lzZ-ZGrsSzmmw59Il40s1rn5o1tZeYh3lqljVgEROpyTpfcrGchgVVyFhy4LphvOFiD8or7UG8IWvTtbT4G5nCWFqeX1-qXWjTPFW7Q-XAQHXYo7HvPpHizzgw1PGyEa_lvSZpupb-dY4jOhhQfGjI8xpPZTBlgsJTwQ-2DnmeEApqkfVDlrHrrOGR_vNhdjyleN5K_BK2LbXEm5KcwwdWyMeEUfHbMKZ2CNNxRAFUSqGFcU47XBe40jVZGPxB5pi01nGmJReI3ANpYxBZEFYLxSUe_r6US0FRMEY7oY3jyiBYUjgff6jShgomGRfaOmad-D3_sY10VjrOJThQRt_vXw\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-reduction-practice/20261223T055603Z-e493a321.json\n星级由关卡页按本关规则计算。\nSubmission('forge-reduction-practice'，HIP 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：求最大值换几种组数，和 torch.amax 比",
+      "code": "maxes = hg.compare({\"torch\": lambda: torch.amax(x),  # 挑战换组数：求最大值在几种组数下和 torch.amax 比\n                    **{f\"mine_{g}\": (lambda g=g: two_stage(x, g * cus, stage=partial_max)) for g in (1, 2, 4, 8, 16)}},\n                   bytes_moved=4 * n)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "        中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch      0.4429 0.4393 0.4435     606.0     106.8%      1.00×\nmine_1      1.041  1.037  1.046     257.9      45.5%      0.43×\nmine_2     0.5235 0.5225 0.5258     512.8      90.4%      0.85×\nmine_4     0.4444  0.442  0.447     604.0     106.5%      1.00×\nmine_8     0.4445  0.443 0.4458     603.9     106.4%      1.00×\nmine_16     0.444 0.4434 0.4448     604.5     106.6%      1.00×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "求最大值：组数是 CU 数的 1、2、4、8、16 倍时的有效带宽",
+          "x": {
+            "label": "组数",
+            "values": [
+              "torch.amax",
+              "CU × 1",
+              "CU × 2",
+              "CU × 4",
+              "CU × 8",
+              "CU × 16"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                606.0,
+                257.9,
+                512.8,
+                604.0,
+                603.9,
+                604.5
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：随机数上各算三遍：原子加每遍都不一样，两阶段每遍逐位相同、离 FP64 更近",
+      "code": "y = torch.randn(n, device=\"cuda\")  # 练习 1：原子加每次算得都一样吗\nexact = y.double().sum()\nfor name, f in ((\"atomic\", lambda: atomic_sum(y)[0]), (\"two_stage\", lambda: two_stage(y, 4 * cus))):\n    got = [f().item() for _ in range(3)]\n    print(name, [f\"{v:.9g}\" for v in got], \"离 FP64：\", [f\"{abs(v - exact.item()):.3g}\" for v in got])",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "atomic ['4008.76636', '4008.83228', '4008.80054'] 离 FP64： ['0.131', '0.197', '0.165']\ntwo_stage ['4008.64062', '4008.64062', '4008.64062'] 离 FP64： ['0.00529', '0.00529', '0.00529']"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：组数换成 CU 数的 1、2、8、16 倍",
+      "code": "rounds.add({f\"fixed_{g}\": (lambda g=g: two_stage(x, groups=g * cus)) for g in (1, 2, 8, 16)})  # 练习 2：组数怎么定",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "          中位数 ms 带宽 GB/s 占峰值带宽 比上一轮快 比第一轮快\natomic        143.7       1.9       0.3%          —          —\nblock         17.51      15.3       2.7%      8.21×      8.21×\ntwo_stage    0.8831     304.0      53.6%      19.8×       163×\nfixed        0.4437     605.0     106.7%      1.99×       324×\ntorch        0.4429     606.1     106.8%      1.00×       325×\nfixed_1       1.011     265.4      46.8%      0.44×       142×\nfixed_2      0.5078     528.6      93.2%      1.99×       283×\nfixed_8      0.4451     603.1     106.3%      1.14×       323×\nfixed_16      0.444     604.6     106.6%      1.00×       324×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "求和的两阶段：组数是 CU 数的 1、2、4、8、16 倍时的有效带宽（fixed 是 4 倍）",
+          "x": {
+            "label": "组数",
+            "values": [
+              "CU × 1",
+              "CU × 2",
+              "CU × 4",
+              "CU × 8",
+              "CU × 16"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                265.4,
+                528.6,
+                605.0,
+                603.1,
+                604.6
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：组里换成 LDS 半距树，每轮之后 __syncthreads()",
+      "lang": "hip",
+      "code": "%%hip partial_lds --preset reduce_f32 --entry partial_lds\n__global__ void partial_lds(const float* x, float* out, int n) {  // 练习 3：组里换成 LDS 半距树\n    extern __shared__ float lds[];\n    float v = 0.0f;\n    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += gridDim.x * blockDim.x) v += x[i];\n    lds[threadIdx.x] = v;\n    __syncthreads();\n    for (int half = blockDim.x / 2; half > 0; half /= 2) {  // 每轮前一半的线程加上后一半的数\n        if (threadIdx.x < half) lds[threadIdx.x] += lds[threadIdx.x + half];\n        __syncthreads();\n    }\n    if (threadIdx.x == 0) out[blockIdx.x] = lds[0];\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "partial_lds · 编译完成 · 22.68 s · 现在可以用 partial_lds(x) 调用"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：组数同 fixed，和 wave 内交换的那一版比",
+      "code": "rounds.add({\"fixed_lds\": lambda: two_stage(x, groups=4 * cus, stage=partial_lds)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "          中位数 ms 带宽 GB/s 占峰值带宽 比上一轮快 比第一轮快\natomic        143.7       1.9       0.3%          —          —\nblock         17.51      15.3       2.7%      8.21×      8.21×\ntwo_stage    0.8831     304.0      53.6%      19.8×       163×\nfixed        0.4437     605.0     106.7%      1.99×       324×\ntorch        0.4429     606.1     106.8%      1.00×       325×\nfixed_1       1.011     265.4      46.8%      0.44×       142×\nfixed_2      0.5078     528.6      93.2%      1.99×       283×\nfixed_8      0.4451     603.1     106.3%      1.14×       323×\nfixed_16      0.444     604.6     106.6%      1.00×       324×\nfixed_lds    0.4441     604.5     106.6%      1.00×       324×"
+        }
+      ]
+    }
+  ]
+}

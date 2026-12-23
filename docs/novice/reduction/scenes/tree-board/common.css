@@ -1,0 +1,23 @@
+/* 货架板几层共用的小部件：组别色点、回放按钮（BlockBar、DualWorkshops、SquadLanes、OutLayer 用 <style scoped src> 引入）。 */
+
+.tb__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--hg-radius-pill);
+  background: var(--blk);
+  flex-shrink: 0;
+}
+
+.tb__replay-btn {
+  padding: 2px 8px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-surface);
+  color: var(--hg-ink);
+  font-family: var(--hg-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tb__replay-btn:hover { border-color: var(--hg-accent); }

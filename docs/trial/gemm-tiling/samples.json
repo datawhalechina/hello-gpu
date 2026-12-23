@@ -1,0 +1,983 @@
+{
+ "note": "由 scripts/course/gemm-samples.py 生成，不要手改。源码取自 notebooks/src/trial/gemm-tiling.md；VGPR、scratch、LDS、占用率由 hello_gpu 的 hg.occupancy 读出，按源码一行一行的指令由 hg.isa 读出（同 Notebook）。条数是汇编里写了几条，不是执行了几次。Triton 版按真启动时的特化编译。",
+ "arch": "gfx1201",
+ "date": "2026-12-01",
+ "tools": {
+  "hip": "hipcc（HIP 7.15.26333-0000000，AMD clang 23.0.0git）",
+  "triton": "Triton 3.8.0"
+ },
+ "sources": {
+  "hip": {
+   "naive": [
+    "constexpr int BM = 16; constexpr int BN = 16;  // 一组 256 个线程，算 C 的 16 × 16 一块",
+    "__global__ void naive(const float* a, const float* b, float* c, int M, int N, int K) {  // 一个线程算 C 的一个数",
+    "    int row = blockIdx.y * BM + threadIdx.x / BN, col = blockIdx.x * BN + threadIdx.x % BN;",
+    "    if (row >= M || col >= N) return;  // 最后一块不满：出界的线程不算",
+    "    float acc = 0.0f;",
+    "    for (int k = 0; k < K; ++k) acc += a[row * K + k] * b[k * N + col];  // 每做一次乘加，读 A、B 各一个数",
+    "    c[row * N + col] = acc;",
+    "}"
+   ],
+   "tiled": [
+    "constexpr int T = 1; constexpr int BM = 16 * T; constexpr int BN = 16 * T;  // 每个线程算 T × T 个数，一组算 BM × BN",
+    "__global__ void tiled(const float* a, const float* b, float* c, int M, int N, int K) {  // 不查越界",
+    "    __shared__ float as[16][BM], bs[16][BN];  // K 一圈走 16：as[k][i] 是 A 这一块第 i 行、第 k 列（转过来放）",
+    "    int tx = threadIdx.x % 16, ty = threadIdx.x / 16; float acc[T][T] = {};  // 256 个线程排成 16 × 16",
+    "    a += blockIdx.y * BM * K; b += blockIdx.x * BN; c += blockIdx.y * BM * N + blockIdx.x * BN;  // 这一块的起点",
+    "    for (int k0 = 0; k0 < K; k0 += 16, a += 16, b += 16 * N) {",
+    "        for (int i = 0; i < T; ++i) { as[tx][ty * T + i] = a[(ty * T + i) * K + tx]; bs[ty][tx + 16 * i] = b[ty * N + tx + 16 * i]; }",
+    "        __syncthreads();  // 整组都放好了，才能读",
+    "        for (int k = 0; k < 16; ++k) for (int i = 0; i < T; ++i) for (int j = 0; j < T; ++j)",
+    "            acc[i][j] += as[k][ty * T + i] * bs[k][tx * T + j];  // 从 LDS 读 T 个 A、T 个 B，做 T × T 次乘加",
+    "        __syncthreads();  // 整组都算完了，下一圈才能覆盖",
+    "    }",
+    "    for (int i = 0; i < T * T; ++i) c[(ty * T + i / T) * N + tx * T + i % T] = acc[i / T][i % T];",
+    "}"
+   ],
+   "double_buf": [
+    "constexpr int T = 4; constexpr int BM = 16 * T; constexpr int BN = 16 * T;  // 同 tiled",
+    "__global__ void double_buf(const float* a, const float* b, float* c, int M, int N, int K) {",
+    "    __shared__ float as[2][16][BM], bs[2][16][BN];  // LDS 放两份：第 t 块放进第 t % 2 份",
+    "    int tx = threadIdx.x % 16, ty = threadIdx.x / 16; float acc[T][T] = {}, ra[T], rb[T];  // ra、rb：在路上的下一块",
+    "    a += blockIdx.y * BM * K + tx; b += blockIdx.x * BN + ty * N + tx; c += blockIdx.y * BM * N + blockIdx.x * BN;",
+    "    for (int t = -1; t < K / 16; ++t) {  // 第 t 圈：第 t 块放进 LDS，发出第 t + 1 块的读，再算第 t 块",
+    "        for (int i = 0; i < T && t >= 0; ++i) { as[t % 2][tx][ty * T + i] = ra[i]; bs[t % 2][ty][tx + 16 * i] = rb[i]; }",
+    "        __syncthreads();  // 一圈只同步一次：LDS 有两份，别人还在算另一份也不要紧",
+    "        for (int i = 0; i < T && t + 1 < K / 16; ++i) { ra[i] = a[(ty * T + i) * K + 16 * (t + 1)]; rb[i] = b[16 * (t + 1) * N + 16 * i]; }",
+    "        for (int k = 0; k < 16 && t >= 0; ++k) for (int i = 0; i < T; ++i) for (int j = 0; j < T; ++j)  // 读在路上，先算",
+    "            acc[i][j] += as[t % 2][k][ty * T + i] * bs[t % 2][k][tx * T + j];",
+    "    }",
+    "    for (int i = 0; i < T * T; ++i) c[(ty * T + i / T) * N + tx * T + i % T] = acc[i / T][i % T];",
+    "}"
+   ]
+  },
+  "triton": [
+   "@triton.jit",
+   "def matmul_kernel(a_ptr, b_ptr, c_ptr, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):",
+   "    rows = tl.program_id(0) * BM + tl.arange(0, BM)  # 这个 program 算 C 的 BM 行、BN 列",
+   "    cols = tl.program_id(1) * BN + tl.arange(0, BN)",
+   "    acc = tl.zeros((BM, BN), dtype=tl.float32)",
+   "    for k0 in range(0, K, BK):  # K 一圈走 BK",
+   "        ks = k0 + tl.arange(0, BK)",
+   "        a = tl.load(a_ptr + rows[:, None] * K + ks[None, :], mask=(rows[:, None] < M) & (ks[None, :] < K), other=0.0)",
+   "        b = tl.load(b_ptr + ks[:, None] * N + cols[None, :], mask=(ks[:, None] < K) & (cols[None, :] < N), other=0.0)",
+   "        acc += tl.dot(a, b, input_precision=\"ieee\")  # 这一圈的 BM × BN × BK 次乘加",
+   "    tl.store(c_ptr + rows[:, None] * N + cols[None, :], acc, mask=(rows[:, None] < M) & (cols[None, :] < N))"
+  ]
+ },
+ "hip": {
+  "block": 256,
+  "listedT": 4,
+  "rows": {
+   "tiled": [
+    {
+     "T": 1,
+     "vgpr": 44,
+     "alloc": 48,
+     "scratch": 0,
+     "lds": 2048,
+     "compiler": 16,
+     "waves": 16
+    },
+    {
+     "T": 2,
+     "vgpr": 81,
+     "alloc": 96,
+     "scratch": 0,
+     "lds": 4096,
+     "compiler": 16,
+     "waves": 16
+    },
+    {
+     "T": 4,
+     "vgpr": 95,
+     "alloc": 96,
+     "scratch": 0,
+     "lds": 8192,
+     "compiler": 16,
+     "waves": 16
+    },
+    {
+     "T": 8,
+     "vgpr": 114,
+     "alloc": 120,
+     "scratch": 0,
+     "lds": 16384,
+     "compiler": 12,
+     "waves": 12
+    },
+    {
+     "T": 16,
+     "vgpr": 92,
+     "alloc": 96,
+     "scratch": 1040,
+     "lds": 32768,
+     "compiler": 16,
+     "waves": 8
+    }
+   ],
+   "double_buf": [
+    {
+     "T": 1,
+     "vgpr": 27,
+     "alloc": 48,
+     "scratch": 0,
+     "lds": 4096,
+     "compiler": 16,
+     "waves": 16
+    },
+    {
+     "T": 2,
+     "vgpr": 49,
+     "alloc": 72,
+     "scratch": 0,
+     "lds": 8192,
+     "compiler": 16,
+     "waves": 16
+    },
+    {
+     "T": 4,
+     "vgpr": 61,
+     "alloc": 72,
+     "scratch": 0,
+     "lds": 16384,
+     "compiler": 16,
+     "waves": 16
+    },
+    {
+     "T": 8,
+     "vgpr": 109,
+     "alloc": 120,
+     "scratch": 0,
+     "lds": 32768,
+     "compiler": 12,
+     "waves": 8
+    },
+    {
+     "T": 16,
+     "vgpr": 69,
+     "alloc": 72,
+     "scratch": 1040,
+     "lds": 65536,
+     "compiler": 16,
+     "waves": 4
+    }
+   ]
+  },
+  "lines": {
+   "naive": {
+    "line": 6,
+    "source": "for (int k = 0; k < K; ++k) acc += a[row * K + k] * b[k * N + col];  // 每做一次乘加，读 A、B 各一个数",
+    "ops": [
+     {
+      "op": "s_cmp_lt_i32",
+      "count": 1
+     },
+     {
+      "op": "s_cbranch_scc1",
+      "count": 1
+     },
+     {
+      "op": "v_ashrrev_i32_e32",
+      "count": 2
+     },
+     {
+      "op": "v_lshlrev_b64_e32",
+      "count": 2
+     },
+     {
+      "op": "s_wait_kmcnt",
+      "count": 1
+     },
+     {
+      "op": "s_delay_alu",
+      "count": 2
+     },
+     {
+      "op": "v_add_co_u32",
+      "count": 3
+     },
+     {
+      "op": "v_add_co_ci_u32_e64",
+      "count": 3
+     },
+     {
+      "op": "s_add_co_i32",
+      "count": 1
+     },
+     {
+      "op": "s_wait_alu",
+      "count": 3
+     },
+     {
+      "op": "s_cmp_eq_u32",
+      "count": 1
+     },
+     {
+      "op": "global_load_b32",
+      "count": 2
+     },
+     {
+      "op": "s_wait_loadcnt",
+      "count": 1
+     },
+     {
+      "op": "v_dual_fmac_f32",
+      "count": 1
+     },
+     {
+      "op": "s_cbranch_scc0",
+      "count": 1
+     },
+     {
+      "op": "s_branch",
+      "count": 1
+     }
+    ]
+   },
+   "tiledLoad": {
+    "line": 7,
+    "source": "for (int i = 0; i < T; ++i) { as[tx][ty * T + i] = a[(ty * T + i) * K + tx]; bs[ty][tx + 16 * i] = b[ty * N + tx + 16 * i]; }",
+    "ops": [
+     {
+      "op": "s_wait_alu",
+      "count": 5
+     },
+     {
+      "op": "v_add_co_u32",
+      "count": 4
+     },
+     {
+      "op": "v_add_co_ci_u32_e64",
+      "count": 4
+     },
+     {
+      "op": "s_clause",
+      "count": 2
+     },
+     {
+      "op": "global_load_b32",
+      "count": 8
+     },
+     {
+      "op": "s_wait_loadcnt",
+      "count": 3
+     },
+     {
+      "op": "ds_store_2addr_b32",
+      "count": 2
+     },
+     {
+      "op": "ds_store_b128",
+      "count": 1
+     }
+    ]
+   },
+   "tiledCompute": {
+    "line": 10,
+    "source": "acc[i][j] += as[k][ty * T + i] * bs[k][tx * T + j];  // 从 LDS 读 T 个 A、T 个 B，做 T × T 次乘加",
+    "ops": [
+     {
+      "op": "ds_load_b128",
+      "count": 32
+     },
+     {
+      "op": "s_wait_dscnt",
+      "count": 16
+     },
+     {
+      "op": "v_dual_fmac_f32",
+      "count": 128
+     }
+    ]
+   },
+   "doubleIssue": {
+    "line": 9,
+    "source": "for (int i = 0; i < T && t + 1 < K / 16; ++i) { ra[i] = a[(ty * T + i) * K + 16 * (t + 1)]; rb[i] = b[16 * (t + 1) * N + 16 * i]; }",
+    "ops": [
+     {
+      "op": "s_cbranch_scc1",
+      "count": 1
+     },
+     {
+      "op": "v_mul_lo_u32",
+      "count": 1
+     },
+     {
+      "op": "v_mov_b32_e32",
+      "count": 1
+     },
+     {
+      "op": "s_delay_alu",
+      "count": 8
+     },
+     {
+      "op": "v_lshlrev_b64_e32",
+      "count": 5
+     },
+     {
+      "op": "v_add_nc_u32_e32",
+      "count": 5
+     },
+     {
+      "op": "v_add_co_u32",
+      "count": 9
+     },
+     {
+      "op": "s_wait_alu",
+      "count": 13
+     },
+     {
+      "op": "v_add_co_ci_u32_e64",
+      "count": 9
+     },
+     {
+      "op": "s_clause",
+      "count": 4
+     },
+     {
+      "op": "global_load_b32",
+      "count": 16
+     },
+     {
+      "op": "s_add_co_i32",
+      "count": 1
+     },
+     {
+      "op": "s_lshl_b32",
+      "count": 1
+     },
+     {
+      "op": "s_cmp_lt_i32",
+      "count": 1
+     },
+     {
+      "op": "s_cbranch_scc0",
+      "count": 1
+     },
+     {
+      "op": "v_ashrrev_i32_e32",
+      "count": 1
+     },
+     {
+      "op": "s_ashr_i32",
+      "count": 1
+     },
+     {
+      "op": "s_lshl_b64",
+      "count": 1
+     },
+     {
+      "op": "s_branch",
+      "count": 1
+     }
+    ]
+   },
+   "doubleWait": {
+    "line": 7,
+    "source": "for (int i = 0; i < T && t >= 0; ++i) { as[t % 2][tx][ty * T + i] = ra[i]; bs[t % 2][ty][tx + 16 * i] = rb[i]; }",
+    "ops": [
+     {
+      "op": "s_wait_loadcnt",
+      "count": 2
+     },
+     {
+      "op": "ds_store_2addr_b32",
+      "count": 2
+     },
+     {
+      "op": "ds_store_b128",
+      "count": 1
+     }
+    ]
+   },
+   "doubleCompute": {
+    "line": 11,
+    "source": "acc[i][j] += as[t % 2][k][ty * T + i] * bs[t % 2][k][tx * T + j];",
+    "ops": [
+     {
+      "op": "ds_load_b128",
+      "count": 32
+     },
+     {
+      "op": "s_wait_dscnt",
+      "count": 16
+     },
+     {
+      "op": "v_dual_fmac_f32",
+      "count": 127
+     },
+     {
+      "op": "v_fmac_f32_e32",
+      "count": 2
+     }
+    ]
+   }
+  },
+  "order": {
+   "tiled": [
+    {
+     "name": "load",
+     "line": 7,
+     "first": 79,
+     "last": 101,
+     "ops": {
+      "s_wait_alu": 5,
+      "v_add_co_u32": 4,
+      "v_add_co_ci_u32_e64": 4,
+      "s_clause": 2,
+      "global_load_b32": 8
+     }
+    },
+    {
+     "name": "load",
+     "line": 7,
+     "first": 108,
+     "last": 113,
+     "ops": {
+      "s_wait_loadcnt": 3,
+      "ds_store_2addr_b32": 2,
+      "ds_store_b128": 1
+     }
+    },
+    {
+     "name": "sync1",
+     "line": 8,
+     "first": 114,
+     "last": 117,
+     "ops": {
+      "s_wait_dscnt": 1,
+      "s_barrier_signal": 1,
+      "s_barrier_wait": 1,
+      "global_inv": 1
+     }
+    },
+    {
+     "name": "compute",
+     "line": 10,
+     "first": 118,
+     "last": 293,
+     "ops": {
+      "ds_load_b128": 32,
+      "s_wait_dscnt": 16,
+      "v_dual_fmac_f32": 128
+     }
+    },
+    {
+     "name": "sync2",
+     "line": 11,
+     "first": 294,
+     "last": 297,
+     "ops": {
+      "s_wait_loadcnt": 1,
+      "s_barrier_signal": 1,
+      "s_barrier_wait": 1,
+      "global_inv": 1
+     }
+    }
+   ],
+   "double_buf": [
+    {
+     "name": "sync",
+     "line": 8,
+     "first": 34,
+     "last": 36,
+     "ops": {
+      "s_barrier_signal": 1,
+      "v_dual_mov_b32": 1,
+      "s_delay_alu": 1
+     }
+    },
+    {
+     "name": "sync",
+     "line": 8,
+     "first": 49,
+     "last": 50,
+     "ops": {
+      "s_barrier_wait": 1,
+      "global_inv": 1
+     }
+    },
+    {
+     "name": "issue",
+     "line": 9,
+     "first": 51,
+     "last": 85,
+     "ops": {
+      "s_cbranch_scc1": 1,
+      "v_mul_lo_u32": 1,
+      "v_mov_b32_e32": 1,
+      "s_delay_alu": 3,
+      "v_lshlrev_b64_e32": 4,
+      "v_add_nc_u32_e32": 3,
+      "v_add_co_u32": 4,
+      "s_wait_alu": 4,
+      "v_add_co_ci_u32_e64": 4,
+      "s_clause": 2,
+      "global_load_b32": 8
+     }
+    },
+    {
+     "name": "compute",
+     "line": 11,
+     "first": 131,
+     "last": 307,
+     "ops": {
+      "ds_load_b128": 32,
+      "s_wait_dscnt": 16,
+      "v_dual_fmac_f32": 127,
+      "v_fmac_f32_e32": 2
+     }
+    },
+    {
+     "name": "issue",
+     "line": 9,
+     "first": 311,
+     "last": 317,
+     "ops": {
+      "s_add_co_i32": 1,
+      "s_wait_alu": 2,
+      "s_lshl_b32": 1,
+      "s_cmp_lt_i32": 1,
+      "v_add_nc_u32_e32": 2
+     }
+    },
+    {
+     "name": "store",
+     "line": 7,
+     "first": 318,
+     "last": 322,
+     "ops": {
+      "s_wait_loadcnt": 2,
+      "ds_store_2addr_b32": 2,
+      "ds_store_b128": 1
+     }
+    },
+    {
+     "name": "sync",
+     "line": 8,
+     "first": 323,
+     "last": 326,
+     "ops": {
+      "s_wait_dscnt": 1,
+      "s_barrier_signal": 1,
+      "s_barrier_wait": 1,
+      "global_inv": 1
+     }
+    },
+    {
+     "name": "issue",
+     "line": 9,
+     "first": 327,
+     "last": 364,
+     "ops": {
+      "s_cbranch_scc0": 1,
+      "v_ashrrev_i32_e32": 1,
+      "s_ashr_i32": 1,
+      "s_wait_alu": 7,
+      "s_lshl_b64": 1,
+      "s_delay_alu": 5,
+      "v_lshlrev_b64_e32": 1,
+      "v_add_co_u32": 5,
+      "v_add_co_ci_u32_e64": 5,
+      "s_clause": 2,
+      "global_load_b32": 8,
+      "s_branch": 1
+     }
+    }
+   ]
+  }
+ },
+ "triton": {
+  "bk": 8,
+  "rows": [
+   {
+    "BM": 16,
+    "BN": 16,
+    "BK": 8,
+    "warps": 1,
+    "vgpr": 68,
+    "alloc": 72,
+    "scratch": 0,
+    "lds": 512,
+    "compiler": 16,
+    "waves": 16
+   },
+   {
+    "BM": 16,
+    "BN": 16,
+    "BK": 8,
+    "warps": 2,
+    "vgpr": 42,
+    "alloc": 48,
+    "scratch": 0,
+    "lds": 512,
+    "compiler": 16,
+    "waves": 16
+   },
+   {
+    "BM": 16,
+    "BN": 16,
+    "BK": 8,
+    "warps": 4,
+    "vgpr": 33,
+    "alloc": 48,
+    "scratch": 0,
+    "lds": 1024,
+    "compiler": 16,
+    "waves": 16
+   },
+   {
+    "BM": 16,
+    "BN": 16,
+    "BK": 8,
+    "warps": 8,
+    "vgpr": 24,
+    "alloc": 24,
+    "scratch": 0,
+    "lds": 512,
+    "compiler": 16,
+    "waves": 16
+   },
+   {
+    "BM": 32,
+    "BN": 32,
+    "BK": 8,
+    "warps": 1,
+    "vgpr": 119,
+    "alloc": 120,
+    "scratch": 0,
+    "lds": 2048,
+    "compiler": 12,
+    "waves": 12
+   },
+   {
+    "BM": 32,
+    "BN": 32,
+    "BK": 8,
+    "warps": 2,
+    "vgpr": 91,
+    "alloc": 96,
+    "scratch": 0,
+    "lds": 4096,
+    "compiler": 16,
+    "waves": 16
+   },
+   {
+    "BM": 32,
+    "BN": 32,
+    "BK": 8,
+    "warps": 4,
+    "vgpr": 66,
+    "alloc": 72,
+    "scratch": 0,
+    "lds": 1024,
+    "compiler": 16,
+    "waves": 16
+   },
+   {
+    "BM": 32,
+    "BN": 32,
+    "BK": 8,
+    "warps": 8,
+    "vgpr": 41,
+    "alloc": 48,
+    "scratch": 0,
+    "lds": 1024,
+    "compiler": 16,
+    "waves": 16
+   },
+   {
+    "BM": 64,
+    "BN": 64,
+    "BK": 8,
+    "warps": 1,
+    "vgpr": 175,
+    "alloc": 192,
+    "scratch": 0,
+    "lds": 2048,
+    "compiler": 8,
+    "waves": 8
+   },
+   {
+    "BM": 64,
+    "BN": 64,
+    "BK": 8,
+    "warps": 2,
+    "vgpr": 216,
+    "alloc": 216,
+    "scratch": 0,
+    "lds": 4096,
+    "compiler": 7,
+    "waves": 7
+   },
+   {
+    "BM": 64,
+    "BN": 64,
+    "BK": 8,
+    "warps": 4,
+    "vgpr": 119,
+    "alloc": 120,
+    "scratch": 0,
+    "lds": 8192,
+    "compiler": 12,
+    "waves": 12
+   },
+   {
+    "BM": 64,
+    "BN": 64,
+    "BK": 8,
+    "warps": 8,
+    "vgpr": 90,
+    "alloc": 96,
+    "scratch": 0,
+    "lds": 16384,
+    "compiler": 16,
+    "waves": 16
+   },
+   {
+    "BM": 128,
+    "BN": 64,
+    "BK": 8,
+    "warps": 1,
+    "vgpr": 256,
+    "alloc": 264,
+    "scratch": 1808,
+    "lds": 4096,
+    "compiler": 5,
+    "waves": 5
+   },
+   {
+    "BM": 128,
+    "BN": 64,
+    "BK": 8,
+    "warps": 2,
+    "vgpr": 256,
+    "alloc": 264,
+    "scratch": 692,
+    "lds": 4096,
+    "compiler": 5,
+    "waves": 5
+   },
+   {
+    "BM": 128,
+    "BN": 64,
+    "BK": 8,
+    "warps": 4,
+    "vgpr": 216,
+    "alloc": 216,
+    "scratch": 0,
+    "lds": 8192,
+    "compiler": 7,
+    "waves": 7
+   },
+   {
+    "BM": 128,
+    "BN": 64,
+    "BK": 8,
+    "warps": 8,
+    "vgpr": 121,
+    "alloc": 144,
+    "scratch": 0,
+    "lds": 16384,
+    "compiler": 10,
+    "waves": 10
+   },
+   {
+    "BM": 128,
+    "BN": 128,
+    "BK": 8,
+    "warps": 2,
+    "vgpr": 256,
+    "alloc": 264,
+    "scratch": 2668,
+    "lds": 4096,
+    "compiler": 5,
+    "waves": 5
+   },
+   {
+    "BM": 128,
+    "BN": 128,
+    "BK": 8,
+    "warps": 4,
+    "vgpr": 256,
+    "alloc": 264,
+    "scratch": 660,
+    "lds": 8192,
+    "compiler": 5,
+    "waves": 5
+   },
+   {
+    "BM": 128,
+    "BN": 128,
+    "BK": 8,
+    "warps": 8,
+    "vgpr": 213,
+    "alloc": 216,
+    "scratch": 0,
+    "lds": 16384,
+    "compiler": 7,
+    "waves": 7
+   },
+   {
+    "BM": 256,
+    "BN": 128,
+    "BK": 8,
+    "warps": 4,
+    "vgpr": 256,
+    "alloc": 264,
+    "scratch": 2520,
+    "lds": 8192,
+    "compiler": 5,
+    "waves": 5
+   },
+   {
+    "BM": 256,
+    "BN": 128,
+    "BK": 8,
+    "warps": 8,
+    "vgpr": 256,
+    "alloc": 264,
+    "scratch": 624,
+    "lds": 16384,
+    "compiler": 5,
+    "waves": 5
+   }
+  ],
+  "listed": {
+   "BM": 64,
+   "BN": 64,
+   "BK": 8,
+   "warps": 4
+  },
+  "lines": {
+   "load": {
+    "line": 11,
+    "source": "a = tl.load(a_ptr + rows[:, None] * K + ks[None, :], mask=(rows[:, None] < M) & (ks[None, :] < K), other=0.0)",
+    "ops": [
+     {
+      "op": "s_wait_kmcnt",
+      "count": 1
+     },
+     {
+      "op": "v_cmp_gt_i32_e32",
+      "count": 1
+     },
+     {
+      "op": "v_add_nc_u32_e32",
+      "count": 1
+     },
+     {
+      "op": "v_cmp_gt_i32_e64",
+      "count": 1
+     },
+     {
+      "op": "s_and_b32",
+      "count": 1
+     },
+     {
+      "op": "s_wait_alu",
+      "count": 1
+     },
+     {
+      "op": "v_cndmask_b32_e64",
+      "count": 1
+     },
+     {
+      "op": "buffer_load_b128",
+      "count": 1
+     },
+     {
+      "op": "s_barrier_signal",
+      "count": 2
+     },
+     {
+      "op": "s_barrier_wait",
+      "count": 2
+     },
+     {
+      "op": "s_wait_loadcnt",
+      "count": 1
+     },
+     {
+      "op": "ds_store_b128",
+      "count": 1
+     },
+     {
+      "op": "s_wait_dscnt",
+      "count": 1
+     },
+     {
+      "op": "ds_load_b128",
+      "count": 16
+     }
+    ]
+   },
+   "dot": {
+    "line": 13,
+    "source": "acc += tl.dot(a, b, input_precision=\"ieee\")  # 这一圈的 BM × BN × BK 次乘加",
+    "ops": [
+     {
+      "op": "s_wait_dscnt",
+      "count": 8
+     },
+     {
+      "op": "v_dual_fmac_f32",
+      "count": 128
+     },
+     {
+      "op": "v_fmac_f32_e32",
+      "count": 1
+     }
+    ]
+   }
+  },
+  "stagesPlan": {
+   "BM": 64,
+   "BN": 64,
+   "BK": 16,
+   "warps": 4
+  },
+  "stages": [
+   {
+    "stages": 1,
+    "vgpr": 191,
+    "alloc": 192,
+    "scratch": 0,
+    "lds": 8192,
+    "compiler": 8,
+    "waves": 8,
+    "shapes": [
+     "64x16xf32",
+     "16x64xf32"
+    ]
+   },
+   {
+    "stages": 2,
+    "vgpr": 135,
+    "alloc": 144,
+    "scratch": 0,
+    "lds": 8192,
+    "compiler": 10,
+    "waves": 10,
+    "shapes": [
+     "1x64x16xf32",
+     "1x16x64xf32"
+    ]
+   },
+   {
+    "stages": 3,
+    "vgpr": 176,
+    "alloc": 192,
+    "scratch": 0,
+    "lds": 16384,
+    "compiler": 8,
+    "waves": 8,
+    "shapes": [
+     "2x64x16xf32",
+     "2x16x64xf32"
+    ]
+   }
+  ]
+ }
+}

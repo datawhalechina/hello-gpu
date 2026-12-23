@@ -1,0 +1,90 @@
+/* 货架板分层卡片的外框、标题、统计句和 out[0] 格（ShelfLayer、OutLayer、DualWorkshops 共用）。tb-pop 动画要和用它的规则放在同一个文件里，作用域改名才对得上。 */
+
+.tb__part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: 12px;
+  background: var(--hg-surface);
+}
+
+.tb__part.is-active-out { border-color: var(--hg-accent); }
+
+.tb__part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tb__title {
+  margin: 0;
+  font-family: var(--hg-font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tb__stat {
+  margin: 0;
+  color: var(--hg-ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tb__out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.tb__out-box {
+  display: inline-grid;
+  place-items: center;
+  min-width: 68px;
+  height: 36px;
+  padding: 0 12px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-tag);
+  background: var(--hg-surface);
+  font-family: var(--hg-font-mono);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.tb__out-box.is-blank {
+  border-style: dashed;
+  border-color: var(--hg-idle);
+  color: var(--hg-ink-3);
+}
+
+.tb__out-box.is-right {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent-ink);
+}
+
+.tb__out-box.is-wrong {
+  border-color: var(--hg-error);
+  background: var(--hg-error-soft);
+  color: var(--hg-error-ink);
+}
+
+.tb__out-box.is-wrote {
+  outline: 2px solid var(--hg-ink);
+  outline-offset: -1px;
+  animation: tb-pop 280ms ease-out;
+}
+
+@keyframes tb-pop {
+  0% { transform: scale(0.95); }
+  60% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb__out-box.is-wrote { animation: none; }
+}

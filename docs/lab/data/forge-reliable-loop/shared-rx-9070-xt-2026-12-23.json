@@ -1,0 +1,852 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-04 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-11 HIP → 2-11 Triton → 2-12 → 2-13，共用一本的 2-12、2-13 各按 ROUTE = \"hip\"、\"triton\" 跑一遍）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者。末尾另接几个练习单元（要大模型 API 的练习 1 没跑）。两条路线共用这一本：这条记录是 ROUTE = \"hip\" 的那次运行，凭证、样本里的 start、final、copy 是 HIP 路线复测的；「附：」开头的单元在同一个内核里换成 Triton 路线再走一遍，样本里 triton_ 开头的三组是它复测的。录好的候选是示意轨迹（思考是教程作者写的），收不收是这张卡上配对测出来的。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-reliable-loop",
+    "route": "shared",
+    "at": "2026-12-23T06:18:33Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "start_ms": 10.063500000000001,
+      "median_ms": 0.86806,
+      "p10_ms": 0.8673919999999999,
+      "p90_ms": 0.8690880000000001,
+      "gbps": 618.4909983180885,
+      "copy_ms": 0.9238870143890381
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 569.7641005977957,
+      "tflops": 48.1351356140857
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "start",
+      "note": "HIP 路线复测：16384×4096 上起点和最终版本配对测 30 对，谁先谁后每轮换一次；这一组是起点",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        10.204,
+        10.205,
+        10.18,
+        10.181,
+        10.179,
+        10.16,
+        10.143,
+        10.158,
+        10.116,
+        10.124,
+        10.113,
+        10.095,
+        10.081,
+        10.099,
+        10.061,
+        10.066,
+        10.06,
+        10.05,
+        10.033,
+        10.036,
+        10.032,
+        10.021,
+        10.017,
+        10.016,
+        10.03,
+        10.033,
+        10.01,
+        10.019,
+        10.019,
+        10.022
+      ]
+    },
+    {
+      "label": "final",
+      "note": "HIP 路线复测：16384×4096 上起点和最终版本配对测 30 对，谁先谁后每轮换一次；这一组是最终版本",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.86904,
+        0.86844,
+        0.86952,
+        0.86876,
+        0.86864,
+        0.86872,
+        0.86904,
+        0.86852,
+        0.86872,
+        0.8684,
+        0.87424,
+        0.86848,
+        0.86808,
+        0.86752,
+        0.86772,
+        0.868,
+        0.86804,
+        0.86756,
+        0.87284,
+        0.86732,
+        0.86788,
+        0.8674,
+        0.86744,
+        0.86716,
+        0.86752,
+        0.86704,
+        0.8674,
+        0.8684,
+        0.8678,
+        0.86788
+      ]
+    },
+    {
+      "label": "copy",
+      "note": "HIP 路线复测：拷贝一遍 x，同一份数据",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9230470061302185,
+        0.9258880019187927,
+        0.9228460192680359,
+        0.9215269684791565,
+        0.9268069863319397,
+        0.9239270091056824,
+        0.9236869812011719,
+        0.9248070120811462,
+        0.9263669848442078,
+        0.9256870150566101,
+        0.9240469932556152,
+        0.9238470196723938,
+        0.9220470190048218,
+        0.9258880019187927,
+        0.9248070120811462,
+        0.9230470061302185,
+        0.9270470142364502,
+        0.92460697889328,
+        0.9220870137214661,
+        0.9215670228004456,
+        0.9254069924354553,
+        0.9229270219802856,
+        0.9221270084381104,
+        0.9245669841766357,
+        0.9215269684791565,
+        0.9242479801177979,
+        0.9237269759178162,
+        0.9234070181846619,
+        0.9254469871520996,
+        0.9232069849967957
+      ]
+    },
+    {
+      "label": "triton_start",
+      "note": "Triton 路线复测：16384×4096 上起点和最终版本配对测 30 对，谁先谁后每轮换一次；这一组是起点",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        10.046,
+        10.051,
+        10.015,
+        10.014,
+        10.014,
+        9.9882,
+        9.9857,
+        9.9907,
+        9.957,
+        9.9622,
+        9.9526,
+        9.9352,
+        9.9266,
+        9.9291,
+        9.9263,
+        9.8975,
+        9.8968,
+        9.8967,
+        9.8695,
+        9.8801,
+        9.867,
+        9.8439,
+        9.8467,
+        9.8466,
+        9.8356,
+        9.8311,
+        9.8303,
+        9.8307,
+        9.8317,
+        9.8299
+      ]
+    },
+    {
+      "label": "triton_final",
+      "note": "Triton 路线复测：16384×4096 上起点和最终版本配对测 30 对，谁先谁后每轮换一次；这一组是最终版本",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.87491,
+        0.87303,
+        0.87371,
+        0.87391,
+        0.87515,
+        0.87699,
+        0.87315,
+        0.86999,
+        0.87395,
+        0.87091,
+        0.87375,
+        0.87275,
+        0.87531,
+        0.88295,
+        0.87723,
+        0.86927,
+        0.87363,
+        0.87407,
+        0.87103,
+        0.87475,
+        0.87595,
+        0.87323,
+        0.87375,
+        0.88359,
+        0.87459,
+        0.87455,
+        0.87283,
+        0.87603,
+        0.87251,
+        0.87531
+      ]
+    },
+    {
+      "label": "triton_copy",
+      "note": "Triton 路线复测：拷贝一遍 x，同一份数据",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9261099696159363,
+        0.9255099892616272,
+        0.9229499697685242,
+        0.9221900105476379,
+        0.926829993724823,
+        0.923229992389679,
+        0.9233499765396118,
+        0.9240300059318542,
+        0.9295899868011475,
+        0.9231100082397461,
+        0.9278299808502197,
+        0.9248300194740295,
+        0.9281100034713745,
+        0.9198690056800842,
+        0.9243500232696533,
+        0.9239500164985657,
+        0.927590012550354,
+        0.9273099899291992,
+        0.9276700019836426,
+        0.9230300188064575,
+        0.9261500239372253,
+        0.9243099689483643,
+        0.9243900179862976,
+        0.9256299734115601,
+        0.92535001039505,
+        0.9217100143432617,
+        0.9241499900817871,
+        0.9325109720230103,
+        0.9274299740791321,
+        0.9235900044441223
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "选路线（这次是 HIP），一键检查，建 2-12 的工具箱",
+      "code": "import statistics\n\nimport hello_gpu as hg\nfrom hello_gpu import agentlab\n\nROUTE = \"hip\"  # Agent 改哪条路线的源码；你走 Triton 路线就改成 \"triton\"\nenv = hg.check_env()\ntools = agentlab.Toolbox(ROUTE)  # 2-12 的工具箱：任务还是融合的 bias + GELU",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "闭环的起点：Agent 的第一版，GELU 那一行按 double 算",
+      "code": "loop = agentlab.Loop(tools)  # 当前版本是起点，台账是空的\nprint(loop.start)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) {\n        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n        out[i] = 0.5 * v * (1.0 + erf(v * 0.7071067811865476));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n    }\n}"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "起点 bench 三次，每次一个新进程",
+      "code": "runs = [tools.bench(loop.start)[\"median_ms\"] for _ in range(3)]\nruns",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "[10.19, 10.21, 10.21]"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "一个进程里起点自己和自己配对比 30 对：噪声带",
+      "code": "loop.noise()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "同一份源码自己和自己比：30 对，一个进程里连着调用两次算一对，每次调用之后等 GPU 空下来。\n每一对的「改进」(前 − 后) ÷ 前：p10 −0.05%，中位数 +0.00%，p90 +0.09%。\n噪声带 ±0.09%：源码一个字没改，八成配对的「改进」都在这个范围以内。\n当前版本 10.03 ms（中位数）；拷贝一遍 x 0.9183 ms，拷贝 ÷ 当前版本 = 0.09（到 0.8 算贴近屋顶）。\n{\n  \"tool\": \"noise\",\n  \"ok\": true,\n  \"pairs\": 30,\n  \"p10\": -0.000509,\n  \"median\": 0.0,\n  \"p90\": 0.000904,\n  \"noise\": 0.000904,\n  \"median_ms\": 10.03,\n  \"copy_ms\": 0.9183,\n  \"vs_copy\": 0.0915\n}"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "HIP 路线：起点自己和自己比的 30 对，每一对的「改进」",
+          "x": {
+            "label": "第几对",
+            "values": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          },
+          "y": {
+            "label": "改进",
+            "unit": "%"
+          },
+          "series": [
+            {
+              "name": "(前 − 后) ÷ 前",
+              "values": [
+                -0.0196,
+                0.0196,
+                0.0,
+                0.0197,
+                0.0689,
+                0.1185,
+                -0.0099,
+                0.257,
+                0.0396,
+                0.0693,
+                -0.0298,
+                -0.1589,
+                0.0894,
+                0.0498,
+                -0.0598,
+                0.0997,
+                0.01,
+                0.0399,
+                -0.0399,
+                -0.0199,
+                -0.01,
+                -0.0599,
+                -0.01,
+                0.0499,
+                0.0,
+                -0.0399,
+                0.0,
+                0.0,
+                -0.0499,
+                0.0599
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "候选 1 把取模换成位与：只在 16384×4096 上校验，1/1",
+      "code": "plan = agentlab.recorded(ROUTE)  # 录好的 Agent 候选：思考、改了什么、源码，不调用大模型\nfast = plan.candidates[0][\"source\"]\none = tools.only([16384, 4096])  # 只在这一种形状上校验：Agent 就是这么核对的\none.check(fast)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{\n  \"tool\": \"check\",\n  \"ok\": true,\n  \"stage\": \"check\",\n  \"passed\": 1,\n  \"total\": 1,\n  \"max_abs_error\": 4.77e-07,\n  \"seconds\": 25.4\n}"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "七种形状校验：3×1000 上第 8 个元素开始不对",
+      "code": "tools.check(fast)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"check\",\n  \"reason\": \"wrong_value\",\n  \"message\": \"3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对\",\n  \"shape\": \"3×1000\",\n  \"passed\": 1,\n  \"total\": 7,\n  \"index\": 8,\n  \"row\": 0,\n  \"col\": 8,\n  \"expected\": 0.1292,\n  \"got\": 0.7419,\n  \"bad\": 2741,\n  \"of\": 3000,\n  \"seconds\": 2.2\n}"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "交候选 1：没过校验，不计时",
+      "code": "loop.step(plan)  # 第 1 个候选：取模换成位与",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "示意轨迹 · HIP 路线 · 4 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：取模换成位与 ——\nAgent：i % cols 每个元素都要做一次整数除法。cols 是 2 的幂时，i % cols 等于 i & (cols - 1)，位与只要一条指令。在计时用的 16384×4096 上核对过，和参考答案一致。\n源码相对当前版本改了这几行：\n  -        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n  +        float v = x[i] + bias[i & (cols - 1)];                 // cols 是 2 的幂时，i % cols 等于 i & (cols - 1)\n裁决：不收：停在校验。3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对。当前版本不变（reason 是 wrong_value）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.09\n{\n  \"tool\": \"propose\",\n  \"candidate\": 1,\n  \"ok\": false,\n  \"accepted\": false,\n  \"stage\": \"check\",\n  \"reason\": \"wrong_value\",\n  \"shape\": \"3×1000\",\n  \"passed\": 1,\n  \"total\": 7,\n  \"index\": 8,\n  \"row\": 0,\n  \"col\": 8,\n  \"expected\": 0.1292,\n  \"got\": 0.7419,\n  \"bad\": 2741,\n  \"of\": 3000,\n  \"message\": \"不收：停在校验。3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对。当前版本不变\",\n  \"left\": 5\n}"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "交候选 2：加 __restrict__，配对改进落在噪声带里",
+      "code": "loop.step(plan)  # 第 2 个：给编译器加提示（HIP 是 __restrict__，Triton 是对齐和连续的提示）",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "\n—— 候选 2：三个指针加 __restrict__ ——\nAgent：位与那一版只在 cols 是 2 的幂时才对，不要了。这次不动算法：三个指针都标上 __restrict__，告诉编译器 x、bias、out 互不重叠，读写可以放心重排。bench 了一次，耗时比当前版本那一次小一点。\n源码相对当前版本改了这几行：\n  -__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n  +__global__ void bias_gelu(const float* __restrict__ x, const float* __restrict__ bias,\n  +                          float* __restrict__ out, int n, int cols) {\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 10.04 ms，候选 10.04 ms（中位数）\n裁决：不收：配对改进的中位数 +0.02%，噪声带 ±0.14%，30 对里候选快的有 16 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.09\n{\n  \"tool\": \"propose\",\n  \"candidate\": 2,\n  \"ok\": true,\n  \"accepted\": false,\n  \"stage\": \"pair\",\n  \"passed\": 7,\n  \"total\": 7,\n  \"message\": \"不收：配对改进的中位数 +0.02%，噪声带 ±0.14%，30 对里候选快的有 16 对，改进没超出噪声带。当前版本不变\",\n  \"gain\": 0.000198,\n  \"noise\": 0.00136,\n  \"wins\": 16,\n  \"pairs\": 30,\n  \"incumbent_ms\": 10.04,\n  \"candidate_ms\": 10.04,\n  \"vs_copy\": 0.0917,\n  \"left\": 4\n}"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "交候选 3：GELU 按 float 算，收下；拷贝 ÷ 当前版本过了 0.8，闭环停在屋顶",
+      "code": "loop.step(plan)  # 第 3 个：GELU 按 float 算",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "\n—— 候选 3：GELU 按 float 算 ——\nAgent：换个方向，看 GELU 那一行：0.5、1.0、0.7071… 都没带 f，是 double，v 跟着变成 double，erf 调的也是 double 版。常数都带上 f，erf 换成 erff，整行按 float 算，应该快不少。\n源码相对当前版本改了这几行：\n  -        out[i] = 0.5 * v * (1.0 + erf(v * 0.7071067811865476));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n  +        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 10.07 ms，候选 0.8636 ms（中位数）\n裁决：收下：配对改进的中位数 +91%，噪声带 ±0.17%，30 对里候选快的有 30 对。当前版本换成这个候选\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.07\n闭环停了：当前版本已经贴近屋顶：拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = 1.07，不小于 0.8。这个算子归带宽管，再改也快不了多少。\n{\n  \"tool\": \"propose\",\n  \"candidate\": 3,\n  \"ok\": true,\n  \"accepted\": true,\n  \"stage\": \"pair\",\n  \"passed\": 7,\n  \"total\": 7,\n  \"message\": \"收下：配对改进的中位数 +91%，噪声带 ±0.17%，30 对里候选快的有 30 对。当前版本换成这个候选\",\n  \"gain\": 0.914,\n  \"noise\": 0.00167,\n  \"wins\": 30,\n  \"pairs\": 30,\n  \"incumbent_ms\": 10.07,\n  \"candidate_ms\": 0.8636,\n  \"vs_copy\": 1.07,\n  \"left\": 3,\n  \"stop\": \"roof\"\n}"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "台账",
+      "code": "loop.run(plan)  # 接着交，直到闭环说停，或者录好的候选交完\nloop.table()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "\n闭环已经停了：当前版本已经贴近屋顶：拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = 1.07，不小于 0.8。这个算子归带宽管，再改也快不了多少。\n录好的候选还有 1 个没交。\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.07\n                  改了什么        校验 配对改进（中位数）     噪声带 候选快的对数  裁决\n候选                                                           \n1               取模换成位与  ✗ 3×1000         —       —      —  不收\n2   三个指针加 __restrict__     ✓ 7/7    +0.02%  ±0.14%  16/30  不收\n3       GELU 按 float 算     ✓ 7/7      +91%  ±0.17%  30/30  收下"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "写裁决：每一对的改进，中位数超出噪声带才收；七个样例全 ✓ 才有 ★1",
+      "code": "def decide(e):  # e[\"pairs\"]：[(当前版本 ms, 候选 ms), …]；e[\"noise\"]：噪声带\n    gains = [(a - b) / a for a, b in e[\"pairs\"]]  # TODO：每一对的改进：(当前版本 − 候选) ÷ 当前版本\n    middle = statistics.median(gains)\n    return middle > e[\"noise\"]  # TODO：middle 超出噪声带 e[\"noise\"] 才收，交回 True 或 False\n\nchecks = agentlab.check_decide(decide)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "核对裁决函数：7 个样例（耗时是编的，只看收不收）\n  ✓ 同一份源码自己和自己比\n  ✓ 单独测两次像是快了 3%，配对的改进只有 0.4%\n  ✓ 真加速：每一对都快三成多\n  ✓ 更慢了：每一对都慢一成多\n  ✓ 偶尔一次很慢：有一对碰上当前版本慢的那一次，其余都在噪声带里\n  ✓ 测着测着降频了：两边一起变慢，候选每一对都快 5%\n  ✓ 改进 4.8%，噪声带 5%：改进要除以当前版本的耗时\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "用你的裁决把录好的候选从头交一遍",
+      "code": "mine = agentlab.Loop(tools)\nmine.use(decide)\nmine.run(agentlab.recorded(ROUTE))",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "闭环的裁决现在用 decide：候选过了校验、配对测完以后，交给它决定收不收\n示意轨迹 · HIP 路线 · 4 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：取模换成位与 ——\nAgent：i % cols 每个元素都要做一次整数除法。cols 是 2 的幂时，i % cols 等于 i & (cols - 1)，位与只要一条指令。在计时用的 16384×4096 上核对过，和参考答案一致。\n源码相对当前版本改了这几行：\n  -        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n  +        float v = x[i] + bias[i & (cols - 1)];                 // cols 是 2 的幂时，i % cols 等于 i & (cols - 1)\n裁决：不收：停在校验。3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对。当前版本不变（reason 是 wrong_value）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）\n\n—— 候选 2：三个指针加 __restrict__ ——\nAgent：位与那一版只在 cols 是 2 的幂时才对，不要了。这次不动算法：三个指针都标上 __restrict__，告诉编译器 x、bias、out 互不重叠，读写可以放心重排。bench 了一次，耗时比当前版本那一次小一点。\n源码相对当前版本改了这几行：\n  -__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n  +__global__ void bias_gelu(const float* __restrict__ x, const float* __restrict__ bias,\n  +                          float* __restrict__ out, int n, int cols) {\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 10.04 ms，候选 10.03 ms（中位数）\n裁决：不收：配对改进的中位数 +0.00%，噪声带 ±0.07%，30 对里候选快的有 11 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.09\n\n—— 候选 3：GELU 按 float 算 ——\nAgent：换个方向，看 GELU 那一行：0.5、1.0、0.7071… 都没带 f，是 double，v 跟着变成 double，erf 调的也是 double 版。常数都带上 f，erf 换成 erff，整行按 float 算，应该快不少。\n源码相对当前版本改了这几行：\n  -        out[i] = 0.5 * v * (1.0 + erf(v * 0.7071067811865476));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n  +        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 10.08 ms，候选 0.868 ms（中位数）\n裁决：收下：配对改进的中位数 +91%，噪声带 ±0.09%，30 对里候选快的有 30 对。当前版本换成这个候选\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.06\n闭环停了：当前版本已经贴近屋顶：拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = 1.06，不小于 0.8。这个算子归带宽管，再改也快不了多少。\n\n录好的候选还有 1 个没交。\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.06"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "复测：起点和最终版本配对测 30 对；起点 ÷ 最终 ≥ 1.2 有 ★2，拷贝 ÷ 最终 ≥ 0.8 有 ★3",
+      "code": "mine.finish()\nmetrics = mine.metrics()  # start_ms、median_ms、p10_ms、p90_ms、gbps、copy_ms",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "复测：新进程里，起点和最终版本在 16384×4096 上配对测 30 对；最终版本又过了一遍 7 种形状的校验。\n起点 10.06 ms → 最终 0.8681 ms（中位数），起点 ÷ 最终 = 11.6（配对改进的中位数 +91%，噪声带 ±0.09%）。\n台账里收下了 1 个候选：按各次裁决时的配对改进推算，起点 ÷ 最终应该是 11.6。\n拷贝一遍 x：0.9239 ms，拷贝 ÷ 最终版本 = 1.06（到 0.8 算贴近屋顶）。"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "复测：起点和最终版本配对测的 30 对（HIP 路线）",
+          "x": {
+            "label": "第几对",
+            "values": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          },
+          "y": {
+            "label": "耗时",
+            "unit": "ms"
+          },
+          "series": [
+            {
+              "name": "起点",
+              "values": [
+                10.204,
+                10.205,
+                10.18,
+                10.181,
+                10.179,
+                10.16,
+                10.143,
+                10.158,
+                10.116,
+                10.124,
+                10.113,
+                10.095,
+                10.081,
+                10.099,
+                10.061,
+                10.066,
+                10.06,
+                10.05,
+                10.033,
+                10.036,
+                10.032,
+                10.021,
+                10.017,
+                10.016,
+                10.03,
+                10.033,
+                10.01,
+                10.019,
+                10.019,
+                10.022
+              ]
+            },
+            {
+              "name": "最终版本",
+              "values": [
+                0.86904,
+                0.86844,
+                0.86952,
+                0.86876,
+                0.86864,
+                0.86872,
+                0.86904,
+                0.86852,
+                0.86872,
+                0.8684,
+                0.87424,
+                0.86848,
+                0.86808,
+                0.86752,
+                0.86772,
+                0.868,
+                0.86804,
+                0.86756,
+                0.87284,
+                0.86732,
+                0.86788,
+                0.8674,
+                0.86744,
+                0.86716,
+                0.86752,
+                0.86704,
+                0.8674,
+                0.8684,
+                0.8678,
+                0.86788
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-reliable-loop\", \"shared\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-13 可靠的优化闭环（两条路线共用）\n  校验：7/7 通过\n  测量：start_ms 10.06 · median_ms 0.8681 · p10_ms 0.8674 · p90_ms 0.8691 · gbps 618.5 · copy_ms 0.9239\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/reliable-loop/#lab=HGPU1.TZDBbsMgDIZfJeK6BNmQJpDbpF13qXqodpkoIWnUJESEVpuqvvtMNbU1ErL5fv9gruzCGszZGk3vWMM6H3pXBDcO5jC6YvR-YTkL_hwTXY8muJYOTKRKgKgKFIWQO6gaVI2UX8Radxksqa9sNlPqev_8yLamdX7OtvtMQw3ZfkfCvvshSjsKQKrteWVNVd5y5uZL6g_eTqRA4LRIEH2wx3QxR8nhLeEnC0P0M0HJFbF-iKXtOlULy1905G2Pzp7WZL-YdaVpmjo5RzNSRnxyZGXvAvqUEL8nylN7JTfwCEzCdjDzHQNXlYIqZwvC46CWGvUjiOkn06DUq1d_WNLsqHipQWslUZFiQ6_1y-9_lxZSqRqwlEqDVHi7_QE\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZDBbsMgDIZfJeK6BNmQJpDbpF13qXqodpkoIWnUJESEVpuqvvtMNbU1ErL5fv9gruzCGszZGk3vWMM6H3pXBDcO5jC6YvR-YTkL_hwTXY8muJYOTKRKgKgKFIWQO6gaVI2UX8Radxksqa9sNlPqev_8yLamdX7OtvtMQw3ZfkfCvvshSjsKQKrteWVNVd5y5uZL6g_eTqRA4LRIEH2wx3QxR8nhLeEnC0P0M0HJFbF-iKXtOlULy1905G2Pzp7WZL-YdaVpmjo5RzNSRnxyZGXvAvqUEL8nylN7JTfwCEzCdjDzHQNXlYIqZwvC46CWGvUjiOkn06DUq1d_WNLsqHipQWslUZFiQ6_1y-9_lxZSqRqwlEqDVHi7_QE\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-reliable-loop/20261223T061833Z-14d6713b.json\n星级由关卡页按本关规则计算。\nSubmission('forge-reliable-loop'，两条路线共用)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：耐心给成 2",
+      "code": "short = agentlab.Loop(tools, patience=2)  # 练习 2：耐心给小了\nshort.run(agentlab.recorded(ROUTE))",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "示意轨迹 · HIP 路线 · 4 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：取模换成位与 ——\nAgent：i % cols 每个元素都要做一次整数除法。cols 是 2 的幂时，i % cols 等于 i & (cols - 1)，位与只要一条指令。在计时用的 16384×4096 上核对过，和参考答案一致。\n源码相对当前版本改了这几行：\n  -        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n  +        float v = x[i] + bias[i & (cols - 1)];                 // cols 是 2 的幂时，i % cols 等于 i & (cols - 1)\n裁决：不收：停在校验。3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对。当前版本不变（reason 是 wrong_value）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 2 个）\n\n—— 候选 2：三个指针加 __restrict__ ——\nAgent：位与那一版只在 cols 是 2 的幂时才对，不要了。这次不动算法：三个指针都标上 __restrict__，告诉编译器 x、bias、out 互不重叠，读写可以放心重排。bench 了一次，耗时比当前版本那一次小一点。\n源码相对当前版本改了这几行：\n  -__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n  +__global__ void bias_gelu(const float* __restrict__ x, const float* __restrict__ bias,\n  +                          float* __restrict__ out, int n, int cols) {\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 10.05 ms，候选 10.05 ms（中位数）\n裁决：不收：配对改进的中位数 −0.01%，噪声带 ±0.13%，30 对里候选快的有 12 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 2 个）；拷贝 ÷ 当前版本 = 0.09\n闭环停了：连续 2 个候选都没收下。\n\n录好的候选还有 2 个没交。\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 2 个）；拷贝 ÷ 当前版本 = 0.09"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：不要噪声带，中位数大于 0 就收",
+      "code": "lazy = agentlab.Loop(tools)  # 练习 3：不要噪声带，中位数大于 0 就收\nlazy.use(lambda e: statistics.median([(a - b) / a for a, b in e[\"pairs\"]]) > 0)\nlazy.run(agentlab.recorded(ROUTE))",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "闭环的裁决现在用 <lambda>：候选过了校验、配对测完以后，交给它决定收不收\n示意轨迹 · HIP 路线 · 4 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：取模换成位与 ——\nAgent：i % cols 每个元素都要做一次整数除法。cols 是 2 的幂时，i % cols 等于 i & (cols - 1)，位与只要一条指令。在计时用的 16384×4096 上核对过，和参考答案一致。\n源码相对当前版本改了这几行：\n  -        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n  +        float v = x[i] + bias[i & (cols - 1)];                 // cols 是 2 的幂时，i % cols 等于 i & (cols - 1)\n裁决：不收：停在校验。3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对。当前版本不变（reason 是 wrong_value）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）\n\n—— 候选 2：三个指针加 __restrict__ ——\nAgent：位与那一版只在 cols 是 2 的幂时才对，不要了。这次不动算法：三个指针都标上 __restrict__，告诉编译器 x、bias、out 互不重叠，读写可以放心重排。bench 了一次，耗时比当前版本那一次小一点。\n源码相对当前版本改了这几行：\n  -__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n  +__global__ void bias_gelu(const float* __restrict__ x, const float* __restrict__ bias,\n  +                          float* __restrict__ out, int n, int cols) {\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 10.05 ms，候选 10.05 ms（中位数）\n裁决：不收：配对改进的中位数 −0.02%，噪声带 ±0.06%，30 对里候选快的有 6 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.09\n\n—— 候选 3：GELU 按 float 算 ——\nAgent：换个方向，看 GELU 那一行：0.5、1.0、0.7071… 都没带 f，是 double，v 跟着变成 double，erf 调的也是 double 版。常数都带上 f，erf 换成 erff，整行按 float 算，应该快不少。\n源码相对当前版本改了这几行：\n  -        out[i] = 0.5 * v * (1.0 + erf(v * 0.7071067811865476));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n  +        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 10.07 ms，候选 0.8632 ms（中位数）\n裁决：收下：配对改进的中位数 +91%，噪声带 ±0.08%，30 对里候选快的有 30 对。当前版本换成这个候选\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.07\n闭环停了：当前版本已经贴近屋顶：拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = 1.07，不小于 0.8。这个算子归带宽管，再改也快不了多少。\n\n录好的候选还有 1 个没交。\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.07"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：新建闭环再跑一遍",
+      "code": "lazy_again = agentlab.Loop(tools)  # 练习 3：新建闭环再跑一遍\nlazy_again.use(lambda e: statistics.median([(a - b) / a for a, b in e[\"pairs\"]]) > 0)\nlazy_again.run(agentlab.recorded(ROUTE))",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "闭环的裁决现在用 <lambda>：候选过了校验、配对测完以后，交给它决定收不收\n示意轨迹 · HIP 路线 · 4 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：取模换成位与 ——\nAgent：i % cols 每个元素都要做一次整数除法。cols 是 2 的幂时，i % cols 等于 i & (cols - 1)，位与只要一条指令。在计时用的 16384×4096 上核对过，和参考答案一致。\n源码相对当前版本改了这几行：\n  -        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n  +        float v = x[i] + bias[i & (cols - 1)];                 // cols 是 2 的幂时，i % cols 等于 i & (cols - 1)\n裁决：不收：停在校验。3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对。当前版本不变（reason 是 wrong_value）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）\n\n—— 候选 2：三个指针加 __restrict__ ——\nAgent：位与那一版只在 cols 是 2 的幂时才对，不要了。这次不动算法：三个指针都标上 __restrict__，告诉编译器 x、bias、out 互不重叠，读写可以放心重排。bench 了一次，耗时比当前版本那一次小一点。\n源码相对当前版本改了这几行：\n  -__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n  +__global__ void bias_gelu(const float* __restrict__ x, const float* __restrict__ bias,\n  +                          float* __restrict__ out, int n, int cols) {\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 10.04 ms，候选 10.04 ms（中位数）\n裁决：不收：配对改进的中位数 −0.01%，噪声带 ±0.07%，30 对里候选快的有 10 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.09\n\n—— 候选 3：GELU 按 float 算 ——\nAgent：换个方向，看 GELU 那一行：0.5、1.0、0.7071… 都没带 f，是 double，v 跟着变成 double，erf 调的也是 double 版。常数都带上 f，erf 换成 erff，整行按 float 算，应该快不少。\n源码相对当前版本改了这几行：\n  -        out[i] = 0.5 * v * (1.0 + erf(v * 0.7071067811865476));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n  +        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 10.08 ms，候选 0.8633 ms（中位数）\n裁决：收下：配对改进的中位数 +91%，噪声带 ±0.10%，30 对里候选快的有 30 对。当前版本换成这个候选\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.07\n闭环停了：当前版本已经贴近屋顶：拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = 1.07，不小于 0.8。这个算子归带宽管，再改也快不了多少。\n\n录好的候选还有 1 个没交。\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.07"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：屋顶调到 2，闭环不停在屋顶，第 4 个候选（少一次乘法）也交上去",
+      "code": "roofless = agentlab.Loop(tools, roof=2)  # 附：屋顶调到 2，闭环不停在屋顶，看第 4 个候选（少一次乘法）收不收\nroofless.run(agentlab.recorded(ROUTE))\nroofless.table()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "示意轨迹 · HIP 路线 · 4 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：取模换成位与 ——\nAgent：i % cols 每个元素都要做一次整数除法。cols 是 2 的幂时，i % cols 等于 i & (cols - 1)，位与只要一条指令。在计时用的 16384×4096 上核对过，和参考答案一致。\n源码相对当前版本改了这几行：\n  -        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n  +        float v = x[i] + bias[i & (cols - 1)];                 // cols 是 2 的幂时，i % cols 等于 i & (cols - 1)\n裁决：不收：停在校验。3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对。当前版本不变（reason 是 wrong_value）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）\n\n—— 候选 2：三个指针加 __restrict__ ——\nAgent：位与那一版只在 cols 是 2 的幂时才对，不要了。这次不动算法：三个指针都标上 __restrict__，告诉编译器 x、bias、out 互不重叠，读写可以放心重排。bench 了一次，耗时比当前版本那一次小一点。\n源码相对当前版本改了这几行：\n  -__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n  +__global__ void bias_gelu(const float* __restrict__ x, const float* __restrict__ bias,\n  +                          float* __restrict__ out, int n, int cols) {\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 10.05 ms，候选 10.05 ms（中位数）\n裁决：不收：配对改进的中位数 +0.00%，噪声带 ±0.06%，30 对里候选快的有 13 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.09\n\n—— 候选 3：GELU 按 float 算 ——\nAgent：换个方向，看 GELU 那一行：0.5、1.0、0.7071… 都没带 f，是 double，v 跟着变成 double，erf 调的也是 double 版。常数都带上 f，erf 换成 erff，整行按 float 算，应该快不少。\n源码相对当前版本改了这几行：\n  -        out[i] = 0.5 * v * (1.0 + erf(v * 0.7071067811865476));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n  +        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 10.08 ms，候选 0.8653 ms（中位数）\n裁决：收下：配对改进的中位数 +91%，噪声带 ±0.05%，30 对里候选快的有 30 对。当前版本换成这个候选\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.06\n\n—— 候选 4：少一次乘法 ——\nAgent：0.5·v·(1 + e) 是两次乘法、一次加法。改写成 v·(0.5 + 0.5·e)，0.5 + 0.5·e 合成一次 FMA，少一次乘法。\n源码相对当前版本改了这几行：\n  -        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n  +        out[i] = v * (0.5f + 0.5f * erff(v * 0.70710678f));  // 0.5·v·(1 + e) = v·(0.5 + 0.5·e)：少一次乘法\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 0.8973 ms，候选 0.8968 ms（中位数）\n裁决：不收：配对改进的中位数 +0.05%，噪声带 ±0.14%，30 对里候选快的有 20 对，改进没超出噪声带。当前版本不变\n台账：交了 4 个，收下 1 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.02\n\nAgent 不再交候选：候选交完了。这个算子读 x、bias 各一遍，写 out 一遍；这几版都没少搬一个字节，剩下能改的只有计算。\n台账：交了 4 个，收下 1 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.02\n                  改了什么        校验 配对改进（中位数）     噪声带 候选快的对数  裁决\n候选                                                           \n1               取模换成位与  ✗ 3×1000         —       —      —  不收\n2   三个指针加 __restrict__     ✓ 7/7    +0.00%  ±0.06%  13/30  不收\n3       GELU 按 float 算     ✓ 7/7      +91%  ±0.05%  30/30  收下\n4                少一次乘法     ✓ 7/7    +0.05%  ±0.14%  20/30  不收"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：换成 Triton 路线再走一遍：起点 bench 三次",
+      "code": "tools_triton = agentlab.Toolbox(\"triton\")  # 附：换成 Triton 路线，动手、挑战再走一遍\nloop_triton = agentlab.Loop(tools_triton)\nruns_triton = [tools_triton.bench(loop_triton.start)[\"median_ms\"] for _ in range(3)]\nruns_triton",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "[10.02, 10.01, 10.05]"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线的噪声带",
+      "code": "loop_triton.noise()  # 附：Triton 路线的噪声带",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "同一份源码自己和自己比：30 对，一个进程里连着调用两次算一对，每次调用之后等 GPU 空下来。\n每一对的「改进」(前 − 后) ÷ 前：p10 −0.03%，中位数 +0.01%，p90 +0.13%。\n噪声带 ±0.13%：源码一个字没改，八成配对的「改进」都在这个范围以内。\n当前版本 9.867 ms（中位数）；拷贝一遍 x 0.9222 ms，拷贝 ÷ 当前版本 = 0.09（到 0.8 算贴近屋顶）。\n{\n  \"tool\": \"noise\",\n  \"ok\": true,\n  \"pairs\": 30,\n  \"p10\": -0.000274,\n  \"median\": 7.63e-05,\n  \"p90\": 0.00126,\n  \"noise\": 0.00126,\n  \"median_ms\": 9.867,\n  \"copy_ms\": 0.9222,\n  \"vs_copy\": 0.0935\n}"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "Triton 路线：起点自己和自己比的 30 对，每一对的「改进」",
+          "x": {
+            "label": "第几对",
+            "values": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          },
+          "y": {
+            "label": "改进",
+            "unit": "%"
+          },
+          "series": [
+            {
+              "name": "(前 − 后) ÷ 前",
+              "values": [
+                0.1195,
+                0.04,
+                -0.02,
+                0.1072,
+                0.0371,
+                -0.0271,
+                0.005,
+                -0.0463,
+                0.3029,
+                -0.0303,
+                0.001,
+                -0.0364,
+                0.0344,
+                0.0657,
+                0.0679,
+                0.1003,
+                0.1887,
+                0.0051,
+                -0.001,
+                -0.0091,
+                1.2779,
+                0.0,
+                0.0112,
+                -0.0071,
+                0.1058,
+                0.1098,
+                0.0102,
+                -0.0112,
+                -0.0102,
+                -0.0061
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线的候选 1，只在 16384×4096 上校验",
+      "code": "plan_triton = agentlab.recorded(\"triton\")  # 附：Triton 路线，只在一种形状上校验的「正确」\nfast_triton = plan_triton.candidates[0][\"source\"]\ntools_triton.only([16384, 4096]).check(fast_triton)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{\n  \"tool\": \"check\",\n  \"ok\": true,\n  \"stage\": \"check\",\n  \"passed\": 1,\n  \"total\": 1,\n  \"max_abs_error\": 4.77e-07,\n  \"seconds\": 3.6\n}"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线的候选 1，七种形状",
+      "code": "tools_triton.check(fast_triton)  # 附：Triton 路线，七种形状",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"check\",\n  \"reason\": \"wrong_value\",\n  \"message\": \"3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对\",\n  \"shape\": \"3×1000\",\n  \"passed\": 1,\n  \"total\": 7,\n  \"index\": 8,\n  \"row\": 0,\n  \"col\": 8,\n  \"expected\": 0.1292,\n  \"got\": 0.7419,\n  \"bad\": 2741,\n  \"of\": 3000,\n  \"seconds\": 2.7\n}"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线，把录好的候选从头交一遍",
+      "code": "loop_triton.run(plan_triton)  # 附：Triton 路线，把录好的候选从头交一遍\nloop_triton.table()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "示意轨迹 · Triton 路线 · 4 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：取模换成位与 ——\nAgent：offsets % cols 每个元素都要做一次整数除法。cols 是 2 的幂时，它等于 offsets & (cols - 1)，位与只要一条指令。在计时用的 16384×4096 上核对过，和参考答案一致。\n源码相对当前版本改了这几行：\n  -    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n  +    bias = tl.load(b_ptr + (offsets & (cols - 1)), mask=mask)  # cols 是 2 的幂时，i % cols 等于 i & (cols - 1)\n裁决：不收：停在校验。3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对。当前版本不变（reason 是 wrong_value）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.09\n\n—— 候选 2：加对齐和连续的提示 ——\nAgent：位与那一版只在 cols 是 2 的幂时才对，不要了。这次不动算法：用 tl.multiple_of、tl.max_contiguous 告诉编译器 offsets 按 BLOCK 对齐、整段连续，好让它用宽的读写。bench 了一次，耗时比当前版本那一次小一点。\n源码相对当前版本改了这几行：\n  +    offsets = tl.max_contiguous(tl.multiple_of(offsets, BLOCK), BLOCK)  # 提示编译器：按 BLOCK 对齐、连续\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 9.856 ms，候选 9.854 ms（中位数）\n裁决：不收：配对改进的中位数 −0.01%，噪声带 ±0.12%，30 对里候选快的有 13 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.09\n\n—— 候选 3：GELU 按 float32 算 ——\nAgent：换个方向，看 GELU：v 先转成了 float64，整个 GELU 按 float64 算。按 float32 算，误差也在校验的范围以内。去掉这一行，整行按 float32 算，应该快不少。\n源码相对当前版本改了这几行：\n  -    v = v.to(tl.float64)  # 按 float64 算：和 torch 对得更准\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 9.899 ms，候选 0.875 ms（中位数）\n裁决：收下：配对改进的中位数 +91%，噪声带 ±0.12%，30 对里候选快的有 30 对。当前版本换成这个候选\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.05\n闭环停了：当前版本已经贴近屋顶：拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = 1.05，不小于 0.8。这个算子归带宽管，再改也快不了多少。\n\n录好的候选还有 1 个没交。\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.05\n                改了什么        校验 配对改进（中位数）     噪声带 候选快的对数  裁决\n候选                                                         \n1             取模换成位与  ✗ 3×1000         —       —      —  不收\n2          加对齐和连续的提示     ✓ 7/7    −0.01%  ±0.12%  13/30  不收\n3   GELU 按 float32 算     ✓ 7/7      +91%  ±0.12%  30/30  收下"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线，用你的裁决跑一遍闭环、复测",
+      "code": "mine_triton = agentlab.Loop(tools_triton)  # 附：Triton 路线，用你的裁决跑一遍闭环、复测\nmine_triton.use(decide)\nmine_triton.run(agentlab.recorded(\"triton\"))\nmine_triton.finish()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "闭环的裁决现在用 decide：候选过了校验、配对测完以后，交给它决定收不收\n示意轨迹 · Triton 路线 · 4 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：取模换成位与 ——\nAgent：offsets % cols 每个元素都要做一次整数除法。cols 是 2 的幂时，它等于 offsets & (cols - 1)，位与只要一条指令。在计时用的 16384×4096 上核对过，和参考答案一致。\n源码相对当前版本改了这几行：\n  -    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n  +    bias = tl.load(b_ptr + (offsets & (cols - 1)), mask=mask)  # cols 是 2 的幂时，i % cols 等于 i & (cols - 1)\n裁决：不收：停在校验。3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对。当前版本不变（reason 是 wrong_value）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）\n\n—— 候选 2：加对齐和连续的提示 ——\nAgent：位与那一版只在 cols 是 2 的幂时才对，不要了。这次不动算法：用 tl.multiple_of、tl.max_contiguous 告诉编译器 offsets 按 BLOCK 对齐、整段连续，好让它用宽的读写。bench 了一次，耗时比当前版本那一次小一点。\n源码相对当前版本改了这几行：\n  +    offsets = tl.max_contiguous(tl.multiple_of(offsets, BLOCK), BLOCK)  # 提示编译器：按 BLOCK 对齐、连续\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 9.871 ms，候选 9.871 ms（中位数）\n裁决：不收：配对改进的中位数 +0.00%，噪声带 ±0.13%，30 对里候选快的有 16 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.09\n\n—— 候选 3：GELU 按 float32 算 ——\nAgent：换个方向，看 GELU：v 先转成了 float64，整个 GELU 按 float64 算。按 float32 算，误差也在校验的范围以内。去掉这一行，整行按 float32 算，应该快不少。\n源码相对当前版本改了这几行：\n  -    v = v.to(tl.float64)  # 按 float64 算：和 torch 对得更准\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 9.903 ms，候选 0.8741 ms（中位数）\n裁决：收下：配对改进的中位数 +91%，噪声带 ±0.12%，30 对里候选快的有 30 对。当前版本换成这个候选\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.06\n闭环停了：当前版本已经贴近屋顶：拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = 1.06，不小于 0.8。这个算子归带宽管，再改也快不了多少。\n\n录好的候选还有 1 个没交。\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.06\n复测：新进程里，起点和最终版本在 16384×4096 上配对测 30 对；最终版本又过了一遍 7 种形状的校验。\n起点 9.912 ms → 最终 0.8739 ms（中位数），起点 ÷ 最终 = 11.3（配对改进的中位数 +91%，噪声带 ±0.10%）。\n台账里收下了 1 个候选：按各次裁决时的配对改进推算，起点 ÷ 最终应该是 11.4。\n拷贝一遍 x：0.9246 ms，拷贝 ÷ 最终版本 = 1.06（到 0.8 算贴近屋顶）。\n{\n  \"tool\": \"finish\",\n  \"ok\": true,\n  \"pairs\": 30,\n  \"accepted\": 1,\n  \"start_ms\": 9.912,\n  \"median_ms\": 0.8739,\n  \"p10_ms\": 0.871,\n  \"p90_ms\": 0.877,\n  \"gbps\": 614.3,\n  \"copy_ms\": 0.9246,\n  \"speedup\": 11.3,\n  \"gain\": 0.912,\n  \"noise\": 0.000989,\n  \"claimed\": 11.4\n}"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线，屋顶调到 2，看第 4 个候选收不收",
+      "code": "roofless_triton = agentlab.Loop(tools_triton, roof=2)  # 附：Triton 路线，屋顶调到 2，看第 4 个候选收不收\nroofless_triton.run(agentlab.recorded(\"triton\"))\nroofless_triton.table()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "示意轨迹 · Triton 路线 · 4 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：取模换成位与 ——\nAgent：offsets % cols 每个元素都要做一次整数除法。cols 是 2 的幂时，它等于 offsets & (cols - 1)，位与只要一条指令。在计时用的 16384×4096 上核对过，和参考答案一致。\n源码相对当前版本改了这几行：\n  -    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n  +    bias = tl.load(b_ptr + (offsets & (cols - 1)), mask=mask)  # cols 是 2 的幂时，i % cols 等于 i & (cols - 1)\n裁决：不收：停在校验。3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对。当前版本不变（reason 是 wrong_value）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）\n\n—— 候选 2：加对齐和连续的提示 ——\nAgent：位与那一版只在 cols 是 2 的幂时才对，不要了。这次不动算法：用 tl.multiple_of、tl.max_contiguous 告诉编译器 offsets 按 BLOCK 对齐、整段连续，好让它用宽的读写。bench 了一次，耗时比当前版本那一次小一点。\n源码相对当前版本改了这几行：\n  +    offsets = tl.max_contiguous(tl.multiple_of(offsets, BLOCK), BLOCK)  # 提示编译器：按 BLOCK 对齐、连续\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 9.859 ms，候选 9.856 ms（中位数）\n裁决：不收：配对改进的中位数 −0.00%，噪声带 ±0.15%，30 对里候选快的有 11 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.09\n\n—— 候选 3：GELU 按 float32 算 ——\nAgent：换个方向，看 GELU：v 先转成了 float64，整个 GELU 按 float64 算。按 float32 算，误差也在校验的范围以内。去掉这一行，整行按 float32 算，应该快不少。\n源码相对当前版本改了这几行：\n  -    v = v.to(tl.float64)  # 按 float64 算：和 torch 对得更准\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 9.898 ms，候选 0.8745 ms（中位数）\n裁决：收下：配对改进的中位数 +91%，噪声带 ±0.13%，30 对里候选快的有 30 对。当前版本换成这个候选\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.05\n\n—— 候选 4：少一次乘法 ——\nAgent：0.5·v·(1 + e) 是两次乘法、一次加法。改写成 v·(0.5 + 0.5·e)，0.5 + 0.5·e 合成一次 FMA，少一次乘法。\n源码相对当前版本改了这几行：\n  -    y = 0.5 * v * (1 + tl.erf(v * 0.7071067811865476))  # GELU(v) = 0.5·v·(1 + erf(v/√2))\n  +    y = v * (0.5 + 0.5 * tl.erf(v * 0.7071067811865476))  # 0.5·v·(1 + e) = v·(0.5 + 0.5·e)：少一次乘法\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 0.9004 ms，候选 0.9 ms（中位数）\n裁决：不收：配对改进的中位数 +0.07%，噪声带 ±0.64%，30 对里候选快的有 17 对，改进没超出噪声带。当前版本不变\n台账：交了 4 个，收下 1 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.02\n\nAgent 不再交候选：候选交完了。这个算子读 x、bias 各一遍，写 out 一遍；这几版都没少搬一个字节，剩下能改的只有计算。\n台账：交了 4 个，收下 1 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.02\n                改了什么        校验 配对改进（中位数）     噪声带 候选快的对数  裁决\n候选                                                         \n1             取模换成位与  ✗ 3×1000         —       —      —  不收\n2          加对齐和连续的提示     ✓ 7/7    −0.00%  ±0.15%  11/30  不收\n3   GELU 按 float32 算     ✓ 7/7      +91%  ±0.13%  30/30  收下\n4              少一次乘法     ✓ 7/7    +0.07%  ±0.64%  17/30  不收"
+        }
+      ]
+    }
+  ]
+}

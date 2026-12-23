@@ -6,6 +6,8 @@
  * 用法（组件已全局注册，Markdown 里直接写）：真卡关卡页和真卡副本页都只写 <LabCard />。
  * 关卡 id 读页面 frontmatter 的 stage（关卡页）或 dungeon（副本页）；星级规则读 outline.json 里这一关的 lab.stars。
  * 预览页这类页面用 stage 属性指定关卡，用 stars 属性给规则（格式同 lab.stars，正式关卡不写）。
+ * 真卡副本页用 hints 属性给三级提示（X-04）：卡片下面接一份提示阶梯（HintLadder），导入的成绩没拿到 ★1 算一次没过，
+ * 没过 2、4、6 次依次解锁方向、位置、看答案；看了答案这道题最高 2 星，页面上的题解（Solution）跟着展开。
  * entries 是实验档案馆里这一关的记录（摘要），参考数据和观摩模式都用它；关卡页不写，读档案馆里这一关的真实记录
  * （构建时的数据加载器 labArchive.data.ts），示例条目不算，正式页面不引用示例。预览页传示例条目演示。
  *
@@ -33,7 +35,9 @@ import { CLOUD_PLATFORMS, platformLink, SETUP_PAGE, setupHref, stepParts } from 
 import { XP_WATCH, type Route } from '@course/progress.ts'
 import { useLab } from '@course/useLab.ts'
 import { useProgress } from '@course/useProgress.ts'
+import type { Hints } from '@course/useChallenge.ts'
 import { contentError } from './contentError.ts'
+import HintLadder from './HintLadder.vue'
 import LabReplay from './LabReplay.vue'
 
 /** 分路线的关卡只有这两条路线，「换成另一条」就是这张表。 */
@@ -46,7 +50,9 @@ const props = withDefaults(defineProps<{
   stars?: readonly LabStar[]
   /** 实验档案馆里这一关的记录（labArchive.ts 的摘要）。只给预览页用；不写时读档案馆里这一关的真实记录。 */
   entries?: readonly ArchiveSummary[]
-}>(), { stage: '', stars: undefined, entries: undefined })
+  /** 三级提示（方向、位置、答案）：真卡副本页给，卡片下面接一份提示阶梯；关卡页不写。 */
+  hints?: Hints
+}>(), { stage: '', stars: undefined, entries: undefined, hints: undefined })
 
 const { frontmatter, page } = useData()
 const progress = useProgress()
@@ -78,7 +84,9 @@ const problem = computed(() => {
   return ''
 })
 
-const lab = useLab({ stage: stageId.value, stars: () => (problem.value ? [] : (rules.value as LabStar[])) })
+const lab = useLab({
+  stage: stageId.value, stars: () => (problem.value ? [] : (rules.value as LabStar[])), hints: props.hints,
+})
 const { result, error, busy } = lab
 const scope = computed(() => (target.value?.kind === 'dungeon' ? '这道题' : '本关'))
 /** 实验档案馆里这一关的记录：真实记录在前、新的在前（同档案浏览页）。 */
@@ -296,6 +304,7 @@ const watchStatus = computed(() => {
     <section class="hg-lab__part" :aria-labelledby="`${uid}-import`">
       <h4 :id="`${uid}-import`" class="hg-lab__step"><span class="hg-lab__num" aria-hidden="true">2</span>导入成绩</h4>
       <p class="hg-lab__hint">点 Notebook 打印的通关链接，会回到这一页自动导入；也可以把通关码贴在下面。</p>
+      <p v-if="hints" class="hg-lab__note">导入的成绩没拿到 ★1，算一次没过：卡片下面的提示按没过的次数解锁。</p>
       <form class="hg-lab__form" @submit.prevent="submit">
         <label :for="`${uid}-code`" class="hg-lab__label">通关码</label>
         <textarea
@@ -398,6 +407,7 @@ const watchStatus = computed(() => {
 
     <p class="hg-visually-hidden" aria-live="polite">{{ announce }}</p>
   </section>
+  <HintLadder v-if="hints && !problem" :challenge="lab.challenge" />
 </template>
 
 <style>

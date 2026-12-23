@@ -1,0 +1,1684 @@
+{
+ "note": "由 scripts/course/trace-samples.py 生成，不要手改。run、counters、trace 来自实验档案馆里 3-3 的参考运行（run.entry）：counters 是 hg.counters(vector_add, n=n) 那次 rocprofv3 --pmc 的原始读数（热身那次不要），trace 是 hg.thread_trace(vector_add, n=n) 解出的 stats CSV，source 一列照 hg.thread_trace 和 hg.isa 的汇编对齐成单元里的行号；trace.summary 由 hello_gpu.rocprof 读同一个 stats CSV 算出。asm 是 Notebook 里的 kernel 用参考机器的 hipcc 照 hg.isa 的做法编出的汇编，类别、行号由 hello_gpu.assembly 算出。",
+ "date": "2026-12-23",
+ "run": {
+  "entry": "trial-counters-trace/shared-rx-9070-xt-2026-12-23",
+  "device": "AMD Radeon RX 9070 XT",
+  "gfx": "gfx1201",
+  "date": "2026-12-23",
+  "software": "ROCm 10.0.0 · ROCprofiler-SDK 1.3.5 · HIP 7.15.26333",
+  "perfLevel": "auto",
+  "kernel": "vector_add",
+  "launch": {
+   "n": 16777216,
+   "block": 256,
+   "wave": 32
+  },
+  "calls": {
+   "warmup": 1,
+   "repeat": 3
+  },
+  "trace": {
+   "launches": 2,
+   "call": 2,
+   "simd": 0,
+   "seMask": "0x1"
+  }
+ },
+ "counters": [
+  {
+   "counter": "SQ_WAVES_sum",
+   "dispatches": [
+    2,
+    3,
+    4
+   ],
+   "values": [
+    524288.0,
+    524288.0,
+    524288.0
+   ]
+  },
+  {
+   "counter": "SQ_INSTS_VALU",
+   "dispatches": [
+    2,
+    3,
+    4
+   ],
+   "values": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "counter": "TCP_REQ",
+   "dispatches": [
+    2,
+    3,
+    4
+   ],
+   "values": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "counter": "FETCH_SIZE",
+   "dispatches": [
+    2,
+    3,
+    4
+   ],
+   "values": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "trace": {
+  "rows": [
+   {
+    "codeobj": 2,
+    "vaddr": 6656,
+    "text": "s_clause 0x1",
+    "kind": "调度",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 130868,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6660,
+    "text": "s_load_b32 s2, s[0:1], 0x2c",
+    "kind": "标量访存",
+    "hitcount": 4104,
+    "latency": 14378,
+    "stall": 10274,
+    "idle": 0,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6668,
+    "text": "s_load_b32 s3, s[0:1], 0x18",
+    "kind": "标量访存",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 10,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6676,
+    "text": "s_wait_kmcnt 0x0",
+    "kind": "等访存",
+    "hitcount": 4104,
+    "latency": 161833,
+    "stall": 157729,
+    "idle": 0,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6680,
+    "text": "s_and_b32 s2, s2, 0xffff",
+    "kind": "标量运算",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 44,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6688,
+    "text": "s_delay_alu instid0(SALU_CYCLE_1)",
+    "kind": "调度",
+    "hitcount": 0,
+    "latency": 0,
+    "stall": 0,
+    "idle": 0,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6692,
+    "text": "v_mad_co_u64_u32 v[0:1], null, ttmp9, s2, v[0:1]",
+    "kind": "向量运算",
+    "hitcount": 4104,
+    "latency": 16416,
+    "stall": 0,
+    "idle": 32851,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6700,
+    "text": "s_mov_b32 s2, exec_lo",
+    "kind": "标量运算",
+    "hitcount": 4104,
+    "latency": 4116,
+    "stall": 12,
+    "idle": 69421,
+    "source": "notebook_kernel.hip:3"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6704,
+    "text": "v_cmpx_gt_i32_e64 s3, v0",
+    "kind": "向量运算",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 244,
+    "source": "notebook_kernel.hip:3"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6712,
+    "text": "s_cbranch_execz 34",
+    "kind": "程序控制",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 65489,
+    "source": "notebook_kernel.hip:3"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6716,
+    "text": "s_load_b128 s[4:7], s[0:1], 0x0",
+    "kind": "标量访存",
+    "hitcount": 4104,
+    "latency": 4110,
+    "stall": 6,
+    "idle": 8165,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6724,
+    "text": "v_ashrrev_i32_e32 v1, 31, v0",
+    "kind": "向量运算",
+    "hitcount": 4104,
+    "latency": 4249,
+    "stall": 145,
+    "idle": 0,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6728,
+    "text": "s_load_b64 s[0:1], s[0:1], 0x10",
+    "kind": "标量访存",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 13,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6736,
+    "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)",
+    "kind": "调度",
+    "hitcount": 0,
+    "latency": 0,
+    "stall": 0,
+    "idle": 0,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6740,
+    "text": "v_lshlrev_b64_e32 v[0:1], 2, v[0:1]",
+    "kind": "向量运算",
+    "hitcount": 4104,
+    "latency": 8208,
+    "stall": 0,
+    "idle": 12379,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6744,
+    "text": "s_wait_kmcnt 0x0",
+    "kind": "等访存",
+    "hitcount": 4104,
+    "latency": 98365,
+    "stall": 94261,
+    "idle": 0,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6748,
+    "text": "v_add_co_u32 v2, vcc_lo, s4, v0",
+    "kind": "向量运算",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 206,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6756,
+    "text": "s_delay_alu instid0(VALU_DEP_1)",
+    "kind": "调度",
+    "hitcount": 0,
+    "latency": 0,
+    "stall": 0,
+    "idle": 0,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6760,
+    "text": "v_add_co_ci_u32_e64 v3, null, s5, v1, vcc_lo",
+    "kind": "向量运算",
+    "hitcount": 4104,
+    "latency": 4206,
+    "stall": 102,
+    "idle": 16345,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6768,
+    "text": "v_add_co_u32 v4, vcc_lo, s6, v0",
+    "kind": "向量运算",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 41,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6776,
+    "text": "s_wait_alu depctr_va_vcc(0)",
+    "kind": "调度",
+    "hitcount": 0,
+    "latency": 0,
+    "stall": 0,
+    "idle": 0,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6780,
+    "text": "v_add_co_ci_u32_e64 v5, null, s7, v1, vcc_lo",
+    "kind": "向量运算",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 61455,
+    "source": "notebook_kernel.hip:2"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6788,
+    "text": "global_load_b32 v2, v[2:3], off",
+    "kind": "向量访存",
+    "hitcount": 4104,
+    "latency": 8208,
+    "stall": 0,
+    "idle": 61462,
+    "source": "notebook_kernel.hip:3"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6800,
+    "text": "global_load_b32 v3, v[4:5], off",
+    "kind": "向量访存",
+    "hitcount": 4104,
+    "latency": 8208,
+    "stall": 0,
+    "idle": 0,
+    "source": "notebook_kernel.hip:3"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6812,
+    "text": "v_add_co_u32 v0, vcc_lo, s0, v0",
+    "kind": "向量运算",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 31876,
+    "source": "notebook_kernel.hip:3"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6820,
+    "text": "s_wait_alu depctr_va_vcc(0)",
+    "kind": "调度",
+    "hitcount": 0,
+    "latency": 0,
+    "stall": 0,
+    "idle": 0,
+    "source": "notebook_kernel.hip:3"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6824,
+    "text": "v_add_co_ci_u32_e64 v1, null, s1, v1, vcc_lo",
+    "kind": "向量运算",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 61463,
+    "source": "notebook_kernel.hip:3"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6832,
+    "text": "s_wait_loadcnt 0x0",
+    "kind": "等访存",
+    "hitcount": 4104,
+    "latency": 33380708,
+    "stall": 33376604,
+    "idle": 0,
+    "source": "notebook_kernel.hip:3"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6836,
+    "text": "v_add_f32_e32 v2, v2, v3",
+    "kind": "向量运算",
+    "hitcount": 4104,
+    "latency": 4104,
+    "stall": 0,
+    "idle": 47,
+    "source": "notebook_kernel.hip:3"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6840,
+    "text": "global_store_b32 v[0:1], v2, off",
+    "kind": "向量访存",
+    "hitcount": 4104,
+    "latency": 12312,
+    "stall": 0,
+    "idle": 65491,
+    "source": "notebook_kernel.hip:3"
+   },
+   {
+    "codeobj": 2,
+    "vaddr": 6852,
+    "text": "s_endpgm",
+    "kind": "程序控制",
+    "hitcount": 4104,
+    "latency": 4542222,
+    "stall": 0,
+    "idle": 0,
+    "source": "notebook_kernel.hip:4"
+   }
+  ],
+  "summary": {
+   "waves": 4104,
+   "cycles": 9487.002192982456,
+   "memory": 9350.315058479533,
+   "byKind": {
+    "标量运算": 18.929093567251464,
+    "标量访存": 8.5,
+    "向量运算": 67.91276803118909,
+    "向量访存": 37.93396686159844,
+    "等访存": 8197.101851851852,
+    "调度": 32.88791423001949,
+    "程序控制": 1123.7365984405458
+   }
+  }
+ },
+ "asm": {
+  "arch": "gfx1201",
+  "tool": "hipcc（HIP 7.15.26333-0000000，AMD clang 23.0.0git）",
+  "kernels": {
+   "vector_add": {
+    "title": "vector add（2-2）",
+    "command": "hipcc --offload-arch=gfx1201 --offload-device-only --no-gpu-bundle-output -S -gline-tables-only -gno-inline-line-tables -O3",
+    "source": [
+     "__global__ void vector_add(const float* a, const float* b, float* out, int n) {",
+     "    int i = blockIdx.x * blockDim.x + threadIdx.x;",
+     "    if (i < n) out[i] = a[i] + b[i];",
+     "}"
+    ],
+    "trips": 1,
+    "rows": [
+     {
+      "line": 2,
+      "kind": "调度",
+      "op": "s_clause",
+      "text": "s_clause 0x1",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量访存",
+      "op": "s_load_b32",
+      "text": "s_load_b32 s2, s[0:1], 0x2c",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量访存",
+      "op": "s_load_b32",
+      "text": "s_load_b32 s3, s[0:1], 0x18",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "等访存",
+      "op": "s_wait_kmcnt",
+      "text": "s_wait_kmcnt 0x0",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量运算",
+      "op": "s_and_b32",
+      "text": "s_and_b32 s2, s2, 0xffff",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(SALU_CYCLE_1)",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "向量运算",
+      "op": "v_mad_co_u64_u32",
+      "text": "v_mad_co_u64_u32 v[0:1], null, ttmp9, s2, v[0:1]",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "标量运算",
+      "op": "s_mov_b32",
+      "text": "s_mov_b32 s2, exec_lo",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "向量运算",
+      "op": "v_cmpx_gt_i32_e64",
+      "text": "v_cmpx_gt_i32_e64 s3, v0",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "程序控制",
+      "op": "s_cbranch_execz",
+      "text": "s_cbranch_execz .LBB0_2",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量访存",
+      "op": "s_load_b128",
+      "text": "s_load_b128 s[4:7], s[0:1], 0x0",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "向量运算",
+      "op": "v_ashrrev_i32_e32",
+      "text": "v_ashrrev_i32_e32 v1, 31, v0",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量访存",
+      "op": "s_load_b64",
+      "text": "s_load_b64 s[0:1], s[0:1], 0x10",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "向量运算",
+      "op": "v_lshlrev_b64_e32",
+      "text": "v_lshlrev_b64_e32 v[0:1], 2, v[0:1]",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "等访存",
+      "op": "s_wait_kmcnt",
+      "text": "s_wait_kmcnt 0x0",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v2, vcc_lo, s4, v0",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1)",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v3, null, s5, v1, vcc_lo",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v4, vcc_lo, s6, v0",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_va_vcc(0)",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v5, null, s7, v1, vcc_lo",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "向量访存",
+      "op": "global_load_b32",
+      "text": "global_load_b32 v2, v[2:3], off",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "向量访存",
+      "op": "global_load_b32",
+      "text": "global_load_b32 v3, v[4:5], off",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v0, vcc_lo, s0, v0",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_va_vcc(0)",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v1, null, s1, v1, vcc_lo",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "等访存",
+      "op": "s_wait_loadcnt",
+      "text": "s_wait_loadcnt 0x0",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "向量运算",
+      "op": "v_add_f32_e32",
+      "text": "v_add_f32_e32 v2, v2, v3",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "向量访存",
+      "op": "global_store_b32",
+      "text": "global_store_b32 v[0:1], v2, off",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "程序控制",
+      "op": "s_endpgm",
+      "text": "s_endpgm",
+      "runs": 1
+     }
+    ]
+   },
+   "poly": {
+    "title": "poly（1024 次乘加）",
+    "command": "hipcc --offload-arch=gfx1201 --offload-device-only --no-gpu-bundle-output -S -gline-tables-only -gno-inline-line-tables -O3",
+    "source": [
+     "__global__ void poly(const float* a, const float* b, float* out, int n) {",
+     "    int i = blockIdx.x * blockDim.x + threadIdx.x;",
+     "    if (i < n) {",
+     "        float x = a[i], y = b[i];",
+     "        for (int k = 0; k < 1024; ++k) y = y * x + 0.5f;  // 1024 次乘加，后一次要用前一次的 y",
+     "        out[i] = y;",
+     "    }",
+     "}"
+    ],
+    "trips": 32,
+    "rows": [
+     {
+      "line": 2,
+      "kind": "调度",
+      "op": "s_clause",
+      "text": "s_clause 0x1",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量访存",
+      "op": "s_load_b32",
+      "text": "s_load_b32 s2, s[0:1], 0x2c",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量访存",
+      "op": "s_load_b32",
+      "text": "s_load_b32 s3, s[0:1], 0x18",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "等访存",
+      "op": "s_wait_kmcnt",
+      "text": "s_wait_kmcnt 0x0",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量运算",
+      "op": "s_and_b32",
+      "text": "s_and_b32 s2, s2, 0xffff",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(SALU_CYCLE_1)",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "向量运算",
+      "op": "v_mad_co_u64_u32",
+      "text": "v_mad_co_u64_u32 v[0:1], null, ttmp9, s2, v[0:1]",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "标量运算",
+      "op": "s_mov_b32",
+      "text": "s_mov_b32 s2, exec_lo",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "向量运算",
+      "op": "v_cmpx_gt_i32_e64",
+      "text": "v_cmpx_gt_i32_e64 s3, v0",
+      "runs": 1
+     },
+     {
+      "line": 3,
+      "kind": "程序控制",
+      "op": "s_cbranch_execz",
+      "text": "s_cbranch_execz .LBB0_4",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量访存",
+      "op": "s_load_b128",
+      "text": "s_load_b128 s[4:7], s[0:1], 0x0",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_ashrrev_i32_e32",
+      "text": "v_ashrrev_i32_e32 v1, 31, v0",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量访存",
+      "op": "s_load_b64",
+      "text": "s_load_b64 s[0:1], s[0:1], 0x10",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量运算",
+      "op": "s_movk_i32",
+      "text": "s_movk_i32 s2, 0x400",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_lshlrev_b64_e32",
+      "text": "v_lshlrev_b64_e32 v[0:1], 2, v[0:1]",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "等访存",
+      "op": "s_wait_kmcnt",
+      "text": "s_wait_kmcnt 0x0",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v2, vcc_lo, s4, v0",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1)",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v3, null, s5, v1, vcc_lo",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v4, vcc_lo, s6, v0",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_va_vcc(0)",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v5, null, s7, v1, vcc_lo",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量访存",
+      "op": "global_load_b32",
+      "text": "global_load_b32 v2, v[2:3], off",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量访存",
+      "op": "global_load_b32",
+      "text": "global_load_b32 v3, v[4:5], off",
+      "runs": 1
+     },
+     {
+      "line": 5,
+      "kind": "等访存",
+      "op": "s_wait_loadcnt",
+      "text": "s_wait_loadcnt 0x0",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_sa_sdst(0)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "标量运算",
+      "op": "s_sub_co_i32",
+      "text": "s_sub_co_i32 s2, s2, 32",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_sa_sdst(0)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "标量运算",
+      "op": "s_cmp_eq_u32",
+      "text": "s_cmp_eq_u32 s2, 0",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "向量运算",
+      "op": "v_fma_f32",
+      "text": "v_fma_f32 v3, v2, v3, 0.5",
+      "runs": 32
+     },
+     {
+      "line": 5,
+      "kind": "程序控制",
+      "op": "s_cbranch_scc0",
+      "text": "s_cbranch_scc0 .LBB0_2",
+      "runs": 32
+     },
+     {
+      "line": 6,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v0, vcc_lo, s0, v0",
+      "runs": 1
+     },
+     {
+      "line": 6,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_va_vcc(0)",
+      "runs": 1
+     },
+     {
+      "line": 6,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v1, null, s1, v1, vcc_lo",
+      "runs": 1
+     },
+     {
+      "line": 6,
+      "kind": "向量访存",
+      "op": "global_store_b32",
+      "text": "global_store_b32 v[0:1], v3, off",
+      "runs": 1
+     },
+     {
+      "line": 8,
+      "kind": "程序控制",
+      "op": "s_endpgm",
+      "text": "s_endpgm",
+      "runs": 1
+     }
+    ]
+   },
+   "chunks": {
+    "title": "chunks（挑战）",
+    "command": "hipcc --offload-arch=gfx1201 --offload-device-only --no-gpu-bundle-output -S -gline-tables-only -gno-inline-line-tables -O3",
+    "source": [
+     "__global__ void chunks(const float* a, const float* b, float* out, int n) {",
+     "    int lane = threadIdx.x % 32, wave = (blockIdx.x * blockDim.x + threadIdx.x) / 32;",
+     "    #pragma unroll 1  // 不展开循环：一圈就是一圈",
+     "    for (int r = 0; r < 32; ++r) {  // 第 r 圈",
+     "        int i = wave * 1024 + lane * 32 + r;  // lane 0 管第 0–31 个，lane 1 管第 32–63 个……",
+     "        if (i < n) out[i] = a[i] + b[i];",
+     "    }",
+     "}"
+    ],
+    "trips": 32,
+    "rows": [
+     {
+      "line": 2,
+      "kind": "调度",
+      "op": "s_clause",
+      "text": "s_clause 0x1",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量访存",
+      "op": "s_load_b32",
+      "text": "s_load_b32 s2, s[0:1], 0x2c",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量访存",
+      "op": "s_load_b128",
+      "text": "s_load_b128 s[4:7], s[0:1], 0x0",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_dual_mov_b32",
+      "text": "v_dual_mov_b32 v3, 0 :: v_dual_lshlrev_b32 v6, 5, v0",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "等访存",
+      "op": "s_wait_kmcnt",
+      "text": "s_wait_kmcnt 0x0",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量运算",
+      "op": "s_and_b32",
+      "text": "s_and_b32 s2, s2, 0xffff",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(SALU_CYCLE_1) | instskip(SKIP_4) | instid1(VALU_DEP_2)",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "向量运算",
+      "op": "v_mad_co_u64_u32",
+      "text": "v_mad_co_u64_u32 v[1:2], null, ttmp9, s2, v[0:1]",
+      "runs": 1
+     },
+     {
+      "line": 2,
+      "kind": "标量访存",
+      "op": "s_load_b96",
+      "text": "s_load_b96 s[0:2], s[0:1], 0x10",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_and_b32_e32",
+      "text": "v_and_b32_e32 v0, 31, v0",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_bfe_u32",
+      "text": "v_bfe_u32 v2, v1, 5, 21",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_lshlrev_b32_e32",
+      "text": "v_lshlrev_b32_e32 v1, 5, v1",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_lshlrev_b64_e32",
+      "text": "v_lshlrev_b64_e32 v[4:5], 12, v[2:3]",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_and_b32_e32",
+      "text": "v_and_b32_e32 v2, 0x3e0, v6",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_3)",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_and_or_b32",
+      "text": "v_and_or_b32 v6, 0x7ffffc00, v1, v2",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_lshl_or_b32",
+      "text": "v_lshl_or_b32 v4, v0, 7, v4",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "调度",
+      "op": "s_delay_alu",
+      "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(NEXT) | instid1(VALU_DEP_1)",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v0, vcc_lo, s4, v4",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v1, null, s5, v5, vcc_lo",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v2, vcc_lo, s6, v4",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_va_vcc(0)",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v3, null, s7, v5, vcc_lo",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "等访存",
+      "op": "s_wait_kmcnt",
+      "text": "s_wait_kmcnt 0x0",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v4, vcc_lo, s0, v4",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_va_vcc(0)",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v5, null, s1, v5, vcc_lo",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "标量运算",
+      "op": "s_mov_b32",
+      "text": "s_mov_b32 s0, 32",
+      "runs": 1
+     },
+     {
+      "line": 4,
+      "kind": "程序控制",
+      "op": "s_branch",
+      "text": "s_branch .LBB0_2",
+      "runs": 1
+     },
+     {
+      "line": 0,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_sa_sdst(0)",
+      "runs": 32
+     },
+     {
+      "line": 0,
+      "kind": "标量运算",
+      "op": "s_or_b32",
+      "text": "s_or_b32 exec_lo, exec_lo, s1",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v0, vcc_lo, v0, 4",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_va_vcc(0)",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v1, null, 0, v1, vcc_lo",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v2, vcc_lo, v2, 4",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_va_vcc(0)",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v3, null, 0, v3, vcc_lo",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_u32",
+      "text": "v_add_co_u32 v4, vcc_lo, v4, 4",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_va_vcc(0)",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_co_ci_u32_e64",
+      "text": "v_add_co_ci_u32_e64 v5, null, 0, v5, vcc_lo",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "向量运算",
+      "op": "v_add_nc_u32_e32",
+      "text": "v_add_nc_u32_e32 v6, 1, v6",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "标量运算",
+      "op": "s_add_co_i32",
+      "text": "s_add_co_i32 s0, s0, -1",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "调度",
+      "op": "s_wait_alu",
+      "text": "s_wait_alu depctr_sa_sdst(0)",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "标量运算",
+      "op": "s_cmp_eq_u32",
+      "text": "s_cmp_eq_u32 s0, 0",
+      "runs": 32
+     },
+     {
+      "line": 4,
+      "kind": "程序控制",
+      "op": "s_cbranch_scc1",
+      "text": "s_cbranch_scc1 .LBB0_4",
+      "runs": 32
+     },
+     {
+      "line": 6,
+      "kind": "标量运算",
+      "op": "s_mov_b32",
+      "text": "s_mov_b32 s1, exec_lo",
+      "runs": 32
+     },
+     {
+      "line": 6,
+      "kind": "向量运算",
+      "op": "v_cmpx_gt_i32_e64",
+      "text": "v_cmpx_gt_i32_e64 s2, v6",
+      "runs": 32
+     },
+     {
+      "line": 6,
+      "kind": "程序控制",
+      "op": "s_cbranch_execz",
+      "text": "s_cbranch_execz .LBB0_1",
+      "runs": 32
+     },
+     {
+      "line": 6,
+      "kind": "向量访存",
+      "op": "global_load_b32",
+      "text": "global_load_b32 v7, v[0:1], off",
+      "runs": 32
+     },
+     {
+      "line": 6,
+      "kind": "向量访存",
+      "op": "global_load_b32",
+      "text": "global_load_b32 v8, v[2:3], off",
+      "runs": 32
+     },
+     {
+      "line": 6,
+      "kind": "等访存",
+      "op": "s_wait_loadcnt",
+      "text": "s_wait_loadcnt 0x0",
+      "runs": 32
+     },
+     {
+      "line": 6,
+      "kind": "向量运算",
+      "op": "v_add_f32_e32",
+      "text": "v_add_f32_e32 v7, v7, v8",
+      "runs": 32
+     },
+     {
+      "line": 6,
+      "kind": "向量访存",
+      "op": "global_store_b32",
+      "text": "global_store_b32 v[4:5], v7, off",
+      "runs": 32
+     },
+     {
+      "line": 6,
+      "kind": "程序控制",
+      "op": "s_branch",
+      "text": "s_branch .LBB0_1",
+      "runs": 32
+     },
+     {
+      "line": 8,
+      "kind": "程序控制",
+      "op": "s_endpgm",
+      "text": "s_endpgm",
+      "runs": 1
+     }
+    ]
+   }
+  }
+ }
+}

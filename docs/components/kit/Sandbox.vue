@@ -47,6 +47,7 @@ import {
   buildRequest, describeRun, describeStep, explainError, stepGroups,
   type Launch, type SandboxOutcome, type SandboxRun, type SandboxStep, type SandboxVariant, type StepGroup,
 } from './sandbox/run.ts'
+import { parallelSteps, type ParallelStep } from './sandbox/parallel.ts'
 import { codeLines, fillTemplate, parseTemplate, type Filled, type Template } from './sandbox/template.ts'
 
 interface BlankOption {
@@ -292,6 +293,7 @@ interface Finished extends Done {
 }
 interface Stepping extends Done {
   groups: StepGroup[]
+  parallel: ParallelStep[]
   index: number
 }
 
@@ -302,6 +304,18 @@ const running = ref(false)
 const problem = ref('')
 const last = shallowRef<Finished | null>(null)
 const stepping = shallowRef<Stepping | null>(null)
+/** 单步默认按「并行齐步」推进（所有 block 与同段小队同时走），也可切回「逐小队」细看。 */
+const stepMode = ref<'parallel' | 'serial'>('parallel')
+const autoPlaying = ref(false)
+const stepSpeed = ref<'slow' | 'normal' | 'fast'>('normal')
+const STEP_DELAYS: Record<'slow' | 'normal' | 'fast', number> = { slow: 1150, normal: 700, fast: 380 }
+let autoTimer: ReturnType<typeof setTimeout> | null = null
+
+function stopAutoPlay() {
+  if (autoTimer !== null) clearTimeout(autoTimer)
+  autoTimer = null
+  autoPlaying.value = false
+}
 
 /** 按当前写法的代码跑一次：读者的启动配置，接着是 variants（代码出错就不用再跑了）。 */
 async function execute(): Promise<Done | null> {
@@ -345,12 +359,36 @@ function finish(done: Done) {
   emit('result', { lang: done.lang, source: done.source, runs: done.runs, verdict })
 }
 
+function buildSlotStep(s: Stepping | null): SandboxStep | null {
+  if (!s) return null
+  if (stepMode.value === 'parallel' && s.parallel.length) {
+    const p = s.parallel[Math.min(s.index, s.parallel.length - 1)]
+    return {
+      index: p.index,
+      count: p.count,
+      group: p.primary,
+      groups: p.groups,
+      doneEvents: p.doneEvents,
+      nowEvents: p.nowEvents,
+      lines: p.lines,
+      summary: p.summary,
+      result: s.runs[0].result,
+    }
+  }
+  const g = s.groups[Math.min(s.index, s.groups.length - 1)]
+  return { index: s.index, count: s.groups.length, group: g, result: s.runs[0].result }
+}
+
+function stepCountOf(s: Stepping): number {
+  return stepMode.value === 'parallel' && s.parallel.length ? s.parallel.length : s.groups.length
+}
+
 function emitStep() {
-  const s = stepping.value
-  emit('step', s ? { index: s.index, count: s.groups.length, group: s.groups[s.index], result: s.runs[0].result } : null)
+  emit('step', buildSlotStep(stepping.value))
 }
 
 function stopStepping() {
+  stopAutoPlay()
   if (!stepping.value) return
   stepping.value = null
   emitStep()
@@ -363,12 +401,83 @@ async function runAll() {
   if (done) finish(done)
 }
 
-/** 第一下先跑完整个程序（在 worker 里），再从第一步开始一步一步放；走到最后一步再按一下就是跑完。 */
+function currentAutoDwellMs(s: Stepping): number {
+  const base = STEP_DELAYS[stepSpeed.value]
+  const evs = s.runs[0]?.result.events ?? []
+  const gs = stepMode.value === 'parallel' && s.parallel.length
+    ? (s.parallel[Math.min(s.index, s.parallel.length - 1)]?.groups ?? [])
+    : [s.groups[Math.min(s.index, s.groups.length - 1)]].filter(Boolean)
+  let hasBar = false
+  let atomicCount = 0
+  for (const g of gs) {
+    for (let i = g.from; i < g.to; i++) {
+      if (evs[i]?.op === 'barrier') hasBar = true
+      if (evs[i]?.op === 'atomic') atomicCount += evs[i]?.addrs?.length ?? 1
+    }
+  }
+  if (hasBar) return Math.max(base, 1720)
+  if (atomicCount > 0) return Math.min(3600, Math.max(base, atomicCount <= 4 ? atomicCount * 720 + 240 : 2100))
+  return base
+}
+
+function scheduleNextAutoTick() {
+  const cur = stepping.value
+  if (!autoPlaying.value || !cur) return
+  autoTimer = setTimeout(() => {
+    const s = stepping.value
+    if (!autoPlaying.value || !s) {
+      stopAutoPlay()
+      return
+    }
+    const total = stepCountOf(s)
+    if (s.index + 1 < total) {
+      stepping.value = { ...s, index: s.index + 1 }
+      emitStep()
+      if (s.index + 1 < total - 1) scheduleNextAutoTick()
+      else stopAutoPlay()
+    } else {
+      stopAutoPlay()
+    }
+  }, currentAutoDwellMs(cur))
+}
+
+function toggleAutoPlay() {
+  if (autoPlaying.value) {
+    stopAutoPlay()
+    return
+  }
+  const s = stepping.value
+  if (!s) return
+  const total = stepCountOf(s)
+  if (total <= 1) return
+  if (s.index >= total - 1) {
+    stepping.value = { ...s, index: 0 }
+    emitStep()
+  }
+  autoPlaying.value = true
+  scheduleNextAutoTick()
+}
+
+function jumpToStep(index: number) {
+  stopAutoPlay()
+  const s = stepping.value
+  if (!s) return
+  const total = stepCountOf(s)
+  if (!total) return
+  const clamped = Math.max(0, Math.min(total - 1, index))
+  if (clamped === s.index) return
+  stepping.value = { ...s, index: clamped }
+  emitStep()
+}
+
+/** 第一下先跑完整个程序（在 worker 里），再从第一拍开始并排一步一步放；走到最后一拍再按一下就是跑完。 */
 async function step() {
   if (running.value) return
+  stopAutoPlay()
   const s = stepping.value
   if (s) {
-    if (s.index + 1 < s.groups.length) stepping.value = { ...s, index: s.index + 1 }
+    const total = stepCountOf(s)
+    if (s.index + 1 < total) stepping.value = { ...s, index: s.index + 1 }
     else {
       stepping.value = null
       finish(s)
@@ -383,9 +492,29 @@ async function step() {
     finish(done)
     return
   }
+  const parallel = parallelSteps(done.runs[0].result, done.runs[0].launch)
   last.value = null
-  stepping.value = { ...done, groups, index: 0 }
+  stepping.value = { ...done, groups, parallel, index: 0 }
   emitStep()
+}
+
+function prevStep() {
+  stopAutoPlay()
+  const s = stepping.value
+  if (!s || s.index <= 0) return
+  stepping.value = { ...s, index: s.index - 1 }
+  emitStep()
+}
+
+function setStepMode(mode: 'parallel' | 'serial') {
+  if (stepMode.value === mode) return
+  stopAutoPlay()
+  stepMode.value = mode
+  const s = stepping.value
+  if (s) {
+    stepping.value = { ...s, index: 0 }
+    emitStep()
+  }
 }
 
 /** 代码被整段换掉以后：旧的结果、单步和标记都作废。 */
@@ -434,10 +563,12 @@ const marks = computed(() => {
   const l = lang.value
   const current = filledBy.value[l].source
   const s = stepping.value
-  const step = s && s.lang === l && s.source === current ? s.groups[s.index].line : null
+  const active = s && s.lang === l && s.source === current ? buildSlotStep(s) : null
+  const step = active ? active.group.line : null
+  const steps = active?.lines ?? (step !== null ? [step] : [])
   const r = last.value
   const main = !s && r && r.lang === l && r.source === current ? r.runs[0].result : null
-  return { step, error: main && !main.ok ? { line: main.error.line, col: main.error.col } : null }
+  return { step, steps, error: main && !main.ok ? { line: main.error.line, col: main.error.col } : null }
 })
 watch(marks, (value) => editor?.setMarks(value))
 
@@ -448,6 +579,8 @@ const status = computed(() => {
   if (problem.value) return { tone: 'bad', text: problem.value }
   const s = stepping.value
   if (s) {
+    const active = buildSlotStep(s)
+    if (active?.summary) return { tone: 'step', text: active.summary }
     const where = describeStep(s.groups[s.index], s.runs[0].result.events, s.runs[0].launch)
     return { tone: 'step', text: `第 ${s.index + 1} / ${s.groups.length} 步：${where}` }
   }
@@ -475,8 +608,14 @@ const status = computed(() => {
 
 const stepLabel = computed(() => {
   const s = stepping.value
-  if (!s) return '单步'
-  return s.index + 1 < s.groups.length ? '下一步' : '走完，看结果'
+  if (!s) return '并行单步'
+  const total = stepCountOf(s)
+  if (s.index + 1 >= total) return '走完，看结果'
+  return stepMode.value === 'parallel' ? '下一拍（并行）' : '下一步'
+})
+const hasParallelDiff = computed(() => {
+  const s = stepping.value
+  return Boolean(s && s.parallel.length > 0 && s.parallel.length < s.groups.length)
 })
 
 /** 出错的位置：跳过去改。代码改过了就不给（行号可能对不上）。 */
@@ -512,9 +651,14 @@ function jumpTo(line: number, col: number) {
   row?.querySelector<HTMLElement>('input, select')?.focus()
 }
 
-const slotStep = computed<SandboxStep | null>(() => {
+const slotStep = computed<SandboxStep | null>(() => buildSlotStep(stepping.value))
+const activeStepList = computed(() => {
   const s = stepping.value
-  return s ? { index: s.index, count: s.groups.length, group: s.groups[s.index], result: s.runs[0].result } : null
+  if (!s) return null
+  if (stepMode.value === 'parallel' && s.parallel.length) {
+    return s.parallel.map((p) => ({ groups: p.groups, group: p.primary }))
+  }
+  return s.groups.map((g) => ({ group: g }))
 })
 /** 交给 result 插槽的那一次：正在单步的，或者最近跑完的。source、lang 是跑的那段代码（WaveView 按它显示代码、标出当前行）。 */
 const shown = computed(() => stepping.value ?? last.value)
@@ -528,11 +672,15 @@ let observer: IntersectionObserver | null = null
 function onMedia() {
   narrow.value = Boolean(media?.matches)
 }
+function onVisibility() {
+  if (document.hidden) stopAutoPlay()
+}
 
 watch([mounted, nearView, narrow, lang, editorFailed], syncEditor)
 
 onMounted(() => {
   client = createSimClient()
+  document.addEventListener('visibilitychange', onVisibility)
   media = window.matchMedia('(max-width: 767px)')
   media.addEventListener('change', onMedia)
   narrow.value = media.matches
@@ -551,6 +699,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  stopAutoPlay()
+  document.removeEventListener('visibilitychange', onVisibility)
   controller?.abort()
   client?.dispose()
   editor?.destroy()
@@ -604,7 +754,7 @@ onBeforeUnmount(() => {
                 :key="n"
                 class="hg-sandbox__line"
                 :class="{
-                  'is-step': pane.lang === lang && marks.step === n + 1,
+                  'is-step': pane.lang === lang && marks.steps.includes(n + 1),
                   'is-error': pane.lang === lang && marks.error?.line === n + 1,
                 }"
                 :data-line="n + 1"
@@ -652,7 +802,7 @@ onBeforeUnmount(() => {
                 :key="n"
                 class="hg-sandbox__ln"
                 :class="{
-                  'is-step': pane.lang === lang && marks.step === n,
+                  'is-step': pane.lang === lang && marks.steps.includes(n),
                   'is-error': pane.lang === lang && marks.error?.line === n,
                 }"
               >{{ n }}</span></span>
@@ -678,7 +828,24 @@ onBeforeUnmount(() => {
 
       <div class="hg-sandbox__actions">
         <button type="button" class="hg-sandbox__button is-primary" :disabled="!mounted || running || !!templateProblem" @click="runAll">运行</button>
+        <button v-if="stepping" type="button" class="hg-sandbox__button" :disabled="running || stepping.index <= 0" @click="prevStep">{{ stepMode === 'parallel' ? '上一拍' : '上一步' }}</button>
         <button type="button" class="hg-sandbox__button" :disabled="!mounted || running || !!templateProblem" @click="step">{{ stepLabel }}</button>
+        <button
+          v-if="stepping && stepCountOf(stepping) > 1"
+          type="button"
+          class="hg-sandbox__button is-auto"
+          :aria-pressed="autoPlaying"
+          @click="toggleAutoPlay"
+        >{{ autoPlaying ? '暂停连播' : '自动连播' }}</button>
+        <div v-if="stepping && stepCountOf(stepping) > 1" class="hg-sandbox__step-mode" role="group" aria-label="自动连播速度">
+          <button type="button" class="hg-sandbox__mode-btn" :aria-pressed="stepSpeed === 'slow'" @click="stepSpeed = 'slow'">慢</button>
+          <button type="button" class="hg-sandbox__mode-btn" :aria-pressed="stepSpeed === 'normal'" @click="stepSpeed = 'normal'">标准</button>
+          <button type="button" class="hg-sandbox__mode-btn" :aria-pressed="stepSpeed === 'fast'" @click="stepSpeed = 'fast'">快</button>
+        </div>
+        <div v-if="hasParallelDiff" class="hg-sandbox__step-mode" role="group" aria-label="单步推进方式">
+          <button type="button" class="hg-sandbox__mode-btn" :aria-pressed="stepMode === 'parallel'" @click="setStepMode('parallel')">并行齐步</button>
+          <button type="button" class="hg-sandbox__mode-btn" :aria-pressed="stepMode === 'serial'" @click="setStepMode('serial')">逐小队</button>
+        </div>
         <button type="button" class="hg-sandbox__button" :disabled="!mounted" @click="reset">重置</button>
         <span class="hg-sandbox__keys">在代码里按 Ctrl + Enter（Mac 上是 Cmd + Enter）也能运行</span>
       </div>
@@ -708,7 +875,16 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-if="$slots.result" class="hg-sandbox__result">
-        <slot name="result" :result="slotResult" :step="slotStep" :runs="slotRuns" :source="shown?.source ?? null" :lang="shown?.lang ?? null" />
+        <slot
+          name="result"
+          :result="slotResult"
+          :step="slotStep"
+          :runs="slotRuns"
+          :source="shown?.source ?? null"
+          :lang="shown?.lang ?? null"
+          :jump-step="stepping ? jumpToStep : null"
+          :step-list="activeStepList"
+        />
       </div>
     </section>
 
@@ -1054,9 +1230,43 @@ select.hg-sandbox__blank {
   border-color: var(--hg-accent);
 }
 
+.hg-sandbox__button.is-auto[aria-pressed='true'] {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent-ink);
+}
+
 .hg-sandbox__button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.hg-sandbox__step-mode {
+  display: inline-flex;
+  padding: 3px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-control);
+  background: var(--hg-surface-2);
+  gap: 2px;
+}
+
+.hg-sandbox__mode-btn {
+  min-height: 34px;
+  padding: 0 11px;
+  border: var(--hg-border-width) solid transparent;
+  border-radius: var(--hg-radius-tag);
+  background: transparent;
+  color: var(--hg-ink-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hg-sandbox__mode-btn[aria-pressed='true'] {
+  border-color: var(--hg-border-strong);
+  background: var(--hg-surface);
+  color: var(--hg-ink);
 }
 
 .hg-sandbox__button:focus-visible,

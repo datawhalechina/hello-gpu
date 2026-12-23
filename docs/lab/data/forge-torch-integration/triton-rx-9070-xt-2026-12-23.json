@@ -1,0 +1,752 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-04 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-11 HIP → 2-11 Triton → 2-12 → 2-13，共用一本的 2-12、2-13 各按 ROUTE = \"hip\"、\"triton\" 跑一遍）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者。末尾另接几个练习单元（要大模型 API 的练习 1 没跑）。traces 收的是动手前两段记的两份 trace；练习 3 记的 trace 没有收，输出见那个单元。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-torch-integration",
+    "route": "triton",
+    "at": "2026-12-23T06:23:00Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 8,
+      "total": 8
+    },
+    "metrics": {
+      "median_ms": 34.84652328491211,
+      "p10_ms": 34.78332023620605,
+      "p90_ms": 34.94810943603515,
+      "torch_ms": 37.19343948364258,
+      "none_ms": 34.0448055267334,
+      "small_median_ms": 0.8661369979381561,
+      "small_p10_ms": 0.8620609939098358,
+      "small_p90_ms": 0.8698298871517182,
+      "small_torch_ms": 0.9464425146579742
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 569.7641005977957,
+      "tflops": 48.1351356140857
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "torch",
+      "note": "一次前向，数据大：h 是 16 条序列 × 1024 个 token × 1024 维（FP32）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        37.113094329833984,
+        37.06001663208008,
+        37.23102569580078,
+        37.33099365234375,
+        37.125816345214844,
+        37.07777404785156,
+        37.16537857055664,
+        37.16746139526367,
+        37.213783264160156,
+        37.26734924316406,
+        37.138099670410156,
+        37.069496154785156,
+        37.11393737792969,
+        37.21186447143555,
+        37.25798416137695,
+        37.27834701538086,
+        37.00040817260742,
+        37.13981628417969,
+        37.14937973022461,
+        37.321712493896484,
+        37.203224182128906,
+        37.16038131713867,
+        37.306427001953125,
+        37.19802474975586,
+        37.22074508666992,
+        37.11025619506836,
+        37.19029998779297,
+        37.26046371459961,
+        37.24006271362305,
+        37.19657897949219
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "一次前向，数据大：h 是 16 条序列 × 1024 个 token × 1024 维（FP32）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        34.87326431274414,
+        34.83698272705078,
+        34.87150573730469,
+        34.92778778076172,
+        34.86346435546875,
+        34.77417755126953,
+        34.85434341430664,
+        34.68389129638672,
+        34.98011016845703,
+        34.78433609008789,
+        34.69941329956055,
+        34.80889892578125,
+        34.84050369262695,
+        34.83401870727539,
+        34.85606384277344,
+        34.946109771728516,
+        34.820701599121094,
+        34.83626174926758,
+        35.00807189941406,
+        34.84462356567383,
+        34.84646224975586,
+        34.84658432006836,
+        34.96610641479492,
+        34.90146255493164,
+        34.877105712890625,
+        34.81290054321289,
+        34.8218994140625,
+        34.82929992675781,
+        34.85518264770508,
+        34.91854476928711
+      ]
+    },
+    {
+      "label": "none",
+      "note": "一次前向，数据大：h 是 16 条序列 × 1024 个 token × 1024 维（FP32）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        34.04332733154297,
+        34.07884979248047,
+        34.111488342285156,
+        34.113609313964844,
+        33.93539810180664,
+        34.0314826965332,
+        34.032283782958984,
+        34.08784866333008,
+        33.99335861206055,
+        34.018402099609375,
+        33.978641510009766,
+        34.03920364379883,
+        34.04628372192383,
+        34.118408203125,
+        34.01536560058594,
+        34.05108642578125,
+        34.0338020324707,
+        34.11344909667969,
+        34.02592468261719,
+        34.06924819946289,
+        34.00600051879883,
+        34.041282653808594,
+        34.06840896606445,
+        34.0379638671875,
+        34.10024642944336,
+        34.071327209472656,
+        34.156253814697266,
+        34.10068893432617,
+        33.99692153930664,
+        34.10784912109375
+      ]
+    },
+    {
+      "label": "small_torch",
+      "note": "一次前向，数据小：hs 是 1 条序列 × 16 个 token × 1024 维（FP32）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9327409863471985,
+        0.9521830081939697,
+        0.9530230164527893,
+        0.9525830149650574,
+        0.9475420117378235,
+        0.9469029903411865,
+        0.9455029964447021,
+        0.9427019953727722,
+        0.943103015422821,
+        0.9416620135307312,
+        0.9466630220413208,
+        0.9442619681358337,
+        0.9441819787025452,
+        0.9455429911613464,
+        0.9438620209693909,
+        0.9442219734191895,
+        0.9454619884490967,
+        0.9467020034790039,
+        0.9466220140457153,
+        0.9479830265045166,
+        0.9495429992675781,
+        0.9990249872207642,
+        0.947301983833313,
+        0.9459419846534729,
+        0.9454630017280579,
+        0.9527429938316345,
+        0.9463430047035217,
+        0.9477819800376892,
+        0.9465420246124268,
+        0.9441030025482178
+      ]
+    },
+    {
+      "label": "small_mine",
+      "note": "一次前向，数据小：hs 是 1 条序列 × 16 个 token × 1024 维（FP32）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.8591769933700562,
+        0.869737982749939,
+        0.8660969734191895,
+        0.8656970262527466,
+        0.8659769892692566,
+        0.8638970255851746,
+        0.867097020149231,
+        0.8667370080947876,
+        0.8706570267677307,
+        0.8718169927597046,
+        0.8551759719848633,
+        0.8631770014762878,
+        0.8641769886016846,
+        0.8664169907569885,
+        0.8661770224571228,
+        0.8661770224571228,
+        0.8662970066070557,
+        0.8729779720306396,
+        0.8688570261001587,
+        0.8676570057868958,
+        0.8623369932174683,
+        0.8657370209693909,
+        0.8644570112228394,
+        0.8644970059394836,
+        0.8681769967079163,
+        0.8662970066070557,
+        0.8660969734191895,
+        0.8659369945526123,
+        0.8688179850578308,
+        0.8595770001411438
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：前三项都是 ✓ 才能做；再看你这条路线的工具",
+      "code": "import copy\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "准备",
+      "code": "import triton\nimport triton.language as tl",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "2-10 只读一遍的 RMSNorm：Triton kernel 和启动函数，ε = 10⁻⁵ 写死在 kernel 里",
+      "code": "@triton.jit\ndef rms_one_kernel(x_ptr, w_ptr, out_ptr, cols, BLOCK: tl.constexpr):\n    c = tl.arange(0, BLOCK)  # 同 2-10：BLOCK 不小于列数，整行一次读进来，留在寄存器里\n    v = tl.load(x_ptr + tl.program_id(0) * cols + c, mask=c < cols, other=0.0)  # 没有数的位置填 0：平方和不变\n    r = tl.rsqrt(tl.sum(v * v, axis=0) / cols + 1e-5)  # r = 1 / √(mean(x²) + ε)\n    tl.store(out_ptr + tl.program_id(0) * cols + c, v * r * tl.load(w_ptr + c, mask=c < cols), mask=c < cols)\n\ndef rms_one(x, w, out=None):  # 一个 program 管一行，派「行数」个；BLOCK 取不小于列数的 2 的幂\n    out = torch.empty_like(x) if out is None else out\n    cols = x.shape[-1]\n    rms_one_kernel[(x.numel() // cols,)](x, w, out, cols, BLOCK=triton.next_power_of_2(cols))\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "直接调用：和 F.rms_norm 比结果，hg.trace 里 direct 那一行的「算子」是「—」",
+      "code": "x = torch.randn(16384, 1024, device=\"cuda\")  # 16384 个 token，每个 1024 维：同下面模型里一层的激活\nw = torch.randn(1024, device=\"cuda\")  # 每列一个 w\neps = 1e-5  # 同 kernel 里写死的 ε\nprint((rms_one(x, w) - F.rms_norm(x, (1024,), w, eps)).abs().max())\nseen = hg.trace({\"torch\": lambda: F.rms_norm(x, (1024,), w, eps), \"direct\": lambda: rms_one(x, w)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "tensor(1.9073e-06, device='cuda:0')\ntorch：启动了 1 个 kernel，GPU 忙了 311.2 µs\n  这一行从开始到算完 393.4 µs，GPU 忙的时间占 79%；CPU 交完这一行用了 54.6 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子            kernel                        GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::rms_norm  vectorized_layer_norm_kernel           82.1    311.2       100.0%\n最耗时的是第 1 个：aten::rms_norm 启动的 vectorized_layer_norm_kernel，占 GPU 时间的 100.0%\n\ndirect：启动了 1 个 kernel，GPU 忙了 218.0 µs\n  这一行从开始到算完 289.6 µs，GPU 忙的时间占 75%；CPU 交完这一行用了 43.0 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子  kernel             GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  —     rms_one_kernel.kd           71.6    218.0       100.0%\n最耗时的是第 1 个：— 启动的 rms_one_kernel.kd，占 GPU 时间的 100.0%\n\n        kernel 数    GPU 忙  从开始到算完  GPU 忙的比例  CPU 交完\ntorch           1  311.2 µs      393.4 µs           79%   54.6 µs\ndirect          1  218.0 µs      289.6 µs           75%   43.0 µs\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T062246193586Z-e684ea7c.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "注册成算子：kernel 挂到 hello::rms_norm 下面",
+      "code": "@torch.library.custom_op(\"hello::rms_norm\", mutates_args=())  # 命名空间::算子名；不改写任何输入\ndef rms_norm(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:  # 类型注解就是算子的签名\n    return rms_one(x, w)  # 里面照旧调用 rms_one\n\nseen = hg.trace({\"op\": lambda: torch.ops.hello.rms_norm(x, w)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "op：启动了 1 个 kernel，GPU 忙了 218.0 µs\n  这一行从开始到算完 308.6 µs，GPU 忙的时间占 71%；CPU 交完这一行用了 69.8 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子             kernel             GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  hello::rms_norm  rms_one_kernel.kd           90.6    218.0       100.0%\n最耗时的是第 1 个：hello::rms_norm 启动的 rms_one_kernel.kd，占 GPU 时间的 100.0%\n\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T062247919000Z-7e1a04e0.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "opcheck 的体检：test_faketensor 没过，还没有 fake",
+      "code": "def ref(x, w):  # 参考答案：F.rms_norm 按 FP64 算\n    return F.rms_norm(x.double(), x.shape[-1:], w.double(), eps).float()\n\nearly = hg.check_op(torch.ops.hello.rms_norm.default, ref, [[(64, 1024), (1024,)]])  # 每项是 x、w 的形状",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验算子 hello::rms_norm：1 个形状（float32，rtol=1.3e-06，atol=1e-05）；每个形状先过 torch.library.opcheck，再和参考答案比\n  ✗ 64×1024, 1024：opcheck 的 test_faketensor 没过：RuntimeError: There was no fake impl registered for <CustomOpDef(hello::rms_norm)>. This is necessary for torch.compile/export/fx tracing to work. Please use `rms_norm.register_fake` to add an fake impl.\n通过 0/1"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "照公式写的 RMSNorm，每次调用 6 个算子；Block 是 Transformer 里 MLP 那半层",
+      "code": "class RMSNorm(nn.Module):  # 照公式写的 RMSNorm：同 2-10 的 rms_steps，每次调用 6 个算子\n    def __init__(self, dim):\n        super().__init__()\n        self.weight = nn.Parameter(1 + 0.1 * torch.randn(dim))  # 当成训练过的权重：不全是 1\n    def forward(self, v):\n        return v * torch.rsqrt(v.pow(2).mean(-1, keepdim=True) + 1e-5) * self.weight  # ε 同 kernel\n\nclass Block(nn.Module):  # 先 Norm，再 MLP，最后加回残差：Transformer 里 MLP 那半层\n    def __init__(self, dim, hidden):\n        super().__init__()\n        self.norm, self.up, self.down = RMSNorm(dim), nn.Linear(dim, hidden), nn.Linear(hidden, dim)\n    def forward(self, h):\n        return h + self.down(F.gelu(self.up(self.norm(h))))",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "4 块、最后再 Norm 一次的小模型；h 是 16 条序列 × 1024 个 token",
+      "code": "model = nn.Sequential(*[Block(1024, 2048) for _ in range(4)], RMSNorm(1024))  # 4 块，最后再 Norm 一次\nmodel = model.cuda().requires_grad_(False)  # 只算前向：参数不要梯度，注册的算子也只有前向\nh = torch.randn(16, 1024, 1024, device=\"cuda\")  # 16 条序列，每条 1024 个 token，每个 1024 维\nmodel",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "Sequential(\n  (0): Block(\n    (norm): RMSNorm()\n    (up): Linear(in_features=1024, out_features=2048, bias=True)\n    (down): Linear(in_features=2048, out_features=1024, bias=True)\n  )\n  (1): Block(\n    (norm): RMSNorm()\n    (up): Linear(in_features=1024, out_features=2048, bias=True)\n    (down): Linear(in_features=2048, out_features=1024, bias=True)\n  )\n  (2): Block(\n    (norm): RMSNorm()\n    (up): Linear(in_features=1024, out_features=2048, bias=True)\n    (down): Linear(in_features=2048, out_features=1024, bias=True)\n  )\n  (3): Block(\n    (norm): RMSNorm()\n    (up): Linear(in_features=1024, out_features=2048, bias=True)\n    (down): Linear(in_features=2048, out_features=1024, bias=True)\n  )\n  (4): RMSNorm()\n)"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "换上去的 Norm：沿用原来的权重，计算交给注册好的算子",
+      "code": "class MyRMSNorm(nn.Module):  # 换上去的 Norm：权重沿用原来那个的，计算交给注册好的算子\n    def __init__(self, old):\n        super().__init__()\n        self.weight = old.weight\n    def forward(self, v):\n        return torch.ops.hello.rms_norm(v, self.weight)\n\ndef swap(model, make):  # 复制一份模型，把每个 RMSNorm 换成 make(原来那个)；原模型不动\n    model = copy.deepcopy(model)\n    for parent in list(model.modules()):\n        for name, child in parent.named_children():\n            if isinstance(child, RMSNorm):\n                setattr(parent, name, make(child))\n    return model",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "换好的模型和原模型输出的最大差",
+      "code": "mine = swap(model, MyRMSNorm)\nprint(mine[0])  # 第一块：norm 换成了 MyRMSNorm\n(mine(h) - model(h)).abs().max()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "Block(\n  (norm): MyRMSNorm()\n  (up): Linear(in_features=1024, out_features=2048, bias=True)\n  (down): Linear(in_features=2048, out_features=1024, bias=True)\n)\ntensor(2.1458e-06, device='cuda:0')"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "让假 Tensor 走得通：换成 triton_op，启动 kernel 的那一行套上 wrap_triton",
+      "code": "@torch.library.triton_op(\"hello::rms_norm\", mutates_args=())  # 同一个名字重新注册，换成 triton_op\ndef rms_norm(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:  # 内容同 rms_one\n    out = torch.empty_like(x)\n    cols = x.shape[-1]\n    torch.library.wrap_triton(rms_one_kernel)[(x.numel() // cols,)](x, w, out, cols, BLOCK=triton.next_power_of_2(cols))  # TODO：套上 torch.library.wrap_triton\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "五种形状过 opcheck 的四项，再和 FP64 的参考答案比",
+      "code": "sizes = [(1, 1), (3, 1000), (64, 1024), (300, 777), (2, 77, 1024)]\nop_checks = hg.check_op(torch.ops.hello.rms_norm.default, ref, [[s, s[-1:]] for s in sizes])  # 每项是 x、w 的形状",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验算子 hello::rms_norm：5 个形状（float32，rtol=1.3e-06，atol=1e-05）；每个形状先过 torch.library.opcheck，再和参考答案比\n  ✓ 1×1, 1（最大绝对误差 2.98e-08）\n  ✓ 3×1000, 1000（最大绝对误差 4.77e-07）\n  ✓ 64×1024, 1024（最大绝对误差 9.54e-07）\n  ✓ 300×777, 777（最大绝对误差 9.54e-07）\n  ✓ 2×77×1024, 1024（最大绝对误差 9.54e-07）\n通过 5/5"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "换好的模型：三种输入，参考答案是原模型按 FP64 算；一共 8 项，全 ✓ 才有 ★1",
+      "code": "model64 = copy.deepcopy(model).double()  # 参考答案：原模型按 FP64 算\nmodel_checks = hg.check(mine, lambda v: model64(v.double()).float(),\n                        [(1, 1, 1024), (2, 77, 1024), (8, 512, 1024)], rtol=1e-4, atol=1e-4)\nchecks = op_checks + model_checks  # 交成绩时一起算：一共 8 项，全 ✓ 才有 ★1",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 3 个形状（float32，rtol=0.0001，atol=0.0001）\n  ✓ 1×1×1024（最大绝对误差 2.38e-06）\n  ✓ 2×77×1024（最大绝对误差 2.38e-06）\n  ✓ 8×512×1024（最大绝对误差 2.98e-06）\n通过 3/3"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "测一次前向：数据大比 torch、mine、none（★2），数据小比 torch、mine（★3）",
+      "code": "none = swap(model, lambda old: nn.Identity())  # Norm 全拿掉：结果不对，只为计时\nbig = hg.compare({\"torch\": lambda: model(h), \"mine\": lambda: mine(h), \"none\": lambda: none(h)})\nhs = torch.randn(1, 16, 1024, device=\"cuda\")  # 数据小：1 条序列、16 个 token\nsmall = hg.compare({\"torch\": lambda: model(hs), \"mine\": lambda: mine(hs)})\nmetrics = big.metrics(\"mine\") | small.metrics(\"mine\", prefix=\"small_\")  # 小的那张表，名字前面加 small_",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 相对 torch\ntorch     37.19  37.08  37.28      1.00×\nmine      34.85  34.78  34.95      1.07×\nnone      34.04     34  34.11      1.09×\n      中位数 ms p10 ms p90 ms 相对 torch\ntorch    0.9464 0.9431 0.9526      1.00×\nmine     0.8661 0.8621 0.8698      1.09×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "数据大：一次前向的耗时中位数（none 是 Norm 全拿掉的模型，只为看上限）",
+          "x": {
+            "label": "写法",
+            "values": [
+              "torch",
+              "mine",
+              "none"
+            ]
+          },
+          "y": {
+            "label": "耗时中位数",
+            "unit": "ms"
+          },
+          "series": [
+            {
+              "name": "耗时中位数",
+              "values": [
+                37.193439,
+                34.846523,
+                34.044806
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "数据小：一次前向的耗时中位数",
+          "x": {
+            "label": "写法",
+            "values": [
+              "torch",
+              "mine"
+            ]
+          },
+          "y": {
+            "label": "耗时中位数",
+            "unit": "ms"
+          },
+          "series": [
+            {
+              "name": "耗时中位数",
+              "values": [
+                0.9464,
+                0.8661
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-torch-integration\", \"triton\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-11 把算子接回 PyTorch（Triton 路线）\n  校验：8/8 通过\n  测量：median_ms 34.85 · p10_ms 34.78 · p90_ms 34.95 · torch_ms 37.19 · none_ms 34.04 · small_median_ms 0.8661 · small_p10_ms 0.8621 · small_p90_ms 0.8698 · small_torch_ms 0.9464\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/torch-integration/#lab=HGPU1.TZFNT8MwDIb_ypQrW2XH-XJvSFy5IA6IC4qyrFSsLWrDhIT233EGZahSVed57LxJv9RJtbhVS4ldVq06THOXd2Wa0-uuH0vu5lj6aVRbNU8fpRpl7stlIRapNGi3Q73T9Aiu1dQCPAvb51OfxP5SYxxq1-393eYh7vM0bh6eNgweNk-PInaHT6HyRg0odfpYVOvMeavyeKr985QGMRAaeUS4RKsbN0gN3FR8ZT_RWkVNENb1xaTDIXidmn-ezE6vOb0tdfx7XJa8V22ok0s8ypfwIcuodBGGvO_j-DJIQaYJxllNOhhGjXJt7wgr8oFIboOcBgdWEP8hNgGBDTkgi_b3DD_QN8hkSAxyRluJMU5jXhvBmADWaueJjPykIR6PL_8SQROcQ3LMnimgdbhKa7Bq1EDMxMCB6g6_Bl8NDppD8GjRY9CrcY0JcgRnJB_K-T17o8_nbw\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZFNT8MwDIb_ypQrW2XH-XJvSFy5IA6IC4qyrFSsLWrDhIT233EGZahSVed57LxJv9RJtbhVS4ldVq06THOXd2Wa0-uuH0vu5lj6aVRbNU8fpRpl7stlIRapNGi3Q73T9Aiu1dQCPAvb51OfxP5SYxxq1-393eYh7vM0bh6eNgweNk-PInaHT6HyRg0odfpYVOvMeavyeKr985QGMRAaeUS4RKsbN0gN3FR8ZT_RWkVNENb1xaTDIXidmn-ezE6vOb0tdfx7XJa8V22ok0s8ypfwIcuodBGGvO_j-DJIQaYJxllNOhhGjXJt7wgr8oFIboOcBgdWEP8hNgGBDTkgi_b3DD_QN8hkSAxyRluJMU5jXhvBmADWaueJjPykIR6PL_8SQROcQ3LMnimgdbhKa7Bq1EDMxMCB6g6_Bl8NDppD8GjRY9CrcY0JcgRnJB_K-T17o8_nbw\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-torch-integration/20261223T062300Z-e26824fc.json\n星级由关卡页按本关规则计算。\nSubmission('forge-torch-integration'，Triton 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：导出换好的模型，每个 Norm 是一个 hello.rms_norm 节点",
+      "code": "ep = torch.export.export(mine, (hs,))  # 练习 1：导出换好的模型，看 Norm 在图里是什么节点\nprint(ep.graph)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "graph():\n    %p_0_norm_weight : [num_users=1] = placeholder[target=p_0_norm_weight]\n    %p_0_up_weight : [num_users=1] = placeholder[target=p_0_up_weight]\n    %p_0_up_bias : [num_users=1] = placeholder[target=p_0_up_bias]\n    %p_0_down_weight : [num_users=1] = placeholder[target=p_0_down_weight]\n    %p_0_down_bias : [num_users=1] = placeholder[target=p_0_down_bias]\n    %p_1_norm_weight : [num_users=1] = placeholder[target=p_1_norm_weight]\n    %p_1_up_weight : [num_users=1] = placeholder[target=p_1_up_weight]\n    %p_1_up_bias : [num_users=1] = placeholder[target=p_1_up_bias]\n    %p_1_down_weight : [num_users=1] = placeholder[target=p_1_down_weight]\n    %p_1_down_bias : [num_users=1] = placeholder[target=p_1_down_bias]\n    %p_2_norm_weight : [num_users=1] = placeholder[target=p_2_norm_weight]\n    %p_2_up_weight : [num_users=1] = placeholder[target=p_2_up_weight]\n    %p_2_up_bias : [num_users=1] = placeholder[target=p_2_up_bias]\n    %p_2_down_weight : [num_users=1] = placeholder[target=p_2_down_weight]\n    %p_2_down_bias : [num_users=1] = placeholder[target=p_2_down_bias]\n    %p_3_norm_weight : [num_users=1] = placeholder[target=p_3_norm_weight]\n    %p_3_up_weight : [num_users=1] = placeholder[target=p_3_up_weight]\n    %p_3_up_bias : [num_users=1] = placeholder[target=p_3_up_bias]\n    %p_3_down_weight : [num_users=1] = placeholder[target=p_3_down_weight]\n    %p_3_down_bias : [num_users=1] = placeholder[target=p_3_down_bias]\n    %p_4_weight : [num_users=1] = placeholder[target=p_4_weight]\n    %input : [num_users=2] = placeholder[target=input]\n    %rms_norm : [num_users=1] = call_function[target=torch.ops.hello.rms_norm.default](args = (%input, %p_0_norm_weight), kwargs = {})\n    %linear : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%rms_norm, %p_0_up_weight, %p_0_up_bias), kwargs = {})\n    %gelu : [num_users=1] = call_function[target=torch.ops.aten.gelu.default](args = (%linear,), kwargs = {})\n    %linear_1 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%gelu, %p_0_down_weight, %p_0_down_bias), kwargs = {})\n    %add : [num_users=2] = call_function[target=torch.ops.aten.add.Tensor](args = (%input, %linear_1), kwargs = {})\n    %rms_norm_1 : [num_users=1] = call_function[target=torch.ops.hello.rms_norm.default](args = (%add, %p_1_norm_weight), kwargs = {})\n    %linear_2 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%rms_norm_1, %p_1_up_weight, %p_1_up_bias), kwargs = {})\n    %gelu_1 : [num_users=1] = call_function[target=torch.ops.aten.gelu.default](args = (%linear_2,), kwargs = {})\n    %linear_3 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%gelu_1, %p_1_down_weight, %p_1_down_bias), kwargs = {})\n    %add_1 : [num_users=2] = call_function[target=torch.ops.aten.add.Tensor](args = (%add, %linear_3), kwargs = {})\n    %rms_norm_2 : [num_users=1] = call_function[target=torch.ops.hello.rms_norm.default](args = (%add_1, %p_2_norm_weight), kwargs = {})\n    %linear_4 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%rms_norm_2, %p_2_up_weight, %p_2_up_bias), kwargs = {})\n    %gelu_2 : [num_users=1] = call_function[target=torch.ops.aten.gelu.default](args = (%linear_4,), kwargs = {})\n    %linear_5 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%gelu_2, %p_2_down_weight, %p_2_down_bias), kwargs = {})\n    %add_2 : [num_users=2] = call_function[target=torch.ops.aten.add.Tensor](args = (%add_1, %linear_5), kwargs = {})\n    %rms_norm_3 : [num_users=1] = call_function[target=torch.ops.hello.rms_norm.default](args = (%add_2, %p_3_norm_weight), kwargs = {})\n    %linear_6 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%rms_norm_3, %p_3_up_weight, %p_3_up_bias), kwargs = {})\n    %gelu_3 : [num_users=1] = call_function[target=torch.ops.aten.gelu.default](args = (%linear_6,), kwargs = {})\n    %linear_7 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%gelu_3, %p_3_down_weight, %p_3_down_bias), kwargs = {})\n    %add_3 : [num_users=1] = call_function[target=torch.ops.aten.add.Tensor](args = (%add_2, %linear_7), kwargs = {})\n    %rms_norm_4 : [num_users=1] = call_function[target=torch.ops.hello.rms_norm.default](args = (%add_3, %p_4_weight), kwargs = {})\n    return (rms_norm_4,)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：原模型导出，照公式写的 Norm 是几个节点",
+      "code": "ep_model = torch.export.export(model, (hs,))  # 练习 1：原模型也导出一次，照公式写的 Norm 是几个节点\nprint(ep_model.graph)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "graph():\n    %p_0_norm_weight : [num_users=1] = placeholder[target=p_0_norm_weight]\n    %p_0_up_weight : [num_users=1] = placeholder[target=p_0_up_weight]\n    %p_0_up_bias : [num_users=1] = placeholder[target=p_0_up_bias]\n    %p_0_down_weight : [num_users=1] = placeholder[target=p_0_down_weight]\n    %p_0_down_bias : [num_users=1] = placeholder[target=p_0_down_bias]\n    %p_1_norm_weight : [num_users=1] = placeholder[target=p_1_norm_weight]\n    %p_1_up_weight : [num_users=1] = placeholder[target=p_1_up_weight]\n    %p_1_up_bias : [num_users=1] = placeholder[target=p_1_up_bias]\n    %p_1_down_weight : [num_users=1] = placeholder[target=p_1_down_weight]\n    %p_1_down_bias : [num_users=1] = placeholder[target=p_1_down_bias]\n    %p_2_norm_weight : [num_users=1] = placeholder[target=p_2_norm_weight]\n    %p_2_up_weight : [num_users=1] = placeholder[target=p_2_up_weight]\n    %p_2_up_bias : [num_users=1] = placeholder[target=p_2_up_bias]\n    %p_2_down_weight : [num_users=1] = placeholder[target=p_2_down_weight]\n    %p_2_down_bias : [num_users=1] = placeholder[target=p_2_down_bias]\n    %p_3_norm_weight : [num_users=1] = placeholder[target=p_3_norm_weight]\n    %p_3_up_weight : [num_users=1] = placeholder[target=p_3_up_weight]\n    %p_3_up_bias : [num_users=1] = placeholder[target=p_3_up_bias]\n    %p_3_down_weight : [num_users=1] = placeholder[target=p_3_down_weight]\n    %p_3_down_bias : [num_users=1] = placeholder[target=p_3_down_bias]\n    %p_4_weight : [num_users=1] = placeholder[target=p_4_weight]\n    %input : [num_users=3] = placeholder[target=input]\n    %pow_1 : [num_users=1] = call_function[target=torch.ops.aten.pow.Tensor_Scalar](args = (%input, 2), kwargs = {})\n    %mean : [num_users=1] = call_function[target=torch.ops.aten.mean.dim](args = (%pow_1, [-1], True), kwargs = {})\n    %add : [num_users=1] = call_function[target=torch.ops.aten.add.Tensor](args = (%mean, 1e-05), kwargs = {})\n    %rsqrt : [num_users=1] = call_function[target=torch.ops.aten.rsqrt.default](args = (%add,), kwargs = {})\n    %mul : [num_users=1] = call_function[target=torch.ops.aten.mul.Tensor](args = (%input, %rsqrt), kwargs = {})\n    %mul_1 : [num_users=1] = call_function[target=torch.ops.aten.mul.Tensor](args = (%mul, %p_0_norm_weight), kwargs = {})\n    %linear : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%mul_1, %p_0_up_weight, %p_0_up_bias), kwargs = {})\n    %gelu : [num_users=1] = call_function[target=torch.ops.aten.gelu.default](args = (%linear,), kwargs = {})\n    %linear_1 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%gelu, %p_0_down_weight, %p_0_down_bias), kwargs = {})\n    %add_1 : [num_users=3] = call_function[target=torch.ops.aten.add.Tensor](args = (%input, %linear_1), kwargs = {})\n    %pow_2 : [num_users=1] = call_function[target=torch.ops.aten.pow.Tensor_Scalar](args = (%add_1, 2), kwargs = {})\n    %mean_1 : [num_users=1] = call_function[target=torch.ops.aten.mean.dim](args = (%pow_2, [-1], True), kwargs = {})\n    %add_2 : [num_users=1] = call_function[target=torch.ops.aten.add.Tensor](args = (%mean_1, 1e-05), kwargs = {})\n    %rsqrt_1 : [num_users=1] = call_function[target=torch.ops.aten.rsqrt.default](args = (%add_2,), kwargs = {})\n    %mul_2 : [num_users=1] = call_function[target=torch.ops.aten.mul.Tensor](args = (%add_1, %rsqrt_1), kwargs = {})\n    %mul_3 : [num_users=1] = call_function[target=torch.ops.aten.mul.Tensor](args = (%mul_2, %p_1_norm_weight), kwargs = {})\n    %linear_2 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%mul_3, %p_1_up_weight, %p_1_up_bias), kwargs = {})\n    %gelu_1 : [num_users=1] = call_function[target=torch.ops.aten.gelu.default](args = (%linear_2,), kwargs = {})\n    %linear_3 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%gelu_1, %p_1_down_weight, %p_1_down_bias), kwargs = {})\n    %add_3 : [num_users=3] = call_function[target=torch.ops.aten.add.Tensor](args = (%add_1, %linear_3), kwargs = {})\n    %pow_3 : [num_users=1] = call_function[target=torch.ops.aten.pow.Tensor_Scalar](args = (%add_3, 2), kwargs = {})\n    %mean_2 : [num_users=1] = call_function[target=torch.ops.aten.mean.dim](args = (%pow_3, [-1], True), kwargs = {})\n    %add_4 : [num_users=1] = call_function[target=torch.ops.aten.add.Tensor](args = (%mean_2, 1e-05), kwargs = {})\n    %rsqrt_2 : [num_users=1] = call_function[target=torch.ops.aten.rsqrt.default](args = (%add_4,), kwargs = {})\n    %mul_4 : [num_users=1] = call_function[target=torch.ops.aten.mul.Tensor](args = (%add_3, %rsqrt_2), kwargs = {})\n    %mul_5 : [num_users=1] = call_function[target=torch.ops.aten.mul.Tensor](args = (%mul_4, %p_2_norm_weight), kwargs = {})\n    %linear_4 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%mul_5, %p_2_up_weight, %p_2_up_bias), kwargs = {})\n    %gelu_2 : [num_users=1] = call_function[target=torch.ops.aten.gelu.default](args = (%linear_4,), kwargs = {})\n    %linear_5 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%gelu_2, %p_2_down_weight, %p_2_down_bias), kwargs = {})\n    %add_5 : [num_users=3] = call_function[target=torch.ops.aten.add.Tensor](args = (%add_3, %linear_5), kwargs = {})\n    %pow_4 : [num_users=1] = call_function[target=torch.ops.aten.pow.Tensor_Scalar](args = (%add_5, 2), kwargs = {})\n    %mean_3 : [num_users=1] = call_function[target=torch.ops.aten.mean.dim](args = (%pow_4, [-1], True), kwargs = {})\n    %add_6 : [num_users=1] = call_function[target=torch.ops.aten.add.Tensor](args = (%mean_3, 1e-05), kwargs = {})\n    %rsqrt_3 : [num_users=1] = call_function[target=torch.ops.aten.rsqrt.default](args = (%add_6,), kwargs = {})\n    %mul_6 : [num_users=1] = call_function[target=torch.ops.aten.mul.Tensor](args = (%add_5, %rsqrt_3), kwargs = {})\n    %mul_7 : [num_users=1] = call_function[target=torch.ops.aten.mul.Tensor](args = (%mul_6, %p_3_norm_weight), kwargs = {})\n    %linear_6 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%mul_7, %p_3_up_weight, %p_3_up_bias), kwargs = {})\n    %gelu_3 : [num_users=1] = call_function[target=torch.ops.aten.gelu.default](args = (%linear_6,), kwargs = {})\n    %linear_7 : [num_users=1] = call_function[target=torch.ops.aten.linear.default](args = (%gelu_3, %p_3_down_weight, %p_3_down_bias), kwargs = {})\n    %add_7 : [num_users=2] = call_function[target=torch.ops.aten.add.Tensor](args = (%add_5, %linear_7), kwargs = {})\n    %pow_5 : [num_users=1] = call_function[target=torch.ops.aten.pow.Tensor_Scalar](args = (%add_7, 2), kwargs = {})\n    %mean_4 : [num_users=1] = call_function[target=torch.ops.aten.mean.dim](args = (%pow_5, [-1], True), kwargs = {})\n    %add_8 : [num_users=1] = call_function[target=torch.ops.aten.add.Tensor](args = (%mean_4, 1e-05), kwargs = {})\n    %rsqrt_4 : [num_users=1] = call_function[target=torch.ops.aten.rsqrt.default](args = (%add_8,), kwargs = {})\n    %mul_8 : [num_users=1] = call_function[target=torch.ops.aten.mul.Tensor](args = (%add_7, %rsqrt_4), kwargs = {})\n    %mul_9 : [num_users=1] = call_function[target=torch.ops.aten.mul.Tensor](args = (%mul_8, %p_4_weight), kwargs = {})\n    return (mul_9,)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：换上 PyTorch 自带的 nn.RMSNorm，数据大、数据小各比一次",
+      "code": "fused = swap(model, lambda old: nn.RMSNorm(1024, eps=1e-5, device=\"cuda\")).requires_grad_(False)  # 练习 2：PyTorch 自带的 RMSNorm\nfused.load_state_dict(model.state_dict())\nprint((fused(h) - model(h)).abs().max())\nfused_big = hg.compare({\"torch\": lambda: model(h), \"mine\": lambda: mine(h), \"fused\": lambda: fused(h)})\nfused_small = hg.compare({\"torch\": lambda: model(hs), \"mine\": lambda: mine(hs), \"fused\": lambda: fused(hs)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "tensor(2.1458e-06, device='cuda:0')\n      中位数 ms p10 ms p90 ms 相对 torch\ntorch     37.19  37.12  37.28      1.00×\nmine      34.84  34.74  34.94      1.07×\nfused     34.84  34.75  34.93      1.07×\n      中位数 ms p10 ms p90 ms 相对 torch\ntorch    0.9485 0.9447 0.9569      1.00×\nmine     0.8717 0.8684 0.8792      1.09×\nfused    0.8231 0.8207 0.8263      1.15×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "练习 2，数据大：照公式写的、你的、PyTorch 自带的 RMSNorm",
+          "x": {
+            "label": "写法",
+            "values": [
+              "torch",
+              "mine",
+              "fused"
+            ]
+          },
+          "y": {
+            "label": "耗时中位数",
+            "unit": "ms"
+          },
+          "series": [
+            {
+              "name": "耗时中位数",
+              "values": [
+                37.193439,
+                34.836769,
+                34.836769
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "练习 2，数据小",
+          "x": {
+            "label": "写法",
+            "values": [
+              "torch",
+              "mine",
+              "fused"
+            ]
+          },
+          "y": {
+            "label": "耗时中位数",
+            "unit": "ms"
+          },
+          "series": [
+            {
+              "name": "耗时中位数",
+              "values": [
+                0.9485,
+                0.8717,
+                0.8231
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：torch.compile 编译原模型，trace 数一数照公式写的 Norm 还剩几个 kernel",
+      "code": "compiled = torch.compile(model)  # 练习 3：让编译器来融合，第一次调用要编译\nprint((compiled(h) - model(h)).abs().max())\nseen_compiled = hg.trace({\"compiled\": lambda: compiled(hs)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "tensor(1.9073e-06, device='cuda:0')\ncompiled：启动了 17 个 kernel，GPU 忙了 868.2 µs\n  这一行从开始到算完 1.471 ms，GPU 忙的时间占 59%；CPU 交完这一行用了 1.367 ms（记了 5 遍，这是从开始到算完排在中间的一遍）\n   #  算子                        kernel                                    GPU 上开始 µs  耗时 µs  占 GPU 时间\n   1  Torch-Compiled Region: 0/1  triton_per_fused_add_mean_mul_pow_rsqrt…          288.9      2.8         0.3%\n   2  Torch-Compiled Region: 0/1  Cijk_Alik_Bljk_S_B_Bias_HA_S_SAV_UserAr…          447.3     74.9         8.6%\n   3  Torch-Compiled Region: 0/1  triton_poi_fused_addmm_gelu_view_1.kd             527.6      2.3         0.3%\n   4  Torch-Compiled Region: 0/1  Cijk_Alik_Bljk_S_B_Bias_HA_S_SAV_UserAr…          534.6    142.0        16.4%\n   5  Torch-Compiled Region: 0/1  triton_per_fused_add_addmm_mean_mul_pow…          681.4      2.6         0.3%\n   6  Torch-Compiled Region: 0/1  Cijk_Alik_Bljk_S_B_Bias_HA_S_SAV_UserAr…          688.2     74.4         8.6%\n   7  Torch-Compiled Region: 0/1  triton_poi_fused_addmm_gelu_view_1.kd             767.8      2.3         0.3%\n   8  Torch-Compiled Region: 0/1  Cijk_Alik_Bljk_S_B_Bias_HA_S_SAV_UserAr…          774.2    138.8        16.0%\n   9  Torch-Compiled Region: 0/1  triton_per_fused_add_addmm_mean_mul_pow…          916.8      2.5         0.3%\n  10  Torch-Compiled Region: 0/1  Cijk_Alik_Bljk_S_B_Bias_HA_S_SAV_UserAr…          923.1     72.8         8.4%\n  11  Torch-Compiled Region: 0/1  triton_poi_fused_addmm_gelu_view_1.kd             999.7      2.2         0.3%\n  12  Torch-Compiled Region: 0/1  Cijk_Alik_Bljk_S_B_Bias_HA_S_SAV_UserAr…         1100.9    136.1        15.7%\n  13  Torch-Compiled Region: 0/1  triton_per_fused_add_addmm_mean_mul_pow…         1241.3      2.3         0.3%\n  14  Torch-Compiled Region: 0/1  Cijk_Alik_Bljk_S_B_Bias_HA_S_SAV_UserAr…         1247.7     71.8         8.3%\n  15  Torch-Compiled Region: 0/1  triton_poi_fused_addmm_gelu_view_1.kd            1323.3      2.0         0.2%\n  16  Torch-Compiled Region: 0/1  Cijk_Alik_Bljk_S_B_Bias_HA_S_SAV_UserAr…         1329.0    135.8        15.6%\n  17  Torch-Compiled Region: 0/1  triton_per_fused_add_addmm_mean_mul_pow…         1468.5      2.7         0.3%\n最耗时的是第 4 个：Torch-Compiled Region: 0/1 启动的 Cijk_Alik_Bljk_S_B_Bias_HA_S_SAV_UserAr…，占 GPU 时间的 16.4%\n\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T062314414439Z-a7191a38.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：原模型、编译过的原模型、换好的模型",
+      "code": "fusion = hg.compare({\"torch\": lambda: model(h), \"compiled\": lambda: compiled(h), \"mine\": lambda: mine(h)})  # 练习 3",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "         中位数 ms p10 ms p90 ms 相对 torch\ntorch        37.21  37.13  37.32      1.00×\ncompiled     34.63  34.52  34.73      1.07×\nmine         34.95  34.85  35.02      1.06×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：再编译换好的模型",
+      "code": "compiled_mine = torch.compile(mine)  # 练习 3：再编译换好的模型\nprint((compiled_mine(h) - model(h)).abs().max())\nboth = hg.compare({\"torch\": lambda: model(h), \"compiled\": lambda: compiled(h), \"compiled_mine\": lambda: compiled_mine(h)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "tensor(2.1458e-06, device='cuda:0')\n              中位数 ms p10 ms p90 ms 相对 torch\ntorch             37.34  37.22  37.42      1.00×\ncompiled          34.71  34.65  34.77      1.08×\ncompiled_mine     35.18   35.1  35.22      1.06×"
+        }
+      ]
+    }
+  ],
+  "traces": [
+    {
+      "v": 1,
+      "at": "2026-12-23T06:22:43Z",
+      "device": {
+        "name": "AMD Radeon RX 9070 XT",
+        "gfx": "gfx1201",
+        "cus": 64
+      },
+      "env": {
+        "rocm": "10.0.0",
+        "torch": "2.13.0+rocm10.0.0",
+        "triton": "3.8.0+git4cff872c.rocm10.0.0"
+      },
+      "lines": [
+        {
+          "name": "torch",
+          "runs": 5,
+          "span_us": 393.358,
+          "cpu_us": 54.566,
+          "gpu_us": 311.219,
+          "ops": [
+            {
+              "name": "aten::rms_norm",
+              "start": 12.897,
+              "dur": 32.109,
+              "parent": null
+            },
+            {
+              "name": "aten::_fused_rms_norm",
+              "start": 16.677,
+              "dur": 27.326,
+              "parent": 0
+            }
+          ],
+          "launches": [
+            {
+              "name": "hipLaunchKernel",
+              "start": 28.706,
+              "dur": 9.917,
+              "op": 1
+            }
+          ],
+          "gpu": [
+            {
+              "name": "void at::native::(anonymous namespace)::vectorized_layer_norm_kernel<float, float, true>(int, float, float const*, float const*, float const*, float*, float*, float*) [clone .kd]",
+              "start": 82.139,
+              "dur": 311.219,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 1,
+              "launch": 0
+            }
+          ]
+        },
+        {
+          "name": "direct",
+          "runs": 5,
+          "span_us": 289.59,
+          "cpu_us": 42.99,
+          "gpu_us": 218.014,
+          "ops": [
+            {
+              "name": "aten::empty_like",
+              "start": 4.718,
+              "dur": 2.414,
+              "parent": null
+            }
+          ],
+          "launches": [
+            {
+              "name": "hipPointerGetAttribute",
+              "start": 26.614,
+              "dur": 0.323,
+              "op": null
+            },
+            {
+              "name": "hipPointerGetAttribute",
+              "start": 27.55,
+              "dur": 0.17,
+              "op": null
+            },
+            {
+              "name": "hipPointerGetAttribute",
+              "start": 28.033,
+              "dur": 0.146,
+              "op": null
+            },
+            {
+              "name": "hipModuleLaunchKernel",
+              "start": 28.643,
+              "dur": 4.989,
+              "op": null
+            }
+          ],
+          "gpu": [
+            {
+              "name": "rms_one_kernel.kd",
+              "start": 71.576,
+              "dur": 218.014,
+              "kind": "kernel",
+              "stream": 0,
+              "op": null,
+              "launch": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "at": "2026-12-23T06:22:46Z",
+      "device": {
+        "name": "AMD Radeon RX 9070 XT",
+        "gfx": "gfx1201",
+        "cus": 64
+      },
+      "env": {
+        "rocm": "10.0.0",
+        "torch": "2.13.0+rocm10.0.0",
+        "triton": "3.8.0+git4cff872c.rocm10.0.0"
+      },
+      "lines": [
+        {
+          "name": "op",
+          "runs": 5,
+          "span_us": 308.633,
+          "cpu_us": 69.798,
+          "gpu_us": 218.013,
+          "ops": [
+            {
+              "name": "hello::rms_norm",
+              "start": 5.596,
+              "dur": 57.576,
+              "parent": null
+            }
+          ],
+          "launches": [
+            {
+              "name": "hipPointerGetAttribute",
+              "start": 44.363,
+              "dur": 0.366,
+              "op": 0
+            },
+            {
+              "name": "hipPointerGetAttribute",
+              "start": 45.201,
+              "dur": 0.274,
+              "op": 0
+            },
+            {
+              "name": "hipPointerGetAttribute",
+              "start": 45.872,
+              "dur": 0.148,
+              "op": 0
+            },
+            {
+              "name": "hipModuleLaunchKernel",
+              "start": 46.616,
+              "dur": 5.763,
+              "op": 0
+            }
+          ],
+          "gpu": [
+            {
+              "name": "rms_one_kernel.kd",
+              "start": 90.62,
+              "dur": 218.013,
+              "kind": "kernel",
+              "stream": 0,
+              "op": 0,
+              "launch": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

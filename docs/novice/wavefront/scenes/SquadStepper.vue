@@ -38,10 +38,41 @@ const run = shallowRef<{ launch: Launch; lang: Lang; result: RunResult } | null>
 const problem = ref('')
 /** 走完了几步：0 是还没开始 */
 const position = ref(0)
+const playing = ref(false)
+const rootEl = ref<HTMLElement | null>(null)
 let client: SimClient | null = null
+let timer: ReturnType<typeof setTimeout> | null = null
+let observer: IntersectionObserver | null = null
+
+function stopPlay() {
+  playing.value = false
+  if (timer !== null) clearTimeout(timer)
+  timer = null
+}
+
+function togglePlay() {
+  if (playing.value) {
+    stopPlay()
+    return
+  }
+  if (!count.value) return
+  if (position.value >= count.value) position.value = 0
+  playing.value = true
+  const stepNext = () => {
+    if (!playing.value) return
+    position.value = Math.min(position.value + 1, count.value)
+    if (position.value >= count.value) {
+      stopPlay()
+    } else {
+      timer = setTimeout(stepNext, 550)
+    }
+  }
+  stepNext()
+}
 
 async function simulate() {
   if (!client) return
+  stopPlay()
   const l = lang.value
   const config = { ...launch.value }
   try {
@@ -61,9 +92,19 @@ onMounted(() => {
   mounted.value = true
   client = createSimClient()
   simulate()
+  if (typeof IntersectionObserver !== 'undefined' && rootEl.value) {
+    observer = new IntersectionObserver((entries) => {
+      if (entries.every((e) => !e.isIntersecting)) stopPlay()
+    })
+    observer.observe(rootEl.value)
+  }
 })
 
-onBeforeUnmount(() => client?.dispose())
+onBeforeUnmount(() => {
+  stopPlay()
+  observer?.disconnect()
+  client?.dispose()
+})
 
 // ── 这一步 ──────────────────────────────────────────────────────────────
 
@@ -84,6 +125,7 @@ const seats = computed<SeatView[]>(() => {
 })
 
 function go(to: number) {
+  stopPlay()
   position.value = Math.max(0, Math.min(to, count.value))
 }
 
@@ -161,7 +203,7 @@ const seatsLabel = computed(() => {
 </script>
 
 <template>
-  <section class="ss" :aria-labelledby="titleId">
+  <section ref="rootEl" class="ss" :aria-labelledby="titleId">
     <header class="ss__head">
       <span class="ss__eyebrow" aria-hidden="true">LAB</span>
       <strong :id="titleId" class="ss__title">单步执行器：一个口令，整队一起动</strong>
@@ -195,12 +237,18 @@ const seatsLabel = computed(() => {
     </p>
 
     <div class="ss__transport" role="group" aria-label="一步一步走">
+      <button type="button" class="ss__button is-primary" :disabled="!count" @click="togglePlay">{{ playing ? '暂停' : '锁步自动播放' }}</button>
       <button type="button" class="ss__button" :disabled="position === 0" @click="go(0)">从头</button>
       <button type="button" class="ss__button" :disabled="position === 0" @click="go(position - 1)">上一步</button>
-      <button type="button" class="ss__button is-primary" :disabled="!count || position >= count" @click="go(position + 1)">下一步</button>
+      <button type="button" class="ss__button" :disabled="!count || position >= count" @click="go(position + 1)">下一步（全队齐动）</button>
     </div>
     <p class="ss__caption" aria-live="polite">{{ caption }}</p>
     <p v-if="problem" class="ss__problem" role="alert">{{ problem }}</p>
+
+    <div class="ss__broadcast" :class="{ 'is-live': Boolean(cur) }" aria-hidden="true">
+      <span class="ss__broadcast-tag">SIMD 单指令多数据广播</span>
+      <span class="ss__broadcast-text">{{ cur ? `第 ${cur.line} 行指令同时发给全部 ${WAVE} 个工位（${cur.active} 人同步执行）` : `等待发令：1 条指令将同时驱动全部 ${WAVE} 个工位` }}</span>
+    </div>
 
     <div class="ss__simd" role="group" :aria-label="seatsLabel" tabindex="0" @keydown="onKey">
       <div
@@ -391,6 +439,32 @@ const seatsLabel = computed(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 10px;
+}
+
+.ss__broadcast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border: var(--hg-border-width) dashed var(--hg-border-strong);
+  border-radius: var(--hg-radius-tag);
+  background: var(--hg-surface-2);
+  color: var(--hg-ink-3);
+  font-family: var(--hg-font-mono);
+  font-size: 12px;
+}
+
+.ss__broadcast.is-live {
+  border-style: solid;
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent-ink);
+}
+
+.ss__broadcast-tag {
+  font-weight: 700;
 }
 
 .ss__button {

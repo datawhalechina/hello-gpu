@@ -1,0 +1,523 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-03 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-8 → 2-9 → 2-10 → 行求和与列求和 → Top-K → GELU / SiLU 融合 → LayerNorm 变体，每关 HIP 在前）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。末尾另接几个单元：标「附」的是挑战换配置的对比，其余是练习。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "dungeon-gelu-silu-fusion",
+    "route": "hip",
+    "at": "2026-12-23T06:03:48Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 14,
+      "total": 14
+    },
+    "metrics": {
+      "swiglu_median_ms": 0.6689990162849426,
+      "swiglu_p10_ms": 0.6686789989471436,
+      "swiglu_p90_ms": 0.669282978773117,
+      "swiglu_gbps": 601.874104742331,
+      "swiglu_peak_gbps": 567.3141236891893,
+      "swiglu_steps_ms": 1.1232974529266357,
+      "swiglu_glu_ms": 0.6711989939212799,
+      "geglu_median_ms": 0.6691179871559143,
+      "geglu_p10_ms": 0.6686779856681824,
+      "geglu_p90_ms": 0.6693829715251922,
+      "geglu_gbps": 601.7670900037782,
+      "geglu_peak_gbps": 567.3141236891893,
+      "geglu_steps_ms": 1.120316982269287,
+      "geglu_glu_ms": 0.671017974615097
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 567.3141236891893,
+      "tflops": 48.257519345523505
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "swiglu_steps",
+      "note": "h 是 16384 × 4096 的 FP32（每行前一半是 g，后一半是 u），y 是 16384 × 2048；有效带宽按 h 读一遍、y 写一遍算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.1264779567718506,
+        1.1217180490493774,
+        1.1233569383621216,
+        1.1227580308914185,
+        1.1247570514678955,
+        1.1267980337142944,
+        1.1281570196151733,
+        1.1235580444335938,
+        1.1261169910430908,
+        1.1272779703140259,
+        1.1213569641113281,
+        1.131518006324768,
+        1.126278042793274,
+        1.122117042541504,
+        1.1260780096054077,
+        1.1220769882202148,
+        1.1220779418945312,
+        1.1280770301818848,
+        1.12323796749115,
+        1.1221970319747925,
+        1.1227580308914185,
+        1.1245169639587402,
+        1.1221979856491089,
+        1.1193170547485352,
+        1.1231980323791504,
+        1.1233969926834106,
+        1.1213170289993286,
+        1.1220779418945312,
+        1.1247570514678955,
+        1.1218379735946655
+      ]
+    },
+    {
+      "label": "swiglu_glu",
+      "note": "h 是 16384 × 4096 的 FP32（每行前一半是 g，后一半是 u），y 是 16384 × 2048；有效带宽按 h 读一遍、y 写一遍算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.6718789935112,
+        0.6712790131568909,
+        0.670278012752533,
+        0.6699190139770508,
+        0.6713579893112183,
+        0.6715989708900452,
+        0.6695979833602905,
+        0.6695989966392517,
+        0.671317994594574,
+        0.672199010848999,
+        0.6691190004348755,
+        0.6714779734611511,
+        0.670399010181427,
+        0.6726379990577698,
+        0.671118974685669,
+        0.6706380248069763,
+        0.6724389791488647,
+        0.6727579832077026,
+        0.6712790131568909,
+        0.6706780195236206,
+        0.671438992023468,
+        0.6720790266990662,
+        0.6719579696655273,
+        0.6694390177726746,
+        0.6709979772567749,
+        0.6692389845848083,
+        0.6710780262947083,
+        0.670399010181427,
+        0.6735180020332336,
+        0.6708790063858032
+      ]
+    },
+    {
+      "label": "swiglu_mine",
+      "note": "h 是 16384 × 4096 的 FP32（每行前一半是 g，后一半是 u），y 是 16384 × 2048；有效带宽按 h 读一遍、y 写一遍算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.6690390110015869,
+        0.6692789793014526,
+        0.6690379977226257,
+        0.6689990162849426,
+        0.6691179871559143,
+        0.6693189740180969,
+        0.6685979962348938,
+        0.6691589951515198,
+        0.6689580082893372,
+        0.6689580082893372,
+        0.668919026851654,
+        0.6688780188560486,
+        0.6686789989471436,
+        0.669838011264801,
+        0.6688389778137207,
+        0.6692379713058472,
+        0.6689990162849426,
+        0.6697980165481567,
+        0.6683980226516724,
+        0.6689990162849426,
+        0.6687979698181152,
+        0.6690790057182312,
+        0.6692379713058472,
+        0.6686789989471436,
+        0.6687179803848267,
+        0.6689990162849426,
+        0.6687979698181152,
+        0.6690390110015869,
+        0.6690390110015869,
+        0.6691979765892029
+      ]
+    },
+    {
+      "label": "geglu_steps",
+      "note": "h 是 16384 × 4096 的 FP32（每行前一半是 g，后一半是 u），y 是 16384 × 2048；有效带宽按 h 读一遍、y 写一遍算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.1193979978561401,
+        1.121358036994934,
+        1.1189570426940918,
+        1.1198780536651611,
+        1.120597004890442,
+        1.1209169626235962,
+        1.120278000831604,
+        1.120316982269287,
+        1.1220380067825317,
+        1.1199970245361328,
+        1.1180779933929443,
+        1.118796944618225,
+        1.1204769611358643,
+        1.126397967338562,
+        1.1201969385147095,
+        1.1197580099105835,
+        1.1197969913482666,
+        1.120316982269287,
+        1.119678020477295,
+        1.1205569505691528,
+        1.120318055152893,
+        1.119676947593689,
+        1.1224370002746582,
+        1.1208380460739136,
+        1.119717001914978,
+        1.1204780340194702,
+        1.1214369535446167,
+        1.1209980249404907,
+        1.1218379735946655,
+        1.1198370456695557
+      ]
+    },
+    {
+      "label": "geglu_glu",
+      "note": "h 是 16384 × 4096 的 FP32（每行前一半是 g，后一半是 u），y 是 16384 × 2048；有效带宽按 h 读一遍、y 写一遍算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.6719989776611328,
+        0.6720389723777771,
+        0.6688780188560486,
+        0.6706389784812927,
+        0.6702380180358887,
+        0.6713190078735352,
+        0.6714779734611511,
+        0.670877993106842,
+        0.6693189740180969,
+        0.671638011932373,
+        0.6709190011024475,
+        0.6709979772567749,
+        0.6693189740180969,
+        0.669838011264801,
+        0.6730780005455017,
+        0.6718789935112,
+        0.670557975769043,
+        0.6725590229034424,
+        0.671317994594574,
+        0.6727589964866638,
+        0.6704390048980713,
+        0.6693180203437805,
+        0.6699990034103394,
+        0.6710379719734192,
+        0.6717990040779114,
+        0.6710379719734192,
+        0.6697580218315125,
+        0.6719989776611328,
+        0.6706780195236206,
+        0.6710789799690247
+      ]
+    },
+    {
+      "label": "geglu_mine",
+      "note": "h 是 16384 × 4096 的 FP32（每行前一半是 g，后一半是 u），y 是 16384 × 2048；有效带宽按 h 读一遍、y 写一遍算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.6695989966392517,
+        0.6689590215682983,
+        0.6689580082893372,
+        0.6693589687347412,
+        0.6688780188560486,
+        0.6692389845848083,
+        0.6693580150604248,
+        0.669838011264801,
+        0.6688389778137207,
+        0.6686779856681824,
+        0.6691589951515198,
+        0.6691979765892029,
+        0.6689990162849426,
+        0.6691589951515198,
+        0.6691579818725586,
+        0.6690390110015869,
+        0.6691179871559143,
+        0.6693589687347412,
+        0.6689180135726929,
+        0.6691579818725586,
+        0.6690390110015869,
+        0.6691179871559143,
+        0.668599009513855,
+        0.6692780256271362,
+        0.6695989966392517,
+        0.6686779856681824,
+        0.6693580150604248,
+        0.6689990162849426,
+        0.6686779856681824,
+        0.6687189936637878
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：前三项都是 ✓ 才能做；再看你这条路线的工具",
+      "code": "import torch\nimport torch.nn.functional as F\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "门和值拼在一起：g 的步长是 (4096, 1)，不连续；u 从 h 的第 2048 个数开始",
+      "code": "h = torch.randn(16384, 4096, device=\"cuda\")\ng, u = h.chunk(2, dim=-1)  # 每行前一半是 g，后一半是 u：都是 h 的视图\nprint(g.shape, g.stride(), g.is_contiguous())  # 往下一行隔几个数，往右一列隔几个数\nprint((u.data_ptr() - h.data_ptr()) // 4)  # u 的第一个数是 h 的第几个\nr, c = 5, 7\nprint(bool(h.flatten()[r * 4096 + c] == g[r, c]), bool(h.flatten()[r * 4096 + 2048 + c] == u[r, c]))",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "torch.Size([16384, 2048]) (4096, 1) False\n2048\nTrue True"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "torch 分两步：F.silu、F.gelu 写出 act(g)，乘法再读回来",
+      "code": "def swiglu_steps(v):  # torch 分两步：F.silu 写出 SiLU(g)，乘法再读回来\n    a, b = v.chunk(2, dim=-1)\n    return F.silu(a) * b\n\ndef geglu_steps(v):  # GELU 换掉 SiLU，也是两步\n    a, b = v.chunk(2, dim=-1)\n    return F.gelu(a) * b",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "三行都按最少要搬的字节算带宽：分两步多搬两份，F.glu 只有一个 kernel",
+      "code": "y = torch.empty(16384, 2048, device=\"cuda\")\nleast = 4 * (h.numel() + y.numel())  # 最少要搬：h 读一遍（256 MiB），y 写一遍（128 MiB）\nhg.compare({\"swiglu_steps\": lambda: swiglu_steps(h), \"geglu_steps\": lambda: geglu_steps(h),\n            \"glu\": lambda: F.glu(h)}, bytes_moved=least)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "             中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 swiglu_steps\nswiglu_steps     1.124  1.122  1.127     358.2      63.1%             1.00×\ngeglu_steps      1.121  1.119  1.123     359.3      63.3%             1.00×\nglu             0.6707 0.6697 0.6723     600.4     105.8%             1.68×\nComparison(3 个实现，基线 'swiglu_steps')"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "挑战（参考解）：y 的第 i 个数在第 i / half 行、第 i % half 列，g、u 按行列从 x 里取",
+      "lang": "hip",
+      "code": "%%hip swiglu --preset thread_out_f32 --entry swiglu\n__global__ void swiglu(const float* x, float* out, int rows, int cols) {\n    int half = cols / 2;  // 每行前一半列是门 g，后一半列是 u\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 第 i 个线程算 y 的第 i 个数\n    if (i >= rows * half) return;  // 多出来的线程没有数可算\n    int r = i / half, c = i % half;  // TODO：只有一行时对。y 的第 i 个数在第几行第几列？g、u 在 x 里排第几个？\n    float g = x[r * cols + c], u = x[r * cols + half + c];\n    out[i] = g / (1.0f + expf(-g)) * u;  // SiLU(g) · u，SiLU(g) = g / (1 + e^(-g))\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "swiglu · 编译完成 · 22.82 s · 现在可以用 swiglu(x, out=out) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "挑战（参考解）：照 swiglu 写，SiLU 换成 GELU，用 float 版的 erff，常数都带 f",
+      "lang": "hip",
+      "code": "%%hip geglu --preset thread_out_f32 --entry geglu\n__global__ void geglu(const float* x, float* out, int rows, int cols) {\n    int half = cols / 2;  // TODO：照 swiglu 写，把 SiLU(g) 换成 GELU(g) = 0.5 · g · (1 + erf(g / √2))。erf 用 float 版的 erff，常数都带 f\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i >= rows * half) return;\n    int r = i / half, c = i % half;\n    float g = x[r * cols + c], u = x[r * cols + half + c];\n    out[i] = 0.5f * g * (1.0f + erff(g * 0.70710678f)) * u;\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "geglu · 编译完成 · 22.64 s · 现在可以用 geglu(x, out=out) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "code": "config = {\"block\": 256}  # 换配置就改这里，校验和比较都用它",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "七种 h 的形状，两种门控各校验一遍：14 个都 ✓ 才拿得到 ★1",
+      "code": "shapes = [(1, 2), (1, 8192), (3, 62), (64, 4096), (300, 1554), (4, 16, 1536), (1000, 2)]  # h 的形状：最后一维是偶数\nby_silu = hg.check(lambda v, out: swiglu(v, out=out, **config), swiglu_steps, shapes, guard=True)\nby_gelu = hg.check(lambda v, out: geglu(v, out=out, **config), geglu_steps, shapes, guard=True)\nchecks = by_silu + by_gelu  # 两份合成一份交上去：14 个都 ✓ 才拿得到 ★1",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×2（最大绝对误差 0）\n  ✓ 1×8192（最大绝对误差 0）\n  ✓ 3×62（最大绝对误差 0）\n  ✓ 64×4096（最大绝对误差 0）\n  ✓ 300×1554（最大绝对误差 0）\n  ✓ 4×16×1536（最大绝对误差 0）\n  ✓ 1000×2（最大绝对误差 0）\n通过 7/7\n校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×2（最大绝对误差 0）\n  ✓ 1×8192（最大绝对误差 0）\n  ✓ 3×62（最大绝对误差 0）\n  ✓ 64×4096（最大绝对误差 0）\n  ✓ 300×1554（最大绝对误差 0）\n  ✓ 4×16×1536（最大绝对误差 0）\n  ✓ 1000×2（最大绝对误差 0）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "两张表：SwiGLU 和 torch 分两步比，GeGLU 和 F.glu 比",
+      "code": "swiglu_cmp = hg.compare({\"steps\": lambda: swiglu_steps(h), \"glu\": lambda: F.glu(h),\n                         \"mine\": lambda: swiglu(h, out=y, **config)}, bytes_moved=least)\ngeglu_cmp = hg.compare({\"steps\": lambda: geglu_steps(h), \"glu\": lambda: F.glu(h),\n                        \"mine\": lambda: geglu(h, out=y, **config)}, bytes_moved=least)\nmetrics = swiglu_cmp.metrics(\"mine\", prefix=\"swiglu_\") | geglu_cmp.metrics(\"mine\", prefix=\"geglu_\")  # 两张表的数各加前缀",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 steps\nsteps     1.123  1.122  1.127     358.5      63.2%      1.00×\nglu      0.6712 0.6696 0.6725     599.9     105.7%      1.67×\nmine      0.669 0.6687 0.6693     601.9     106.1%      1.68×\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 steps\nsteps      1.12  1.119  1.122     359.4      63.4%      1.00×\nglu       0.671 0.6693 0.6721     600.1     105.8%      1.67×\nmine     0.6691 0.6687 0.6694     601.8     106.1%      1.67×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"dungeon-gelu-silu-fusion\", \"hip\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：副本 GELU / SiLU 融合（HIP 路线）\n  校验：14/14 通过\n  测量：swiglu_median_ms 0.669 · swiglu_p10_ms 0.6687 · swiglu_p90_ms 0.6693 · swiglu_gbps 601.9 · swiglu_peak_gbps 567.3 · swiglu_steps_ms 1.123 · swiglu_glu_ms 0.6712 · geglu_median_ms 0.6691 · geglu_p10_ms 0.6687 · geglu_p90_ms 0.6694 · geglu_gbps 601.8 · geglu_peak_gbps 567.3 · geglu_steps_ms 1.12 · geglu_glu_ms 0.671\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/dungeon/gelu-silu-fusion/#lab=HGPU1.fZFPb9swDMW_SqDrEkOkZFH0bcCuvRQ9FLsUnq04RuM_iOx0QJHvPqpdbG8YBgOCpPfTIx_9rq6qgL2KU9kEVah67psw9IcmnOdDbGU5zrEderVXl2GeEnJqRzmVk2xRozsAHtA8aVdoU1j_XbQ6XNtK0HfVl1168vXh2-6xrMV49_i8Y0169_wkYHP8KaqsgBrkXM1RFc7e9ir01_T-MlSdEKAz-QSYhkt1SoUzMJn-kuRVu7STNFook3nRmnay1fHoCatsw4l3dQrVa0z2YxljqGUANllP5TltheiCmFUfSHxrm_P80oW6LfuXTu505pxnZg0OvWWLbn-nRtAr4kgoz5bAmg3CK8LokckTGQBaiObHmKagIfNkQVuyaAysBqF8_c3kjjIDFtBIQ-DZLFCcwhg_6kAmslSxOTI6Z_JNoZTrsxUCkFbZMAISs_yZ8I_ULG2yJ8hzlkx36K_QQuSyAY92IbaZTcoMOebAiHdizUyONGutDZFf5P9n_mT-jKwNOPaIaca0VNkG1pKFrINcM91uvwA\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.fZFPb9swDMW_SqDrEkOkZFH0bcCuvRQ9FLsUnq04RuM_iOx0QJHvPqpdbG8YBgOCpPfTIx_9rq6qgL2KU9kEVah67psw9IcmnOdDbGU5zrEderVXl2GeEnJqRzmVk2xRozsAHtA8aVdoU1j_XbQ6XNtK0HfVl1168vXh2-6xrMV49_i8Y0169_wkYHP8KaqsgBrkXM1RFc7e9ir01_T-MlSdEKAz-QSYhkt1SoUzMJn-kuRVu7STNFook3nRmnay1fHoCatsw4l3dQrVa0z2YxljqGUANllP5TltheiCmFUfSHxrm_P80oW6LfuXTu505pxnZg0OvWWLbn-nRtAr4kgoz5bAmg3CK8LokckTGQBaiObHmKagIfNkQVuyaAysBqF8_c3kjjIDFtBIQ-DZLFCcwhg_6kAmslSxOTI6Z_JNoZTrsxUCkFbZMAISs_yZ8I_ULG2yJ8hzlkx36K_QQuSyAY92IbaZTcoMOebAiHdizUyONGutDZFf5P9n_mT-jKwNOPaIaca0VNkG1pKFrINcM91uvwA\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/dungeon-gelu-silu-fusion/20261223T060348Z-a9909a6e.json\n星级由关卡页按本关规则计算。\nSubmission('dungeon-gelu-silu-fusion'，HIP 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：挑战换配置，和 F.glu 比",
+      "code": "configs = hg.compare({\"glu\": lambda: F.glu(h),  # 挑战换配置：block 128、256、512\n                      **{f\"swiglu_{k}\": (lambda k=k: swiglu(h, out=y, block=k)) for k in (128, 256, 512)},\n                      **{f\"geglu_{k}\": (lambda k=k: geglu(h, out=y, block=k)) for k in (128, 256, 512)}}, bytes_moved=least)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "           中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 glu\nglu           0.6713 0.6698 0.6724     599.8     105.7%    1.00×\nswiglu_128    0.6687 0.6686 0.6691     602.1     106.1%    1.00×\nswiglu_256     0.669 0.6687 0.6693     601.8     106.1%    1.00×\nswiglu_512    0.6695 0.6688 0.6698     601.5     106.0%    1.00×\ngeglu_128     0.6689 0.6686 0.6694     602.0     106.1%    1.00×\ngeglu_256     0.6692 0.6687 0.6695     601.7     106.1%    1.00×\ngeglu_512     0.6694 0.6689 0.6698     601.5     106.0%    1.00×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "换配置：两个融合 kernel 和 F.glu 比",
+          "x": {
+            "label": "实现",
+            "values": [
+              "glu",
+              "swiglu_128",
+              "swiglu_256",
+              "swiglu_512",
+              "geglu_128",
+              "geglu_256",
+              "geglu_512"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                599.8,
+                602.1,
+                601.8,
+                601.5,
+                602.0,
+                601.7,
+                601.5
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：g、u 分开放，用默认的 binary_f32 写法",
+      "lang": "hip",
+      "code": "%%hip swiglu2 --entry swiglu2\n__global__ void swiglu2(const float* a, const float* b, float* out, int n) {  // 练习 1：g、u 分开放\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) out[i] = a[i] / (1.0f + expf(-a[i])) * b[i];\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "swiglu2 · 编译完成 · 22.71 s · 现在可以用 swiglu2(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：搬的一样多，省掉除法和取余也没有更快",
+      "code": "g2, u2 = torch.randn(16384, 2048, device=\"cuda\"), torch.randn(16384, 2048, device=\"cuda\")\nprint(torch.allclose(swiglu2(g2, u2, out=y), F.silu(g2) * u2, rtol=1.3e-6, atol=1e-5))\napart = hg.compare({\"swiglu\": lambda: swiglu(h, out=y, **config), \"swiglu2\": lambda: swiglu2(g2, u2, out=y)},\n                   bytes_moved=least)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "True\n        中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 swiglu\nswiglu     0.6688 0.6684 0.6694     602.1     106.1%       1.00×\nswiglu2    0.6721 0.6717 0.6724     599.1     105.6%       1.00×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：GELU 换成 tanh 近似",
+      "lang": "hip",
+      "code": "%%hip geglu_tanh --preset thread_out_f32 --entry geglu_tanh\n__global__ void geglu_tanh(const float* x, float* out, int rows, int cols) {  // 练习 2：tanh 近似\n    int half = cols / 2;\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i >= rows * half) return;\n    int r = i / half, c = i % half;\n    float g = x[r * cols + c], u = x[r * cols + half + c];\n    out[i] = 0.5f * g * (1.0f + tanhf(0.7978845608f * (g + 0.044715f * g * g * g))) * u;\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "geglu_tanh · 编译完成 · 22.74 s · 现在可以用 geglu_tanh(x, out=out) 调用"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：和 F.gelu(approximate=\"tanh\") 对得上，耗时和 erf 版一样",
+      "code": "def geglu_tanh_steps(v):\n    a, b = v.chunk(2, dim=-1)\n    return F.gelu(a, approximate=\"tanh\") * b\n\ntanh_checks = hg.check(lambda v, out: geglu_tanh(v, out=out), geglu_tanh_steps, shapes, guard=True)\napprox = hg.compare({\"geglu\": lambda: geglu(h, out=y, **config), \"geglu_tanh\": lambda: geglu_tanh(h, out=y)},\n                    bytes_moved=least)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×2（最大绝对误差 0）\n  ✓ 1×8192（最大绝对误差 4.77e-07）\n  ✓ 3×62（最大绝对误差 1.19e-07）\n  ✓ 64×4096（最大绝对误差 4.77e-07）\n  ✓ 300×1554（最大绝对误差 4.77e-07）\n  ✓ 4×16×1536（最大绝对误差 4.77e-07）\n  ✓ 1000×2（最大绝对误差 1.19e-07）\n通过 7/7\n           中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 geglu\ngeglu         0.6692 0.6688 0.6696     601.7     106.1%      1.00×\ngeglu_tanh    0.6691 0.6688 0.6696     601.8     106.1%      1.00×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：SiLU 写成 g · e^g / (1 + e^g)",
+      "lang": "hip",
+      "code": "%%hip swiglu_exp --preset thread_out_f32 --entry swiglu_exp\n__global__ void swiglu_exp(const float* x, float* out, int rows, int cols) {  // 练习 3：SiLU 换一种写法\n    int half = cols / 2;\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i >= rows * half) return;\n    int r = i / half, c = i % half;\n    float g = x[r * cols + c], u = x[r * cols + half + c];\n    out[i] = g * expf(g) / (1.0f + expf(g)) * u;\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "swiglu_exp · 编译完成 · 22.66 s · 现在可以用 swiglu_exp(x, out=out) 调用"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：g = 100 时 e^g 溢出，inf / inf 得 nan；F.silu 和 g / (1 + e^(−g)) 的写法都没有这个问题",
+      "code": "t = torch.tensor([[100.0, -100.0, 1.0, 1.0]], device=\"cuda\")  # g 是 100、-100，u 都是 1\nprint(swiglu_exp(t, out=torch.empty(1, 2, device=\"cuda\")), swiglu(t, out=torch.empty(1, 2, device=\"cuda\")),\n      swiglu_steps(t), sep=\"\\n\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "tensor([[        nan, -3.7835e-42]], device='cuda:0')\ntensor([[100.,  -0.]], device='cuda:0')\ntensor([[100.,  -0.]], device='cuda:0')"
+        }
+      ]
+    }
+  ]
+}

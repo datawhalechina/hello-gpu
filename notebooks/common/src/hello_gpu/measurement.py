@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
 import math
+import os
 import statistics
 import time
 
@@ -34,6 +35,27 @@ def _counts(warmup: int, repeat: int) -> None:
     for name, value, minimum in (("warmup", warmup, 0), ("repeat", repeat, 1)):
         if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
             raise ValueError(f"{name} must be an integer >= {minimum}")
+
+
+def spin_up(fn: Callable[[], object], synchronize: Callable[[], None] | None = None) -> None:
+    """Keep calling fn for HELLO_GPU_SPINUP_S seconds so the GPU clock can ramp up.
+
+    Off unless the environment variable is set to a positive number. An idle GPU may
+    need well over half a second of load before its clock settles (seen on RX 9070 XT),
+    longer than a handful of warmup calls of a short kernel. The archive's reference
+    runs set it so that every timing starts at the settled clock.
+    """
+    seconds = float(os.environ.get("HELLO_GPU_SPINUP_S") or 0)
+    if seconds <= 0 or not torch.cuda.is_available():
+        return
+    synchronize = synchronize or torch.cuda.synchronize
+    for _ in range(2):  # the first call may spend its time loading a library with the GPU idle
+        fn()
+        synchronize()
+    deadline = time.perf_counter() + seconds
+    while time.perf_counter() < deadline:
+        fn()
+        synchronize()
 
 
 @dataclass(frozen=True)
@@ -124,6 +146,8 @@ def benchmark(fn: Callable[[], object], *, device: str = "cuda", label: str = "H
     with torch.cuda.device(target):
         stream = torch.cuda.current_stream()
         start, end = _events(stream)
+        if warmup:  # warmup=0 is a request to see the first call, cold
+            spin_up(fn, stream.synchronize)
         for _ in range(warmup):
             fn()
         stream.synchronize()

@@ -28,6 +28,7 @@ import { useData } from 'vitepress'
 import type { RunResult } from '@sim/lockstep.ts'
 import type { Lang } from '@sim/syntax/ast.ts'
 import { contentError } from './contentError.ts'
+import { parallelSteps } from './sandbox/parallel.ts'
 import { describeStep, type Launch, type SandboxStep } from './sandbox/run.ts'
 import { codeLines } from './sandbox/template.ts'
 import {
@@ -122,25 +123,75 @@ const size = computed(() => src.value?.size ?? (props.launch?.wave === 64 ? 64 :
 
 // ── 播放 ────────────────────────────────────────────────────────────────
 
-const count = computed(() => src.value?.steps.length ?? 0)
+const beats = computed(() => (data.value && launchOk.value ? parallelSteps(data.value, launch.value) : []))
 const external = computed(() => props.step ?? null)
+const isSerialExternal = computed(() => Boolean(external.value && !external.value.groups))
+const count = computed(() => {
+  if (isSerialExternal.value) return src.value?.steps.length ?? 0
+  return beats.value.length
+})
 const ownPlayer = computed(() => props.controls && !external.value && src.value !== null)
 const view = ref<'result' | 'play'>(props.mode)
 const playView = computed(() => ownPlayer.value && view.value === 'play')
-/** 逐步播放走完了几步：0 是还没开始 */
+/** 逐步播放走完了几拍：0 是还没开始 */
 const position = ref(0)
 const playing = ref(false)
-/** 看整段时选的 wave（waveList 的下标） */
+/** 选看的 wave（waveList 的下标） */
 const picked = ref(0)
 let timer: ReturnType<typeof setTimeout> | null = null
 
-/** 这一步（steps 的下标）：沙盒单步给的，或者自己播放到的；还没开始、看整段时是 -1 */
-const current = computed(() => {
-  if (external.value) return Math.min(external.value.index, count.value - 1)
-  return playView.value ? position.value - 1 : -1
+const currentBeat = computed(() => {
+  const ext = external.value
+  if (ext) {
+    if (ext.groups && ext.doneEvents && ext.nowEvents) {
+      return {
+        index: ext.index,
+        count: ext.count,
+        groups: ext.groups,
+        lines: ext.lines ?? [ext.group.line],
+        doneEvents: ext.doneEvents,
+        nowEvents: ext.nowEvents,
+        summary: ext.summary ?? '',
+      }
+    }
+    return null
+  }
+  if (playView.value && position.value > 0) {
+    return beats.value[Math.min(position.value - 1, beats.value.length - 1)] ?? null
+  }
+  return null
 })
+
+/** 当前并行拍里同时在执行的全部 WaveStep */
+const activeWaveSteps = computed<WaveStep[]>(() => {
+  const s = src.value
+  if (!s) return []
+  const beat = currentBeat.value
+  if (beat) {
+    const set = new Set(beat.groups.map((g) => `${g.block}:${g.wave}:${g.from}`))
+    return s.steps.filter((st) => set.has(`${st.block}:${st.wave}:${st.from}`))
+  }
+  if (isSerialExternal.value && external.value) {
+    const st = s.steps[Math.min(external.value.index, s.steps.length - 1)]
+    return st ? [st] : []
+  }
+  return []
+})
+
 /** 看整段：自己的「直接看结果」，或者放在沙盒里、跑完了没有单步 */
 const whole = computed(() => src.value !== null && !external.value && !playView.value)
+const activeLineSet = computed(() => new Set(activeWaveSteps.value.map((st) => st.line)))
+
+/** 兼容单 wave 同步查询：取当前焦点 wave（或第一个活跃 wave）在 src.steps 里的下标 */
+const current = computed(() => {
+  if (isSerialExternal.value && external.value) return Math.min(external.value.index, (src.value?.steps.length ?? 1) - 1)
+  const list = activeWaveSteps.value
+  if (!list.length) return -1
+  const wList = src.value ? wavesRun(src.value) : []
+  const pickRef = wList[Math.min(picked.value, Math.max(0, wList.length - 1))]
+  const matched = pickRef ? list.find((st) => st.block === pickRef.block && st.wave === pickRef.wave) : null
+  return (matched ?? list[0]).index
+})
 const cur = computed<WaveStep | null>(() => (current.value >= 0 ? src.value?.steps[current.value] ?? null : null))
 
 function clearTimer() {
@@ -204,23 +255,36 @@ watch(data, () => {
   picked.value = 0
 })
 
-const playLabel = computed(() => (playing.value ? '暂停' : position.value >= count.value && count.value ? '重新播放' : '播放'))
+const playLabel = computed(() => (playing.value ? '暂停' : position.value >= count.value && count.value ? '重新播放' : '并行播放'))
 const caption = computed(() => {
   const s = src.value
-  if (!s || !count.value) return '这次运行没有一步可以看。'
-  if (position.value === 0) return `还没开始：一共 ${count.value} 步（一个 wave 执行一行算一步），点「播放」或「下一步」。`
-  return `第 ${position.value} / ${count.value} 步：${describeStep(s.steps[position.value - 1], s.events, { ...launch.value, wave: s.size })}`
+  if (!s || !count.value) return '这次运行没有步骤可以看。'
+  if (position.value === 0) return `还没开始：一共 ${count.value} 个并行拍（各支小队同时锁步推进），点「并行播放」或「下一拍」。`
+  const b = beats.value[position.value - 1]
+  return b ? b.summary : `第 ${position.value} / ${count.value} 步：${describeStep(s.steps[position.value - 1], s.events, { ...launch.value, wave: s.size })}`
 })
 
 // ── 看哪个 wave、lane ──────────────────────────────────────────────────────
 
 const waveList = computed(() => (src.value ? wavesRun(src.value) : []))
-/** 右边和下面画的是哪个 wave：这一步的；看整段时是选的那个；还没开始是第一个跑的 */
+/** 并行拍下所有小队的实时快照（最多列 16 支，点选任意一支看下方 32 个 lane 详图） */
+const parallelWaveRows = computed(() => {
+  const s = src.value
+  const list = waveList.value
+  if (!s || list.length <= 1 || list.length > 16) return []
+  const byKey = new Map(activeWaveSteps.value.map((st) => [`${st.block}:${st.wave}`, st]))
+  return list.map((w, idx) => {
+    const step = byKey.get(`${w.block}:${w.wave}`) ?? null
+    return { idx, block: w.block, wave: w.wave, steps: w.steps, step }
+  })
+})
+/** 右边和下面画的是哪个 wave：优先取选中的且正在走的，否则取第一个活跃的 */
 const focus = computed(() => {
+  const list = waveList.value
+  const pick = list[Math.min(picked.value, Math.max(0, list.length - 1))]
+  if (whole.value) return pick ? { block: pick.block, wave: pick.wave } : { block: 0, wave: 0 }
   const c = cur.value
   if (c) return { block: c.block, wave: c.wave }
-  const list = waveList.value
-  const pick = whole.value ? list[Math.min(picked.value, list.length - 1)] : list[0]
   return pick ? { block: pick.block, wave: pick.wave } : { block: 0, wave: 0 }
 })
 const focusThreads = computed(() => waveThreads(size.value, launch.value.block, focus.value.wave))
@@ -255,10 +319,30 @@ const groupStyle = (b: number) => ({ '--blk': `var(--hg-group-${b % 6})`, '--blk
 
 // ── 利用率 ──────────────────────────────────────────────────────────────
 
-const used = computed(() => (src.value ? usage(src.value, whole.value ? Number.POSITIVE_INFINITY : current.value + 1) : null))
+const doneStepCount = computed(() => {
+  const s = src.value
+  if (!s) return 0
+  if (whole.value) return Number.POSITIVE_INFINITY
+  const beat = currentBeat.value
+  if (beat) return s.steps.filter((st) => beat.doneEvents[st.from] === 1).length
+  return current.value + 1
+})
+
+const used = computed(() => {
+  const s = src.value
+  if (!s) return null
+  if (whole.value) return usage(s, Number.POSITIVE_INFINITY)
+  const beat = currentBeat.value
+  if (beat) {
+    const doneSteps = s.steps.filter((st) => beat.doneEvents[st.from] === 1)
+    const subSrc = { ...s, steps: doneSteps }
+    return usage(subSrc, doneSteps.length)
+  }
+  return usage(s, current.value + 1)
+})
 const score = computed(() => (used.value ? percent(utilization(used.value)) : ''))
-/** 出错停下的行：看整段，或者走到最后一步时标出来 */
-const showError = computed(() => Boolean(src.value && !src.value.complete && (whole.value || current.value === count.value - 1)))
+/** 出错停下的行：看整段，或者走到最后一拍时标出来 */
+const showError = computed(() => Boolean(src.value && !src.value.complete && (whole.value || (currentBeat.value ? currentBeat.value.index === currentBeat.value.count - 1 : current.value === count.value - 1))))
 
 const rows = computed(() => {
   const byLine = new Map((used.value?.lines ?? []).map((l) => [l.line, l]))
@@ -284,7 +368,12 @@ const summary = computed(() => {
 const trace = computed(() => {
   const s = src.value
   if (!s) return { rows: [] as WaveStep[], hidden: 0, total: 0 }
-  const all = waveTrace(s, focus.value.block, focus.value.wave, whole.value ? Number.POSITIVE_INFINITY : current.value)
+  const beat = currentBeat.value
+  const all = beat
+    ? (s.byWave[focus.value.block * s.waves + focus.value.wave] ?? [])
+        .map((i) => s.steps[i])
+        .filter((st) => beat.doneEvents[st.from] === 1)
+    : waveTrace(s, focus.value.block, focus.value.wave, whole.value ? Number.POSITIVE_INFINITY : current.value)
   const total = s.byWave[focus.value.block * s.waves + focus.value.wave]?.length ?? 0
   if (all.length <= TRACE_MAX) return { rows: all, hidden: 0, total }
   return { rows: whole.value ? all.slice(0, TRACE_MAX) : all.slice(-TRACE_MAX), hidden: all.length - TRACE_MAX, total }
@@ -357,14 +446,14 @@ onBeforeUnmount(() => {
     <div v-if="ownPlayer" class="hg-wave__toolbar">
       <div class="hg-wave__modes" role="group" aria-label="显示方式">
         <button type="button" class="hg-wave__mode" :aria-pressed="view === 'result'" @click="setView('result')">直接看结果</button>
-        <button type="button" class="hg-wave__mode" :aria-pressed="view === 'play'" @click="setView('play')">逐步播放</button>
+        <button type="button" class="hg-wave__mode" :aria-pressed="view === 'play'" @click="setView('play')">并行播放</button>
       </div>
       <template v-if="playView">
-        <div class="hg-wave__transport" role="group" aria-label="逐步播放">
+        <div class="hg-wave__transport" role="group" aria-label="并行播放">
           <button type="button" class="hg-wave__button" :disabled="position === 0" @click="go(0)">从头</button>
-          <button type="button" class="hg-wave__button" :disabled="position === 0" @click="go(position - 1)">上一步</button>
+          <button type="button" class="hg-wave__button" :disabled="position === 0" @click="go(position - 1)">上一拍</button>
           <button type="button" class="hg-wave__button is-primary" :disabled="!count" @click="playing ? pause() : play()">{{ playLabel }}</button>
-          <button type="button" class="hg-wave__button" :disabled="position >= count" @click="go(position + 1)">下一步</button>
+          <button type="button" class="hg-wave__button" :disabled="position >= count" @click="go(position + 1)">下一拍</button>
           <button type="button" class="hg-wave__button" :disabled="position >= count" @click="go(count)">跳到最后</button>
         </div>
         <input
@@ -374,12 +463,12 @@ onBeforeUnmount(() => {
           :max="count"
           step="1"
           :value="position"
-          aria-label="拖动到第几步"
-          :aria-valuetext="position ? `第 ${position} / ${count} 步` : '还没开始'"
+          aria-label="拖动到第几拍"
+          :aria-valuetext="position ? `第 ${position} / ${count} 拍` : '还没开始'"
           @input="go(Number(($event.target as HTMLInputElement).value))"
         >
         <p class="hg-wave__caption">{{ caption }}</p>
-        <p class="hg-wave__note">播放速度不代表 GPU 耗时。焦点在这个视图上时，← → 换一步，空格播放或暂停。</p>
+        <p class="hg-wave__note">播放速度不代表 GPU 耗时。焦点在这个视图上时，← → 换一拍，空格播放或暂停。</p>
       </template>
     </div>
 
@@ -397,14 +486,14 @@ onBeforeUnmount(() => {
               v-for="row in rows"
               :key="row.n"
               class="hg-wave__line"
-              :class="{ 'is-current': cur?.line === row.n, 'is-error': showError && src?.errorLine === row.n }"
+              :class="{ 'is-current': activeLineSet.has(row.n), 'is-error': showError && src?.errorLine === row.n }"
             >
               <span class="hg-wave__ln" aria-hidden="true">{{ row.n }}</span>
               <span class="hg-wave__lc"><span
                 v-for="(seg, k) in row.segs"
                 :key="k"
                 :class="seg.tone ? `is-${seg.tone}` : undefined"
-              >{{ seg.text }}</span><span v-if="cur?.line === row.n" class="hg-wave__sr">（这一步在这一行）</span></span>
+              >{{ seg.text }}</span><span v-if="activeLineSet.has(row.n)" class="hg-wave__sr">（这一拍在这一行）</span></span>
               <span class="hg-wave__use" :title="row.label || undefined">
                 <template v-if="row.rate !== null">
                   <span class="hg-wave__meter" aria-hidden="true"><span :style="{ width: `${row.rate * 100}%` }" /></span>
@@ -429,9 +518,32 @@ onBeforeUnmount(() => {
         </label>
       </div>
 
-      <div v-else class="hg-wave__side" role="group" :aria-label="cur ? '这一步的 wave' : '第一个 wave'">
+      <div v-else class="hg-wave__side" role="group" :aria-label="cur ? '当前并行拍的各支 wave' : '第一个 wave'">
+        <div v-if="parallelWaveRows.length" class="hg-wave__all-waves" role="group" aria-label="全部 wave 并行实时状态（点选切换下方详图）">
+          <p class="hg-wave__all-title">
+            <span>全部 {{ parallelWaveRows.length }} 支 wave 同时并行</span>
+            <span class="hg-wave__meta">点选切换详图</span>
+          </p>
+          <div class="hg-wave__all-list">
+            <button
+              v-for="pw in parallelWaveRows"
+              :key="pw.idx"
+              type="button"
+              class="hg-wave__pw"
+              :class="{ 'is-picked': focus.block === pw.block && focus.wave === pw.wave, 'is-idle': !pw.step }"
+              :style="groupStyle(pw.block)"
+              :aria-pressed="focus.block === pw.block && focus.wave === pw.wave"
+              @click="picked = pw.idx"
+            >
+              <span class="hg-wave__pw-name"><span class="hg-wave__pw-dot" />b{{ pw.block }}·w{{ pw.wave }}</span>
+              <span v-if="pw.step" class="hg-wave__bar" :style="barStyle(pw.step)" aria-hidden="true" />
+              <span v-else class="hg-wave__pw-wait">本拍跳过 / 待命</span>
+              <span class="hg-wave__pw-meta">{{ pw.step ? `L${pw.step.line} · ${pw.step.active}/${size}` : '—' }}</span>
+            </button>
+          </div>
+        </div>
         <div class="hg-wave__head">
-          <span class="hg-wave__label">{{ cur ? '这一步的 wave' : src ? '第一个跑的 wave' : '一个 wave' }}</span>
+          <span class="hg-wave__label">{{ cur ? '详看这支 wave 的 32 个 lane' : src ? '第一个跑的 wave' : '一个 wave' }}</span>
           <span class="hg-wave__meta">block {{ focus.block }} · wave {{ focus.wave }} · threadIdx.x {{ focusRange }}</span>
         </div>
         <div
@@ -1195,6 +1307,80 @@ onBeforeUnmount(() => {
 .hg-wave__sw.is-empty {
   border-color: transparent;
   background: repeating-linear-gradient(45deg, var(--hg-border) 0 2px, transparent 2px 5px);
+}
+
+.hg-wave__all-waves {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-control);
+  background: var(--hg-surface-2);
+}
+
+.hg-wave__all-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hg-ink-2);
+}
+
+.hg-wave__all-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hg-wave__pw {
+  display: grid;
+  grid-template-columns: 4.6em minmax(0, 1fr) 5.2em;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-tag);
+  background: var(--hg-surface);
+  color: var(--hg-ink);
+  font-family: var(--hg-font-mono);
+  font-size: 11.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.hg-wave__pw.is-picked {
+  border-color: var(--blk);
+  background: color-mix(in srgb, var(--blk-soft) 50%, var(--hg-surface));
+}
+
+.hg-wave__pw-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+
+.hg-wave__pw-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--hg-radius-pill);
+  background: var(--blk);
+  flex-shrink: 0;
+}
+
+.hg-wave__pw-wait {
+  font-family: var(--hg-font-body);
+  font-size: 11px;
+  color: var(--hg-ink-3);
+}
+
+.hg-wave__pw-meta {
+  text-align: right;
+  color: var(--hg-ink-2);
 }
 
 .hg-wave__mode:focus-visible,

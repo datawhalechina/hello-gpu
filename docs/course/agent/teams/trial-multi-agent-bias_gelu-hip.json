@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "stage": "trial-multi-agent",
+  "task": "bias_gelu",
+  "route": "hip",
+  "illustrative": true,
+  "note": "示意轨迹：技术负责人的计划、教训和黑板，工程师的说明，都是教程作者照这套流程写的，不是大模型的原话。Triton 版的源码在没有 GPU 的机器上用解释器跑过校验；HIP 版是同样的改法，校验的结果照着写（这台机器编不了 HIP）。这里只留下校验的结果：收不收、换不换当前版本，看你的卡上配对测出来的数。seen 是作者预期的各方向结论，你的卡上不一样时，照录的教训和指向它的黑板条目不留。以后会换成大模型在真卡上的录制。",
+  "model": null,
+  "recorded_at": null,
+  "start": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) {\n        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n        out[i] = 0.5 * v * (1.0 + erf(v * 0.7071067811865476));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n    }\n}\n",
+  "cards_seen": [],
+  "calls": [
+    {
+      "role": "plan",
+      "round": 1,
+      "output": {
+        "stop": false,
+        "reasoning": "编排器量的拷贝 ÷ 当前版本还不到 0.8。这个算子读 x、bias 各一遍、写 out 一遍，要搬的已经是最少的字节，慢多半在算上。GELU 那一行的常数 0.5、1.0、0.7071… 都没带 f，整行按 double 算，erf 也是 double 版：派 fp32-gelu。再派一个互不重叠的：每个元素都做一次整数取模，换成位与。",
+        "directions": [
+          {
+            "key": "fp32-gelu",
+            "title": "GELU 按 float 算",
+            "expected": 0.5,
+            "prompt": "GELU 那一行的常数 0.5、1.0、0.7071067811865476 都写成 float（带 f），erf 换成 erff，整行按 float 算。别的行不动。"
+          },
+          {
+            "key": "mod-to-and",
+            "title": "取模换成位与",
+            "expected": 0.05,
+            "prompt": "计时用的数据每行 4096 列，是 2 的幂：bias[i % cols] 换成 bias[i & (cols - 1)]，每个元素省一次整数取模。别的行不动。"
+          }
+        ]
+      }
+    },
+    {
+      "role": "implement",
+      "round": 1,
+      "key": "fp32-gelu",
+      "output": {
+        "source": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) {\n        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n    }\n}\n",
+        "note": "常数都带上 f，erf 换成 erff"
+      },
+      "observation": {
+        "ok": true,
+        "stage": "pair",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "role": "implement",
+      "round": 1,
+      "key": "mod-to-and",
+      "output": {
+        "source": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) {\n        float v = x[i] + bias[i & (cols - 1)];                 // cols 是 2 的幂时，i % cols 等于 i & (cols - 1)\n        out[i] = 0.5 * v * (1.0 + erf(v * 0.7071067811865476));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n    }\n}\n",
+        "note": "i % cols 换成 i & (cols - 1)"
+      },
+      "observation": {
+        "ok": false,
+        "stage": "check",
+        "reason": "wrong_value",
+        "shape": "3×1000",
+        "passed": 1,
+        "total": 7,
+        "index": 8
+      }
+    },
+    {
+      "role": "remember",
+      "round": 1,
+      "output": {
+        "lessons": {
+          "fp32-gelu": "整行按 double 算拖慢了这个算子；换成 float 以后配对改进超出了噪声带",
+          "mod-to-and": "i & (cols − 1) 只在 cols 是 2 的幂时等于 i % cols：3×1000 第 8 个元素就错了"
+        },
+        "insights": [
+          {
+            "text": "七种形状里有列数不是 2 的幂的（3×1000、7×333……）：只在计时的 16384×4096 上成立的写法过不了校验",
+            "keys": [
+              "mod-to-and"
+            ]
+          },
+          {
+            "text": "这个算子慢在按 double 算的那一行：常数带上 f、erf 换成 erff，验证收下，换上了当前版本",
+            "keys": [
+              "fp32-gelu"
+            ]
+          }
+        ]
+      },
+      "seen": {
+        "fp32-gelu": "confirmed",
+        "mod-to-and": "wrong"
+      }
+    },
+    {
+      "role": "plan",
+      "round": 2,
+      "output": {
+        "stop": false,
+        "reasoning": "换上 float 版以后，拷贝 ÷ 当前版本贴近 0.8：剩下的时间基本是搬数据。剩下能想到的改动都不碰要搬的字节，各给一次机会：三个指针加 __restrict__、少一次乘法。都落在噪声带里就停。",
+        "directions": [
+          {
+            "key": "restrict",
+            "title": "三个指针加 __restrict__",
+            "expected": 0.03,
+            "prompt": "kernel 的三个指针参数 x、bias、out 都加上 __restrict__，告诉编译器它们互不重叠，读写可以放心重排。别的行不动。"
+          },
+          {
+            "key": "fewer-mul",
+            "title": "少一次乘法",
+            "expected": 0.02,
+            "prompt": "0.5f * v * (1.0f + e) 改写成 v * (0.5f + 0.5f * e)：0.5f + 0.5f * e 合成一次 FMA，少一次乘法。别的行不动。"
+          }
+        ]
+      }
+    },
+    {
+      "role": "implement",
+      "round": 2,
+      "key": "restrict",
+      "output": {
+        "source": "__global__ void bias_gelu(const float* __restrict__ x, const float* __restrict__ bias,\n                          float* __restrict__ out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) {\n        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n    }\n}\n",
+        "note": "x、bias、out 三个指针加 __restrict__"
+      },
+      "observation": {
+        "ok": true,
+        "stage": "pair",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "role": "implement",
+      "round": 2,
+      "key": "fewer-mul",
+      "output": {
+        "source": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) {\n        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n        out[i] = v * (0.5f + 0.5f * erff(v * 0.70710678f));  // 0.5·v·(1 + e) = v·(0.5 + 0.5·e)：少一次乘法\n    }\n}\n",
+        "note": "0.5·v·(1 + e) 改成 v·(0.5 + 0.5·e)"
+      },
+      "observation": {
+        "ok": true,
+        "stage": "pair",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "role": "remember",
+      "round": 2,
+      "output": {
+        "lessons": {
+          "restrict": "x、bias、out 本来就不重叠，加 __restrict__ 不改要搬的字节：落在噪声带里",
+          "fewer-mul": "少一次乘法也碰不到要搬的字节：落在噪声带里"
+        },
+        "insights": [
+          {
+            "text": "七种形状里有列数不是 2 的幂的（3×1000、7×333……）：只在计时的 16384×4096 上成立的写法过不了校验",
+            "keys": [
+              "mod-to-and"
+            ]
+          },
+          {
+            "text": "这个算子慢在按 double 算的那一行：常数带上 f、erf 换成 erff，验证收下，换上了当前版本",
+            "keys": [
+              "fp32-gelu"
+            ]
+          },
+          {
+            "text": "贴近屋顶以后，不碰要搬的字节的改动（指针提示、少一次乘法）落在噪声带里：先看字节，再看计算",
+            "keys": [
+              "restrict",
+              "fewer-mul"
+            ]
+          }
+        ]
+      },
+      "seen": {
+        "restrict": "no_gain",
+        "fewer-mul": "no_gain"
+      }
+    },
+    {
+      "role": "plan",
+      "round": 3,
+      "output": {
+        "stop": true,
+        "reasoning": "上一轮两个方向都没快，台账写着是噪声带里的；拷贝 ÷ 当前版本已经贴近屋顶，剩下的预算换不来分得清的改进：停。"
+      }
+    }
+  ]
+}

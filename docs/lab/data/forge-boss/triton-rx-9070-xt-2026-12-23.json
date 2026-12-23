@@ -1,0 +1,1533 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-05 的参考运行：Notebook 里三个起手单元的 TODO 都换成参考解（softmax、rms_norm 只读一遍、整行留在寄存器里，bias_gelu 的 GELU 按 float 算），配置换成 num_warps = 16（同 2-9、2-10 的参考解），OP 用 Notebook 的默认值 softmax；从空的 artifact 目录开始，开跑前先运行一次 hg.peak()，同做完 2-4 的读者。末尾接练习 2（rms_norm、bias_gelu 各考一遍：任务卡、常见的错、起点、你的版本、Agent 复现、报告、复核）和练习 3（改报告里的源码看复核停在哪），另附关卡页复核演示的那份 rms_norm 报告怎么改、只核对计时那一种形状时常见的错查不查得出来；要大模型 API 的练习 1 没跑。回放的是示意轨迹（思考是教程作者写的），收不收是闭环在这张卡上配对测出来的。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-boss",
+    "route": "triton",
+    "at": "2026-12-23T06:32:03Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 14,
+      "total": 14
+    },
+    "metrics": {
+      "median_ms": 0.86175,
+      "p10_ms": 0.86029,
+      "p90_ms": 0.863186,
+      "gbps": 623.0007682042356,
+      "torch_ms": 0.86423,
+      "noise": 0.00401,
+      "agent_ms": 0.9096299999999999,
+      "copy_ms": 0.916,
+      "gain": 0.00241
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 569.5824743432544,
+      "tflops": 48.737700802296914
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "torch",
+      "note": "Triton 路线，softmax 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是torch",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.86359,
+        0.86499,
+        0.86455,
+        0.87455,
+        0.86567,
+        0.86411,
+        0.86443,
+        0.86459,
+        0.86327,
+        0.86423,
+        0.86435,
+        0.86571,
+        0.87315,
+        0.86355,
+        0.86475,
+        0.86379,
+        0.86683,
+        0.86503,
+        0.86347,
+        0.86319,
+        0.86379,
+        0.86399,
+        0.86439,
+        0.86319,
+        0.86351,
+        0.86567,
+        0.86423,
+        0.86335,
+        0.86283,
+        0.86295
+      ]
+    },
+    {
+      "label": "again",
+      "note": "Triton 路线，softmax 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是torch 再跑一次（量噪声）",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.86455,
+        0.86411,
+        0.86335,
+        0.86411,
+        0.86335,
+        0.86391,
+        0.86403,
+        0.86515,
+        0.86379,
+        0.86471,
+        0.87059,
+        0.86251,
+        0.86371,
+        0.86415,
+        0.86491,
+        0.86383,
+        0.86095,
+        0.86387,
+        0.86435,
+        0.86463,
+        0.86287,
+        0.86483,
+        0.86495,
+        0.86511,
+        0.86495,
+        0.86419,
+        0.86607,
+        0.86439,
+        0.86419,
+        0.86419
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "Triton 路线，softmax 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是你的版本",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.86303,
+        0.85999,
+        0.86239,
+        0.86191,
+        0.86211,
+        0.86167,
+        0.86311,
+        0.86143,
+        0.86179,
+        0.86235,
+        0.86387,
+        0.86139,
+        0.86151,
+        0.86187,
+        0.86279,
+        0.86271,
+        0.86011,
+        0.85895,
+        0.86147,
+        0.86203,
+        0.86103,
+        0.86267,
+        0.86031,
+        0.86171,
+        0.86667,
+        0.86031,
+        0.86159,
+        0.86115,
+        0.86539,
+        0.86115
+      ]
+    },
+    {
+      "label": "agent",
+      "note": "Triton 路线，softmax 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是Agent 的版本",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.90911,
+        0.90895,
+        0.92139,
+        0.90979,
+        0.90847,
+        0.90903,
+        0.91979,
+        0.91027,
+        0.92023,
+        0.90931,
+        0.92043,
+        0.90967,
+        0.90919,
+        0.91071,
+        0.90879,
+        0.90891,
+        0.90859,
+        0.90935,
+        0.92015,
+        0.90979,
+        0.90947,
+        0.90959,
+        0.91975,
+        0.90979,
+        0.92071,
+        0.90751,
+        0.90843,
+        0.92023,
+        0.90931,
+        0.90971
+      ]
+    },
+    {
+      "label": "rms_norm_torch",
+      "note": "Triton 路线，rms_norm 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是torch",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.90903,
+        0.90927,
+        0.90907,
+        0.91059,
+        0.91019,
+        0.91607,
+        0.90983,
+        0.90927,
+        0.91011,
+        0.91051,
+        0.90943,
+        0.90951,
+        0.90995,
+        0.90923,
+        0.90963,
+        0.91003,
+        0.91151,
+        0.90975,
+        0.90887,
+        0.91027,
+        0.90891,
+        0.90943,
+        0.90891,
+        0.90935,
+        0.91067,
+        0.91071,
+        0.90975,
+        0.90607,
+        0.91011,
+        0.91035
+      ]
+    },
+    {
+      "label": "rms_norm_again",
+      "note": "Triton 路线，rms_norm 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是torch 再跑一次（量噪声）",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.91015,
+        0.91043,
+        0.91075,
+        0.91003,
+        0.91043,
+        0.90967,
+        0.90955,
+        0.91043,
+        0.91031,
+        0.90983,
+        0.91023,
+        0.90959,
+        0.91019,
+        0.91007,
+        0.91015,
+        0.91035,
+        0.90931,
+        0.91007,
+        0.91011,
+        0.91015,
+        0.90859,
+        0.91079,
+        0.91083,
+        0.90979,
+        0.90975,
+        0.91003,
+        0.91019,
+        0.90951,
+        0.90963,
+        0.91003
+      ]
+    },
+    {
+      "label": "rms_norm_mine",
+      "note": "Triton 路线，rms_norm 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是你的版本",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.87639,
+        0.87631,
+        0.87543,
+        0.87435,
+        0.87555,
+        0.87095,
+        0.87487,
+        0.87439,
+        0.87523,
+        0.92395,
+        0.87663,
+        0.87291,
+        0.87899,
+        0.87467,
+        0.87451,
+        0.87619,
+        0.87439,
+        0.87603,
+        0.87619,
+        0.87243,
+        0.87319,
+        0.87483,
+        0.87479,
+        0.85863,
+        0.87375,
+        0.87507,
+        0.87615,
+        0.87955,
+        0.87447,
+        0.90783
+      ]
+    },
+    {
+      "label": "rms_norm_agent",
+      "note": "Triton 路线，rms_norm 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是Agent 的版本",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.92271,
+        0.92227,
+        0.92655,
+        0.92191,
+        0.92243,
+        0.92183,
+        0.92643,
+        0.92363,
+        0.92747,
+        0.92239,
+        0.92587,
+        0.92239,
+        0.92171,
+        0.92135,
+        0.92787,
+        0.91047,
+        0.92095,
+        0.92275,
+        0.92575,
+        0.92211,
+        0.92319,
+        0.92267,
+        0.92243,
+        0.92299,
+        0.92307,
+        0.92195,
+        0.92647,
+        0.92311,
+        0.92195,
+        0.92119
+      ]
+    },
+    {
+      "label": "bias_gelu_torch",
+      "note": "Triton 路线，bias_gelu 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是torch",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.7255,
+        1.7283,
+        1.7282,
+        1.7291,
+        1.7208,
+        1.7274,
+        1.7163,
+        1.7251,
+        1.7279,
+        1.7288,
+        1.7255,
+        1.7285,
+        1.7287,
+        1.7296,
+        1.7259,
+        1.7359,
+        1.7289,
+        1.7263,
+        1.7342,
+        1.7269,
+        1.7321,
+        1.7227,
+        1.7175,
+        1.7261,
+        1.7299,
+        1.7274,
+        1.7289,
+        1.7247,
+        1.7269,
+        1.7236
+      ]
+    },
+    {
+      "label": "bias_gelu_again",
+      "note": "Triton 路线，bias_gelu 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是torch 再跑一次（量噪声）",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.7287,
+        1.7239,
+        1.7147,
+        1.7237,
+        1.7295,
+        1.7245,
+        1.7271,
+        1.7289,
+        1.7261,
+        1.7117,
+        1.7241,
+        1.7307,
+        1.7291,
+        1.7294,
+        1.7295,
+        1.7262,
+        1.7276,
+        1.7282,
+        1.7277,
+        1.7259,
+        1.7279,
+        1.7314,
+        1.7267,
+        1.7258,
+        1.7288,
+        1.7277,
+        1.7248,
+        1.7234,
+        1.7272,
+        1.7265
+      ]
+    },
+    {
+      "label": "bias_gelu_mine",
+      "note": "Triton 路线，bias_gelu 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是你的版本",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.85691,
+        0.85507,
+        0.85467,
+        0.85531,
+        0.85515,
+        0.85455,
+        0.85643,
+        0.85511,
+        0.85463,
+        0.85347,
+        0.85459,
+        0.85587,
+        0.85403,
+        0.85415,
+        0.85515,
+        0.85403,
+        0.85515,
+        0.85451,
+        0.85447,
+        0.85583,
+        0.88759,
+        0.85559,
+        0.86023,
+        0.85507,
+        0.85503,
+        0.85407,
+        0.85391,
+        0.85579,
+        0.85915,
+        0.85443
+      ]
+    },
+    {
+      "label": "bias_gelu_agent",
+      "note": "Triton 路线，bias_gelu 的报告复测：16384×4096 上 torch 跑两次（torch、again）、你的版本和 Agent 的版本各跑一次算一轮，测 30 轮，谁先谁后每轮换一次；这一组是Agent 的版本",
+      "method": "GPU current-stream events, one call per sample, synchronize after each call（agentlab 的配对计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.88007,
+        0.87839,
+        0.88051,
+        0.87587,
+        0.88023,
+        0.88403,
+        0.87859,
+        0.87891,
+        0.88423,
+        0.87731,
+        0.88675,
+        0.88023,
+        0.88023,
+        0.88015,
+        0.88347,
+        0.88151,
+        0.87719,
+        0.88535,
+        0.88351,
+        0.87851,
+        0.87611,
+        0.87939,
+        0.88411,
+        0.88115,
+        0.87647,
+        0.87791,
+        0.88143,
+        0.88559,
+        0.87775,
+        0.87995
+      ]
+    },
+    {
+      "label": "scout_copy",
+      "note": "侦察：hg.traffic 的计时，x 是 16384×4096 的 FP32，b、w 每列一个数；这一行是 copy",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9267910122871399,
+        0.924390971660614,
+        0.9259120225906372,
+        0.925711989402771,
+        0.9283519983291626,
+        0.9256709814071655,
+        0.9305920004844666,
+        0.9235119819641113,
+        0.9288719892501831,
+        0.926630973815918,
+        0.9237509965896606,
+        0.9258310198783875,
+        0.9272710084915161,
+        0.9256319999694824,
+        0.9265519976615906,
+        0.9290319681167603,
+        0.9321110248565674,
+        0.9247509837150574,
+        0.9245520234107971,
+        0.9280319809913635,
+        0.9277520179748535,
+        0.9280710220336914,
+        0.9273509979248047,
+        0.9304320216178894,
+        0.928712010383606,
+        0.9223510026931763,
+        0.9237110018730164,
+        0.932470977306366,
+        0.9243509769439697,
+        0.930512011051178
+      ]
+    },
+    {
+      "label": "scout_bias_gelu",
+      "note": "侦察：hg.traffic 的计时，x 是 16384×4096 的 FP32，b、w 每列一个数；这一行是 bias_gelu",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.7670199871063232,
+        1.7656999826431274,
+        1.7671799659729004,
+        1.7668999433517456,
+        1.7648210525512695,
+        1.7671799659729004,
+        1.7648600339889526,
+        1.7654199600219727,
+        1.7632999420166016,
+        1.7651399374008179,
+        1.7662999629974365,
+        1.7661800384521484,
+        1.7672200202941895,
+        1.7667800188064575,
+        1.7650610208511353,
+        1.7675399780273438,
+        1.7660599946975708,
+        1.7664999961853027,
+        1.7664200067520142,
+        1.7676199674606323,
+        1.7635810375213623,
+        1.7672200202941895,
+        1.7667800188064575,
+        1.7670199871063232,
+        1.7715400457382202,
+        1.7672200202941895,
+        1.7667399644851685,
+        1.7671010494232178,
+        1.7667399644851685,
+        1.7664999961853027
+      ]
+    },
+    {
+      "label": "scout_softmax",
+      "note": "侦察：hg.traffic 的计时，x 是 16384×4096 的 FP32，b、w 每列一个数；这一行是 softmax",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.899990975856781,
+        0.9000309705734253,
+        0.8988310098648071,
+        0.900629997253418,
+        0.9109510183334351,
+        0.9058709740638733,
+        0.8981109857559204,
+        0.9007109999656677,
+        0.9101110100746155,
+        0.9008709788322449,
+        0.8995100259780884,
+        0.9006710052490234,
+        0.9003509879112244,
+        0.909430980682373,
+        0.8996710181236267,
+        0.8995100259780884,
+        0.899711012840271,
+        0.8982710242271423,
+        0.9005900025367737,
+        0.8990709781646729,
+        0.9001510143280029,
+        0.8990700244903564,
+        0.9001910090446472,
+        0.9007109999656677,
+        0.9001500010490417,
+        0.8985109925270081,
+        0.8995909690856934,
+        0.8996300101280212,
+        0.9006310105323792,
+        0.8998709917068481
+      ]
+    },
+    {
+      "label": "scout_rms_norm",
+      "note": "侦察：hg.traffic 的计时，x 是 16384×4096 的 FP32，b、w 每列一个数；这一行是 rms_norm",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9329919815063477,
+        0.9349920153617859,
+        0.9338319897651672,
+        0.9354720115661621,
+        0.9341920018196106,
+        0.9341520071029663,
+        0.933551013469696,
+        0.9336320161819458,
+        0.9353510141372681,
+        0.9345920085906982,
+        0.933230996131897,
+        0.9339519739151001,
+        0.935151994228363,
+        0.9337120056152344,
+        0.9351119995117188,
+        0.9358720183372498,
+        0.9344720244407654,
+        0.9336320161819458,
+        0.9340720176696777,
+        0.9334319829940796,
+        0.9345920085906982,
+        0.9353119730949402,
+        0.9338319897651672,
+        0.9329919815063477,
+        0.934831976890564,
+        0.9340320229530334,
+        0.9321119785308838,
+        0.9335520267486572,
+        0.933791995048523,
+        0.9339919686317444
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：前三项都是 ✓ 才能做；Triton 版再看「Triton」那一行",
+      "code": "import torch\nimport torch.nn.functional as F\nimport hello_gpu as hg\nfrom hello_gpu import boss\n\ntorch.manual_seed(0)\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "准备",
+      "code": "import triton\nimport triton.language as tl\n\nROUTE = \"triton\"  # 这本是 Triton 版：你写的、Agent 改的都是 Triton kernel",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "侦察三个对手：hg.traffic 数 torch 各搬了多少字节，再拿耗时和拷贝一遍 x 比",
+      "code": "x = torch.randn(16384, 4096, device=\"cuda\")  # 2²⁶ 个 FP32 数，268 MB\nb, w = torch.randn(4096, device=\"cuda\"), torch.randn(4096, device=\"cuda\")  # 偏置、RMSNorm 的 w：每列一个数\nscout = hg.traffic({\n    \"copy\": lambda: x.clone(),  # 屋顶：读一遍、写一遍\n    \"bias_gelu\": lambda: F.gelu(x + b),\n    \"softmax\": lambda: torch.softmax(x, dim=-1),\n    \"rms_norm\": lambda: F.rms_norm(x, (4096,), w, 1e-5),\n})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "copy：1 个算子读写显存，一共 537 MB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 1.00 倍\n  #  算子         读输入  读中间结果  写中间结果  写输出\n  1  aten::clone  268 MB           —           —  268 MB\n  中位数 0.9267 ms；按一共搬的字节算，带宽 579.3 GB/s\n\nbias_gelu：2 个算子读写显存，一共 1.07 GB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 2.00 倍\n  #  算子        读输入  读中间结果  写中间结果  写输出\n  1  aten::add   268 MB           —      268 MB       —\n  2  aten::gelu       —      268 MB           —  268 MB\n  中位数 1.767 ms；按一共搬的字节算，带宽 607.8 GB/s\n\nsoftmax：1 个算子读写显存，一共 537 MB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 1.00 倍\n  #  算子            读输入  读中间结果  写中间结果  写输出\n  1  aten::_softmax  268 MB           —           —  268 MB\n  中位数 0.9001 ms；按一共搬的字节算，带宽 596.5 GB/s\n\nrms_norm：1 个算子读写显存，一共 537 MB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 1.00 倍\n  #  算子                   读输入  读中间结果  写中间结果  写输出\n  1  aten::_fused_rms_norm  268 MB           —     65.5 KB  268 MB\n  中位数 0.934 ms；按一共搬的字节算，带宽 574.9 GB/s\n\n           算子   一共搬  其中中间结果  最少要搬  一共 ÷ 最少  中位数 ms  带宽 GB/s\ncopy          1   537 MB             —    537 MB        1.00×     0.9267      579.3\nbias_gelu     2  1.07 GB        537 MB    537 MB        2.00×      1.767      607.8\nsoftmax       1   537 MB             —    537 MB        1.00×     0.9001      596.5\nrms_norm      1   537 MB       65.5 KB    537 MB        1.00×      0.934      574.9\n按一共搬的字节算，这 4 行的带宽最低 574.9 GB/s，最高 607.8 GB/s"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "侦察：拷贝一遍 x 和三个 torch 写法的耗时中位数",
+          "x": {
+            "label": "写法",
+            "values": [
+              "copy",
+              "bias_gelu",
+              "softmax",
+              "rms_norm"
+            ]
+          },
+          "y": {
+            "label": "耗时中位数",
+            "unit": "ms"
+          },
+          "series": [
+            {
+              "name": "耗时中位数",
+              "values": [
+                0.9267,
+                1.76674,
+                0.9001,
+                0.934
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "选 softmax（Notebook 的默认值），打印任务卡",
+      "code": "OP = \"softmax\"  # 选一个：\"bias_gelu\"、\"softmax\" 或 \"rms_norm\"\ntask = boss.task(OP, ROUTE)\ntask",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "铸造城 Boss · Triton 路线 · 按行的 softmax\n算什么：out 的每一行 = softmax(x 的这一行)：每个数取指数，再除以这一行的指数和\n参考答案，也是要打败的对手：torch.softmax(x, dim=-1)（同一张卡、同一份数据上比）\n校验：7 种形状（1×1、3×31、3×1000、5×333、6×4095、64×4096、300×777）；每三行一轮，第一行整体加 1000、第二行不变、第三行减 1000（同 2-9）；FP32 的默认误差，输出前后留护栏，每种形状换两组随机数各比一次\n计时：16384×4096，和 torch、拷贝一遍 x 比；有效带宽按最少要搬的 537 MB 算（每个输入读一遍、结果写一遍）\n你这条路线的约定：一段 Python 源码：import torch、triton，写 @triton.jit 的 kernel 和启动函数 softmax(x, out=None)。softmax 按行算（x 的最后一维是一行），把结果写进传进来的 out 并返回它（不给 out 时自己新建）\nAgent 的起点：读三遍的那一版（2-9 动手里的 three_pass），对，但还不够快\n三颗星（关卡页按报告里的数算）：\n  ★1 你的版本和 Agent 交的版本都算对了：报告在新进程里重新校验，七种形状都对，也没有写到输出外面\n  ★2 打败 torch，而且不是噪声：报告的复测里，你的版本和 torch 配对比，改进的中位数不小于噪声带（gain ÷ noise 不小于 1，同 2-13 的裁决）\n  ★3 Agent 在同一任务上复现：它交的版本在同一次复测里也比 torch 快，改进的中位数也不小于噪声带（agent_gain ÷ noise 不小于 1）"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "评分标准查得出什么：没先减最大值的 softmax，七种形状全 ✗",
+      "code": "task.check(task.trap)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "trap：照公式直接算：exp(x) 除以这一行的 exp(x) 之和，没先减这一行的最大值\n校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✗ 1×1：输出有 1/1 个元素超出误差（最大绝对误差 0，含 NaN 或 Inf）\n  ✗ 3×31：输出有 62/93 个元素超出误差（最大绝对误差 1.49e-08，含 NaN 或 Inf）\n  ✗ 3×1000：输出有 2000/3000 个元素超出误差（最大绝对误差 1.86e-09，含 NaN 或 Inf）\n  ✗ 5×333：输出有 999/1665 个元素超出误差（最大绝对误差 3.73e-09，含 NaN 或 Inf）\n  ✗ 6×4095：输出有 16380/24570 个元素超出误差（最大绝对误差 9.31e-10，含 NaN 或 Inf）\n  ✗ 64×4096：输出有 176128/262144 个元素超出误差（最大绝对误差 9.31e-10，含 NaN 或 Inf）\n  ✗ 300×777：输出有 155400/233100 个元素超出误差（最大绝对误差 7.45e-09，含 NaN 或 Inf）\n通过 0/7\nCheckReport(通过 0/7)"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "先评一版对但不够快的：读三遍的起点过了七种形状，再和 torch、拷贝一起计时",
+      "code": "print(task.start)\nstart = task.version(task.start, name=\"start\")  # HIP 版这一步要编译，要等一会儿\ntask.check(start)\nresult = task.compare(start)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef softmax_kernel(x_ptr, out_ptr, cols, BLOCK: tl.constexpr):\n    x_row, out_row = x_ptr + tl.program_id(0) * cols, out_ptr + tl.program_id(0) * cols  # 第 g 个 program 管第 g 行\n    c = tl.arange(0, BLOCK)\n    m = tl.full([BLOCK], float(\"-inf\"), tl.float32)\n    for start in tl.range(0, cols, BLOCK):  # 第一遍：最大值\n        m = tl.maximum(m, tl.load(x_row + start + c, mask=start + c < cols, other=float(\"-inf\")))\n    m = tl.max(m, axis=0)\n    s = tl.zeros([BLOCK], tl.float32)\n    for start in tl.range(0, cols, BLOCK):  # 第二遍：指数和\n        s += tl.exp(tl.load(x_row + start + c, mask=start + c < cols, other=float(\"-inf\")) - m)\n    s = tl.sum(s, axis=0)\n    for start in tl.range(0, cols, BLOCK):  # 第三遍：写输出\n        x = tl.load(x_row + start + c, mask=start + c < cols)\n        tl.store(out_row + start + c, tl.exp(x - m) / s, mask=start + c < cols)\n\ndef softmax(x, out=None, BLOCK=1024, num_warps=4):\n    out = torch.empty_like(x) if out is None else out\n    softmax_kernel[(x.numel() // x.shape[-1],)](x, out, x.shape[-1], BLOCK=BLOCK, num_warps=num_warps)\n    return out\n\n校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1（最大绝对误差 0）\n  ✓ 3×31（最大绝对误差 7.45e-09）\n  ✓ 3×1000（最大绝对误差 1.86e-09）\n  ✓ 5×333（最大绝对误差 3.73e-09）\n  ✓ 6×4095（最大绝对误差 4.66e-10）\n  ✓ 64×4096（最大绝对误差 9.31e-10）\n  ✓ 300×777（最大绝对误差 7.45e-09）\n通过 7/7\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch    0.9001 0.8995 0.9014     596.4     104.7%      1.00×\ncopy     0.9254 0.9238 0.9285     580.2     101.9%      0.97×\nstart    0.9178 0.9172  0.919     584.9     102.7%      0.98×"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "起手代码补好：bias_gelu 存 GELU(v)（练习 2 用）",
+      "code": "@triton.jit\ndef bias_gelu_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < n\n    v = tl.load(x_ptr + offsets, mask=mask) + tl.load(b_ptr + offsets % cols, mask=mask)\n    tl.store(out_ptr + offsets, 0.5 * v * (1 + tl.erf(v * 0.7071067811865476)), mask=mask)  # TODO：存 GELU(v)，不是 v（2-7）\n\ndef bias_gelu(x, b, out=None, BLOCK=1024, num_warps=4):\n    out = torch.empty_like(x) if out is None else out\n    bias_gelu_kernel[(triton.cdiv(x.numel(), BLOCK),)](x, b, out, x.numel(), b.numel(), BLOCK=BLOCK, num_warps=num_warps)\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "你的版本：softmax 只读一遍，空位填 -∞",
+      "code": "@triton.jit\ndef softmax_kernel(x_ptr, out_ptr, cols, BLOCK: tl.constexpr):\n    c = tl.arange(0, BLOCK)  # BLOCK 不小于列数：一个 program 一次读完整行\n    x = tl.load(x_ptr + tl.program_id(0) * cols + c, mask=c < cols, other=float(\"-inf\"))  # 空位填 -∞\n    e = tl.exp(x - tl.max(x, axis=0))\n    tl.store(out_ptr + tl.program_id(0) * cols + c, e / tl.sum(e, axis=0), mask=c < cols)  # TODO：存这一行的 softmax（2-9：先减最大值，空位别填 0）\n\ndef softmax(x, out=None, num_warps=4):  # 一个 program 管一行\n    out = torch.empty_like(x) if out is None else out\n    cols = x.shape[-1]\n    softmax_kernel[(x.numel() // cols,)](x, out, cols, BLOCK=triton.next_power_of_2(cols), num_warps=num_warps)\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "起手代码补好：rms_norm 再乘 1 / √(mean(x²) + ε)（练习 2 用）",
+      "code": "@triton.jit\ndef rms_norm_kernel(x_ptr, w_ptr, out_ptr, cols, BLOCK: tl.constexpr):\n    c = tl.arange(0, BLOCK)  # BLOCK 不小于列数：一个 program 一次读完整行\n    x = tl.load(x_ptr + tl.program_id(0) * cols + c, mask=c < cols, other=0.0)\n    y = x * tl.rsqrt(tl.sum(x * x, axis=0) / cols + 1e-5) * tl.load(w_ptr + c, mask=c < cols)  # TODO：再乘 1 / √(mean(x²) + ε)，ε 取 1e-5（2-10）\n    tl.store(out_ptr + tl.program_id(0) * cols + c, y, mask=c < cols)\n\ndef rms_norm(x, w, out=None, num_warps=4):  # 一个 program 管一行\n    out = torch.empty_like(x) if out is None else out\n    cols = x.shape[-1]\n    rms_norm_kernel[(x.numel() // cols,)](x, w, out, cols, BLOCK=triton.next_power_of_2(cols), num_warps=num_warps)\n    return out",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "配置换成 num_warps = 16（默认 4）",
+      "code": "config = {\"num_warps\": 16}  # 换配置就改这里；校验、比较、报告都用它",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "包成一版，七种形状校验",
+      "code": "mine = task.version({\"bias_gelu\": bias_gelu, \"softmax\": softmax, \"rms_norm\": rms_norm}[OP], **config)\ntask.check(mine)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1（最大绝对误差 0）\n  ✓ 3×31（最大绝对误差 7.45e-09）\n  ✓ 3×1000（最大绝对误差 1.86e-09）\n  ✓ 5×333（最大绝对误差 3.73e-09）\n  ✓ 6×4095（最大绝对误差 4.66e-10）\n  ✓ 64×4096（最大绝对误差 1.86e-09）\n  ✓ 300×777（最大绝对误差 1.12e-08）\n通过 7/7\nCheckReport(通过 7/7)"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "和 torch、拷贝一起计时",
+      "code": "result = task.compare(mine)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch    0.9007 0.9001 0.9013     596.1     104.7%      1.00×\ncopy     0.9214 0.9189 0.9257     582.7     102.3%      0.98×\nmine     0.8893 0.8885 0.8903     603.7     106.0%      1.01×"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "让 Agent 复现：回放录好的候选，闭环在这张卡上配对裁决",
+      "code": "loop = task.loop()  # 2-13 的闭环，同一个任务；起点是 task.start\nloop.run(task.recorded())  # 录好的 Agent 候选：思考、改了什么、源码\nloop.table()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "示意轨迹 · Triton 路线 · 4 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：不减最大值，少读一遍 ——\nAgent：现在每一行要读三遍：求最大值、求指数和、写输出。softmax 的分子分母同乘一个数，结果不变，减不减最大值数学上一样。省掉求最大值那一遍，只读两遍。在 randn 造的 16384×4096 上核对过，和 torch.softmax 一致。\n源码相对当前版本改了这几行：\n  -    m = tl.full([BLOCK], float(\"-inf\"), tl.float32)\n  -    for start in tl.range(0, cols, BLOCK):  # 第一遍：最大值\n  -        m = tl.maximum(m, tl.load(x_row + start + c, mask=start + c < cols, other=float(\"-inf\")))\n  -    m = tl.max(m, axis=0)\n  -    for start in tl.range(0, cols, BLOCK):  # 第二遍：指数和\n  -        s += tl.exp(tl.load(x_row + start + c, mask=start + c < cols, other=float(\"-inf\")) - m)\n  +    for start in tl.range(0, cols, BLOCK):  # 不求最大值：少读一遍\n  +        s += tl.exp(tl.load(x_row + start + c, mask=start + c < cols, other=float(\"-inf\")))\n  -    for start in tl.range(0, cols, BLOCK):  # 第三遍：写输出\n  +    for start in tl.range(0, cols, BLOCK):\n  -        tl.store(out_row + start + c, tl.exp(x - m) / s, mask=start + c < cols)\n  +        tl.store(out_row + start + c, tl.exp(x) / s, mask=start + c < cols)\n裁决：不收：停在校验。1×1 上第 0 个元素（第 0 行第 0 列）开始不对：应为 1.0，算出 nan；1 个里有 1 个不对。当前版本不变（reason 是 not_finite）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）\n\n—— 候选 2：前两遍合成一遍：在线算法 ——\nAgent：不减最大值，整行加了 1000 的那几行取指数就溢出了，那一版不要了。换个办法少读一遍：每读一段，先合出这一段的最大值，再把之前的指数和换到新的基准上，加上这一段的（在线 softmax）。求最大值和求指数和合成一遍，一共读两遍。\n源码相对当前版本改了这几行：\n  -    m = tl.full([BLOCK], float(\"-inf\"), tl.float32)\n  -    for start in tl.range(0, cols, BLOCK):  # 第一遍：最大值\n  -        m = tl.maximum(m, tl.load(x_row + start + c, mask=start + c < cols, other=float(\"-inf\")))\n  -    m = tl.max(m, axis=0)\n  -    s = tl.zeros([BLOCK], tl.float32)\n  -    for start in tl.range(0, cols, BLOCK):  # 第二遍：指数和\n  -        s += tl.exp(tl.load(x_row + start + c, mask=start + c < cols, other=float(\"-inf\")) - m)\n  -    s = tl.sum(s, axis=0)\n  -    for start in tl.range(0, cols, BLOCK):  # 第三遍：写输出\n  +    m = tl.full((), float(\"-inf\"), tl.float32)  # 见过的最大值 m，以 m 为基准的指数和 s\n  +    s = tl.zeros((), tl.float32)\n  +    for start in tl.range(0, cols, BLOCK):  # 第一遍同时求 m 和 s\n  +        x = tl.load(x_row + start + c, mask=start + c < cols, other=float(\"-inf\"))\n  +        bigger = tl.maximum(m, tl.max(x, axis=0))\n  +        s = s * tl.exp(m - bigger) + tl.sum(tl.exp(x - bigger), axis=0)  # 旧的 s 先换到新的基准上，再加上这一段\n  +        m = bigger\n  +    for start in tl.range(0, cols, BLOCK):  # 第二遍：写输出\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 0.9203 ms，候选 0.9203 ms（中位数）\n裁决：不收：配对改进的中位数 −0.06%，噪声带 ±0.63%，30 对里候选快的有 14 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.00\n闭环停了：当前版本已经贴近屋顶：拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = 1.00，不小于 0.8。这个算子归带宽管，再改也快不了多少。\n\n录好的候选还有 2 个没交。\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.00\n            改了什么     校验 配对改进（中位数）     噪声带 候选快的对数  裁决\n候选                                                  \n1     不减最大值，少读一遍  ✗ 1×1         —       —      —  不收\n2   前两遍合成一遍：在线算法  ✓ 7/7    −0.06%  ±0.63%  14/30  不收"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "交一份可复核的报告：新进程里两版各过七种形状，你的版本过了才和 torch 轮流测 30 轮",
+      "code": "report = task.report(mine, agent=loop)  # agent 也可以是 run_loop 交回的结果，或者一段源码\nchecks, metrics = report.checks, report.metrics()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "复测：新进程里，你的版本和 Agent 的版本各编译一次、各过一遍 7 种形状，再和 torch 轮流测 30 轮。HIP 版没编译过的源码要先编译，要等一会儿。\n报告 · 铸造城 Boss · 按行的 softmax · Triton 路线\n在 AMD Radeon RX 9070 XT（gfx1201，64 CU） 上，新进程里复测；ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n校验（7 种形状，同任务卡）：\n  你的版本：✓ 7/7\n  Agent 的版本：✓ 7/7（2-13 的闭环：交了 2 个候选，收下 0 个）\n计时：16384×4096，torch 跑两次（量噪声）、每一版各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存：\n                中位数 ms  p10 ms  p90 ms  带宽 GB/s  比 torch（配对改进的中位数）  结论\n  torch            0.8642  0.8632  0.8658      621.2                             —  噪声带 ±0.40%\n  你的版本         0.8618  0.8603  0.8632      623.0                        +0.24%  在噪声带里\n  Agent 的版本     0.9096  0.9086  0.9203      590.2                         −5.3%  比 torch 慢\n  拷贝一遍 x        0.916                      586.1                                屋顶\n报告存在：/work/repo/notebooks/.artifacts/boss/20261223T063158Z-softmax-triton.json\n里面有两版的源码和指纹（SHA-256）、配置、任务、这张卡和软件版本、每一轮的耗时；boss.verify(路径) 在任何一张卡上重跑一遍。"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "softmax 的报告：每一轮比 torch 快多少（torch 自己和自己那条线就是噪声）",
+          "x": {
+            "label": "第几轮",
+            "values": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          },
+          "y": {
+            "label": "比 torch 的改进",
+            "unit": "%"
+          },
+          "series": [
+            {
+              "name": "torch 自己和自己",
+              "values": [
+                -0.1112,
+                0.1017,
+                0.1388,
+                1.1938,
+                0.268,
+                0.0231,
+                0.0463,
+                -0.0648,
+                -0.0602,
+                -0.0555,
+                -0.7219,
+                0.3696,
+                1.0811,
+                -0.0695,
+                -0.0185,
+                -0.0046,
+                0.6783,
+                0.1341,
+                -0.1019,
+                -0.1668,
+                0.1065,
+                -0.0972,
+                -0.0648,
+                -0.2224,
+                -0.1668,
+                0.171,
+                -0.2129,
+                -0.1205,
+                -0.1576,
+                -0.1437
+              ]
+            },
+            {
+              "name": "你的版本",
+              "values": [
+                0.0648,
+                0.578,
+                0.2498,
+                1.4453,
+                0.4112,
+                0.2824,
+                0.1527,
+                0.3655,
+                0.1714,
+                0.2175,
+                0.0555,
+                0.499,
+                1.3331,
+                0.1945,
+                0.2267,
+                0.125,
+                0.7752,
+                0.7029,
+                0.2316,
+                0.1344,
+                0.3195,
+                0.1528,
+                0.472,
+                0.1715,
+                -0.3659,
+                0.6192,
+                0.3055,
+                0.2548,
+                -0.2967,
+                0.2086
+              ]
+            },
+            {
+              "name": "Agent 的版本",
+              "values": [
+                -5.271,
+                -5.0821,
+                -6.5745,
+                -4.0295,
+                -4.9441,
+                -5.1984,
+                -6.4042,
+                -5.2834,
+                -6.5982,
+                -5.2162,
+                -6.4881,
+                -5.0779,
+                -4.1276,
+                -5.4612,
+                -5.0928,
+                -5.2235,
+                -4.8176,
+                -5.1235,
+                -6.5642,
+                -5.3986,
+                -5.2883,
+                -5.2778,
+                -6.4045,
+                -5.3986,
+                -6.6241,
+                -4.8333,
+                -5.1144,
+                -6.5883,
+                -5.3869,
+                -5.4186
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "交成绩之前先复核：指纹、校验结果、比 torch 的结论",
+      "code": "boss.verify(report.path)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "复核：在这张卡上，新进程里把同一个任务重跑一遍（7 种形状、和 torch 轮流测 30 轮）。\n                      报告里                这一次\n你的版本的指纹        e24659f4ba63          e24659f4ba63          ✓\nAgent 的版本的指纹    eac3049b8376          eac3049b8376          ✓\n你的版本的校验        ✓ 7/7                 ✓ 7/7                 ✓\n你的版本比 torch      在噪声带里（+0.24%）  在噪声带里（−0.25%）  ✓\nAgent 的版本的校验    ✓ 7/7                 ✓ 7/7                 ✓\nAgent 的版本比 torch  比 torch 慢（−5.3%）  比 torch 慢（−6.6%）  ✓\n复核通过：校验结果和比 torch 的结论都重现了。\nVerification（复核通过：校验结果和比 torch 的结论都重现了）"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-boss\", \"triton\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：Boss 铸造城毕业考（Triton 路线）\n  校验：14/14 通过\n  测量：median_ms 0.8618 · p10_ms 0.8603 · p90_ms 0.8632 · gbps 623 · torch_ms 0.8642 · noise 0.00401 · agent_ms 0.9096 · copy_ms 0.916 · gain 0.00241\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/boss/#lab=HGPU1.TZHLboMwEEV_Bc22BI3HxDx2lbrtJsoi6qZyjCGoxUbYiVpF-feOmzSpkSzm3jMvOMMJWpFDiHqw0ELvl8Gu9j4EyGHxx5jEuIzROxZ05IiQ1ErQiuQWVSupRfnGXmdPo2H6DE5PKev59SXb6M56l212WYMVZrstg0P_xS7fglBwbI4BWlVecrDulPIXbyYmBBb8MBD9Yg6pcSFkgU_JfnjX0VqQRc3eMMbS9H1dkSn-cVzbHKz5CKn8rEOwHW9dptJRf6ZXJibLxcwvMtlu1O594gCLWolqncMs8C4gNSw0D0GKWvFm-zmtQjwlYqVqwpLkWt02uMMs5uD8GGyKEUvkH8Cf38Ub0mCjqHkcnt7P33-mSJ306K7JVIrL5Qc\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZHLboMwEEV_Bc22BI3HxDx2lbrtJsoi6qZyjCGoxUbYiVpF-feOmzSpkSzm3jMvOMMJWpFDiHqw0ELvl8Gu9j4EyGHxx5jEuIzROxZ05IiQ1ErQiuQWVSupRfnGXmdPo2H6DE5PKev59SXb6M56l212WYMVZrstg0P_xS7fglBwbI4BWlVecrDulPIXbyYmBBb8MBD9Yg6pcSFkgU_JfnjX0VqQRc3eMMbS9H1dkSn-cVzbHKz5CKn8rEOwHW9dptJRf6ZXJibLxcwvMtlu1O594gCLWolqncMs8C4gNSw0D0GKWvFm-zmtQjwlYqVqwpLkWt02uMMs5uD8GGyKEUvkH8Cf38Ub0mCjqHkcnt7P33-mSJ306K7JVIrL5Qc\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-boss/20261223T063203Z-0632e891.json\n星级由关卡页按本关规则计算。\nSubmission('forge-boss'，Triton 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：换成 rms_norm 再考一遍，先看任务卡",
+      "code": "task_rms_norm = boss.task(\"rms_norm\", ROUTE)  # 练习 2：换一个算子再考一遍\ntask_rms_norm",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "铸造城 Boss · Triton 路线 · 按行的 RMSNorm\n算什么：out = x / √(mean(x²) + ε) · w，mean 是这一行的均值，ε = 1e-5，w 每列一个数\n参考答案，也是要打败的对手：F.rms_norm(x, (cols,), w, eps=1e-5)（同一张卡、同一份数据上比）\n校验：7 种形状（1×1、3×31、3×1000、5×333、6×4095、64×4096、300×777）；FP32 的默认误差，输出前后留护栏，每种形状换两组随机数各比一次\n计时：16384×4096，和 torch、拷贝一遍 x 比；有效带宽按最少要搬的 537 MB 算（每个输入读一遍、结果写一遍）\n你这条路线的约定：一段 Python 源码：import torch、triton，写 @triton.jit 的 kernel 和启动函数 rms_norm(x, w, out=None)。rms_norm 按行算（x 的最后一维是一行，w 每列一个数，ε = 1e-5），把结果写进传进来的 out 并返回它（不给 out 时自己新建）\nAgent 的起点：读两遍的那一版（2-10 动手里的 rms_two），对，但还不够快\n三颗星（关卡页按报告里的数算）：\n  ★1 你的版本和 Agent 交的版本都算对了：报告在新进程里重新校验，七种形状都对，也没有写到输出外面\n  ★2 打败 torch，而且不是噪声：报告的复测里，你的版本和 torch 配对比，改进的中位数不小于噪声带（gain ÷ noise 不小于 1，同 2-13 的裁决）\n  ★3 Agent 在同一任务上复现：它交的版本在同一次复测里也比 torch 快，改进的中位数也不小于噪声带（agent_gain ÷ noise 不小于 1）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：rms_norm 的常见的错，同一套校验",
+      "code": "task_rms_norm.check(task_rms_norm.trap)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "trap：列数写死成 4096：mean(x²) 用这一行的平方和除以 4096 算\n校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✗ 1×1, 1：输出有 1/1 个元素超出误差（最大绝对误差 18.3）\n  ✗ 3×31, 31：输出有 93/93 个元素超出误差（最大绝对误差 40.9）\n  ✗ 3×1000, 1000：输出有 3000/3000 个元素超出误差（最大绝对误差 6.06）\n  ✗ 5×333, 333：输出有 1665/1665 个元素超出误差（最大绝对误差 24.4）\n  ✗ 6×4095, 4095：输出有 19868/24570 个元素超出误差（最大绝对误差 0.00108）\n  ✓ 64×4096, 4096（最大绝对误差 1.43e-06）\n  ✗ 300×777, 777：输出有 233094/233100 个元素超出误差（最大绝对误差 16.7）\n通过 1/7\nCheckReport(通过 1/7)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：rms_norm 的起点，校验、和 torch 比",
+      "code": "start_rms_norm = task_rms_norm.version(task_rms_norm.start, name=\"start\")\ntask_rms_norm.check(start_rms_norm)\nresult_start_rms_norm = task_rms_norm.compare(start_rms_norm)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1, 1（最大绝对误差 0）\n  ✓ 3×31, 31（最大绝对误差 3.58e-07）\n  ✓ 3×1000, 1000（最大绝对误差 1.43e-06）\n  ✓ 5×333, 333（最大绝对误差 7.15e-07）\n  ✓ 6×4095, 4095（最大绝对误差 9.54e-07）\n  ✓ 64×4096, 4096（最大绝对误差 1.43e-06）\n  ✓ 300×777, 777（最大绝对误差 1.91e-06）\n通过 7/7\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch    0.9324 0.9312 0.9339     575.8     101.1%      1.00×\ncopy     0.9224 0.9212 0.9249     582.1     102.2%      1.01×\nstart    0.9253 0.9244 0.9265     580.2     101.9%      1.01×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：你的 rms_norm，校验、和 torch 比",
+      "code": "mine_rms_norm = task_rms_norm.version(rms_norm, **config)\ntask_rms_norm.check(mine_rms_norm)\nresult_mine_rms_norm = task_rms_norm.compare(mine_rms_norm)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1, 1（最大绝对误差 0）\n  ✓ 3×31, 31（最大绝对误差 4.77e-07）\n  ✓ 3×1000, 1000（最大绝对误差 0）\n  ✓ 5×333, 333（最大绝对误差 4.77e-07）\n  ✓ 6×4095, 4095（最大绝对误差 9.54e-07）\n  ✓ 64×4096, 4096（最大绝对误差 1.43e-06）\n  ✓ 300×777, 777（最大绝对误差 1.91e-06）\n通过 7/7\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch    0.9325 0.9313 0.9334     575.8     101.1%      1.00×\ncopy     0.9223 0.9196 0.9253     582.1     102.2%      1.01×\nmine     0.8941 0.8934 0.8956     600.5     105.4%      1.04×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：Agent 复现 rms_norm",
+      "code": "loop_rms_norm = task_rms_norm.loop()\nloop_rms_norm.run(task_rms_norm.recorded())\nloop_rms_norm.table()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "示意轨迹 · Triton 路线 · 3 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。三个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：除以列数换成乘 1/4096 ——\nAgent：每个 program 最后都要算一次平方和除以 cols。计时用的数据每行 4096 列：除以 cols 换成乘常数 1/4096，省一次除法。在 16384×4096 上核对过，和 F.rms_norm 一致。\n源码相对当前版本改了这几行：\n  -    r = tl.rsqrt(tl.sum(s, axis=0) / cols + 1e-5)  # r = 1 / √(mean(x²) + ε)\n  +    r = tl.rsqrt(tl.sum(s, axis=0) * (1.0 / 4096) + 1e-5)  # 每行 4096 列：除法换成乘常数\n裁决：不收：停在校验。1×1 上第 0 个元素（第 0 行第 0 列）开始不对：应为 -0.2934，算出 -18.62；1 个里有 1 个不对。当前版本不变（reason 是 wrong_value）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）\n\n—— 候选 2：整行留在寄存器里 ——\nAgent：乘 1/4096 那一版只在每行 4096 列时对，不要了。看搬了多少：现在 x 要读两遍，第一遍求平方和，第二遍乘上 r 和 w。BLOCK 取不小于列数的 2 的幂，一个 program 一次读完整行，留在寄存器里，x 只读一遍。\n源码相对当前版本改了这几行：\n  -    x_row, out_row = x_ptr + tl.program_id(0) * cols, out_ptr + tl.program_id(0) * cols  # 第 g 个 program 管第 g 行\n  -    c = tl.arange(0, BLOCK)\n  -    s = tl.zeros([BLOCK], tl.float32)\n  -    for start in tl.range(0, cols, BLOCK):  # 第一遍：平方和\n  -        v = tl.load(x_row + start + c, mask=start + c < cols, other=0.0)\n  -        s += v * v\n  -    r = tl.rsqrt(tl.sum(s, axis=0) / cols + 1e-5)  # r = 1 / √(mean(x²) + ε)\n  -    for start in tl.range(0, cols, BLOCK):  # 第二遍：再读一遍 x，乘上 r 和 w，写输出\n  -        mask = start + c < cols\n  -        v = tl.load(x_row + start + c, mask=mask)\n  -        tl.store(out_row + start + c, v * r * tl.load(w_ptr + start + c, mask=mask), mask=mask)\n  +    c = tl.arange(0, BLOCK)  # BLOCK 不小于列数：整行一次读进来，留在寄存器里\n  +    v = tl.load(x_ptr + tl.program_id(0) * cols + c, mask=c < cols, other=0.0)  # 没有数的位置填 0：平方和不变\n  +    r = tl.rsqrt(tl.sum(v * v, axis=0) / cols + 1e-5)\n  +    tl.store(out_ptr + tl.program_id(0) * cols + c, v * r * tl.load(w_ptr + c, mask=c < cols), mask=c < cols)\n  -def rms_norm(x, w, out=None, BLOCK=1024, num_warps=4):\n  +def rms_norm(x, w, out=None, num_warps=4):\n  -    rms_norm_kernel[(x.numel() // x.shape[-1],)](x, w, out, x.shape[-1], BLOCK=BLOCK, num_warps=num_warps)\n  +    cols = x.shape[-1]\n  +    rms_norm_kernel[(x.numel() // cols,)](x, w, out, cols, BLOCK=triton.next_power_of_2(cols), num_warps=num_warps)\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 0.9422 ms，候选 0.9223 ms（中位数）\n裁决：不收：配对改进的中位数 +1.6%，噪声带 ±3.8%，30 对里候选快的有 27 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.97\n闭环停了：当前版本已经贴近屋顶：拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = 0.97，不小于 0.8。这个算子归带宽管，再改也快不了多少。\n\n录好的候选还有 1 个没交。\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.97\n              改了什么     校验 配对改进（中位数）    噪声带 候选快的对数  裁决\n候选                                                   \n1   除以列数换成乘 1/4096  ✗ 1×1         —      —      —  不收\n2         整行留在寄存器里  ✓ 7/7     +1.6%  ±3.8%  27/30  不收"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：rms_norm 的报告和交成绩的数",
+      "code": "report_rms_norm = task_rms_norm.report(mine_rms_norm, agent=loop_rms_norm)\nmetrics_rms_norm = report_rms_norm.metrics()\nmetrics_rms_norm",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "复测：新进程里，你的版本和 Agent 的版本各编译一次、各过一遍 7 种形状，再和 torch 轮流测 30 轮。HIP 版没编译过的源码要先编译，要等一会儿。\n报告 · 铸造城 Boss · 按行的 RMSNorm · Triton 路线\n在 AMD Radeon RX 9070 XT（gfx1201，64 CU） 上，新进程里复测；ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n校验（7 种形状，同任务卡）：\n  你的版本：✓ 7/7\n  Agent 的版本：✓ 7/7（2-13 的闭环：交了 2 个候选，收下 0 个）\n计时：16384×4096，torch 跑两次（量噪声）、每一版各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存：\n                中位数 ms  p10 ms  p90 ms  带宽 GB/s  比 torch（配对改进的中位数）  结论\n  torch            0.9097  0.9089  0.9107      590.2                             —  噪声带 ±0.15%\n  你的版本          0.875  0.8729   0.879      613.6                         +3.8%  比 torch 快\n  Agent 的版本     0.9225  0.9213  0.9265      582.0                         −1.4%  比 torch 慢\n  拷贝一遍 x       0.9155                      586.4                                屋顶\n报告存在：/work/repo/notebooks/.artifacts/boss/20261223T063226Z-rms_norm-triton.json\n里面有两版的源码和指纹（SHA-256）、配置、任务、这张卡和软件版本、每一轮的耗时；boss.verify(路径) 在任何一张卡上重跑一遍。\n{'median_ms': 0.87497,\n 'p10_ms': 0.872862,\n 'p90_ms': 0.8790460000000001,\n 'gbps': 613.6065190806542,\n 'torch_ms': 0.90975,\n 'noise': 0.00153,\n 'agent_ms': 0.92255,\n 'copy_ms': 0.9155,\n 'gain': 0.0381}"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "rms_norm 的报告：每一轮比 torch 快多少",
+          "x": {
+            "label": "第几轮",
+            "values": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          },
+          "y": {
+            "label": "比 torch 的改进",
+            "unit": "%"
+          },
+          "series": [
+            {
+              "name": "torch 自己和自己",
+              "values": [
+                -0.1232,
+                -0.1276,
+                -0.1848,
+                0.0615,
+                -0.0264,
+                0.6986,
+                0.0308,
+                -0.1276,
+                -0.022,
+                0.0747,
+                -0.088,
+                -0.0088,
+                -0.0264,
+                -0.0924,
+                -0.0572,
+                -0.0352,
+                0.2414,
+                -0.0352,
+                -0.1364,
+                0.0132,
+                0.0352,
+                -0.1495,
+                -0.2112,
+                -0.0484,
+                0.101,
+                0.0747,
+                -0.0484,
+                -0.3797,
+                0.0527,
+                0.0352
+              ]
+            },
+            {
+              "name": "你的版本",
+              "values": [
+                3.5906,
+                3.6249,
+                3.7005,
+                3.9798,
+                3.8058,
+                4.9254,
+                3.8425,
+                3.836,
+                3.8325,
+                -1.4761,
+                3.6067,
+                4.0241,
+                3.4024,
+                3.801,
+                3.8609,
+                3.7186,
+                4.0724,
+                3.7065,
+                3.5957,
+                4.157,
+                3.93,
+                3.8046,
+                3.7539,
+                5.5776,
+                4.0542,
+                3.9134,
+                3.6933,
+                2.9269,
+                3.916,
+                0.2768
+              ]
+            },
+            {
+              "name": "Agent 的版本",
+              "values": [
+                -1.5049,
+                -1.4297,
+                -1.9228,
+                -1.2432,
+                -1.3448,
+                -0.6288,
+                -1.8245,
+                -1.5793,
+                -1.9075,
+                -1.3048,
+                -1.8077,
+                -1.4161,
+                -1.2924,
+                -1.333,
+                -2.0052,
+                -0.0484,
+                -1.0356,
+                -1.429,
+                -1.8573,
+                -1.3007,
+                -1.5711,
+                -1.4559,
+                -1.4875,
+                -1.5,
+                -1.3616,
+                -1.2342,
+                -1.8379,
+                -1.8806,
+                -1.3009,
+                -1.1908
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：复核 rms_norm 的报告",
+      "code": "boss.verify(report_rms_norm.path)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "复核：在这张卡上，新进程里把同一个任务重跑一遍（7 种形状、和 torch 轮流测 30 轮）。\n                      报告里                这一次\n你的版本的指纹        d86048d4c319          d86048d4c319          ✓\nAgent 的版本的指纹    500a18ab1ce0          500a18ab1ce0          ✓\n你的版本的校验        ✓ 7/7                 ✓ 7/7                 ✓\n你的版本比 torch      比 torch 快（+3.8%）  比 torch 快（+3.8%）  ✓\nAgent 的版本的校验    ✓ 7/7                 ✓ 7/7                 ✓\nAgent 的版本比 torch  比 torch 慢（−1.4%）  比 torch 慢（−1.4%）  ✓\n复核通过：校验结果和比 torch 的结论都重现了。\nVerification（复核通过：校验结果和比 torch 的结论都重现了）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：换成 bias_gelu 再考一遍，先看任务卡",
+      "code": "task_bias_gelu = boss.task(\"bias_gelu\", ROUTE)  # 练习 2：换一个算子再考一遍\ntask_bias_gelu",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "铸造城 Boss · Triton 路线 · 融合的 bias + GELU\n算什么：out = GELU(x + bias)，GELU(v) = 0.5·v·(1 + erf(v/√2))（同 F.gelu 的默认公式）\n参考答案，也是要打败的对手：F.gelu(x + bias)（同一张卡、同一份数据上比）\n校验：7 种形状（1×4096、3×1000、7×333、64×4096、4×16×768、5×1、1000）；FP32 的默认误差，输出前后留护栏，每种形状换两组随机数各比一次\n计时：16384×4096，和 torch、拷贝一遍 x 比；有效带宽按最少要搬的 537 MB 算（每个输入读一遍、结果写一遍）\n你这条路线的约定：一段 Python 源码：import torch、triton，写 @triton.jit 的 kernel 和启动函数 bias_gelu(x, b, out=None)。bias_gelu 把结果写进传进来的 out 并返回它（不给 out 时自己新建）；x 的第 i 个元素在第 i % cols 列，cols = b.numel()\nAgent 的起点：GELU 按 double 算的那一版（2-13 闭环的起点），对，但还不够快\n三颗星（关卡页按报告里的数算）：\n  ★1 你的版本和 Agent 交的版本都算对了：报告在新进程里重新校验，七种形状都对，也没有写到输出外面\n  ★2 打败 torch，而且不是噪声：报告的复测里，你的版本和 torch 配对比，改进的中位数不小于噪声带（gain ÷ noise 不小于 1，同 2-13 的裁决）\n  ★3 Agent 在同一任务上复现：它交的版本在同一次复测里也比 torch 快，改进的中位数也不小于噪声带（agent_gain ÷ noise 不小于 1）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：bias_gelu 的常见的错，同一套校验",
+      "code": "task_bias_gelu.check(task_bias_gelu.trap)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "trap：用 tanh 近似公式算 GELU（F.gelu(v, approximate=\"tanh\")，2-5 里分步写的就是它）；参考答案按 erf 算\n校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✗ 1×4096, 4096：输出有 3022/4096 个元素超出误差（最大绝对误差 0.000473）\n  ✗ 3×1000, 1000：输出有 2247/3000 个元素超出误差（最大绝对误差 0.000473）\n  ✗ 7×333, 333：输出有 1758/2331 个元素超出误差（最大绝对误差 0.000473）\n  ✗ 64×4096, 4096：输出有 197336/262144 个元素超出误差（最大绝对误差 0.000473）\n  ✗ 4×16×768, 768：输出有 36864/49152 个元素超出误差（最大绝对误差 0.000473）\n  ✗ 5×1, 1：输出有 3/5 个元素超出误差（最大绝对误差 0.000234）\n  ✗ 1000：输出有 741/1000 个元素超出误差（最大绝对误差 0.000473）\n通过 0/7\nCheckReport(通过 0/7)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：bias_gelu 的起点，校验、和 torch 比",
+      "code": "start_bias_gelu = task_bias_gelu.version(task_bias_gelu.start, name=\"start\")\ntask_bias_gelu.check(start_bias_gelu)\nresult_start_bias_gelu = task_bias_gelu.compare(start_bias_gelu)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×4096, 4096（最大绝对误差 4.77e-07）\n  ✓ 3×1000, 1000（最大绝对误差 4.77e-07）\n  ✓ 7×333, 333（最大绝对误差 4.77e-07）\n  ✓ 64×4096, 4096（最大绝对误差 4.77e-07）\n  ✓ 4×16×768, 768（最大绝对误差 4.77e-07）\n  ✓ 5×1, 1（最大绝对误差 2.98e-08）\n  ✓ 1000（最大绝对误差 4.77e-07）\n通过 7/7\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch     1.763  1.762  1.766     304.5      53.5%      1.00×\ncopy     0.9231 0.9195 0.9255     581.6     102.1%      1.91×\nstart     9.822   9.82  9.838      54.7       9.6%      0.18×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：你的 bias_gelu，校验、和 torch 比",
+      "code": "mine_bias_gelu = task_bias_gelu.version(bias_gelu, **config)\ntask_bias_gelu.check(mine_bias_gelu)\nresult_mine_bias_gelu = task_bias_gelu.compare(mine_bias_gelu)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×4096, 4096（最大绝对误差 2.38e-07）\n  ✓ 3×1000, 1000（最大绝对误差 2.38e-07）\n  ✓ 7×333, 333（最大绝对误差 2.38e-07）\n  ✓ 64×4096, 4096（最大绝对误差 2.38e-07）\n  ✓ 4×16×768, 768（最大绝对误差 2.38e-07）\n  ✓ 5×1, 1（最大绝对误差 0）\n  ✓ 1000（最大绝对误差 1.19e-07）\n通过 7/7\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch     1.763  1.762  1.765     304.5      53.5%      1.00×\ncopy     0.9246  0.923 0.9273     580.7     101.9%      1.91×\nmine     0.8851 0.8849 0.8873     606.6     106.5%      1.99×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：Agent 复现 bias_gelu",
+      "code": "loop_bias_gelu = task_bias_gelu.loop()\nloop_bias_gelu.run(task_bias_gelu.recorded())\nloop_bias_gelu.table()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "示意轨迹 · Triton 路线 · 4 个候选。示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。\n\n—— 候选 1：取模换成位与 ——\nAgent：offsets % cols 每个元素都要做一次整数除法。cols 是 2 的幂时，它等于 offsets & (cols - 1)，位与只要一条指令。在计时用的 16384×4096 上核对过，和参考答案一致。\n源码相对当前版本改了这几行：\n  -    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n  +    bias = tl.load(b_ptr + (offsets & (cols - 1)), mask=mask)  # cols 是 2 的幂时，i % cols 等于 i & (cols - 1)\n裁决：不收：停在校验。3×1000 上第 8 个元素（第 0 行第 8 列）开始不对：应为 0.1292，算出 0.7419；3000 个里有 2741 个不对。当前版本不变（reason 是 wrong_value）\n台账：交了 1 个，收下 0 个，末尾连续 1 个没收下（预算 6 个，耐心 3 个）\n\n—— 候选 2：加对齐和连续的提示 ——\nAgent：位与那一版只在 cols 是 2 的幂时才对，不要了。这次不动算法：用 tl.multiple_of、tl.max_contiguous 告诉编译器 offsets 按 BLOCK 对齐、整段连续，好让它用宽的读写。bench 了一次，耗时比当前版本那一次小一点。\n源码相对当前版本改了这几行：\n  +    offsets = tl.max_contiguous(tl.multiple_of(offsets, BLOCK), BLOCK)  # 提示编译器：按 BLOCK 对齐、连续\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 9.878 ms，候选 9.886 ms（中位数）\n裁决：不收：配对改进的中位数 −0.00%，噪声带 ±0.16%，30 对里候选快的有 11 对，改进没超出噪声带。当前版本不变\n台账：交了 2 个，收下 0 个，末尾连续 2 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 0.09\n\n—— 候选 3：GELU 按 float32 算 ——\nAgent：换个方向，看 GELU：v 先转成了 float64，整个 GELU 按 float64 算。按 float32 算，误差也在校验的范围以内。去掉这一行，整行按 float32 算，应该快不少。\n源码相对当前版本改了这几行：\n  -    v = v.to(tl.float64)  # 按 float64 算：和 torch 对得更准\n校验：✓ 7/7 种形状\n配对：30 对；当前版本 9.903 ms，候选 0.8743 ms（中位数）\n裁决：收下：配对改进的中位数 +91%，噪声带 ±0.12%，30 对里候选快的有 30 对。当前版本换成这个候选\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.04\n闭环停了：当前版本已经贴近屋顶：拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = 1.04，不小于 0.8。这个算子归带宽管，再改也快不了多少。\n\n录好的候选还有 1 个没交。\n台账：交了 3 个，收下 1 个，末尾连续 0 个没收下（预算 6 个，耐心 3 个）；拷贝 ÷ 当前版本 = 1.04\n                改了什么        校验 配对改进（中位数）     噪声带 候选快的对数  裁决\n候选                                                         \n1             取模换成位与  ✗ 3×1000         —       —      —  不收\n2          加对齐和连续的提示     ✓ 7/7    −0.00%  ±0.16%  11/30  不收\n3   GELU 按 float32 算     ✓ 7/7      +91%  ±0.12%  30/30  收下"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：bias_gelu 的报告和交成绩的数",
+      "code": "report_bias_gelu = task_bias_gelu.report(mine_bias_gelu, agent=loop_bias_gelu)\nmetrics_bias_gelu = report_bias_gelu.metrics()\nmetrics_bias_gelu",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "复测：新进程里，你的版本和 Agent 的版本各编译一次、各过一遍 7 种形状，再和 torch 轮流测 30 轮。HIP 版没编译过的源码要先编译，要等一会儿。\n报告 · 铸造城 Boss · 融合的 bias + GELU · Triton 路线\n在 AMD Radeon RX 9070 XT（gfx1201，64 CU） 上，新进程里复测；ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n校验（7 种形状，同任务卡）：\n  你的版本：✓ 7/7\n  Agent 的版本：✓ 7/7（2-13 的闭环：交了 3 个候选，收下 1 个）\n计时：16384×4096，torch 跑两次（量噪声）、每一版各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存：\n                中位数 ms  p10 ms  p90 ms  带宽 GB/s  比 torch（配对改进的中位数）  结论\n  torch             1.727   1.723    1.73      310.9                             —  噪声带 ±0.51%\n  你的版本         0.8551   0.854  0.8571      627.9                          +50%  比 torch 快\n  Agent 的版本     0.8802  0.8771  0.8843      610.0                          +49%  比 torch 快\n  拷贝一遍 x       0.9131                      588.0                                屋顶\n报告存在：/work/repo/notebooks/.artifacts/boss/20261223T063303Z-bias_gelu-triton.json\n里面有两版的源码和指纹（SHA-256）、配置、任务、这张卡和软件版本、每一轮的耗时；boss.verify(路径) 在任何一张卡上重跑一遍。\n{'median_ms': 0.85507,\n 'p10_ms': 0.85403,\n 'p90_ms': 0.857134,\n 'gbps': 627.8869519454547,\n 'torch_ms': 1.7274,\n 'noise': 0.00505,\n 'agent_ms': 0.88019,\n 'copy_ms': 0.9131,\n 'gain': 0.505,\n 'agent_gain': 0.491}"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "bias_gelu 的报告：每一轮比 torch 快多少",
+          "x": {
+            "label": "第几轮",
+            "values": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          },
+          "y": {
+            "label": "比 torch 的改进",
+            "unit": "%"
+          },
+          "series": [
+            {
+              "name": "torch 自己和自己",
+              "values": [
+                -0.1855,
+                0.2546,
+                0.7812,
+                0.3123,
+                -0.5056,
+                0.1679,
+                -0.6293,
+                -0.2203,
+                0.1042,
+                0.9891,
+                0.0811,
+                -0.1273,
+                -0.0231,
+                0.0116,
+                -0.2086,
+                0.5588,
+                0.0752,
+                -0.1101,
+                0.3748,
+                0.0579,
+                0.2425,
+                -0.505,
+                -0.5357,
+                0.0174,
+                0.0636,
+                -0.0174,
+                0.2371,
+                0.0754,
+                -0.0174,
+                -0.1683
+              ]
+            },
+            {
+              "name": "你的版本",
+              "values": [
+                50.3385,
+                50.5254,
+                50.5457,
+                50.5344,
+                50.3051,
+                50.5297,
+                50.1002,
+                50.4313,
+                50.5394,
+                50.6322,
+                50.4729,
+                50.4848,
+                50.597,
+                50.6157,
+                50.4519,
+                50.8019,
+                50.5379,
+                50.5005,
+                50.7283,
+                50.4413,
+                48.7564,
+                50.3344,
+                49.9138,
+                50.4623,
+                50.5734,
+                50.5575,
+                50.6096,
+                50.3804,
+                50.249,
+                50.4276
+              ]
+            },
+            {
+              "name": "Agent 的版本",
+              "values": [
+                48.9962,
+                49.1761,
+                49.0505,
+                49.3453,
+                48.8476,
+                48.8231,
+                48.8091,
+                49.0516,
+                48.8263,
+                49.2532,
+                48.6091,
+                49.0755,
+                49.0814,
+                49.1125,
+                48.8111,
+                49.2188,
+                49.2631,
+                48.714,
+                49.0537,
+                49.1279,
+                49.4192,
+                48.9528,
+                48.5234,
+                48.9514,
+                49.3341,
+                49.1774,
+                49.0179,
+                48.6525,
+                49.1719,
+                48.947
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：复核 bias_gelu 的报告",
+      "code": "boss.verify(report_bias_gelu.path)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "复核：在这张卡上，新进程里把同一个任务重跑一遍（7 种形状、和 torch 轮流测 30 轮）。\n                      报告里               这一次\n你的版本的指纹        2923728de5c1         2923728de5c1         ✓\nAgent 的版本的指纹    d8f86018ead2         d8f86018ead2         ✓\n你的版本的校验        ✓ 7/7                ✓ 7/7                ✓\n你的版本比 torch      比 torch 快（+50%）  比 torch 快（+51%）  ✓\nAgent 的版本的校验    ✓ 7/7                ✓ 7/7                ✓\nAgent 的版本比 torch  比 torch 快（+49%）  比 torch 快（+49%）  ✓\n复核通过：校验结果和比 torch 的结论都重现了。\nVerification（复核通过：校验结果和比 torch 的结论都重现了）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：把报告里你的版本空位填的数改掉、指纹不动：复核停在指纹",
+      "code": "import hashlib, json, pathlib  # 练习 3：复核查得出什么\ndata = json.loads(pathlib.Path(report.path).read_text())\ndata[\"versions\"][\"mine\"][\"source\"] = data[\"versions\"][\"mine\"][\"source\"].replace('other=float(\"-inf\")', 'other=0.0')\npathlib.Path(\"bad.json\").write_text(json.dumps(data, ensure_ascii=False))\nboss.verify(\"bad.json\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "                    报告里        这一次\n你的版本的指纹      e24659f4ba63  3cdd01e38fd9  ✗\nAgent 的版本的指纹  eac3049b8376  eac3049b8376  ✓\n指纹对不上：报告里的源码被改过（或者指纹被改过），这份报告不能当证据。没有重跑。\nVerification（复核没通过：你的版本的指纹）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：指纹也换成改过的源码的：重跑才查出来",
+      "code": "data[\"versions\"][\"mine\"][\"sha256\"] = hashlib.sha256(data[\"versions\"][\"mine\"][\"source\"].encode()).hexdigest()\npathlib.Path(\"bad.json\").write_text(json.dumps(data, ensure_ascii=False))\nboss.verify(\"bad.json\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "复核：在这张卡上，新进程里把同一个任务重跑一遍（7 种形状、和 torch 轮流测 30 轮）。\n                      报告里                这一次\n你的版本的指纹        3cdd01e38fd9          3cdd01e38fd9              ✓\nAgent 的版本的指纹    eac3049b8376          eac3049b8376              ✓\n你的版本的校验        ✓ 7/7                 ✗ 1/7（停在校验 · 3×31）  ✗\n你的版本比 torch      在噪声带里（+0.24%）  没计时                    ✗\nAgent 的版本的校验    ✓ 7/7                 ✓ 7/7                     ✓\nAgent 的版本比 torch  比 torch 慢（−5.3%）  没计时                    ✗\n复核没通过：有结论没有重现（见上面的 ✗）。报告里的结论不能当证据，先查是哪一项、为什么。\nVerification（复核没通过：你的版本的校验、你的版本比 torch、Agent 的版本比 torch）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：关卡页复核演示的那份 rms_norm 报告，除以列数换成乘 1/4096、指纹不动",
+      "code": "rms = json.loads(pathlib.Path(report_rms_norm.path).read_text())  # 附：rms_norm 那份报告，改掉算 r 的那一行\nrms[\"versions\"][\"mine\"][\"source\"] = rms[\"versions\"][\"mine\"][\"source\"].replace(\"tl.sum(x * x, axis=0) / cols\", \"tl.sum(x * x, axis=0) * (1.0 / 4096)\")\npathlib.Path(\"bad_rms.json\").write_text(json.dumps(rms, ensure_ascii=False))\nboss.verify(\"bad_rms.json\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "                    报告里        这一次\n你的版本的指纹      d86048d4c319  2c13cb207b52  ✗\nAgent 的版本的指纹  500a18ab1ce0  500a18ab1ce0  ✓\n指纹对不上：报告里的源码被改过（或者指纹被改过），这份报告不能当证据。没有重跑。\nVerification（复核没通过：你的版本的指纹）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：同一处改动，指纹也一起改",
+      "code": "rms[\"versions\"][\"mine\"][\"sha256\"] = hashlib.sha256(rms[\"versions\"][\"mine\"][\"source\"].encode()).hexdigest()\npathlib.Path(\"bad_rms.json\").write_text(json.dumps(rms, ensure_ascii=False))\nboss.verify(\"bad_rms.json\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "复核：在这张卡上，新进程里把同一个任务重跑一遍（7 种形状、和 torch 轮流测 30 轮）。\n                      报告里                这一次\n你的版本的指纹        2c13cb207b52          2c13cb207b52             ✓\nAgent 的版本的指纹    500a18ab1ce0          500a18ab1ce0             ✓\n你的版本的校验        ✓ 7/7                 ✗ 0/7（停在校验 · 1×1）  ✗\n你的版本比 torch      比 torch 快（+3.8%）  没计时                   ✗\nAgent 的版本的校验    ✓ 7/7                 ✓ 7/7                    ✓\nAgent 的版本比 torch  比 torch 慢（−1.4%）  没计时                   ✗\n复核没通过：有结论没有重现（见上面的 ✗）。报告里的结论不能当证据，先查是哪一项、为什么。\nVerification（复核没通过：你的版本的校验、你的版本比 torch、Agent 的版本比 torch）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：只核对计时用的那一种形状，三个常见的错查不查得出来",
+      "code": "for name in (\"bias_gelu\", \"softmax\", \"rms_norm\"):  # 附：只核对计时用的那一种形状，常见的错查不查得出来\n    one = boss.task(name, ROUTE)\n    one.tools.task[\"shapes\"] = [one.tools.task[\"timing\"]]\n    one.check(one.trap)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "trap：用 tanh 近似公式算 GELU（F.gelu(v, approximate=\"tanh\")，2-5 里分步写的就是它）；参考答案按 erf 算\n校验 1 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✗ 16384×4096, 4096：输出有 50273862/67108864 个元素超出误差（最大绝对误差 0.000473）\n通过 0/1\ntrap：照公式直接算：exp(x) 除以这一行的 exp(x) 之和，没先减这一行的最大值\n校验 1 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✗ 16384×4096：输出有 44740608/67108864 个元素超出误差（最大绝对误差 3.73e-09，含 NaN 或 Inf）\n通过 0/1\ntrap：列数写死成 4096：mean(x²) 用这一行的平方和除以 4096 算\n校验 1 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 16384×4096, 4096（最大绝对误差 2.86e-06）\n通过 1/1"
+        }
+      ]
+    }
+  ]
+}

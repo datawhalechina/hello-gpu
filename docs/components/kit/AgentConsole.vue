@@ -29,8 +29,11 @@
  * - 自动播放离开视口、切到别的标签页就暂停；每条停多久按 02 第 2 节的讲解节奏（1500 ms + 每字 60 ms，最多 8 s）。
  *   减弱动效下新的一条直接出现，不淡入。
  * - 状态不只靠颜色：每一条前面写着「思考」「行动」「观察」，和规则 Agent 一样不一样写着「✓ 一样」「≠ 不一样」。
+ * - 回放录好的轨迹（铸造城起的真卡关卡）：<AgentConsole :trajectory="trace" />，trace 是 hello_gpu.agentlab 存的轨迹 JSON
+ *   （version 1，docs/course/agent/trajectory.ts）。给了 trajectory 就只回放它（AgentTrace.vue，按需加载），
+ *   不跑模拟器、不放规则 Agent，别的属性都不看。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useData } from 'vitepress'
 import { createSimClient, type SimClient } from '@sim/client.ts'
 import {
@@ -41,6 +44,10 @@ import { describeConfig, TUNE_TASKS, tuneTask, type TuneConfig, type TuneTask } 
 import type { Runner } from '@course/agent/tools.ts'
 import { contentError } from './contentError.ts'
 import Knob from './Knob.vue'
+import type { Trajectory } from '@course/agent/trajectory.ts'
+
+/** 回放录好的轨迹：只有真卡关卡用，单独成块，不进每个页面的首屏 JS（AgentConsole 是全局注册的） */
+const AgentTrace = defineAsyncComponent(() => import('./AgentTrace.vue'))
 
 type View = 'replay' | 'reader'
 
@@ -68,6 +75,8 @@ interface Runtime {
 }
 
 const props = withDefaults(defineProps<{
+  /** 录好的一段轨迹（hello_gpu.agentlab 的格式）：给了就只回放它，别的属性都不看 */
+  trajectory?: Trajectory | null
   /** 任务 id（docs/course/agent/tasks.ts 的 TUNE_TASKS） */
   task?: string
   /** 起点，要从任务的可选值里选；不写用任务自己的起点 */
@@ -465,6 +474,7 @@ const onVisibility = () => {
 }
 
 onMounted(async () => {
+  if (props.trajectory) return // 回放录好的轨迹：AgentTrace 自己管播放，不用模拟器和规则 Agent
   document.addEventListener('visibilitychange', onVisibility)
   // 02 第 3 节：离开视口就暂停
   if (typeof IntersectionObserver !== 'undefined' && root.value) {
@@ -493,7 +503,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <AgentTrace v-if="trajectory" :trajectory="trajectory" />
   <div
+    v-else
     ref="root"
     class="hg-agent"
     role="group"

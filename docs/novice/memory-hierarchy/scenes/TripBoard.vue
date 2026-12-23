@@ -19,7 +19,15 @@ const props = defineProps<{
 /** 到这一步为止的事件，和这一步自己的事件。没在单步时就是整段。 */
 const slices = computed(() => {
   const s = props.step
-  if (s) return { done: s.result.events.slice(0, s.group.to), now: s.result.events.slice(s.group.from, s.group.to) }
+  if (s) {
+    if (s.doneEvents && s.nowEvents) {
+      return {
+        done: s.result.events.filter((_, i) => s.doneEvents![i] === 1),
+        now: s.result.events.filter((_, i) => s.nowEvents![i] === 1),
+      }
+    }
+    return { done: s.result.events.slice(0, s.group.to), now: s.result.events.slice(s.group.from, s.group.to) }
+  }
   return { done: props.result?.events ?? [], now: [] as SimEvent[] }
 })
 
@@ -39,8 +47,13 @@ const partial = computed(() => Boolean(props.step && props.step.index < props.st
   <div class="tb">
     <p v-if="!result" class="tb__empty">还没运行：补好两个空，点「运行」。这里数一数这支小队去仓库、货架各跑了几趟。</p>
     <div v-else class="tb__scroll">
+      <div class="tb__squad-bar" aria-hidden="true">
+        <span class="tb__squad-tag">32 线程小队整队齐取</span>
+        <span class="tb__lanes"><span v-for="l in 32" :key="l" class="tb__lane" /></span>
+        <span class="tb__squad-note">每跑 1 趟 = 32 个线程同时读写</span>
+      </div>
       <table class="tb__table">
-        <caption>{{ partial ? `跑到第 ${step!.index + 1} 步为止` : '这一次一共' }}跑了几趟（周期数是模拟的）</caption>
+        <caption>{{ partial ? `跑到第 ${step!.index + 1} 拍为止` : '这一次整支小队一共' }}跑了几趟（周期数是模拟的）</caption>
         <thead>
           <tr>
             <th scope="col">地方</th>
@@ -90,6 +103,43 @@ const partial = computed(() => Boolean(props.step && props.step.index < props.st
   margin: 0;
   color: var(--hg-ink-2);
   font-size: 13px;
+}
+
+.tb__squad-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-tag);
+  background: var(--hg-surface);
+  font-family: var(--hg-font-mono);
+  font-size: 11.5px;
+}
+
+.tb__squad-tag {
+  color: var(--hg-accent-ink);
+  font-weight: 700;
+}
+
+.tb__lanes {
+  display: grid;
+  grid-template-columns: repeat(32, minmax(0, 1fr));
+  gap: 1.5px;
+  flex: 1;
+  min-width: 140px;
+  height: 8px;
+}
+
+.tb__lane {
+  border-radius: 1.5px;
+  background: var(--hg-group-0);
+}
+
+.tb__squad-note {
+  color: var(--hg-ink-3);
 }
 
 /* 表格窄屏放不下时在这一块里横着滚，页面不跟着滚（01 第 7 节）。 */

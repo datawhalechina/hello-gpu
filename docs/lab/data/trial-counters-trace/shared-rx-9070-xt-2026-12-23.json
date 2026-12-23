@@ -1,0 +1,473 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-06 的参考运行：Notebook 里标了 TODO 的地方换成参考解（3-3 mine 同一圈里 32 个 lane 读挨着的 32 个数），按读者的顺序（3-2 HIP → 3-2 Triton → 3-3 → 3-4 HIP → 3-4 Triton）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。末尾另接几个练习和附加单元（标题写着）。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "trial-counters-trace",
+    "route": "shared",
+    "at": "2026-12-23T06:46:22Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 0.3641680032014847,
+      "p10_ms": 0.3612840086221695,
+      "p90_ms": 0.36838900446891787,
+      "gbps": 552.8398712409977,
+      "peak_gbps": 565.9370220804484,
+      "add_ms": 0.3343670070171356,
+      "chunks_ms": 2.492195963859558,
+      "cycles": 167020.57692307694,
+      "mem_cycles": 162776.72307692308,
+      "base_cycles": 795743.328125,
+      "base_mem_cycles": 668336.6015625
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 565.9370220804484,
+      "tflops": 48.225363751158376
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "vector_add",
+      "note": "n = 2²⁴ 的 FP32，每次读写 12 × 2²⁴ 字节（poly 每个数另做 1024 次乘加）；一组 256 个线程，组数跟着 n 走",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.33508798480033875,
+        0.3352479934692383,
+        0.33420899510383606,
+        0.3347280025482178,
+        0.33424800634384155,
+        0.3349680006504059,
+        0.334648996591568,
+        0.3338879942893982,
+        0.33504799008369446,
+        0.3341679871082306,
+        0.33472898602485657,
+        0.33484798669815063,
+        0.334087997674942,
+        0.3349680006504059,
+        0.3344089984893799,
+        0.3348489999771118,
+        0.3346480131149292,
+        0.33448800444602966,
+        0.3344079852104187,
+        0.3343290090560913,
+        0.33500799536705017,
+        0.33452799916267395,
+        0.33480799198150635,
+        0.3346889913082123,
+        0.3344480097293854,
+        0.33500799536705017,
+        0.3343279957771301,
+        0.334648996591568,
+        0.3344480097293854,
+        0.33456799387931824
+      ]
+    },
+    {
+      "label": "poly",
+      "note": "n = 2²⁴ 的 FP32，每次读写 12 × 2²⁴ 字节（poly 每个数另做 1024 次乘加）；一组 256 个线程，组数跟着 n 走",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.4491959810256958,
+        1.4429149627685547,
+        1.4397159814834595,
+        1.445755958557129,
+        1.4444760084152222,
+        1.4416749477386475,
+        1.4373149871826172,
+        1.4374760389328003,
+        1.443835973739624,
+        1.4500360488891602,
+        1.4426759481430054,
+        1.4394760131835938,
+        1.4413959980010986,
+        1.4458760023117065,
+        1.4431959390640259,
+        1.4397159814834595,
+        1.4415559768676758,
+        1.4454760551452637,
+        1.4439949989318848,
+        1.4394760131835938,
+        1.4376360177993774,
+        1.4437960386276245,
+        1.4423960447311401,
+        1.437114953994751,
+        1.4335949420928955,
+        1.441754937171936,
+        1.4403560161590576,
+        1.436195969581604,
+        1.4353560209274292,
+        1.4414759874343872
+      ]
+    },
+    {
+      "label": "add",
+      "note": "n = 2²⁴ 的 FP32 加法，每次读写 12 × 2²⁴ 字节；add 一组 256 个线程、组数跟着 n 走，chunks、mine 组数定为 2048",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.33432701230049133,
+        0.33452799916267395,
+        0.3344079852104187,
+        0.3343679904937744,
+        0.33480799198150635,
+        0.33396801352500916,
+        0.33428800106048584,
+        0.3341679871082306,
+        0.33428800106048584,
+        0.3346079885959625,
+        0.334087997674942,
+        0.3343679904937744,
+        0.3344480097293854,
+        0.3343679904937744,
+        0.33396801352500916,
+        0.3346079885959625,
+        0.3341670036315918,
+        0.3344869911670685,
+        0.3341670036315918,
+        0.33484700322151184,
+        0.33404698967933655,
+        0.3402470052242279,
+        0.33404698967933655,
+        0.33456701040267944,
+        0.33408698439598083,
+        0.3343670070171356,
+        0.3343670070171356,
+        0.33452698588371277,
+        0.33432701230049133,
+        0.33428698778152466
+      ]
+    },
+    {
+      "label": "chunks",
+      "note": "n = 2²⁴ 的 FP32 加法，每次读写 12 × 2²⁴ 字节；add 一组 256 个线程、组数跟着 n 走，chunks、mine 组数定为 2048",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        2.4913759231567383,
+        2.4552559852600098,
+        2.4709360599517822,
+        2.4710960388183594,
+        2.5698580741882324,
+        2.5468568801879883,
+        2.3946540355682373,
+        2.4183349609375,
+        2.479935884475708,
+        2.409574031829834,
+        2.521296977996826,
+        2.462894916534424,
+        2.5933780670166016,
+        2.543416976928711,
+        2.5025370121002197,
+        2.6494998931884766,
+        2.3017709255218506,
+        2.493016004562378,
+        2.5005359649658203,
+        2.506057024002075,
+        2.501776933670044,
+        2.4452550411224365,
+        2.550657033920288,
+        2.405493974685669,
+        2.519536018371582,
+        2.502415895462036,
+        2.414613962173462,
+        2.5984179973602295,
+        2.4390549659729004,
+        2.430655002593994
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "n = 2²⁴ 的 FP32 加法，每次读写 12 × 2²⁴ 字节；add 一组 256 个线程、组数跟着 n 走，chunks、mine 组数定为 2048",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.36556801199913025,
+        0.3672890067100525,
+        0.36288800835609436,
+        0.3608880043029785,
+        0.36132898926734924,
+        0.36428800225257874,
+        0.3612479865550995,
+        0.36128801107406616,
+        0.36160799860954285,
+        0.3669689893722534,
+        0.36156800389289856,
+        0.3670879900455475,
+        0.36820900440216064,
+        0.3704879879951477,
+        0.36192798614501953,
+        0.3614490032196045,
+        0.3670080006122589,
+        0.3662880063056946,
+        0.36284899711608887,
+        0.36076799035072327,
+        0.36692801117897034,
+        0.37000900506973267,
+        0.36156800389289856,
+        0.36192798614501953,
+        0.37212899327278137,
+        0.36532801389694214,
+        0.3653680086135864,
+        0.3628480136394501,
+        0.36528798937797546,
+        0.3640480041503906
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查、GPU 卡片和 rocprofv3 检查：功耗模式是 auto",
+      "code": "import torch\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()\ncard = hg.device_card()\nprof = hg.check_profiler()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。\n我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：565.9 GB/s · 48.23 TFLOPS\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TY5Pa8MwDMW_StB1qZHlv_Ft0GsvpYeyy0hdJwtb4pJ52UrJd59y2hBIiJ_03nvAAkHW0BYIQEh2J2lH6oQ2KBO0f4EarmkZYoLwgKkdecLzYV8d22vKU3U8Vw06rM4nPuy7H6bcJaHkPX59QrC6hu924T9FNYxpzPP99XIviZl02JjGK4l6rSFNy2Yy5ziyjETBxSolz_FtSyekEvi04T82DyVPDJXwzPqh6Nh13lEU_-5Y-5ba9028v9zY11gjGuWQCD1q7Tli6T7yhrQXREZZ5YyUxitn1_UX\nrocprofv3 检查\n  ✓ rocprofv3：/work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_core/bin/rocprofv3（ROCprofiler-SDK 1.3.5，ROCm 10.0.0）\n  ✓ 硬件计数器：rocprofv3 在这张卡（gfx1201）上列出了 145 个，名字在 .counters 里\n  ✓ 指令追踪：gfx1201 在 AMD 的支持表里（只追踪指令，不带计数器流）；解码库在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/lib\n  ⚠ 功耗模式：auto（card1，PCI 0000:03:00.0）\n      RDNA3、RDNA4 在 auto 模式下关掉了一部分硬件模块的计数器时钟，那些计数器读出来是 0；profile_standard 下都开着。本机有 sudo 时可以照文档临时切到 profile_standard，做完切回 auto；云平台上一般改不了，这一关照样能做：读到 0 的计数器会标出来。\n      说明：https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-rocprofv3.html#gpu-performance-level"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "2-2 的 vector add",
+      "lang": "hip",
+      "code": "%%hip vector_add --entry vector_add\n__global__ void vector_add(const float* a, const float* b, float* out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) out[i] = a[i] + b[i];\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "vector_add · 编译完成 · 22.81 s · 现在可以用 vector_add(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "这一关的数据：2²⁴ 个 0 到 1 之间的随机数",
+      "code": "n = 1 << 24\nx = torch.rand(n, device=\"cuda\")\ny = torch.rand_like(x)\nout = torch.empty_like(x)",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "计数器：四个读数，各和能算出来的数核对",
+      "code": "add = hg.counters(vector_add, n=n)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "硬件计数器（rocprofv3 --pmc；每个 kernel 先热身 1 次，再读 3 次，取中位数）\n  vector_add：65536 组 × 256 个线程（wave32），一共 524288 个 wave\n  计数器         每次启动  每个 wave  对照                      核对\n  SQ_WAVES_sum     524288          –  按启动配置算：524288      ✓ 对得上\n  SQ_INSTS_VALU         0          0  汇编里的向量运算：11 条   0：没测到\n  TCP_REQ               0          0                            0：没测到\n  FETCH_SIZE            0          –  a、b 各读一遍：131072 KB  0：没测到\n  SQ_WAVES_sum 发出的 wave 数；SQ_INSTS_VALU 执行的向量运算指令（v_ 开头）；TCP_REQ L0 向量缓存收到的缓存行访问；FETCH_SIZE 从显存读进来的 KB（1 KB = 1024 字节）\n  标「0：没测到」的不能用来下结论：kernel 确实跑了，读数却是 0。功耗模式：auto（card1，PCI 0000:03:00.0）；RDNA3、RDNA4 在 auto 下关掉了一部分模块的计数器时钟。说明：https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-rocprofv3.html#gpu-performance-level\n  rocprofv3 的输出和日志：/work/repo/notebooks/.artifacts/profiles/counters/20261223T063611754724Z-ccd57788"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "指令追踪：一个 wave 的周期花在哪",
+      "code": "add_trace = hg.thread_trace(vector_add, n=n)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "指令追踪（rocprofv3 --att；每个 kernel 启动 2 次，追踪第 2 次）\nvector_add：追踪到 4104 个 wave（这次启动一共 524288 个，只追踪 SE 0 里一个 WGP 的 SIMD 0），每个 wave 平均 9487 个周期\n  按类别：等访存 86.4% · 程序控制 11.8% · 向量运算 0.7% · 向量访存 0.4% · 调度 0.3% · 标量运算 0.2%\n  按源码行：第 3 行 86.8% · 第 4 行 11.7% · 第 2 行 1.5%\n  周期最多的几条（每个 wave 平均；执行：几次，周期：Latency + Idle，其中卡住：Stall）：\n     #  行  类别      指令                执行  周期  其中卡住     占\n    27   3  等访存    s_wait_loadcnt 0x0     1  8134      8133  85.7%\n    30   4  程序控制  s_endpgm               1  1107         0  11.7%\n    其余 29 条共占 2.6%\nrocprofv3 的输出和日志：/work/repo/notebooks/.artifacts/profiles/thread-trace/20261223T063750963668Z-e6cd1387；每列的意思：https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-thread-trace.html#stats-csv"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "poly：读两个数、写一个数，中间 1024 次乘加",
+      "lang": "hip",
+      "code": "%%hip poly --entry poly\n__global__ void poly(const float* a, const float* b, float* out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) {\n        float x = a[i], y = b[i];\n        for (int k = 0; k < 1024; ++k) y = y * x + 0.5f;  // 1024 次乘加，后一次要用前一次的 y\n        out[i] = y;\n    }\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "poly · 编译完成 · 22.69 s · 现在可以用 poly(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "poly 的计数器（n = 2²⁴）和指令追踪（n = 2²⁰）",
+      "code": "poly_counts = hg.counters(poly, n=n)\npoly_trace = hg.thread_trace(poly, n=1 << 20)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "硬件计数器（rocprofv3 --pmc；每个 kernel 先热身 1 次，再读 3 次，取中位数）\n  poly：65536 组 × 256 个线程（wave32），一共 524288 个 wave\n  计数器         每次启动  每个 wave  对照                      核对\n  SQ_WAVES_sum     524288          –  按启动配置算：524288      ✓ 对得上\n  SQ_INSTS_VALU         0          0  汇编里的向量运算：42 条   0：没测到\n  TCP_REQ               0          0                            0：没测到\n  FETCH_SIZE            0          –  a、b 各读一遍：131072 KB  0：没测到\n  SQ_WAVES_sum 发出的 wave 数；SQ_INSTS_VALU 执行的向量运算指令（v_ 开头）；TCP_REQ L0 向量缓存收到的缓存行访问；FETCH_SIZE 从显存读进来的 KB（1 KB = 1024 字节）\n  标「0：没测到」的不能用来下结论：kernel 确实跑了，读数却是 0。功耗模式：auto（card1，PCI 0000:03:00.0）；RDNA3、RDNA4 在 auto 下关掉了一部分模块的计数器时钟。说明：https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-rocprofv3.html#gpu-performance-level\n  rocprofv3 的输出和日志：/work/repo/notebooks/.artifacts/profiles/counters/20261223T063842550511Z-43e72afc\n指令追踪（rocprofv3 --att；每个 kernel 启动 2 次，追踪第 2 次）\npoly：追踪到 256 个 wave（这次启动一共 32768 个，只追踪 SE 0 里一个 WGP 的 SIMD 0），每个 wave 平均 15795 个周期\n  按类别：向量运算 90.4% · 等访存 4.9% · 标量运算 2.2% · 程序控制 1.8% · 向量访存 0.3% · 标量访存 0.3% · 调度 0.2%\n  按源码行：第 5 行 50.0% · 第 2 行 34.5% · 第 4 行 10.8% · 第 3 行 3.0% · 第 8 行 1.5% · 第 6 行 0.3%\n  周期最多的几条（每个 wave 平均；执行：几次，周期：Latency + Idle，其中卡住：Stall）：\n     #  行  类别      指令                                              执行  周期  其中卡住     占\n     6   2  向量运算  v_mad_co_u64_u32 v[0:1], null, ttmp9, s2, v[0:1]     1  5251         0  33.2%\n     8   3  向量运算  v_cmpx_gt_i32_e64 s3, v0                             1   431         0   2.7%\n    11   4  向量运算  v_ashrrev_i32_e32 v1, 31, v0                         1   780       779   4.9%\n    25   5  等访存    s_wait_loadcnt 0x0                                  32   645       613   4.1%\n    27   5  向量运算  v_fma_f32 v3, v2, v3, 0.5                           32   453       386   2.9%\n    31   5  标量运算  s_cmp_eq_u32 s2, 0                                  32   289       0.7   1.8%\n    32   5  向量运算  v_fma_f32 v3, v2, v3, 0.5                           32   244         0   1.5%\n    34   5  向量运算  v_fma_f32 v3, v2, v3, 0.5                           32   247         0   1.6%\n    其余 76 条共占 47.2%\nrocprofv3 的输出和日志：/work/repo/notebooks/.artifacts/profiles/thread-trace/20261223T064022051590Z-96e698f8；每列的意思：https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-thread-trace.html#stats-csv"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "计时：读写的字节一样多",
+      "code": "heavy = hg.compare({\"vector_add\": lambda: vector_add(x, y, out=out), \"poly\": lambda: poly(x, y, out=out)},\n                   bytes_moved=12 * n)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "           中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 vector_add\nvector_add    0.3346 0.3342  0.335     601.6     106.3%           1.00×\npoly           1.442  1.437  1.446     139.7      24.7%           0.23×"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "挑战：chunks 每个 wave 管连续 1024 个数，同一圈相邻 lane 隔 32 个数",
+      "lang": "hip",
+      "code": "%%hip chunks --entry chunks\n__global__ void chunks(const float* a, const float* b, float* out, int n) {\n    int lane = threadIdx.x % 32, wave = (blockIdx.x * blockDim.x + threadIdx.x) / 32;\n    #pragma unroll 1  // 不展开循环：一圈就是一圈\n    for (int r = 0; r < 32; ++r) {  // 第 r 圈\n        int i = wave * 1024 + lane * 32 + r;  // lane 0 管第 0–31 个，lane 1 管第 32–63 个……\n        if (i < n) out[i] = a[i] + b[i];\n    }\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "chunks · 编译完成 · 22.99 s · 现在可以用 chunks(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "计时：chunks 比 vector_add 慢多少",
+      "code": "def groups(m):  # m 个数要几组\n    return (m + 8191) // 8192\n\nblocks = groups(n)\nslow = hg.compare({\"add\": lambda: vector_add(x, y, out=out),\n                   \"chunks\": lambda: chunks(x, y, out=out, grid_limit=blocks)}, bytes_moved=12 * n)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "       中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 add\nadd       0.3346 0.3342 0.3349     601.7     106.3%    1.00×\nchunks      2.54  2.427  2.607      79.2      14.0%    0.13×"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "追踪 chunks：周期的大头在哪",
+      "code": "suspect = hg.thread_trace(chunks, n=n, grid_limits=blocks)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "指令追踪（rocprofv3 --att；每个 kernel 启动 2 次，追踪第 2 次）\nchunks：追踪到 128 个 wave（这次启动一共 16384 个，只追踪 SE 0 里一个 WGP 的 SIMD 0），每个 wave 平均 675267 个周期\n  按类别：等访存 74.1% · 向量运算 14.9% · 向量访存 9.4% · 程序控制 1.5% · 标量运算 0.2%\n  按源码行：第 6 行 83.5% · 第 4 行 15.0% · 第 8 行 1.4%\n  周期最多的几条（每个 wave 平均；执行：几次，周期：Latency + Idle，其中卡住：Stall）：\n     #  行  类别      指令                              执行    周期  其中卡住     占\n    31   4  向量运算  v_add_co_u32 v0, vcc_lo, v0, 4      32   98451         0  14.6%\n    48   6  向量访存  global_load_b32 v7, v[0:1], off     32   29269     29142   4.3%\n    49   6  向量访存  global_load_b32 v8, v[2:3], off     32   20651         0   3.1%\n    50   6  等访存    s_wait_loadcnt 0x0                  32  499906    499874  74.0%\n    52   6  向量访存  global_store_b32 v[4:5], v7, off    32   13423     12815   2.0%\n    54   8  程序控制  s_endpgm                             1    9351         0   1.4%\n    其余 49 条共占 0.6%\nrocprofv3 的输出和日志：/work/repo/notebooks/.artifacts/profiles/thread-trace/20261223T064118429243Z-1c0063d4；每列的意思：https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-thread-trace.html#stats-csv"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "改一行（参考解）：同一圈里 32 个 lane 读挨着的 32 个数",
+      "lang": "hip",
+      "code": "%%hip mine --entry mine\n__global__ void mine(const float* a, const float* b, float* out, int n) {\n    int lane = threadIdx.x % 32, wave = (blockIdx.x * blockDim.x + threadIdx.x) / 32;\n    #pragma unroll 1\n    for (int r = 0; r < 32; ++r) {\n        int i = wave * 1024 + r * 32 + lane;  // TODO：改成同一圈里 32 个 lane 读挨着的 32 个数\n        if (i < n) out[i] = a[i] + b[i];\n    }\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "mine · 编译完成 · 22.65 s · 现在可以用 mine(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "七个长度加护栏校验",
+      "code": "lengths = [1, 1000, 8191, 8193, 1 << 20, (1 << 22) + 3, 1 << 24]\nchecks = hg.check(lambda a, b, out: mine(a, b, out=out, grid_limit=groups(a.numel())),\n                  torch.add, lengths, inputs=2, guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1（最大绝对误差 0）\n  ✓ 1000（最大绝对误差 0）\n  ✓ 8191（最大绝对误差 0）\n  ✓ 8193（最大绝对误差 0）\n  ✓ 1048576（最大绝对误差 0）\n  ✓ 4194307（最大绝对误差 0）\n  ✓ 16777216（最大绝对误差 0）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "计数器：活一样多",
+      "code": "same = hg.counters({\"chunks\": chunks, \"mine\": mine}, n=n, grid_limits=blocks)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "硬件计数器（rocprofv3 --pmc；每个 kernel 先热身 1 次，再读 3 次，取中位数）\n  chunks：2048 组 × 256 个线程（wave32），一共 16384 个 wave\n  mine：2048 组 × 256 个线程（wave32），一共 16384 个 wave\n  计数器         kernel  每次启动  每个 wave  对照                      核对\n  SQ_WAVES_sum   chunks     16384          –  按启动配置算：16384       ✓ 对得上\n                 mine       16384          –  按启动配置算：16384       ✓ 对得上\n  SQ_INSTS_VALU  chunks         0          0  汇编里的向量运算：24 条   0：没测到\n                 mine           0          0  汇编里的向量运算：23 条   0：没测到\n  TCP_REQ        chunks         0          0                            0：没测到\n                 mine           0          0                            0：没测到\n  FETCH_SIZE     chunks         0          –  a、b 各读一遍：131072 KB  0：没测到\n                 mine           0          –  a、b 各读一遍：131072 KB  0：没测到\n  SQ_WAVES_sum 发出的 wave 数；SQ_INSTS_VALU 执行的向量运算指令（v_ 开头）；TCP_REQ L0 向量缓存收到的缓存行访问；FETCH_SIZE 从显存读进来的 KB（1 KB = 1024 字节）\n  标「0：没测到」的不能用来下结论：kernel 确实跑了，读数却是 0。功耗模式：auto（card1，PCI 0000:03:00.0）；RDNA3、RDNA4 在 auto 下关掉了一部分模块的计数器时钟。说明：https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-rocprofv3.html#gpu-performance-level\n  rocprofv3 的输出和日志：/work/repo/notebooks/.artifacts/profiles/counters/20261223T064210575839Z-db6bccdf"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "指令追踪：每个 wave 花在访存上的周期",
+      "code": "evidence = hg.thread_trace({\"chunks\": chunks, \"mine\": mine}, n=n, grid_limits=blocks)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "指令追踪（rocprofv3 --att；每个 kernel 启动 2 次，追踪第 2 次）\nchunks：追踪到 128 个 wave（这次启动一共 16384 个，只追踪 SE 0 里一个 WGP 的 SIMD 0），每个 wave 平均 795743 个周期\n  按类别：等访存 73.1% · 向量运算 15.8% · 向量访存 9.8% · 程序控制 1.2% · 标量运算 0.1%\n  按源码行：第 6 行 83.0% · 第 4 行 15.9% · 第 8 行 1.1%\n  周期最多的几条（每个 wave 平均；执行：几次，周期：Latency + Idle，其中卡住：Stall）：\n     #  行  类别      指令                              执行    周期  其中卡住     占\n    31   4  向量运算  v_add_co_u32 v0, vcc_lo, v0, 4      32  123430         0  15.5%\n    48   6  向量访存  global_load_b32 v7, v[0:1], off     32   43280     43152   5.4%\n    49   6  向量访存  global_load_b32 v8, v[2:3], off     32   21261         0   2.7%\n    50   6  等访存    s_wait_loadcnt 0x0                  32  581439    581407  73.1%\n    52   6  向量访存  global_store_b32 v[4:5], v7, off    32   13544     12936   1.7%\n    54   8  程序控制  s_endpgm                             1    8565         0   1.1%\n    其余 49 条共占 0.5%\nmine：追踪到 130 个 wave（这次启动一共 16384 个，只追踪 SE 0 里一个 WGP 的 SIMD 0），每个 wave 平均 167021 个周期\n  按类别：等访存 95.3% · 程序控制 2.1% · 向量运算 1.3% · 标量运算 0.7% · 向量访存 0.5%\n  按源码行：第 6 行 96.1% · 第 4 行 1.9% · 第 8 行 1.6% · 第 2 行 0.2% · –（没对上行号） 0.2%\n  周期最多的几条（每个 wave 平均；执行：几次，周期：Latency + Idle，其中卡住：Stall）：\n     #  行  类别      指令                执行    周期  其中卡住     占\n    49   6  等访存    s_wait_loadcnt 0x0    32  159034    159002  95.2%\n    53   8  程序控制  s_endpgm               1    2624         0   1.6%\n    其余 52 条共占 3.2%\n每个 wave 平均的周期，比一比：\n                                  chunks    mine\n  合计                            795743  167021\n  访存（发读写、等数据、等写完）  668337  162777\n    其中等访存                    581610  159253\n  向量运算                        125350    2211\n  其他                              2056    2033\nrocprofv3 的输出和日志：/work/repo/notebooks/.artifacts/profiles/thread-trace/20261223T064522448323Z-6cfa1d8d；每列的意思：https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-thread-trace.html#stats-csv"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "计时：和 vector_add 比",
+      "code": "result = hg.compare(\n    {\"add\": lambda: vector_add(x, y, out=out),\n     \"chunks\": lambda: chunks(x, y, out=out, grid_limit=blocks),\n     \"mine\": lambda: mine(x, y, out=out, grid_limit=blocks)},\n    bytes_moved=12 * n,\n)\nmetrics = result.metrics(\"mine\") | evidence.metrics(\"mine\", base=\"chunks\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "       中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 add\nadd       0.3344  0.334 0.3346     602.1     106.4%    1.00×\nchunks     2.492  2.409  2.572      80.8      14.3%    0.13×\nmine      0.3642 0.3613 0.3684     552.8      97.7%    0.92×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"trial-counters-trace\", \"shared\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：3-3 硬件计数器与指令追踪（两条路线共用）\n  校验：7/7 通过\n  测量：median_ms 0.3642 · p10_ms 0.3613 · p90_ms 0.3684 · gbps 552.8 · peak_gbps 565.9 · add_ms 0.3344 · chunks_ms 2.492 · cycles 1.67e+05 · mem_cycles 1.628e+05 · base_cycles 7.957e+05 · base_mem_cycles 6.683e+05\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/trial/counters-trace/#lab=HGPU1.TZDNbiMhEIRfxeIaGzUNNDC3lfa6lyiHaC8WYbA9smfGGrC1q8jvniZ_jpBaNF9VQfMqrqJTa1Fq3GfRiboM8bRJ82WqeSmbusSUxVos86U2XA5xyT0fxModAtJG4Qb1E1BnqEP8y6zP14Fd3auY4thcv_78Xj3GPs_T6vF5FcDB6vmJhfvdP6ZcFYLiPl2K6Mjc1iJP1-Zf5jSyQoHkxYI6L-nQLpZKS3ho-M6Woc4TQy09s_1QTdrtvMMkf-g4Ox1yOpYWf46l8DSda8k1nnjHfMwcld4FY-6HOG1HbkBqMoo8gObHGm_YdFbwzRR6A-AJUVGwzMKdee0DgDHkg3KejfuXMyNrUXodvFNoIATXEnM8bj8pWRm0A0Tw7PWGP73vvzK10eSAf1I5pS21qS7TsbxjlCagCjaQ9jZY65n-T6fMSLEJQVpHATVwNW3ecXvn6BxJ9wG5svcllvwtcME6o6VGr9B-sp8BxMNqkgTKEtrb7Q0\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZDNbiMhEIRfxeIaGzUNNDC3lfa6lyiHaC8WYbA9smfGGrC1q8jvniZ_jpBaNF9VQfMqrqJTa1Fq3GfRiboM8bRJ82WqeSmbusSUxVos86U2XA5xyT0fxModAtJG4Qb1E1BnqEP8y6zP14Fd3auY4thcv_78Xj3GPs_T6vF5FcDB6vmJhfvdP6ZcFYLiPl2K6Mjc1iJP1-Zf5jSyQoHkxYI6L-nQLpZKS3ho-M6Woc4TQy09s_1QTdrtvMMkf-g4Ox1yOpYWf46l8DSda8k1nnjHfMwcld4FY-6HOG1HbkBqMoo8gObHGm_YdFbwzRR6A-AJUVGwzMKdee0DgDHkg3KejfuXMyNrUXodvFNoIATXEnM8bj8pWRm0A0Tw7PWGP73vvzK10eSAf1I5pS21qS7TsbxjlCagCjaQ9jZY65n-T6fMSLEJQVpHATVwNW3ecXvn6BxJ9wG5svcllvwtcME6o6VGr9B-sp8BxMNqkgTKEtrb7Q0\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/trial-counters-trace/20261223T064622Z-536b7011.json\n星级由关卡页按本关规则计算。\nSubmission('trial-counters-trace'，两条路线共用)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：rocprofv3-avail 在这张卡上列出的计数器",
+      "code": "import textwrap\nprint(f\"rocprofv3-avail 在 {prof.gfx} 上列出 {len(prof.counters)} 个计数器：\")\nprint(textwrap.fill(\"  \".join(sorted(prof.counters)), 110))",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "rocprofv3-avail 在 gfx1201 上列出 145 个计数器：\nCU_NUM  FETCH_SIZE  FetchSize  GL2C_EA_RDREQ  GL2C_EA_RDREQ_128B  GL2C_EA_RDREQ_128B_sum  GL2C_EA_RDREQ_256B\nGL2C_EA_RDREQ_256B_sum  GL2C_EA_RDREQ_32B  GL2C_EA_RDREQ_32B_sum  GL2C_EA_RDREQ_64B  GL2C_EA_RDREQ_64B_sum\nGL2C_EA_RDREQ_sum  GL2C_EA_WRREQ  GL2C_EA_WRREQ_64B  GL2C_EA_WRREQ_64B_sum  GL2C_EA_WRREQ_STALL\nGL2C_EA_WRREQ_STALL_max  GL2C_EA_WRREQ_sum  GL2C_HIT  GL2C_HIT_sum  GL2C_MC_WRREQ_STALL  GL2C_MISS\nGL2C_MISS_sum  GL2C_WRREQ_STALL_max  GPUBusy  GPU_UTIL  GRBM_COUNT  GRBM_GUI_ACTIVE  L0CacheHit  L2CacheHit\nLDSBankConflict  LdsUtil  MeanOccupancyPerActiveCU  MeanOccupancyPerCU  MemUnitBusy  OccupancyPercent\nSALUInsts  SE_NUM  SFetchInsts  SIMD_NUM  SQC_ICACHE_HITS  SQC_ICACHE_MISSES  SQC_ICACHE_REQ\nSQC_LDS_BANK_CONFLICT  SQC_LDS_IDX_ACTIVE  SQ_ACCUM_PREV  SQ_BUSY_CYCLES  SQ_INSTS_FLAT  SQ_INSTS_LDS\nSQ_INSTS_SALU  SQ_INSTS_SMEM  SQ_INSTS_TEX_LOAD  SQ_INSTS_TEX_STORE  SQ_INSTS_VALU  SQ_INSTS_VEC32_LEVEL_LDS\nSQ_INSTS_WAVE32  SQ_INSTS_WAVE32_LDS  SQ_INSTS_WAVE32_VALU  SQ_INST_CYCLES_VALU  SQ_INST_CYCLES_VMEM\nSQ_INST_LEVEL_LDS  SQ_WAIT_ANY  SQ_WAIT_INST_ANY  SQ_WAVE32_INSTS  SQ_WAVE64_INSTS  SQ_WAVES  SQ_WAVES_sum\nSQ_WAVE_CYCLES  TA_BUFFER_LOAD_WAVEFRONTS  TA_BUFFER_LOAD_WAVEFRONTS_sum  TA_BUFFER_STORE_WAVEFRONTS\nTA_BUFFER_STORE_WAVEFRONTS_sum  TA_BUSY_avr  TA_BUSY_max  TA_BUSY_min  TA_TA_BUSY  TCP_REQ  TCP_REQ_MISS\nVALUBusy  VALUInsts  ValuPipeIssueUtil  WAVE_DEP_WAIT  WAVE_ISSUE_WAIT  Wavefronts  WriteUnitStalled\narray_count  association  cache_line_size  cache_lines_per_tag  caches_count  capability  cpu_core_id_base\ncpu_cores_count  cu_per_simd_array  device_id  domain  drm_render_minor  flags  fw_version  gds_size_in_kb\ngfx_target_version  heap_type  hive_id  io_links_count  latency  lds_size_in_kb  level  local_mem_size\nlocation_id  max_bandwidth  max_engine_clk_ccompute  max_engine_clk_fcompute  max_latency\nmax_slots_scratch_cu  max_waves_per_simd  mem_banks_count  mem_clk_max  min_bandwidth  min_latency  node_from\nnode_to  num_cp_queues  num_gws  num_sdma_engines  num_sdma_queues_per_engine  num_sdma_xgmi_engines  num_xcc\nprocessor_id_low  recommended_transfer_size  sdma_fw_version  simd_arrays_per_engine  simd_count  simd_id_base\nsimd_per_cu  size  size_in_bytes  type  unique_id  vendor_id  version_major  version_minor  wave_front_size\nweight  width"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：换 SIMD 2 再追踪 chunks",
+      "code": "simd2 = hg.thread_trace(chunks, n=n, grid_limits=blocks, simd=2)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "指令追踪（rocprofv3 --att；每个 kernel 启动 2 次，追踪第 2 次）\nchunks：追踪到 128 个 wave（这次启动一共 16384 个，只追踪 SE 0 里一个 WGP 的 SIMD 2），每个 wave 平均 691850 个周期\n  按类别：等访存 79.6% · 向量运算 14.4% · 向量访存 4.2% · 程序控制 1.6% · 标量运算 0.2%\n  按源码行：第 6 行 83.9% · 第 4 行 14.5% · 第 8 行 1.5%\n  周期最多的几条（每个 wave 平均；执行：几次，周期：Latency + Idle，其中卡住：Stall）：\n     #  行  类别      指令                              执行    周期  其中卡住     占\n    31   4  向量运算  v_add_co_u32 v0, vcc_lo, v0, 4      32   97416         0  14.1%\n    48   6  向量访存  global_load_b32 v7, v[0:1], off     32   13789     13662   2.0%\n    49   6  向量访存  global_load_b32 v8, v[2:3], off     32    9584         0   1.4%\n    50   6  等访存    s_wait_loadcnt 0x0                  32  550887    550855  79.6%\n    52   6  向量访存  global_store_b32 v[4:5], v7, off    32    5449      4841   0.8%\n    54   8  程序控制  s_endpgm                             1   10503         0   1.5%\n    其余 49 条共占 0.6%\nrocprofv3 的输出和日志：/work/repo/notebooks/.artifacts/profiles/thread-trace/20261223T064622872592Z-649d3440；每列的意思：https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-thread-trace.html#stats-csv"
+        }
+      ]
+    }
+  ]
+}

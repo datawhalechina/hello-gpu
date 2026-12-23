@@ -24,7 +24,7 @@
     "short": "GPU 里一个能独立干活的单元，一整组线程会被派给它。",
     "analogy": "工坊城里的一间车间。",
     "analogyLimit": "车间之间不串门：不在同一个 WGP 的计算单元，要交换数据只能经过显存。同一个 WGP 的两间车间例外，它们合用一排货架（LDS）。",
-    "links": ["novice-gpu-panorama", "novice-thread-groups", "novice-lds-sync"]
+    "links": ["novice-gpu-panorama", "novice-thread-groups", "novice-lds-sync", "trial-rdna4-microarch"]
   },
   "vram": {
     "term": "显存",
@@ -96,7 +96,7 @@
     "short": "一起执行同一条指令的一小队线程，RDNA 上原生是 32 个一队。",
     "analogy": "一起行动的小队，同一时刻做同一件事。",
     "analogyLimit": "小队成员不能各走各的：遇到分岔路口只能先走一边，另一边原地等。",
-    "links": ["novice-wavefront", "novice-divergence", "novice-latency-hiding"]
+    "links": ["novice-wavefront", "novice-divergence", "novice-latency-hiding", "trial-rdna4-microarch"]
   },
   "simd": {
     "term": "SIMD",
@@ -105,7 +105,7 @@
     "short": "一条指令同时作用在很多份数据上的执行部件。",
     "analogy": "车间里的一条流水线，一声令下整排工位一起动。",
     "analogyLimit": "流水线上的工位不能各做各的工序：一次只发一条指令。",
-    "links": ["novice-wavefront", "novice-divergence"]
+    "links": ["novice-wavefront", "novice-divergence", "trial-rdna4-microarch"]
   },
   "lane": {
     "term": "lane",
@@ -132,7 +132,7 @@
     "short": "一串开关，标记这一步哪些 lane 真的干活、哪些空转。",
     "analogy": "口令旁边附一排开关，一个工位一个：开着的工位照做，关着的这一步不动。",
     "analogyLimit": "开关不是线程自己拨的：走到 if、else 时按条件重新拨一遍；整排都关着的那一段，整队直接跳过。",
-    "links": ["novice-divergence"]
+    "links": ["novice-divergence", "trial-read-isa", "trial-gemm-matrix-cores"]
   },
   "memory-hierarchy": {
     "term": "存储层级",
@@ -150,7 +150,7 @@
     "short": "线程私有的最快存储，放着它当前正在算的几个数。",
     "analogy": "机器人手边的工具台。",
     "analogyLimit": "工具台可以随便堆，寄存器总量是固定的：用得多，能同时待命的小队就少。",
-    "links": ["novice-memory-hierarchy", "novice-latency-hiding"]
+    "links": ["novice-memory-hierarchy", "novice-latency-hiding", "trial-rdna4-microarch"]
   },
   "lds": {
     "term": "LDS",
@@ -159,7 +159,7 @@
     "short": "同一个线程块共享的一小块快速存储，就在芯片上的 WGP 里。",
     "analogy": "车间里的共享货架。",
     "analogyLimit": "货架上给这一组开的格子，别的线程块看不到，也拿不到。",
-    "links": ["novice-memory-hierarchy", "novice-lds-sync", "novice-reduction"]
+    "links": ["novice-memory-hierarchy", "novice-lds-sync", "novice-reduction", "trial-rdna4-microarch", "trial-occupancy", "trial-memory-advanced", "trial-wave-cooperation", "trial-gemm-tiling", "trial-gemm-matrix-cores", "trial-attention"]
   },
   "coalescing": {
     "term": "合并访存",
@@ -168,7 +168,7 @@
     "short": "一小队线程读相邻地址时，硬件把它们并成少数几次成块搬运。",
     "analogy": "一车把整排货一次拉回来，不用一人跑一趟。",
     "analogyLimit": "只有地址挨着才并得起来；隔着读，同样多的数得多搬几车。",
-    "links": ["novice-coalescing", "novice-first-agent", "novice-boss"]
+    "links": ["novice-coalescing", "novice-first-agent", "novice-boss", "trial-memory-advanced"]
   },
   "cache-line": {
     "term": "cache line",
@@ -186,7 +186,7 @@
     "short": "相邻线程读的地址差几个元素，步长是 1 时最省。",
     "analogy": "小队排成一排去仓库取货：相邻两个机器人要的货隔几格。",
     "analogyLimit": "看的是同一步里相邻的两个线程，不是一个线程前后两次拿的数：一个线程自己连着拿，相邻线程照样可能隔得很远。",
-    "links": ["novice-coalescing", "novice-first-agent"]
+    "links": ["novice-coalescing", "novice-first-agent", "trial-memory-advanced"]
   },
   "wgp": {
     "term": "工作组处理器",
@@ -195,7 +195,7 @@
     "short": "RDNA 上两个计算单元合成的一组，线程块和它的 LDS 都落在里面。",
     "analogy": "两间打通的车间，合用一排货架。",
     "analogyLimit": "怎么分组由硬件和编译器决定，写代码时管不着。",
-    "links": ["novice-lds-sync"]
+    "links": ["novice-lds-sync", "trial-rdna4-microarch"]
   },
   "barrier": {
     "term": "同步屏障",
@@ -204,7 +204,7 @@
     "short": "让同一个线程块里的线程都走到这里，再一起往下走。",
     "analogy": "整组机器人在货架前等齐，再一起开工。",
     "analogyLimit": "只等得齐同一组：别的线程块不会在这里等你。",
-    "links": ["novice-lds-sync", "novice-reduction"]
+    "links": ["novice-lds-sync", "novice-reduction", "trial-wave-cooperation", "trial-gemm-tiling"]
   },
   "race-condition": {
     "term": "数据竞争",
@@ -276,7 +276,7 @@
     "short": "一条 SIMD 上同时住着的小队数，占它最多能住下的比例。",
     "analogy": "一条流水线有固定几个名额，住了几支小队，就占了几成。",
     "analogyLimit": "占用率只数住了几支，不管它们在干什么：住满了，要是大家都在等仓库，流水线照样空着；住得多也不一定更快。",
-    "links": ["novice-latency-hiding"]
+    "links": ["novice-latency-hiding", "trial-occupancy", "trial-gemm-tiling"]
   },
   "agent": {
     "term": "Agent",
@@ -303,7 +303,7 @@
     "short": "让程序自己试几组配置，挑出最快的那组。",
     "analogy": "派活员把同一张工作单换几种派法各派一次，读回报单，挑出最快的那种。",
     "analogyLimit": "派法只能从列出来的几种里挑，派活员不会自己发明新派法。回报单上的周期数是模拟的，同一种派法每次都一样；真卡上每次量都有出入，要多量几次再比。",
-    "links": ["novice-first-agent"]
+    "links": ["novice-first-agent", "forge-route-advanced", "trial-experiment-method"]
   },
   "search-space": {
     "term": "搜索空间",
@@ -366,7 +366,7 @@
     "short": "一次当成一整块来算的一组数据，例如一个 program 管的 BLOCK 个相邻元素。",
     "analogy": "一组机器人一起搬的一整块货。",
     "analogyLimit": "货块多大由你在 kernel 里定（BLOCK，要是 2 的幂），和组里有几个机器人无关；最后一块可能伸到数组外面，要用 mask 挡住。",
-    "links": ["forge-first-real-kernel"]
+    "links": ["forge-first-real-kernel", "trial-memory-advanced", "trial-gemm-tiling"]
   },
   "gpu-event": {
     "term": "GPU 事件",
@@ -402,7 +402,7 @@
     "short": "一个算子每搬 1 字节数据做几次浮点运算：浮点运算次数除以字节数，单位 FLOP/字节。",
     "analogy": "每从城外的大仓库运进 1 份货，车间要在上面加工几道工序。",
     "analogyLimit": "数的是算法要搬的字节，缓存替你省下的趟数不算；同样的运算换成 FP16，每个数只占一半字节，强度跟着翻倍。",
-    "links": ["forge-roofline"]
+    "links": ["forge-roofline", "trial-gemm-tiling", "trial-gemm-matrix-cores"]
   },
   "roofline": {
     "term": "屋顶线",
@@ -411,7 +411,7 @@
     "short": "一个算子最快能到的算力：峰值带宽 × 算术强度，和峰值算力取小的；画出来是斜坡接平顶。",
     "analogy": "工坊城一天能交多少货，要么卡在城门口运货的速度，要么卡在车间加工的速度，看哪个先到顶。",
     "analogyLimit": "屋顶只管这两条上限：启动的开销、缓存、分支都不在里面。点离屋顶多远、为什么，要靠计时和别的工具查。",
-    "links": ["forge-roofline"]
+    "links": ["forge-roofline", "trial-gemm-tiling", "trial-boss"]
   },
   "ridge-point": {
     "term": "拐点",
@@ -429,7 +429,7 @@
     "short": "记下程序在 CPU、GPU 上各做了什么、各用多久的工具；PyTorch 自带一个：torch.profiler。",
     "analogy": "",
     "analogyLimit": "",
-    "links": ["forge-behind-pytorch"]
+    "links": ["forge-behind-pytorch", "forge-torch-integration", "trial-counters-trace", "trial-boss"]
   },
   "trace": {
     "term": "trace",
@@ -448,5 +448,590 @@
     "analogy": "派活的人每交一张工作单，都要先填单、登记、再跑一趟送进工坊城；单子上的活再小，这一趟也省不了。",
     "analogyLimit": "派活的人交完一张就去交下一张，不等工坊城做完：活大时这一趟藏在前一张单子的工夫里，活小时工坊城才空着等。",
     "links": ["forge-behind-pytorch"]
+  },
+  "stream": {
+    "term": "stream",
+    "en": "stream",
+    "zone": "forge",
+    "short": "GPU 上的一条任务队列：同一个 stream 里的活按排队的顺序做，不同 stream 之间不保证先后。",
+    "analogy": "派活窗口前的一条队：工作单按交上来的先后，一张张送进工坊城。",
+    "analogyLimit": "两条队之间谁先谁后没人管：这条队的活要用那条队的结果，得自己说清谁等谁。",
+    "links": ["forge-route-advanced"]
+  },
+  "num-warps": {
+    "term": "num_warps",
+    "en": "num_warps",
+    "zone": "forge",
+    "short": "Triton 的编译选项：一个 program 由几个 wave 一起执行，Triton 把 wave 叫 warp。",
+    "analogy": "一组派几支小队来搬这一块货。",
+    "analogyLimit": "小队多了，每个机器人分到的货就少；货块多大（BLOCK）不跟着变，机器人比货还多时，有的分不到自己的那件。",
+    "links": ["forge-route-advanced"]
+  },
+  "grid-stride-loop": {
+    "term": "网格跨步循环",
+    "en": "grid-stride loop",
+    "zone": "forge",
+    "short": "组数定死时让 kernel 算完任意长度的写法：线程算完一个，往后跳过整个网格一轮的元素再算。",
+    "analogy": "机器人搬完手边这一件，往后数过全城这一轮派出的人数，再搬那一件，直到搬完。",
+    "analogyLimit": "跳多远看全城这一轮派出多少人，不看一组几个人：只跳一组的人数，几组会重复搬同一批货。",
+    "links": ["forge-route-advanced"]
+  },
+  "traffic-counter": {
+    "term": "读写字节计数器",
+    "en": "memory traffic counter",
+    "zone": "forge",
+    "short": "按算法数一行代码读写多少字节的工具（hg.traffic）：每个算子把读的 Tensor 读一遍、结果写一遍。",
+    "analogy": "城门口的记账员：每张工作单从城外的大仓库运进几车货、运出几车，一笔一笔记下来。",
+    "analogyLimit": "记账员只照工作单记账，货在半路的缓存里截住了也照记；自己写的 kernel 不经过 PyTorch 的算子，他看不见。",
+    "links": ["forge-fusion", "forge-norm", "forge-torch-integration", "forge-boss", "trial-attention"]
+  },
+  "intermediate": {
+    "term": "中间结果",
+    "en": "intermediate result",
+    "zone": "forge",
+    "short": "一行代码里算出来、给后面的步骤用、最后不返回的 Tensor，例如 F.gelu(x + b) 里 x + b 的结果。",
+    "analogy": "做到一半的半成品：这道工序做完先运回城外的大仓库，下一道工序再运回来。",
+    "analogyLimit": "半成品进不进仓库，看两道工序是不是写在同一张工作单上：合进一个 kernel，它就留在机器人手边的工具台上。",
+    "links": ["forge-fusion", "forge-norm", "trial-attention", "trial-boss"]
+  },
+  "fusion": {
+    "term": "融合",
+    "en": "kernel fusion",
+    "zone": "forge",
+    "short": "把几步运算合进一个 kernel：中间结果留在寄存器里接着算，不写回显存再读出来。",
+    "analogy": "把几道工序写进同一张工作单：机器人做完一道，半成品放在手边的工具台上，接着做下一道。",
+    "analogyLimit": "工具台不大：一张单子上的工序多了，要记的数也多，寄存器用得多，能同时待命的小队就少。要用别的机器人手里的货（比如求和），一个人做不完。",
+    "links": ["forge-fusion", "forge-norm", "trial-attention"]
+  },
+  "wave-reduction": {
+    "term": "wave 内归约",
+    "en": "wave-level reduction",
+    "zone": "forge",
+    "short": "一个 wave 的 lane 直接交换寄存器里的数，几步合成一个：不经过 LDS，也不用同步。",
+    "analogy": "一起行动的小队：后一半机器人把工具台上的数递给前一半，人数减半再递，几轮以后全合到第一个人手里。",
+    "analogyLimit": "只能在同一个小队里递：别的小队的数，要先放上车间的共享货架（LDS），等大家都放好了再取。",
+    "links": ["forge-reduction-practice", "forge-softmax", "trial-wave-cooperation"]
+  },
+  "two-stage-reduction": {
+    "term": "两阶段归约",
+    "en": "two-stage reduction",
+    "zone": "forge",
+    "short": "第一个 kernel 每组写一格 partial，第二个 kernel 再把这些 partial 合成一个。",
+    "analogy": "每个车间先把自己的货合成一份，放进城外大仓库里自己那一格；等这张工作单全城做完，再派一个车间照下一张单子把这些格子合起来。",
+    "analogyLimit": "比喻里有人看着全城做完再发下一张单子；真卡上靠的是前一个 kernel 结束。普通启动的一个 kernel 里，组和组之间没有能互相等的屏障。",
+    "links": ["forge-reduction-practice"]
+  },
+  "identity-element": {
+    "term": "单位元",
+    "en": "identity element",
+    "zone": "forge",
+    "short": "和谁合都不改变结果的数：求和是 0，求最大值是 -∞。没有数的位置拿它顶上。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-reduction-practice", "forge-softmax", "forge-norm", "trial-wave-cooperation"]
+  },
+  "softmax": {
+    "term": "softmax",
+    "en": "softmax",
+    "zone": "forge",
+    "short": "把一行数变成一行概率：每个数取指数，再除以整行的指数和。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-softmax", "trial-attention"]
+  },
+  "numerical-stability": {
+    "term": "数值稳定",
+    "en": "numerical stability",
+    "zone": "forge",
+    "short": "换一种数学上等价的算法，让中间结果不溢出、不下溢、不丢有效位，例如 softmax 先减最大值。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-softmax", "forge-norm"]
+  },
+  "online-softmax": {
+    "term": "在线 softmax",
+    "en": "online softmax",
+    "zone": "forge",
+    "short": "只读一遍就求出最大值 m 和以 m 为基准的指数和 s：最大值变了，旧的 s 先乘 e^(m − m′) 换到新基准。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-softmax", "trial-attention"]
+  },
+  "rms-norm": {
+    "term": "RMSNorm",
+    "en": "root mean square normalization",
+    "zone": "forge",
+    "short": "每行除以均方根 √(mean(x²) + ε)，再乘每列的 w；不减均值，没有 b。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-norm", "forge-torch-integration"]
+  },
+  "layer-norm": {
+    "term": "LayerNorm",
+    "en": "layer normalization",
+    "zone": "forge",
+    "short": "每行减去均值 μ、除以 √(σ² + ε)，再乘每列的 w、加每列的 b。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-norm"]
+  },
+  "catastrophic-cancellation": {
+    "term": "灾难性抵消",
+    "en": "catastrophic cancellation",
+    "zone": "forge",
+    "short": "两个相近的大数相减，前面的有效位都抵消了，差里大半是舍入误差，例如 mean(x²) − μ²。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-norm"]
+  },
+  "custom-op": {
+    "term": "自定义算子",
+    "en": "custom operator",
+    "zone": "forge",
+    "short": "用 torch.library 注册的算子：有名字和签名，调用经过 PyTorch 的算子分派，各个功能都认得它。",
+    "analogy": "在工坊城的工序名册上登记一道新工序：叫什么、要什么料、出什么货都写清楚，值班日志和记账员就按名册记账。",
+    "analogyLimit": "名册只登记怎么叫、收什么交什么，不管工序里面怎么做；做得对不对、快不快，名册不替你查。",
+    "links": ["forge-torch-integration"]
+  },
+  "op-schema": {
+    "term": "算子签名",
+    "en": "operator schema",
+    "zone": "forge",
+    "short": "算子的名字、参数和返回值的类型，以及改不改写输入；custom_op 照函数的类型注解推出来。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-torch-integration"]
+  },
+  "fake-tensor": {
+    "term": "假 Tensor",
+    "en": "fake tensor (FakeTensor)",
+    "zone": "forge",
+    "short": "只有形状、类型、设备和步长，没有数据的 Tensor：搭计算图时，PyTorch 先拿它把模型走一遍。",
+    "analogy": "只写了规格、不装货的空箱子：顺着工序一道道往下传，看最后出来什么规格的货。",
+    "analogyLimit": "空箱子没法真加工：哪道工序非要打开箱子拿货（读数据、启动 kernel），就走不下去，得事先交代它出什么规格。",
+    "links": ["forge-torch-integration"]
+  },
+  "tool-schema": {
+    "term": "工具说明",
+    "en": "tool schema",
+    "zone": "forge",
+    "short": "交给 Agent 的工具清单：每个工具叫什么、做什么、收哪些参数（JSON Schema），Agent 照它调用。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-agent-tools"]
+  },
+  "gating": {
+    "term": "守门",
+    "en": "gating",
+    "zone": "forge",
+    "short": "工具按编译、校验、计时的顺序把关：前一步没过，后面的不做，交回前一步的失败；没过校验就不给耗时。",
+    "analogy": "城门口的查验：工作单先过编译、校验两道关，才放进计时房；没过的原样退回，附上卡在哪一关。",
+    "analogyLimit": "查验只按定好的七种形状查：只在大数据上出错的候选，要靠计时以后再对一遍才拦得住。它也只拦算错，拦不住计时本身的波动。",
+    "links": ["forge-agent-tools", "forge-boss"]
+  },
+  "process-isolation": {
+    "term": "进程隔离",
+    "en": "process isolation",
+    "zone": "forge",
+    "short": "每次调用工具都开一个新进程运行候选：候选崩了、卡住了，交回 crashed、timeout，调用它的程序照常运行。",
+    "analogy": "每份候选都搬到城外一间单独的试验棚里试：棚子塌了，城里照常运转，只收到一张写着塌在哪一步的回报单。",
+    "analogyLimit": "试验棚不是城墙：候选的代码有当前用户的全部权限，能读写文件。它防的是崩溃和卡死，不防故意捣乱的代码。",
+    "links": ["forge-agent-tools", "trial-geak"]
+  },
+  "paired-comparison": {
+    "term": "配对比较",
+    "en": "paired comparison",
+    "zone": "forge",
+    "short": "两个版本在同一个进程里轮流测，挨着的两次算一对，比每一对的差，再取这些差的中位数。",
+    "analogy": "两张工作单在同一座工坊城、同一段时间里轮流做，每一轮比一次谁先做完。",
+    "analogyLimit": "轮流做只抵掉慢慢变的条件（频率、温度）：每次调用自己的出入还在，差得够不够大，要拿噪声带来量。",
+    "links": ["forge-reliable-loop", "forge-boss", "trial-multi-agent", "trial-geak", "trial-boss"]
+  },
+  "noise-band": {
+    "term": "噪声带",
+    "en": "noise band",
+    "zone": "forge",
+    "short": "同一份源码自己和自己配对比，八成配对的改进落在 ± 它以内；候选快不出它，就分不清是不是噪声。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-reliable-loop", "forge-boss", "trial-multi-agent", "trial-geak", "trial-boss"]
+  },
+  "stopping-rule": {
+    "term": "停止条件",
+    "en": "stopping rule",
+    "zone": "forge",
+    "short": "闭环什么时候不再收候选：当前版本贴近屋顶、连续几个候选没收下、交满预算，谁先到算谁。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-reliable-loop"]
+  },
+  "reproducible-report": {
+    "term": "可复核的报告",
+    "en": "reproducible report",
+    "zone": "forge",
+    "short": "带着重跑要用的全部东西：两版的源码和指纹、配置、任务、卡和软件版本、每一轮的耗时，谁拿到都能重跑、比结论。",
+    "analogy": "工作单的验收单：工作单原件、用料、在哪座工坊城做的、每一轮的计时钉在一起，别的工坊城照单再做一遍，看结论对不对得上。",
+    "analogyLimit": "照单重做只能重现结论：换一座工坊城（换一张卡），快多少会变，比的是快、慢、在噪声带里这三种结论，不比倍数。",
+    "links": ["forge-boss"]
+  },
+  "fingerprint": {
+    "term": "指纹",
+    "en": "fingerprint (SHA-256)",
+    "zone": "forge",
+    "short": "按源码算出的 SHA-256：源码改一个字，指纹就全变了。复核先按报告里的源码重算，对不上就是被改过。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["forge-boss"]
+  },
+  "vgpr": {
+    "term": "向量寄存器",
+    "en": "vector general-purpose register (VGPR)",
+    "zone": "trial",
+    "short": "每个 lane 各有一份的 32 位寄存器；向量指令（v_ 开头）按 lane 各读各写。",
+    "analogy": "小队里每个机器人工具台上的同一格：格子编号一样，放的东西各不相同。",
+    "analogyLimit": "工具台看着各管各的，其实一条 SIMD 上的小队合用一大块寄存器：一个 wave 多占几格，能同时住下的 wave 就少。",
+    "links": ["trial-rdna4-microarch", "trial-read-isa", "trial-occupancy", "trial-wave-cooperation", "trial-gemm-tiling", "trial-gemm-matrix-cores", "trial-attention"]
+  },
+  "sgpr": {
+    "term": "标量寄存器",
+    "en": "scalar general-purpose register (SGPR)",
+    "zone": "trial",
+    "short": "一个 wave 只有一份的 32 位寄存器，放全队都一样的数：地址、循环次数、kernel 参数。",
+    "analogy": "小队队长手里的一块记事板，全队看的是同一份。",
+    "analogyLimit": "记事板上的数对全队都一样，记不了每个机器人各自的数；要按 lane 区分，就得放进向量寄存器。",
+    "links": ["trial-rdna4-microarch", "trial-read-isa", "trial-wave-cooperation"]
+  },
+  "instruction-issue": {
+    "term": "发射",
+    "en": "instruction issue",
+    "zone": "trial",
+    "short": "调度器每个周期从准备好的 wave 里挑一个，把它的下一条指令送进对应的执行单元。",
+    "analogy": "流水线的调度员：哪支小队的下一步准备好了，就把它派上对应的工位。",
+    "analogyLimit": "调度员只挑小队，不替小队改顺序：一个 wave 只能按程序顺序一条条发，前一条在等数据，它就只能睡着，调度员换别的小队上。",
+    "links": ["trial-rdna4-microarch"]
+  },
+  "isa": {
+    "term": "指令集架构",
+    "en": "instruction set architecture (ISA)",
+    "zone": "trial",
+    "short": "一种 GPU 认得的全部机器指令和规则：每条怎么写、做什么、读写哪些寄存器、什么时候要等。",
+    "analogy": "流水线的口令手册：每条口令怎么写、交给哪个工位、用到工具台的哪几格，都写在里面。",
+    "analogyLimit": "手册只写一条口令做什么，不写怎么排最快：同一张工作单翻成哪些口令，由编译器决定，换一版编译器就可能不一样。",
+    "links": ["trial-read-isa"]
+  },
+  "memory-counter": {
+    "term": "访存计数器",
+    "en": "memory dependency counter",
+    "zone": "trial",
+    "short": "每个 wave 为每类访存记着还有几条没做完：发出一条加 1，做完减 1；s_wait_*cnt 等它不超过 N。",
+    "analogy": "小队队长手里的取货登记：派人去城外大仓库取货记一笔，货到了划掉一笔；要用货之前，先等登记不超过 N 笔。",
+    "analogyLimit": "登记只数趟数，不管一趟搬多少：一条读 4 字节和一条读 16 字节都算一笔。同类的货按派出的顺序到，所以只用记个数。",
+    "links": ["trial-read-isa", "trial-counters-trace"]
+  },
+  "intermediate-representation": {
+    "term": "中间表示",
+    "en": "intermediate representation (IR)",
+    "zone": "trial",
+    "short": "编译器在源码和机器指令之间用的程序写法；Triton 依次降成 TTIR、TTGIR、LLVM IR，最后才是汇编。",
+    "analogy": "工作单的几版草稿：先写整组要做什么，再分到每个机器人，最后才翻成流水线认得的口令。",
+    "analogyLimit": "每一版都是完整、能单独读的程序，不是半成品；两版之间编译器改过很多遍，留下来给你看的只有这几版。",
+    "links": ["trial-read-isa", "trial-gemm-matrix-cores"]
+  },
+  "hardware-counter": {
+    "term": "硬件计数器",
+    "en": "hardware performance counter (PMC)",
+    "zone": "trial",
+    "short": "GPU 各个模块里数事件的电路：发了几个 wave、执行了几条指令、访问了几个缓存行，一次启动从头加到尾。",
+    "analogy": "车间门口的计数器：每进一支小队、每领一车货，就跳一格；收工以后只看总数。",
+    "analogyLimit": "计数器只记总数，不记是谁、在什么时候；有的计数器在省电时没通电，读出来是 0，不是真的一次也没有。",
+    "links": ["trial-counters-trace", "trial-boss"]
+  },
+  "thread-trace": {
+    "term": "指令追踪",
+    "en": "thread trace (ATT)",
+    "zone": "trial",
+    "short": "记下一部分 wave 执行的每一条指令：什么时候开始、做了多久、和上一条之间空了多久。",
+    "analogy": "跟拍一条流水线的录像：盯住几支小队，逐条记下它们每一步花了多久。",
+    "analogyLimit": "录像只拍一条流水线上的几支小队，别的车间同时在干什么拍不到；各支小队的时间是叠在一起的，加起来不是整张工作单的耗时。",
+    "links": ["trial-counters-trace"]
+  },
+  "performance-level": {
+    "term": "功耗模式",
+    "en": "GPU performance level",
+    "zone": "trial",
+    "short": "GPU 怎样调频率、省电：auto 按负载自动调；profile_standard 固定在一档，读计数器用它。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-counters-trace", "trial-boss"]
+  },
+  "wave-slot": {
+    "term": "wave 槽",
+    "en": "wave slot",
+    "zone": "trial",
+    "short": "一条 SIMD 上给 wave 留的位置：住进来的 wave 各占一个，占满了，新的 wave 只能等。",
+    "analogy": "流水线的名额：一支小队占一个，名额坐满了，后来的小队在门外等。",
+    "analogyLimit": "名额只是住下的资格：工具台（VGPR）或货架（LDS）先分完了，名额空着也住不进来；住下的小队也不一定在干活。",
+    "links": ["trial-occupancy"]
+  },
+  "register-spill": {
+    "term": "寄存器溢出",
+    "en": "register spilling",
+    "zone": "trial",
+    "short": "要的寄存器超出预算时，编译器把放不下的值存进 scratch（每个 lane 私有的一块显存），用时再读回来。",
+    "analogy": "工具台放不下，就把一部分工具寄存到城外的大仓库，要用时再派车取回来。",
+    "analogyLimit": "仓库里那一格只归这一个机器人用；来回一趟走的是读写显存的路，比从工具台上拿慢得多，取的次数一多，就不划算了。",
+    "links": ["trial-occupancy", "trial-gemm-tiling"]
+  },
+  "launch-bounds": {
+    "term": "launch bounds",
+    "en": "__launch_bounds__",
+    "zone": "trial",
+    "short": "HIP 写在 kernel 上的启动约定：每组最多几个线程，还可以要求每条 SIMD 至少住几个 wave。",
+    "analogy": "工作单上注明「每组最多派几个机器人」：车间按这个数给每人留工具台，组小，每人分得多。",
+    "analogyLimit": "写上了就得守：真派的组比写的大，启动会出错；它只定预算，kernel 本身要的寄存器比预算多，照样溢出。",
+    "links": ["trial-occupancy"]
+  },
+  "vector-load": {
+    "term": "向量化加载",
+    "en": "vectorized load",
+    "zone": "trial",
+    "short": "一条读指令给每个 lane 读几个挨着的数，例如 b128 一次 16 字节；地址要是这个宽度的倍数。",
+    "analogy": "一趟搬一整箱，不再一件一件拿：同样多的货，跑的趟数少了，一趟在路上的货也多了。",
+    "analogyLimit": "整箱只能从对齐的位置拿：箱子跨在两格之间时，Triton 的编译器不敢整箱拿；HIP 里要你自己保证它不跨。",
+    "links": ["trial-memory-advanced"]
+  },
+  "bank-conflict": {
+    "term": "bank 冲突",
+    "en": "LDS bank conflict",
+    "zone": "trial",
+    "short": "一条 LDS 指令里几个 lane 要同一个 bank 的不同字，硬件把它们排成先后几轮。",
+    "analogy": "共享货架分成一列一列，每列一次只递出一件货：同一步几个机器人到同一列拿不同的货，只能排队。",
+    "analogyLimit": "几个机器人要同一件货，模型里只算一次（手册没写这种算不算冲突）；排几轮看挤得最多的那一列，不看一共几件。",
+    "links": ["trial-memory-advanced"]
+  },
+  "swizzle": {
+    "term": "swizzle",
+    "en": "swizzle (XOR layout)",
+    "zone": "trial",
+    "short": "按行号换一行里各列的位置，常用异或：第 r 行第 c 列放到第 c ^ r 列，同一列的数落进不同的 bank。",
+    "analogy": "每层货架按层号换一换各件货的位置：原来竖着叠在同一列的货，分散到了不同的列。",
+    "analogyLimit": "放和取要按同一个规则换，换错一边就拿错货；它不多占货架（每行多留一格要多占），只是算位置多一步。",
+    "links": ["trial-memory-advanced"]
+  },
+  "cross-lane": {
+    "term": "跨 lane 操作",
+    "en": "cross-lane operation",
+    "zone": "trial",
+    "short": "同一个 wave 里，一个 lane 直接拿别的 lane 寄存器里的数，不经过 LDS 的读写。",
+    "analogy": "同一个小队的机器人隔着工具台直接递东西，不用先放上车间的共享货架再去取。",
+    "analogyLimit": "只能在同一个小队里递；有一种递法（ds_bpermute）借了货架旁的传送带，不占格子，可要等它送到。",
+    "links": ["trial-wave-cooperation", "trial-gemm-matrix-cores", "trial-attention"]
+  },
+  "dpp": {
+    "term": "DPP",
+    "en": "data parallel primitives",
+    "zone": "trial",
+    "short": "向量指令的一种修饰：第一个源操作数从同一行 16 个 lane 里的别的 lane 取，取数和运算是一条指令。",
+    "analogy": "流水线上同一排的 16 个工位：做这一步时顺手从同排某个工位拿料，拿料和干活是一个动作。",
+    "analogyLimit": "只能在同一排里拿；要到另一排拿，得换一条口令（v_permlanex16）。拿不到的工位按口令上的开关处理：当 0，或者这一步不动。",
+    "links": ["trial-wave-cooperation"]
+  },
+  "scan": {
+    "term": "前缀和",
+    "en": "prefix sum (scan)",
+    "zone": "trial",
+    "short": "第 i 个位置是前 i + 1 个数合起来的结果，也叫扫描（scan）；torch.cumsum 算的就是它。",
+    "analogy": "小队里的机器人排成一排报账：每人报出从队头到自己为止的总数。",
+    "analogyLimit": "比喻里一个接一个报，后面的要等前面的；真卡上 32 个 lane 一起动，每步加上往前第 d 个的，5 步就扫完。",
+    "links": ["trial-wave-cooperation"]
+  },
+  "tiling": {
+    "term": "分块",
+    "en": "tiling",
+    "zone": "trial",
+    "short": "一组线程把 A、B 的一块读进 LDS，一起用完再换下一块：读进来的每个数用很多次。",
+    "analogy": "一组机器人把城外大仓库的一车货运上车间的共享货架，整组围着货架加工完，再运下一车。",
+    "analogyLimit": "货架只有这么大：一车运得越多，同时进得了车间的组越少；货架上的货别的组拿不到，算别的块时还要再运一趟。",
+    "links": ["trial-gemm-tiling", "trial-gemm-matrix-cores", "trial-attention"]
+  },
+  "register-tiling": {
+    "term": "寄存器分块",
+    "en": "register tiling",
+    "zone": "trial",
+    "short": "每个线程在寄存器里算好几个输出：从 LDS 读出来的每个数也用好几次。",
+    "analogy": "每个机器人从共享货架取一次料，在自己的工具台上连做好几个零件。",
+    "analogyLimit": "工具台的格子有数：一个机器人同时做的零件越多，占的格子越多，一条流水线上住得下的小队越少；放不下就得寄存到城外仓库。",
+    "links": ["trial-gemm-tiling", "trial-gemm-matrix-cores"]
+  },
+  "double-buffering": {
+    "term": "双缓冲",
+    "en": "double buffering",
+    "zone": "trial",
+    "short": "LDS 里放两份：读下一块的同时算这一块，等读回来的时间藏进乘加里。",
+    "analogy": "共享货架分成两半：一半上的货在加工，另一半等着卸下一车，卸货和加工同时进行。",
+    "analogyLimit": "货架要多占一倍；车间里本来就有别的组能顶上时，它省不出多少等待的时间。",
+    "links": ["trial-gemm-tiling"]
+  },
+  "wmma": {
+    "term": "WMMA",
+    "en": "wave matrix multiply-accumulate",
+    "zone": "trial",
+    "short": "RDNA 的矩阵指令：一个 wave 的 32 个 lane 一起算一小块矩阵乘 D = A·B + C。",
+    "analogy": "小队一起开一台压块机：每个机器人把手里的一份料按规定的位置递进去，机器一次压出一整块 16 × 16 的零件。",
+    "analogyLimit": "压块机只认规定的摆法：递错了位置不会报错，压出来的零件就是错的；整队都得在场才开机，不能有人先走。",
+    "links": ["trial-gemm-matrix-cores", "trial-attention"]
+  },
+  "matrix-fragment": {
+    "term": "矩阵片段",
+    "en": "matrix fragment",
+    "zone": "trial",
+    "short": "一个矩阵分到一个 lane 寄存器里的那一份：16 × 16 的 FP16 矩阵，每个 lane 拿 8 个数。",
+    "analogy": "一整块料拆成 32 份，每个机器人的工具台上放一份。",
+    "analogyLimit": "哪一份放在谁的台上由指令规定，不按料原来的样子摆：A 按行分，B 按列分，结果 D 按列分成上下两半；想换个摆法，得先在机器人之间换手。",
+    "links": ["trial-gemm-matrix-cores", "trial-attention"]
+  },
+  "mixed-precision": {
+    "term": "混合精度",
+    "en": "mixed precision",
+    "zone": "trial",
+    "short": "乘的时候用低精度（FP16、BF16、FP8），累加用高精度（FP32）：矩阵指令一个时钟算得更多，和也不会越加越偏。",
+    "analogy": "用轻便但粗一点的量具下料，记总账用精确的账本。",
+    "analogyLimit": "账本再精确，也找不回下料时丢掉的那几位：输入存成 FP16 时的舍入、超出范围变成的 inf，累加帮不上忙。",
+    "links": ["trial-gemm-matrix-cores"]
+  },
+  "attention": {
+    "term": "attention",
+    "en": "attention",
+    "zone": "trial",
+    "short": "O = softmax(Q·Kᵀ/√d)·V：每个 query 按它和每个 key 的分数，把 V 的各行加权平均。",
+    "analogy": "一个机器人拿着一张订单（query），把仓库里每件货的标签（key）和订单比一比、打个分，再按分数的比例从每件货（value）里取一点，混成交付的那一份。",
+    "analogyLimit": "比喻里每件货都取一点；真算时分数先过 softmax，差几分，比例就差好几倍，大多数货几乎取不到。分数也不是现成的：每个 key 都要和 query 做一遍点积。",
+    "links": ["trial-attention"]
+  },
+  "flash-attention": {
+    "term": "FlashAttention",
+    "en": "FlashAttention",
+    "zone": "trial",
+    "short": "把 attention 的三步融合进一个 kernel：K、V 分块读，在线 softmax 换基准，S、P 不进显存。",
+    "analogy": "机器人一车一车地把货（K、V）运上工具台，边比边混，账本上只记三样：最高分、分数的总和、混到现在的那一份，不在仓库里留分数单。",
+    "analogyLimit": "最高分一变，前面混好的都要按新的基准折一下（乘 α）；一车运得越多，工具台越挤，一条流水线上同时住得下的小队越少。",
+    "links": ["trial-attention"]
+  },
+  "sdpa-backend": {
+    "term": "SDPA 后端",
+    "en": "SDPA backend",
+    "zone": "trial",
+    "short": "PyTorch 的 F.scaled_dot_product_attention 背后的几种实现，按输入和这张卡挑一个。",
+    "analogy": "同一张订单能交给几家作坊：有的一口气做完（FLASH_ATTENTION、EFFICIENT_ATTENTION），有的分几道工序、半成品先送回仓库（MATH）。",
+    "analogyLimit": "不指定时挑哪家不问你，PyTorch 按形状、类型和这张卡支不支持来挑；指定了一家而它做不了，就报错，不会悄悄换一家。",
+    "links": ["trial-attention"]
+  },
+  "applicability-boundary": {
+    "term": "适用边界",
+    "en": "scope of validity",
+    "zone": "trial",
+    "short": "一个结论量过的范围：哪张卡、哪个版本的软件、哪些形状和数据类型、和谁比。出了这个范围，要重新量。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-experiment-method"]
+  },
+  "negative-result": {
+    "term": "负结果",
+    "en": "negative result",
+    "zone": "trial",
+    "short": "认真试过、量过，结果没变快（分不出、更慢、只在部分形状上快）或者没过校验的一轮；照样记进台账，写清条件。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-experiment-method"]
+  },
+  "geometric-mean": {
+    "term": "几何平均",
+    "en": "geometric mean",
+    "zone": "trial",
+    "short": "n 个正数乘起来再开 n 次方。几个形状的加速比合成一个数时用它：2 倍和 0.5 倍合起来是 1 倍。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-experiment-method", "trial-geak"]
+  },
+  "orchestrator": {
+    "term": "编排器",
+    "en": "orchestrator",
+    "zone": "trial",
+    "short": "管流程的那段代码：问谁、按什么顺序、派几个方向、换不换当前版本、停不停，都按写死的规则办，不交给大模型。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-multi-agent", "trial-geak"]
+  },
+  "hypothesis-ledger": {
+    "term": "假设台账",
+    "en": "hypothesis ledger",
+    "zone": "trial",
+    "short": "每个验证过的方向一行：预期、实测、结论和一句教训。结论按验证的数写；算错了、没快的方向不再派。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-multi-agent", "trial-geak"]
+  },
+  "insight-blackboard": {
+    "term": "洞察黑板",
+    "en": "insight blackboard",
+    "zone": "trial",
+    "short": "能带到下一轮、下一个任务的几条结论，每条指向台账里支持它的行；指不到证据的不留。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-multi-agent", "trial-geak"]
+  },
+  "independent-verification": {
+    "term": "独立重测",
+    "en": "independent verification",
+    "zone": "trial",
+    "short": "工程师自报的加速比不算数：另派一个角色在干净的工作区重放补丁，重跑校验和全部计时用例，和真起点比。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-geak"]
+  },
+  "container-isolation": {
+    "term": "容器隔离",
+    "en": "container isolation",
+    "zone": "trial",
+    "short": "把能执行任何命令的 Agent 关进容器：只挂这一次的工作目录，只交 GPU 的设备节点，Key 只经过环境变量。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-geak"]
+  },
+  "final-arbitration": {
+    "term": "最终仲裁",
+    "en": "final arbitration",
+    "zone": "trial",
+    "short": "停下以后，由没参与优化的角色从原始任务重放最终补丁、和真起点比；比报的低太多就标出来，改用它的数。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-geak"]
+  },
+  "hotspot": {
+    "term": "热点",
+    "en": "hotspot",
+    "zone": "trial",
+    "short": "前向里最值得自己改的那一处：只把它做到屋顶，整个前向省下的时间最多，而且你写得出来。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-boss"]
+  },
+  "amdahls-law": {
+    "term": "阿姆达尔定律",
+    "en": "Amdahl's law",
+    "zone": "trial",
+    "short": "占比 s 的一部分快了 k 倍，整体只快 1 ÷ (1 − s + s ÷ k) 倍，最多 1 ÷ (1 − s) 倍。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-boss"]
+  },
+  "forward-ab": {
+    "term": "前向 A/B",
+    "en": "forward A/B test",
+    "zone": "trial",
+    "short": "原模型和换上新 kernel 的模型轮流跑同一批输入；配对改进的中位数不小于原模型自己和自己比的噪声带，才算快。",
+    "analogy": "",
+    "analogyLimit": "",
+    "links": ["trial-boss"]
   }
 }

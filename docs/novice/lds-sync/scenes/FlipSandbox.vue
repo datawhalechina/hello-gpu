@@ -51,7 +51,7 @@ onMounted(() => {
         <p class="fs__note">a 里 {{ FLIP_LAUNCH.grid * FLIP_LAUNCH.block }} 个数，a[j] = j + 1。派 {{ FLIP_LAUNCH.grid }} 组，每组 {{ FLIP_LAUNCH.block }} 个线程，每组把自己那 {{ FLIP_LAUNCH.block }} 个数倒过来存进 out。点「运行」以后，同一份代码还会换成 {{ VARIANT_LAUNCH.grid }} 组、每组 {{ VARIANT_LAUNCH.block }} 个线程，再跑一次（第三颗星看它）。</p>
       </div>
     </template>
-    <template #result="{ result, step, runs }">
+    <template #result="{ result, step, runs, source }">
       <div class="fs__result">
         <ul v-if="runs.length && (!step || step.index === step.count - 1)" class="fs__runs">
           <li v-for="(run, k) in runs" :key="k">{{ runSummary(run) }}<span v-if="k > 0" class="fs__runs-tag">（第三颗星看这一次）</span></li>
@@ -59,8 +59,9 @@ onMounted(() => {
         <ShelfBoard
           :result="result"
           :launch="runs[0]?.launch ?? FLIP_LAUNCH"
-          :upto="step ? step.index + 1 : null"
-          empty-text="还没运行：补好三个空，点「运行」。这里画出每组货架上的 64 格和 out：哪些格子放好了，哪些没放好就被取了。"
+          :source="source"
+          :step="step"
+          empty-text="还没运行：把虚线框里的三个空补好，再点「运行」。这里并排画出每组小队的同步推进、货架 64 格交叉取数连线以及显存 out。"
         />
       </div>
     </template>

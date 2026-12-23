@@ -149,8 +149,11 @@ const count = computed(() => src.value?.accesses.length ?? 0)
 const external = computed(() => props.step ?? null)
 /** 自己挑看哪一次（没有跟着沙盒单步） */
 const browse = computed(() => src.value !== null && !external.value)
-const ownNav = computed(() => props.controls && browse.value && count.value > 0)
+/** 只要不在沙盒单步里、访存不止一次，就允许翻看每一次访存（修掉沙盒传 controls=false 时跑完卡在第 1 次访存的问题） */
+const ownNav = computed(() => browse.value && count.value > 1)
 const pos = ref(0)
+/** 并行拍下多支小队同时访存时，挑看哪一支小队的车厢详图 */
+const pickedSquad = ref('')
 /** 正在看的那一次（accesses 的下标） */
 const cur = computed(() => Math.max(0, Math.min(pos.value, count.value - 1)))
 
@@ -158,12 +161,62 @@ function go(k: number) {
   pos.value = Math.max(0, Math.min(k, count.value - 1))
 }
 
-/** 这一次（或沙盒这一步）的访存 */
+/** 沙盒并行拍下的全部并发访存 */
+const beatAccesses = computed<MemAccess[]>(() => {
+  const s = src.value
+  const ext = external.value
+  if (!s || !ext) return []
+  if (ext.nowEvents) return s.accesses.filter((a) => ext.nowEvents![a.event] === 1)
+  return accessesInStep(s, ext.index)
+})
+
+/** 并行拍下有哪些小队在同时访存 */
+const beatSquads = computed(() => {
+  const list = beatAccesses.value
+  if (!list.length) return []
+  const map = new Map<string, { key: string; block: number; wave: number; cars: number; ideal: number; count: number }>()
+  for (const a of list) {
+    const key = `${a.block}:${a.wave}`
+    let item = map.get(key)
+    if (!item) {
+      item = { key, block: a.block, wave: a.wave, cars: 0, ideal: 0, count: 0 }
+      map.set(key, item)
+    }
+    item.cars += a.transactions
+    item.ideal += a.ideal
+    item.count++
+  }
+  return [...map.values()]
+})
+
+const activeBeatSquad = computed(() => {
+  const squads = beatSquads.value
+  if (!squads.length) return ''
+  return squads.some((sq) => sq.key === pickedSquad.value) ? pickedSquad.value : squads[0].key
+})
+
+/** 浏览模式下，和当前访存同一行、同一数组的各支并发小队访存（展示全网格并发搬车） */
+const concurrentPeers = computed(() => {
+  const s = src.value
+  if (!s || !browse.value) return []
+  const a = s.accesses[cur.value]
+  if (!a) return []
+  const peers = s.accesses.filter((x) => x.line === a.line && x.op === a.op && x.array === a.array)
+  const squads = new Set(peers.map((x) => `${x.block}:${x.wave}`))
+  if (squads.size <= 1 || peers.length > 16) return []
+  return peers
+})
+
+/** 这一次（或沙盒这一拍选中那支小队）的访存详图 */
 const shown = computed<MemAccess[]>(() => {
   const s = src.value
   if (!s) return []
   const ext = external.value
-  if (ext) return accessesInStep(s, ext.index)
+  if (ext) {
+    const all = beatAccesses.value
+    if (beatSquads.value.length <= 1) return all
+    return all.filter((a) => `${a.block}:${a.wave}` === activeBeatSquad.value)
+  }
   const a = s.accesses[cur.value]
   return a ? [a] : []
 })
@@ -182,7 +235,12 @@ const visits = computed(() => {
   const s = src.value
   const t = picked.value
   if (!s || !t) return []
-  return threadVisits(s, t, external.value ? accessesUpTo(s, external.value.index) : Number.POSITIVE_INFINITY)
+  const ext = external.value
+  if (ext?.doneEvents) {
+    const subAccesses = s.accesses.filter((a) => ext.doneEvents![a.event] === 1)
+    return threadVisits({ ...s, accesses: subAccesses }, t, subAccesses.length)
+  }
+  return threadVisits(s, t, ext ? accessesUpTo(s, ext.index) : Number.POSITIVE_INFINITY)
 })
 const shownVisits = computed(() => {
   const now = new Set(shown.value.map((a) => a.index))
@@ -267,10 +325,14 @@ const caption = computed(() => {
   if (!s) return ''
   const ext = external.value
   if (ext) {
-    const list = shown.value
+    const all = beatAccesses.value
     const g = ext.group
-    if (!list.length) return quietStep(s.events, g.from, g.to, props.array)
-    return `这一步（block ${g.block} 的 wave ${g.wave}，第 ${g.line} 行）有 ${list.length} 次访存：${list.map(accessTitle).join('、')}。`
+    if (!all.length) return quietStep(s.events, g.from, g.to, props.array)
+    if (beatSquads.value.length > 1) {
+      const totalCars = beatSquads.value.reduce((n, sq) => n + sq.cars, 0)
+      return `这一并行拍有 ${beatSquads.value.length} 支小队同时读写显存（共搬 ${totalCars} 车）；下方正详看 ${activeBeatSquad.value.replace(':', ' 组 wave ')}。`
+    }
+    return `这一拍（block ${g.block} 的 wave ${g.wave}，第 ${g.line} 行）有 ${all.length} 次访存：${all.map(accessTitle).join('、')}。`
   }
   const a = s.accesses[cur.value]
   return a ? `第 ${cur.value + 1} / ${count.value} 次访存：block ${a.block} 的 wave ${a.wave}，第 ${a.line} 行，${accessTitle(a)}。` : ''
@@ -287,7 +349,12 @@ const emptyRun = computed(() => {
 const used = computed(() => {
   const s = src.value
   if (!s) return null
-  return memoryUsage(s, external.value ? accessesUpTo(s, external.value.index) : Number.POSITIVE_INFINITY)
+  const ext = external.value
+  if (ext?.doneEvents) {
+    const subAccesses = s.accesses.filter((a) => ext.doneEvents![a.event] === 1)
+    return memoryUsage({ ...s, accesses: subAccesses }, subAccesses.length)
+  }
+  return memoryUsage(s, ext ? accessesUpTo(s, ext.index) : Number.POSITIVE_INFINITY)
 })
 const summary = computed(() => {
   const s = src.value
@@ -381,6 +448,31 @@ onBeforeUnmount(() => {
     </div>
 
     <p v-if="caption" class="hg-mem__caption">{{ caption }}</p>
+
+    <div v-if="external && beatSquads.length > 1" class="hg-mem__peers" role="group" aria-label="这一拍并发访存的小队（点选切换详图）">
+      <span class="hg-mem__peers-label">并发小队：</span>
+      <button
+        v-for="sq in beatSquads"
+        :key="sq.key"
+        type="button"
+        class="hg-mem__peer"
+        :aria-pressed="activeBeatSquad === sq.key"
+        @click="pickedSquad = sq.key"
+      >b{{ sq.block }}·w{{ sq.wave }}（{{ sq.cars }} 车）</button>
+    </div>
+
+    <div v-else-if="concurrentPeers.length > 1" class="hg-mem__peers" role="group" aria-label="同一行代码并发访存的各支小队">
+      <span class="hg-mem__peers-label">同行 {{ concurrentPeers.length }} 支小队并发（共 {{ concurrentPeers.reduce((n, p) => n + p.transactions, 0) }} 车）：</span>
+      <button
+        v-for="peer in concurrentPeers"
+        :key="peer.index"
+        type="button"
+        class="hg-mem__peer"
+        :aria-pressed="peer.index === cur"
+        @click="go(peer.index)"
+      >b{{ peer.block }}·w{{ peer.wave }}（{{ peer.transactions }} 车）</button>
+    </div>
+
     <p v-if="!src && !problem" class="hg-mem__empty">{{ emptyText }}</p>
     <p v-else-if="emptyRun" class="hg-mem__empty">{{ emptyRun }}</p>
 
@@ -1125,6 +1217,41 @@ button.hg-mem__visit:hover {
 .hg-mem__sw.is-picked {
   outline: 2px solid var(--hg-accent-ink);
   outline-offset: 1px;
+}
+
+.hg-mem__peers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-control);
+  background: var(--hg-surface-2);
+}
+
+.hg-mem__peers-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hg-ink-2);
+}
+
+.hg-mem__peer {
+  padding: 3px 9px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-surface);
+  color: var(--hg-ink-2);
+  font-family: var(--hg-font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hg-mem__peer[aria-pressed='true'] {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent-ink);
 }
 
 .hg-mem__button:focus-visible,

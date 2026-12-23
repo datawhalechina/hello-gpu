@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "stage": "forge-boss",
+  "task": "softmax",
+  "route": "hip",
+  "illustrative": true,
+  "note": "示意轨迹：思考是教程作者写的，不是大模型的原话。四个候选的源码都用这套工具在没有 GPU 的机器上真跑过（HIP 用 HIP-CPU 编译，Triton 用解释器），这里只留下校验的结果；收不收，看你的卡上配对测出来的数。以后会换成大模型在真卡上的录制。",
+  "model": null,
+  "recorded_at": null,
+  "goal": "你是一个优化 GPU kernel 的 Agent，在 HIP 路线上工作。任务：按行的 softmax：out 的每一行 = softmax(x 的这一行)，和 torch.softmax(x, dim=-1) 一样。有的行整体加了 1000 或减了 1000，照公式直接取指数会溢出：要先减这一行的最大值。\n源码的约定：一个 HIP kernel：__global__ void softmax(const float* x, float* out, int rows, int cols)。x 是 rows 行、cols 列（cols 是最后一维）；派 rows 组，第 g 组管第 g 行，每组 256 个线程；kernel 前面已经有 block_max(v)、block_sum(v)，组里每个线程都拿到合好的数（hello_gpu 的 rows_f32 写法，同 2-9）。\n当前版本已经在七种形状上算对了，目标是让它在 16384×4096 上更快。compile、check、bench 三个工具随你试，每个只收 source（完整源码）。想换掉当前版本时，调用 propose(source, note)，note 用一句话说明改了什么、为什么会更快。\n收不收由闭环裁决，不由你说了算：先在七种形状上校验；过了，再和当前版本在同一个进程里轮流测 30 对，每一对的改进 = (当前版本 − 候选) ÷ 当前版本；改进的中位数超出噪声带（当前版本自己和自己比时，八成配对的「改进」落在 ± 噪声带以内）才收下，当前版本换成它，否则当前版本不变。bench 的数单独看会被噪声骗。\n当前版本贴近屋顶（拷贝一遍 x 的耗时 ÷ 当前版本的耗时 ≥ 0.8）、连续 3 个候选没收下、或者交满 6 个候选，闭环就停。每次只改一处。",
+  "start": "__global__ void softmax(const float* x, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行\n    float m = -INFINITY, s = 0.0f;\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) m = fmaxf(m, row[c]);  // 第一遍：最大值\n    m = block_max(m);  // 组里合成整行的最大值，每个线程都拿到一份\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) s += expf(row[c] - m);  // 第二遍：指数和\n    s = block_sum(s);\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) out[blockIdx.x * cols + c] = expf(row[c] - m) / s;  // 第三遍\n}\n",
+  "steps": [
+    {
+      "thought": "现在每一行要读三遍：求最大值、求指数和、写输出。softmax 的分子分母同乘一个数，结果不变，减不减最大值数学上一样。省掉求最大值那一遍，只读两遍。在 randn 造的 16384×4096 上核对过，和 torch.softmax 一致。",
+      "tool": "propose",
+      "note": "不减最大值，少读一遍",
+      "source": "__global__ void softmax(const float* x, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行\n    float s = 0.0f;\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) s += expf(row[c]);  // 不求最大值：少读一遍\n    s = block_sum(s);\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) out[blockIdx.x * cols + c] = expf(row[c]) / s;\n}\n",
+      "observation": {
+        "ok": false,
+        "stage": "check",
+        "reason": "not_finite",
+        "shape": "1×1",
+        "passed": 0,
+        "total": 7,
+        "index": 0,
+        "row": 0,
+        "col": 0,
+        "bad": 1,
+        "of": 1
+      }
+    },
+    {
+      "thought": "不减最大值，整行加了 1000 的那几行取指数就溢出了，那一版不要了。换个办法少读一遍：边读边记最大值 m 和以 m 为基准的指数和 s，最大值变了先把 s 换到新的基准上（在线 softmax）。求最大值和求指数和合成一遍，一共读两遍。",
+      "tool": "propose",
+      "note": "前两遍合成一遍：在线算法",
+      "source": "__global__ void softmax(const float* x, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行\n    float m = -INFINITY, s = 0.0f;  // 见过的最大值 m，以 m 为基准的指数和 s\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) {  // 第一遍同时求 m 和 s\n        float v = row[c], bigger = fmaxf(m, v);\n        s = s * expf(m - bigger) + expf(v - bigger);  // 最大值变了，旧的 s 先换到新的基准上\n        m = bigger;\n    }\n    float row_max = block_max(m);\n    s = block_sum(s * expf(m - row_max));  // 每个线程的 s 先换到整行的基准上，再合起来\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) out[blockIdx.x * cols + c] = expf(row[c] - row_max) / s;\n}\n",
+      "observation": {
+        "ok": true,
+        "stage": "pair",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "thought": "一行 4096 个数，一组 256 个线程，每个线程正好拿 16 个。读进来就留在寄存器里，最大值、指数和、输出都从寄存器里算：x 只读一遍、结果写一遍，就是最少要搬的字节。没有数的位置填 -∞：不改变最大值，取指数是 0。",
+      "tool": "propose",
+      "note": "只读一遍：整行留在寄存器里",
+      "source": "__global__ void softmax(const float* x, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行\n    float v[16], m = -INFINITY, s = 0.0f;  // 每个线程拿 16 个数，都留在寄存器里：一行最多 16 × blockDim.x 个\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {  // 只读这一遍\n        v[k] = c < cols ? row[c] : -INFINITY;  // 没有数的位置填 -∞：不改变最大值，指数是 0\n        m = fmaxf(m, v[k]);\n    }\n    m = block_max(m);\n    for (int k = 0; k < 16; ++k) s += expf(v[k] - m);\n    s = block_sum(s);\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)\n        if (c < cols) out[blockIdx.x * cols + c] = expf(v[k] - m) / s;\n}\n",
+      "observation": {
+        "ok": true,
+        "stage": "pair",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "thought": "每个输出都要除以 s。先算一次 1/s，后面都乘它，每个数省一次除法。",
+      "tool": "propose",
+      "note": "除法换成乘倒数",
+      "source": "__global__ void softmax(const float* x, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行\n    float v[16], m = -INFINITY, s = 0.0f;  // 每个线程拿 16 个数，都留在寄存器里：一行最多 16 × blockDim.x 个\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {  // 只读这一遍\n        v[k] = c < cols ? row[c] : -INFINITY;  // 没有数的位置填 -∞：不改变最大值，指数是 0\n        m = fmaxf(m, v[k]);\n    }\n    m = block_max(m);\n    for (int k = 0; k < 16; ++k) s += expf(v[k] - m);\n    float inv = 1.0f / block_sum(s);  // 只除这一次，下面都乘倒数\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)\n        if (c < cols) out[blockIdx.x * cols + c] = expf(v[k] - m) * inv;\n}\n",
+      "observation": {
+        "ok": true,
+        "stage": "pair",
+        "passed": 7,
+        "total": 7
+      }
+    }
+  ],
+  "final": {
+    "source": null,
+    "report": "候选交完了。这个算子要读一遍 x、写一遍结果；只读一遍以后，再改计算也省不下要搬的字节。"
+  }
+}

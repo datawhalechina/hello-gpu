@@ -219,6 +219,75 @@ test('测量项的名字和单位：hg.trace 按行名写的三项按后缀认�
   assert.equal(shown('naive_ms'), 'naive 的耗时中位数（ms）', '别的 _ms 照旧')
 })
 
+test('测量项的名字：两张表合成一份时（metrics(prefix="small_")），前缀后面照常认，标签写明是数据小的那张；单位不变', () => {
+  const shown = (name) => `${metricLabel(name)}（${metricUnit(name)}）`
+  assert.equal(shown('small_median_ms'), '数据小时：耗时中位数（ms）')
+  assert.equal(shown('small_p10_ms'), '数据小时：耗时 p10（ms）', 'p10 不能当成「small_p10 的耗时中位数」')
+  assert.equal(shown('small_torch_ms'), '数据小时：torch 的耗时中位数（ms）')
+  assert.equal(shown('none_ms'), 'none 的耗时中位数（ms）')
+  assert.equal(metricLabel('small_'), 'small_', '只有前缀的不改写')
+})
+
+test('测量项的名字：副本「行求和与列求和」交的两张表（row_、col_），每一项都写明是哪个方向', () => {
+  const shown = (name) => `${metricLabel(name)}（${metricUnit(name)}）`
+  assert.equal(shown('row_median_ms'), '行求和：耗时中位数（ms）')
+  assert.equal(shown('col_torch_ms'), '列求和：torch 的耗时中位数（ms）')
+  assert.equal(shown('row_gbps'), '行求和：有效带宽（GB/s）')
+  assert.equal(shown('col_peak_gbps'), '列求和：这张卡的峰值带宽（实测）（GB/s）')
+})
+
+test('测量项的名字：副本「GELU / SiLU 融合」交的两张表（swiglu_、geglu_），每一项都写明是哪种门控', () => {
+  const shown = (name) => `${metricLabel(name)}（${metricUnit(name)}）`
+  assert.equal(shown('swiglu_median_ms'), 'SwiGLU：耗时中位数（ms）')
+  assert.equal(shown('swiglu_steps_ms'), 'SwiGLU：steps 的耗时中位数（ms）')
+  assert.equal(shown('geglu_glu_ms'), 'GeGLU：glu 的耗时中位数（ms）')
+  assert.equal(shown('geglu_gbps'), 'GeGLU：有效带宽（GB/s）')
+})
+
+test('测量项的名字：3-8 K 长的那张表（long_），每一项都写明是 K 长的矩阵', () => {
+  const shown = (name) => `${metricLabel(name)}（${metricUnit(name)}）`
+  assert.equal(shown('long_median_ms'), 'K 长时：耗时中位数（ms）')
+  assert.equal(shown('long_torch_ms'), 'K 长时：torch 的耗时中位数（ms）')
+  assert.equal(shown('long_tflops'), 'K 长时：算力（TFLOPS）')
+})
+
+test('测量项的名字：副本「稀疏矩阵向量乘」行长悬殊的那张表（skew_），每一项都写明是行长悬殊的矩阵', () => {
+  const shown = (name) => `${metricLabel(name)}（${metricUnit(name)}）`
+  assert.equal(shown('skew_median_ms'), '行长悬殊时：耗时中位数（ms）')
+  assert.equal(shown('skew_copy_ms'), '行长悬殊时：copy 的耗时中位数（ms）')
+  assert.equal(shown('skew_gbps'), '行长悬殊时：有效带宽（GB/s）')
+})
+
+test('测量项的名字：铸造城 Boss 的报告交的每一项都有中文标签（gain、agent_gain、noise 没有后缀，不能原样显示），比例没有单位', () => {
+  // boss.Report.metrics() 交的全部测量项
+  const names = ['median_ms', 'p10_ms', 'p90_ms', 'gbps', 'torch_ms', 'noise', 'agent_ms', 'copy_ms', 'gain', 'agent_gain']
+  for (const name of names) assert.notEqual(metricLabel(name), name, `${name} 没有标签，LabCard 会原样显示`)
+  assert.equal(`${metricLabel('agent_ms')}（${metricUnit('agent_ms')}）`, 'Agent 的版本的耗时中位数（ms）', '不能按后缀写成「agent 的耗时中位数」')
+  assert.deepEqual(['gain', 'agent_gain', 'noise'].map(metricUnit), ['', '', ''])
+})
+
+test('测量项的名字：3-2 交的同时在路上的读（inflight、base_inflight）有中文标签，单位是字节；base_ms 按后缀认', () => {
+  const shown = (name) => `${metricLabel(name)}（${metricUnit(name)}）`
+  assert.equal(shown('inflight'), '每个 lane 同时在路上的读（hg.isa 从汇编里数的）（字节）')
+  assert.equal(shown('base_inflight'), 'add_loop（base）每个 lane 同时在路上的读（字节）')
+  assert.equal(shown('base_ms'), 'base 的耗时中位数（ms）')
+})
+
+test('测量项的名字：3-3 交的指令追踪周期（cycles、mem_cycles 和 base_ 开头的两个）有中文标签，单位是周期', () => {
+  const shown = (name) => `${metricLabel(name)}（${metricUnit(name)}）`
+  assert.equal(shown('mem_cycles'), '每个 wave 花在访存上的周期（指令追踪）（周期）')
+  assert.equal(shown('base_mem_cycles'), 'chunks（base）每个 wave 花在访存上的周期（周期）')
+  assert.deepEqual(['cycles', 'base_cycles', 'add_ms'].map(metricUnit), ['周期', '周期', 'ms'])
+})
+
+test('测量项的名字：3-4 交的 hg.occupancy 的数（vgpr、vgpr_needed、waves）有中文标签，单位是个；add_ms、heavy_ms 按后缀认', () => {
+  const shown = (name) => `${metricLabel(name)}（${metricUnit(name)}）`
+  assert.equal(shown('vgpr'), '每个 lane 用的 VGPR（hg.occupancy 从汇编里读的）（个）')
+  assert.equal(shown('vgpr_needed'), '要的 VGPR（加上存进 scratch 的，4 字节算一个）（个）')
+  assert.equal(shown('waves'), '一条 SIMD 最多住几个 wave（hg.occupancy 算的占用率）（个）')
+  assert.equal(shown('heavy_ms'), 'heavy 的耗时中位数（ms）')
+})
+
 test('地址片段：#lab= 后面就是通关码（转义过的也行）；别的片段不管', () => {
   assert.equal(codeFromHash('#lab=HGPU1.abc_-'), 'HGPU1.abc_-')
   assert.equal(codeFromHash(`#lab=${encodeURIComponent('HGPU1.ab cd')}`), 'HGPU1.ab cd')
@@ -257,11 +326,11 @@ test('导入失败的说明：每一类都写全「现象 + 原因 + 怎么改�
 // ── 导入以后（useLab：挑战状态发星，进度存档发经验值和徽章）─────────────────
 
 /** useLab、挑战状态和进度存档都是模块级的单例：每个用例先 unload()，从一份空存档开始。 */
-async function freshLab(stage = 'forge-softmax', stars = RULES) {
+async function freshLab(stage = 'forge-softmax', stars = RULES, hints = undefined) {
   const store = await import('../../docs/course/useProgress.ts')
   const { useLab } = await import('../../docs/course/useLab.ts')
   store.unload()
-  return { progress: store.useProgress(), lab: useLab({ stage, stars: () => stars }) }
+  return { progress: store.useProgress(), lab: useLab({ stage, stars: () => stars, hints }) }
 }
 
 const codeOf = (changes) => encodeCode(CREDENTIAL_PREFIX, credential(changes))
@@ -327,6 +396,25 @@ test('导入：真卡副本 ★1 成立就通关，发这道题的经验值，�
   assert.deepEqual(progress.exercise(id).stars, [0, 1])
   assert.equal(result.xp, exerciseById(id).xp)
   assert.equal(progress.stars(id), 0)
+})
+
+test('真卡副本的三级提示（X-04）：导入的成绩没拿到 ★1 算一次没过，没过 2、4、6 次依次解锁；看了答案这道题最高 2 星', async () => {
+  const id = 'dungeon-top-k'
+  const { progress, lab } = await freshLab(id, RULES, { direction: '方向', location: '位置', answer: '答案' })
+  const wrong = await codeOf({ stage: id, checks: { passed: 0, total: 7 }, metrics: FAST })
+  const levels = []
+  for (let i = 0; i < 6; i++) {
+    await lab.importCode(wrong)
+    levels.push(lab.challenge.level.value)
+  }
+  assert.deepEqual(levels, [0, 1, 1, 2, 2, 3])
+  assert.equal(progress.exercise(id).completed, false)
+
+  assert.equal(lab.challenge.revealAnswer(), true)
+  assert.equal(progress.exercise(id).answerViewed, true) // 副本页的题解跟着展开
+  const result = await lab.importCode(await codeOf({ stage: id, metrics: FAST }))
+  assert.deepEqual([result.awarded, result.capped], [[0, 1], [2]])
+  assert.equal(progress.exercise(id).completed, true)
 })
 
 test('观摩完成（L-05）以后导入通关码：照样按规则拿星，★1 成立时换掉观摩标记，完成本关的经验值不重复给', async () => {

@@ -1,0 +1,2571 @@
+{
+ "note": "由 scripts/course/occupancy-samples.py 生成，不要手改。add_batch 的源码取自 notebooks/src/trial/occupancy.md，2-6 的 add_loop、add_pair 取自实验档案馆里 2-6 参考运行的单元；资源、占用率、scratch、在路上的读都由 hello_gpu.registers 算出（同 hg.occupancy）。HIP 版按每组 256 个线程，Triton 版一个 program 一组。",
+ "arch": "gfx1201",
+ "date": "2026-12-01",
+ "tools": {
+  "hip": "hipcc（HIP 7.15.26333-0000000，AMD clang 23.0.0git）",
+  "triton": "Triton 3.8.0"
+ },
+ "hipBlock": 256,
+ "sources": {
+  "hip": [
+   "constexpr int C = 1;  // 一圈每个线程先读 C 个 a、C 个 b，再一起加、写",
+   "__global__ void add_batch(const float* a, const float* b, float* out, int n) {",
+   "    int step = gridDim.x * blockDim.x;  // 一轮的线程数",
+   "    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += C * step) {",
+   "        float x[C], y[C];  // C 是常数，下面三个循环都全部展开：x、y 放在寄存器里",
+   "        for (int c = 0; c < C; ++c) x[c] = i + c * step < n ? a[i + c * step] : 0.0f;",
+   "        for (int c = 0; c < C; ++c) y[c] = i + c * step < n ? b[i + c * step] : 0.0f;",
+   "        for (int c = 0; c < C; ++c)",
+   "            if (i + c * step < n) out[i + c * step] = x[c] + y[c];",
+   "    }",
+   "}"
+  ],
+  "triton": [
+   "@triton.jit",
+   "def add_batch_kernel(a_ptr, b_ptr, out_ptr, n, BLOCK: tl.constexpr, STAGES: tl.constexpr):",
+   "    for start in tl.range(tl.program_id(0) * BLOCK, n, tl.num_programs(0) * BLOCK, num_stages=STAGES):",
+   "        offsets = start + tl.arange(0, BLOCK)  # 一圈算 BLOCK 个数",
+   "        mask = offsets < n",
+   "        x = tl.load(a_ptr + offsets, mask=mask)",
+   "        y = tl.load(b_ptr + offsets, mask=mask)",
+   "        tl.store(out_ptr + offsets, x + y, mask=mask)"
+  ]
+ },
+ "allWgp": true,
+ "dynamicVgpr": false,
+ "hip": [
+  {
+   "C": 1,
+   "bounds": null,
+   "vgpr": 8,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 1024,
+   "inflight": 8,
+   "inflightLoads": 2
+  },
+  {
+   "C": 4,
+   "bounds": null,
+   "vgpr": 17,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 1024,
+   "inflight": 32,
+   "inflightLoads": 8
+  },
+  {
+   "C": 8,
+   "bounds": null,
+   "vgpr": 33,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 1024,
+   "inflight": 64,
+   "inflightLoads": 16
+  },
+  {
+   "C": 16,
+   "bounds": null,
+   "vgpr": 65,
+   "alloc": 72,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 21,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 1024,
+   "inflight": 128,
+   "inflightLoads": 32
+  },
+  {
+   "C": 24,
+   "bounds": null,
+   "vgpr": 97,
+   "alloc": 120,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 12,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 12,
+   "limiter": "VGPR",
+   "compiler": 12,
+   "maxBlock": 1024,
+   "inflight": 192,
+   "inflightLoads": 48
+  },
+  {
+   "C": 32,
+   "bounds": null,
+   "vgpr": 129,
+   "alloc": 144,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 10,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 10,
+   "limiter": "VGPR",
+   "compiler": 10,
+   "maxBlock": 1024,
+   "inflight": 256,
+   "inflightLoads": 64
+  },
+  {
+   "C": 48,
+   "bounds": null,
+   "vgpr": 192,
+   "alloc": 192,
+   "scratch": 12,
+   "spilled": 4,
+   "scratchOps": 6,
+   "lds": 0,
+   "limits": {
+    "VGPR": 8,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 8,
+   "limiter": "VGPR",
+   "compiler": 8,
+   "maxBlock": 1024,
+   "inflight": 364,
+   "inflightLoads": 91
+  },
+  {
+   "C": 64,
+   "bounds": null,
+   "vgpr": 192,
+   "alloc": 192,
+   "scratch": 260,
+   "spilled": 127,
+   "scratchOps": 191,
+   "lds": 0,
+   "limits": {
+    "VGPR": 8,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 8,
+   "limiter": "VGPR",
+   "compiler": 8,
+   "maxBlock": 1024,
+   "inflight": 236,
+   "inflightLoads": 59
+  },
+  {
+   "C": 80,
+   "bounds": null,
+   "vgpr": 192,
+   "alloc": 192,
+   "scratch": 516,
+   "spilled": 255,
+   "scratchOps": 383,
+   "lds": 0,
+   "limits": {
+    "VGPR": 8,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 8,
+   "limiter": "VGPR",
+   "compiler": 8,
+   "maxBlock": 1024,
+   "inflight": 88,
+   "inflightLoads": 22
+  },
+  {
+   "C": 1,
+   "bounds": [
+    256
+   ],
+   "vgpr": 8,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 256,
+   "inflight": 8,
+   "inflightLoads": 2
+  },
+  {
+   "C": 4,
+   "bounds": [
+    256
+   ],
+   "vgpr": 17,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 256,
+   "inflight": 32,
+   "inflightLoads": 8
+  },
+  {
+   "C": 8,
+   "bounds": [
+    256
+   ],
+   "vgpr": 33,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 256,
+   "inflight": 64,
+   "inflightLoads": 16
+  },
+  {
+   "C": 16,
+   "bounds": [
+    256
+   ],
+   "vgpr": 65,
+   "alloc": 72,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 21,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 256,
+   "inflight": 128,
+   "inflightLoads": 32
+  },
+  {
+   "C": 24,
+   "bounds": [
+    256
+   ],
+   "vgpr": 97,
+   "alloc": 120,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 12,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 12,
+   "limiter": "VGPR",
+   "compiler": 12,
+   "maxBlock": 256,
+   "inflight": 192,
+   "inflightLoads": 48
+  },
+  {
+   "C": 32,
+   "bounds": [
+    256
+   ],
+   "vgpr": 129,
+   "alloc": 144,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 10,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 10,
+   "limiter": "VGPR",
+   "compiler": 10,
+   "maxBlock": 256,
+   "inflight": 256,
+   "inflightLoads": 64
+  },
+  {
+   "C": 48,
+   "bounds": [
+    256
+   ],
+   "vgpr": 194,
+   "alloc": 216,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 7,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 7,
+   "limiter": "VGPR",
+   "compiler": 7,
+   "maxBlock": 256,
+   "inflight": 384,
+   "inflightLoads": 96
+  },
+  {
+   "C": 64,
+   "bounds": [
+    256
+   ],
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 256,
+   "inflight": 512,
+   "inflightLoads": 128
+  },
+  {
+   "C": 80,
+   "bounds": [
+    256
+   ],
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 260,
+   "spilled": 128,
+   "scratchOps": 192,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 256,
+   "inflight": 300,
+   "inflightLoads": 75
+  },
+  {
+   "C": 1,
+   "bounds": [
+    256,
+    12
+   ],
+   "vgpr": 8,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 256,
+   "inflight": 8,
+   "inflightLoads": 2
+  },
+  {
+   "C": 4,
+   "bounds": [
+    256,
+    12
+   ],
+   "vgpr": 17,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 256,
+   "inflight": 32,
+   "inflightLoads": 8
+  },
+  {
+   "C": 8,
+   "bounds": [
+    256,
+    12
+   ],
+   "vgpr": 33,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 256,
+   "inflight": 64,
+   "inflightLoads": 16
+  },
+  {
+   "C": 16,
+   "bounds": [
+    256,
+    12
+   ],
+   "vgpr": 65,
+   "alloc": 72,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 21,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 256,
+   "inflight": 128,
+   "inflightLoads": 32
+  },
+  {
+   "C": 24,
+   "bounds": [
+    256,
+    12
+   ],
+   "vgpr": 97,
+   "alloc": 120,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 12,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 12,
+   "limiter": "VGPR",
+   "compiler": 12,
+   "maxBlock": 256,
+   "inflight": 192,
+   "inflightLoads": 48
+  },
+  {
+   "C": 32,
+   "bounds": [
+    256,
+    12
+   ],
+   "vgpr": 120,
+   "alloc": 120,
+   "scratch": 40,
+   "spilled": 18,
+   "scratchOps": 27,
+   "lds": 0,
+   "limits": {
+    "VGPR": 12,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 12,
+   "limiter": "VGPR",
+   "compiler": 12,
+   "maxBlock": 256,
+   "inflight": 108,
+   "inflightLoads": 27
+  },
+  {
+   "C": 48,
+   "bounds": [
+    256,
+    12
+   ],
+   "vgpr": 120,
+   "alloc": 120,
+   "scratch": 304,
+   "spilled": 148,
+   "scratchOps": 223,
+   "lds": 0,
+   "limits": {
+    "VGPR": 12,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 12,
+   "limiter": "VGPR",
+   "compiler": 12,
+   "maxBlock": 256,
+   "inflight": 80,
+   "inflightLoads": 20
+  },
+  {
+   "C": 64,
+   "bounds": [
+    256,
+    12
+   ],
+   "vgpr": 120,
+   "alloc": 120,
+   "scratch": 548,
+   "spilled": 260,
+   "scratchOps": 391,
+   "lds": 0,
+   "limits": {
+    "VGPR": 12,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 12,
+   "limiter": "VGPR",
+   "compiler": 12,
+   "maxBlock": 256,
+   "inflight": 16,
+   "inflightLoads": 3
+  },
+  {
+   "C": 80,
+   "bounds": [
+    256,
+    12
+   ],
+   "vgpr": 120,
+   "alloc": 120,
+   "scratch": 804,
+   "spilled": 356,
+   "scratchOps": 535,
+   "lds": 0,
+   "limits": {
+    "VGPR": 12,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 12,
+   "limiter": "VGPR",
+   "compiler": 12,
+   "maxBlock": 256,
+   "inflight": 16,
+   "inflightLoads": 3
+  }
+ ],
+ "triton": [
+  {
+   "BLOCK": 32,
+   "warps": 1,
+   "stages": 1,
+   "vgpr": 5,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 8,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 32,
+   "warps": 1,
+   "stages": 2,
+   "vgpr": 8,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 8,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 32,
+   "warps": 1,
+   "stages": 3,
+   "vgpr": 12,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 16,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 32,
+   "warps": 1,
+   "stages": 4,
+   "vgpr": 15,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 24,
+   "inflightLoads": 6
+  },
+  {
+   "BLOCK": 32,
+   "warps": 2,
+   "stages": 1,
+   "vgpr": 5,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 8,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 32,
+   "warps": 2,
+   "stages": 2,
+   "vgpr": 8,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 8,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 32,
+   "warps": 2,
+   "stages": 3,
+   "vgpr": 12,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 16,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 32,
+   "warps": 2,
+   "stages": 4,
+   "vgpr": 15,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 24,
+   "inflightLoads": 6
+  },
+  {
+   "BLOCK": 32,
+   "warps": 4,
+   "stages": 1,
+   "vgpr": 5,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 8,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 32,
+   "warps": 4,
+   "stages": 2,
+   "vgpr": 8,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 8,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 32,
+   "warps": 4,
+   "stages": 3,
+   "vgpr": 12,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 16,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 32,
+   "warps": 4,
+   "stages": 4,
+   "vgpr": 15,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 24,
+   "inflightLoads": 6
+  },
+  {
+   "BLOCK": 256,
+   "warps": 1,
+   "stages": 1,
+   "vgpr": 20,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 64,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 256,
+   "warps": 1,
+   "stages": 2,
+   "vgpr": 42,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 64,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 256,
+   "warps": 1,
+   "stages": 3,
+   "vgpr": 59,
+   "alloc": 72,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 21,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 128,
+   "inflightLoads": 8
+  },
+  {
+   "BLOCK": 256,
+   "warps": 1,
+   "stages": 4,
+   "vgpr": 76,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 192,
+   "inflightLoads": 12
+  },
+  {
+   "BLOCK": 256,
+   "warps": 2,
+   "stages": 1,
+   "vgpr": 11,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 32,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 256,
+   "warps": 2,
+   "stages": 2,
+   "vgpr": 21,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 32,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 256,
+   "warps": 2,
+   "stages": 3,
+   "vgpr": 30,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 64,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 256,
+   "warps": 2,
+   "stages": 4,
+   "vgpr": 39,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 96,
+   "inflightLoads": 6
+  },
+  {
+   "BLOCK": 256,
+   "warps": 4,
+   "stages": 1,
+   "vgpr": 7,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 16,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 256,
+   "warps": 4,
+   "stages": 2,
+   "vgpr": 13,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 16,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 256,
+   "warps": 4,
+   "stages": 3,
+   "vgpr": 19,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 32,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 256,
+   "warps": 4,
+   "stages": 4,
+   "vgpr": 23,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 48,
+   "inflightLoads": 6
+  },
+  {
+   "BLOCK": 512,
+   "warps": 1,
+   "stages": 1,
+   "vgpr": 38,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 128,
+   "inflightLoads": 8
+  },
+  {
+   "BLOCK": 512,
+   "warps": 1,
+   "stages": 2,
+   "vgpr": 81,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 128,
+   "inflightLoads": 8
+  },
+  {
+   "BLOCK": 512,
+   "warps": 1,
+   "stages": 3,
+   "vgpr": 117,
+   "alloc": 120,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 12,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 12,
+   "limiter": "VGPR",
+   "compiler": 12,
+   "maxBlock": 32,
+   "inflight": 256,
+   "inflightLoads": 16
+  },
+  {
+   "BLOCK": 512,
+   "warps": 1,
+   "stages": 4,
+   "vgpr": 142,
+   "alloc": 144,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 10,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 10,
+   "limiter": "VGPR",
+   "compiler": 10,
+   "maxBlock": 32,
+   "inflight": 384,
+   "inflightLoads": 24
+  },
+  {
+   "BLOCK": 512,
+   "warps": 2,
+   "stages": 1,
+   "vgpr": 21,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 64,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 512,
+   "warps": 2,
+   "stages": 2,
+   "vgpr": 41,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 64,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 512,
+   "warps": 2,
+   "stages": 3,
+   "vgpr": 59,
+   "alloc": 72,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 21,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 128,
+   "inflightLoads": 8
+  },
+  {
+   "BLOCK": 512,
+   "warps": 2,
+   "stages": 4,
+   "vgpr": 76,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 192,
+   "inflightLoads": 12
+  },
+  {
+   "BLOCK": 512,
+   "warps": 4,
+   "stages": 1,
+   "vgpr": 11,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 32,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 512,
+   "warps": 4,
+   "stages": 2,
+   "vgpr": 21,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 32,
+   "inflightLoads": 2
+  },
+  {
+   "BLOCK": 512,
+   "warps": 4,
+   "stages": 3,
+   "vgpr": 30,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 64,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 512,
+   "warps": 4,
+   "stages": 4,
+   "vgpr": 39,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 96,
+   "inflightLoads": 6
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 1,
+   "stages": 1,
+   "vgpr": 74,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 256,
+   "inflightLoads": 16
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 1,
+   "stages": 2,
+   "vgpr": 141,
+   "alloc": 144,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 10,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 10,
+   "limiter": "VGPR",
+   "compiler": 10,
+   "maxBlock": 32,
+   "inflight": 256,
+   "inflightLoads": 16
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 1,
+   "stages": 3,
+   "vgpr": 218,
+   "alloc": 240,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 6,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 6,
+   "limiter": "VGPR",
+   "compiler": 6,
+   "maxBlock": 32,
+   "inflight": 512,
+   "inflightLoads": 32
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 1,
+   "stages": 4,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 92,
+   "spilled": 22,
+   "scratchOps": 44,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 32,
+   "inflight": 768,
+   "inflightLoads": 48
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 2,
+   "stages": 1,
+   "vgpr": 39,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 128,
+   "inflightLoads": 8
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 2,
+   "stages": 2,
+   "vgpr": 81,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 128,
+   "inflightLoads": 8
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 2,
+   "stages": 3,
+   "vgpr": 117,
+   "alloc": 120,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 12,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 12,
+   "limiter": "VGPR",
+   "compiler": 12,
+   "maxBlock": 64,
+   "inflight": 256,
+   "inflightLoads": 16
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 2,
+   "stages": 4,
+   "vgpr": 138,
+   "alloc": 144,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 10,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 10,
+   "limiter": "VGPR",
+   "compiler": 10,
+   "maxBlock": 64,
+   "inflight": 384,
+   "inflightLoads": 24
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 4,
+   "stages": 1,
+   "vgpr": 21,
+   "alloc": 24,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 64,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 64,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 4,
+   "stages": 2,
+   "vgpr": 41,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 64,
+   "inflightLoads": 4
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 4,
+   "stages": 3,
+   "vgpr": 59,
+   "alloc": 72,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 21,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 128,
+   "inflightLoads": 8
+  },
+  {
+   "BLOCK": 1024,
+   "warps": 4,
+   "stages": 4,
+   "vgpr": 76,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 192,
+   "inflightLoads": 12
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 1,
+   "stages": 1,
+   "vgpr": 90,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 32,
+   "inflight": 272,
+   "inflightLoads": 17
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 1,
+   "stages": 2,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 184,
+   "spilled": 45,
+   "scratchOps": 90,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 32,
+   "inflight": 532,
+   "inflightLoads": 37
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 1,
+   "stages": 3,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 788,
+   "spilled": 316,
+   "scratchOps": 411,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 32,
+   "inflight": 544,
+   "inflightLoads": 34
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 1,
+   "stages": 4,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 1712,
+   "spilled": 818,
+   "scratchOps": 719,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 32,
+   "inflight": 448,
+   "inflightLoads": 28
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 2,
+   "stages": 1,
+   "vgpr": 74,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 256,
+   "inflightLoads": 16
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 2,
+   "stages": 2,
+   "vgpr": 143,
+   "alloc": 144,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 10,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 10,
+   "limiter": "VGPR",
+   "compiler": 10,
+   "maxBlock": 64,
+   "inflight": 256,
+   "inflightLoads": 16
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 2,
+   "stages": 3,
+   "vgpr": 218,
+   "alloc": 240,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 6,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 6,
+   "limiter": "VGPR",
+   "compiler": 6,
+   "maxBlock": 64,
+   "inflight": 512,
+   "inflightLoads": 32
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 2,
+   "stages": 4,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 108,
+   "spilled": 26,
+   "scratchOps": 52,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 64,
+   "inflight": 772,
+   "inflightLoads": 49
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 4,
+   "stages": 1,
+   "vgpr": 39,
+   "alloc": 48,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 32,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 128,
+   "inflightLoads": 8
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 4,
+   "stages": 2,
+   "vgpr": 81,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 128,
+   "inflightLoads": 8
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 4,
+   "stages": 3,
+   "vgpr": 117,
+   "alloc": 120,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 12,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 12,
+   "limiter": "VGPR",
+   "compiler": 12,
+   "maxBlock": 128,
+   "inflight": 256,
+   "inflightLoads": 16
+  },
+  {
+   "BLOCK": 2048,
+   "warps": 4,
+   "stages": 4,
+   "vgpr": 138,
+   "alloc": 144,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 10,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 10,
+   "limiter": "VGPR",
+   "compiler": 10,
+   "maxBlock": 128,
+   "inflight": 384,
+   "inflightLoads": 24
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 1,
+   "stages": 1,
+   "vgpr": 185,
+   "alloc": 192,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 8,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 8,
+   "limiter": "VGPR",
+   "compiler": 8,
+   "maxBlock": 32,
+   "inflight": 592,
+   "inflightLoads": 37
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 1,
+   "stages": 2,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 1756,
+   "spilled": 665,
+   "scratchOps": 838,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 32,
+   "inflight": 720,
+   "inflightLoads": 45
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 1,
+   "stages": 3,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 2792,
+   "spilled": 1190,
+   "scratchOps": 1319,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 32,
+   "inflight": 788,
+   "inflightLoads": 50
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 1,
+   "stages": 4,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 4072,
+   "spilled": 1967,
+   "scratchOps": 1711,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 32,
+   "inflight": 600,
+   "inflightLoads": 45
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 2,
+   "stages": 1,
+   "vgpr": 90,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 64,
+   "inflight": 272,
+   "inflightLoads": 17
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 2,
+   "stages": 2,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 188,
+   "spilled": 46,
+   "scratchOps": 92,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 64,
+   "inflight": 520,
+   "inflightLoads": 34
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 2,
+   "stages": 3,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 812,
+   "spilled": 313,
+   "scratchOps": 381,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 64,
+   "inflight": 544,
+   "inflightLoads": 34
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 2,
+   "stages": 4,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 1480,
+   "spilled": 729,
+   "scratchOps": 699,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 64,
+   "inflight": 560,
+   "inflightLoads": 35
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 4,
+   "stages": 1,
+   "vgpr": 74,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 256,
+   "inflightLoads": 16
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 4,
+   "stages": 2,
+   "vgpr": 143,
+   "alloc": 144,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 10,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 10,
+   "limiter": "VGPR",
+   "compiler": 10,
+   "maxBlock": 128,
+   "inflight": 256,
+   "inflightLoads": 16
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 4,
+   "stages": 3,
+   "vgpr": 218,
+   "alloc": 240,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 6,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 6,
+   "limiter": "VGPR",
+   "compiler": 6,
+   "maxBlock": 128,
+   "inflight": 512,
+   "inflightLoads": 32
+  },
+  {
+   "BLOCK": 4096,
+   "warps": 4,
+   "stages": 4,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 108,
+   "spilled": 26,
+   "scratchOps": 52,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 128,
+   "inflight": 772,
+   "inflightLoads": 49
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 1,
+   "stages": 1,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 316,
+   "spilled": 78,
+   "scratchOps": 72,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 32,
+   "inflight": 96,
+   "inflightLoads": 6
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 1,
+   "stages": 2,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 4580,
+   "spilled": 1841,
+   "scratchOps": 2024,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 32,
+   "inflight": 940,
+   "inflightLoads": 67
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 1,
+   "stages": 3,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 6592,
+   "spilled": 3000,
+   "scratchOps": 2999,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 32,
+   "inflight": 436,
+   "inflightLoads": 28
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 1,
+   "stages": 4,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 9456,
+   "spilled": 4755,
+   "scratchOps": 4608,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 32,
+   "inflight": 480,
+   "inflightLoads": 54
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 2,
+   "stages": 1,
+   "vgpr": 193,
+   "alloc": 216,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 7,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 7,
+   "limiter": "VGPR",
+   "compiler": 7,
+   "maxBlock": 64,
+   "inflight": 592,
+   "inflightLoads": 37
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 2,
+   "stages": 2,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 1632,
+   "spilled": 564,
+   "scratchOps": 804,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 64,
+   "inflight": 832,
+   "inflightLoads": 52
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 2,
+   "stages": 3,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 2792,
+   "spilled": 1189,
+   "scratchOps": 1316,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 64,
+   "inflight": 720,
+   "inflightLoads": 45
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 2,
+   "stages": 4,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 4308,
+   "spilled": 2121,
+   "scratchOps": 1820,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 64,
+   "inflight": 912,
+   "inflightLoads": 60
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 4,
+   "stages": 1,
+   "vgpr": 90,
+   "alloc": 96,
+   "scratch": 0,
+   "spilled": 0,
+   "scratchOps": 0,
+   "lds": 0,
+   "limits": {
+    "VGPR": 16,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 16,
+   "limiter": "VGPR、wave 槽",
+   "compiler": 16,
+   "maxBlock": 128,
+   "inflight": 272,
+   "inflightLoads": 17
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 4,
+   "stages": 2,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 188,
+   "spilled": 46,
+   "scratchOps": 92,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 128,
+   "inflight": 520,
+   "inflightLoads": 34
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 4,
+   "stages": 3,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 812,
+   "spilled": 313,
+   "scratchOps": 381,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 128,
+   "inflight": 544,
+   "inflightLoads": 34
+  },
+  {
+   "BLOCK": 8192,
+   "warps": 4,
+   "stages": 4,
+   "vgpr": 256,
+   "alloc": 264,
+   "scratch": 1480,
+   "spilled": 729,
+   "scratchOps": 699,
+   "lds": 0,
+   "limits": {
+    "VGPR": 5,
+    "LDS": null,
+    "wave 槽": 16
+   },
+   "waves": 5,
+   "limiter": "VGPR",
+   "compiler": 5,
+   "maxBlock": 128,
+   "inflight": 560,
+   "inflightLoads": 35
+  }
+ ],
+ "spill": {
+  "hip": [
+   "scratch_store_b32 off, v1, off offset:4",
+   "scratch_store_b32 off, v5, off",
+   "scratch_load_b32 v126, off, off offset:4 th:TH_LOAD_LU",
+   "scratch_load_b32 v126, off, off offset:248 th:TH_LOAD_LU"
+  ],
+  "triton": [
+   "scratch_store_b32 off, v1, off offset:308",
+   "scratch_store_b32 off, v4, off",
+   "scratch_load_b32 v0, off, off offset:308",
+   "scratch_load_b32 v4, off, off th:TH_LOAD_LU"
+  ]
+ },
+ "loops": {
+  "hip": {
+   "add_loop": {
+    "vgpr": 7,
+    "inflight": 8,
+    "inflightLoads": 2
+   },
+   "add_pair": {
+    "vgpr": 11,
+    "inflight": 16,
+    "inflightLoads": 4
+   }
+  },
+  "triton": {
+   "128/1": {
+    "vgpr": 11,
+    "inflight": 32,
+    "inflightLoads": 2
+   },
+   "128/4": {
+    "vgpr": 5,
+    "inflight": 8,
+    "inflightLoads": 2
+   },
+   "256/1": {
+    "vgpr": 20,
+    "inflight": 64,
+    "inflightLoads": 4
+   },
+   "256/4": {
+    "vgpr": 7,
+    "inflight": 16,
+    "inflightLoads": 2
+   },
+   "512/1": {
+    "vgpr": 38,
+    "inflight": 128,
+    "inflightLoads": 8
+   },
+   "512/4": {
+    "vgpr": 11,
+    "inflight": 32,
+    "inflightLoads": 2
+   },
+   "1024/1": {
+    "vgpr": 74,
+    "inflight": 256,
+    "inflightLoads": 16
+   },
+   "1024/4": {
+    "vgpr": 21,
+    "inflight": 64,
+    "inflightLoads": 4
+   }
+  }
+ }
+}

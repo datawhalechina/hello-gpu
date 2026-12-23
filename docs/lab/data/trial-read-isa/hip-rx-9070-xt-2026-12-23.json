@@ -1,0 +1,471 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-06 的参考运行：Notebook 里标了 TODO 的地方换成参考解（3-2 HIP 版 add_more 一圈先读 8 个数再写 4 个），按读者的顺序（3-2 HIP → 3-2 Triton → 3-3 → 3-4 HIP → 3-4 Triton）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。末尾另接几个练习和附加单元（标题写着）。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "trial-read-isa",
+    "route": "hip",
+    "at": "2026-12-23T06:35:03Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 0.3781514912843704,
+      "p10_ms": 0.376434987783432,
+      "p90_ms": 0.38093509078025817,
+      "gbps": 532.3966628194576,
+      "peak_gbps": 565.9370220804484,
+      "base_ms": 1.108312964439392,
+      "inflight": 32.0,
+      "base_inflight": 8.0
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 565.9370220804484,
+      "tflops": 48.225363751158376
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "full",
+      "note": "n = 2²⁴ 的 FP32 加法，每次读写 12 × 2²⁴ 字节；full 派满，few 组数等于 SIMD 数（128）、一组一个 wave",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.334850013256073,
+        0.33472999930381775,
+        0.33472999930381775,
+        0.3346099853515625,
+        0.3338499963283539,
+        0.33476999402046204,
+        0.3345299959182739,
+        0.33476999402046204,
+        0.3349300026893616,
+        0.33417001366615295,
+        0.3349300026893616,
+        0.33441001176834106,
+        0.33445000648498535,
+        0.3351300060749054,
+        0.3346500098705292,
+        0.33469000458717346,
+        0.33445000648498535,
+        0.3343699872493744,
+        0.33449000120162964,
+        0.334291011095047,
+        0.33504998683929443,
+        0.33421000838279724,
+        0.3345699906349182,
+        0.33445000648498535,
+        0.33445000648498535,
+        0.33441001176834106,
+        0.33469000458717346,
+        0.33449000120162964,
+        0.3345699906349182,
+        0.334291011095047
+      ]
+    },
+    {
+      "label": "few",
+      "note": "n = 2²⁴ 的 FP32 加法，每次读写 12 × 2²⁴ 字节；full 派满，few 组数等于 SIMD 数（128）、一组一个 wave",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.0892330408096313,
+        1.0882329940795898,
+        1.088433027267456,
+        1.0890729427337646,
+        1.084352970123291,
+        1.0875929594039917,
+        1.0885529518127441,
+        1.090993046760559,
+        1.0899930000305176,
+        1.0967530012130737,
+        1.0832329988479614,
+        1.0946329832077026,
+        1.0887529850006104,
+        1.0844329595565796,
+        1.0851930379867554,
+        1.088273048400879,
+        1.0861120223999023,
+        1.0849930047988892,
+        1.0851930379867554,
+        1.088433027267456,
+        1.0870729684829712,
+        1.0872730016708374,
+        1.0871520042419434,
+        1.0911530256271362,
+        1.0964330434799194,
+        1.0861129760742188,
+        1.0848729610443115,
+        1.0902329683303833,
+        1.084833025932312,
+        1.0928330421447754
+      ]
+    },
+    {
+      "label": "base",
+      "note": "n = 2²⁴ 的 FP32 加法，每次读写 12 × 2²⁴ 字节；组数等于 SIMD 数（128）、一组一个 wave，base 是 add_loop，mine 是 add_more",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.11223304271698,
+        1.1099129915237427,
+        1.1101529598236084,
+        1.110793948173523,
+        1.1072330474853516,
+        1.113392949104309,
+        1.1058330535888672,
+        1.106192946434021,
+        1.105033040046692,
+        1.108152985572815,
+        1.1094739437103271,
+        1.107113003730774,
+        1.113392949104309,
+        1.1139529943466187,
+        1.1084729433059692,
+        1.1096739768981934,
+        1.1059930324554443,
+        1.1079930067062378,
+        1.107274055480957,
+        1.106713056564331,
+        1.1070729494094849,
+        1.1114729642868042,
+        1.1116340160369873,
+        1.1161539554595947,
+        1.1101130247116089,
+        1.1125129461288452,
+        1.1059529781341553,
+        1.1061140298843384,
+        1.108152985572815,
+        1.1018730401992798
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "n = 2²⁴ 的 FP32 加法，每次读写 12 × 2²⁴ 字节；组数等于 SIMD 数（128）、一组一个 wave，base 是 add_loop，mine 是 add_more",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.37525099515914917,
+        0.3804109990596771,
+        0.37877100706100464,
+        0.3786909878253937,
+        0.38217198848724365,
+        0.3767319917678833,
+        0.3788920044898987,
+        0.3809719979763031,
+        0.3773309886455536,
+        0.3769710063934326,
+        0.3764509856700897,
+        0.3815709948539734,
+        0.3762910068035126,
+        0.3772119879722595,
+        0.3770520091056824,
+        0.37821099162101746,
+        0.38037100434303284,
+        0.37765100598335266,
+        0.37929099798202515,
+        0.38093098998069763,
+        0.3799310028553009,
+        0.3786509931087494,
+        0.3796919882297516,
+        0.37821200489997864,
+        0.3774909973144531,
+        0.37689098715782166,
+        0.3769710063934326,
+        0.3775709867477417,
+        0.3762910068035126,
+        0.3780919909477234
+      ]
+    },
+    {
+      "label": "add_loop",
+      "note": "n = 2²⁴ 的 FP32 加法，每次读写 12 × 2²⁴ 字节；练习，组数等于 SIMD 数（128）、一组一个 wave",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.1017919778823853,
+        1.0956720113754272,
+        1.0982320308685303,
+        1.100592017173767,
+        1.095911979675293,
+        1.1055530309677124,
+        1.096472978591919,
+        1.1027129888534546,
+        1.1016329526901245,
+        1.10099196434021,
+        1.0961519479751587,
+        1.094912052154541,
+        1.0951520204544067,
+        1.0980720520019531,
+        1.099552035331726,
+        1.1094330549240112,
+        1.1052730083465576,
+        1.1006319522857666,
+        1.098431944847107,
+        1.0999929904937744,
+        1.1008729934692383,
+        1.09859299659729,
+        1.1008729934692383,
+        1.1001529693603516,
+        1.0978319644927979,
+        1.0996320247650146,
+        1.1044319868087769,
+        1.0986319780349731,
+        1.0946320295333862,
+        1.098633050918579
+      ]
+    },
+    {
+      "label": "restrict",
+      "note": "n = 2²⁴ 的 FP32 加法，每次读写 12 × 2²⁴ 字节；练习，组数等于 SIMD 数（128）、一组一个 wave",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.0843520164489746,
+        1.082311987876892,
+        1.084272027015686,
+        1.0839120149612427,
+        1.0865119695663452,
+        1.085271954536438,
+        1.0865919589996338,
+        1.088912010192871,
+        1.0849529504776,
+        1.0873119831085205,
+        1.0826719999313354,
+        1.0823129415512085,
+        1.087231993675232,
+        1.0856720209121704,
+        1.0840719938278198,
+        1.0829119682312012,
+        1.0909520387649536,
+        1.0869920253753662,
+        1.084712028503418,
+        1.0813519954681396,
+        1.0805909633636475,
+        1.0818320512771606,
+        1.086351990699768,
+        1.0833920240402222,
+        1.0898319482803345,
+        1.0854719877243042,
+        1.0874329805374146,
+        1.0853519439697266,
+        1.0828720331192017,
+        1.082751989364624
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查和 GPU 卡片：汇编的目标是卡片上的 gfx 架构",
+      "code": "import torch\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()\ncard = hg.device_card()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。\n我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：565.9 GB/s · 48.23 TFLOPS\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TY5Pa8MwDMW_StB1qZHlv_Ft0GsvpYeyy0hdJwtb4pJ52UrJd59y2hBIiJ_03nvAAkHW0BYIQEh2J2lH6oQ2KBW0f4EarmkZYoLwgKkdecLzYV8d22vKU3U8Vw06rM4nPuy7H6bcJaHkPX59QrC6hu924T9FNYxpzPP99XIviZl02JjGK4l6rSFNy2Yy5ziyjETBxSolz_FtSyekEvi04T82DyVPDJXwzPqh6Nh13lEU_-5Y-5ba9028v9zY11gjGuWQCD1q7Tli6T7yhrQXREZZ5YyUxitn1_UX"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "2-2 的 vector add",
+      "lang": "hip",
+      "code": "%%hip vector_add --entry vector_add\n__global__ void vector_add(const float* a, const float* b, float* out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) out[i] = a[i] + b[i];                // 多出来的线程什么也不做\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "vector_add · 编译完成 · 23.00 s · 现在可以用 vector_add(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "这一关的数据：2²⁴ 个元素",
+      "code": "n = 1 << 24\nx = torch.randn(n, device=\"cuda\")\ny = torch.randn_like(x)\nout = torch.empty_like(x)",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "编成汇编：资源、按源码一行一行、按程序顺序的全部指令",
+      "code": "isa = hg.isa(vector_add)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "vector_add · gfx1201 · wave32 · 31 条指令 · VGPR 6 个 · SGPR 10 个\n  标量运算 2 · 标量访存 4 · 向量运算 11 · 向量访存 3 · 等访存 3 · 调度 6 · 程序控制 2\n  同时在路上的读：每个 lane 最多 8 字节（2 条读）\n  完整的汇编：/work/repo/notebooks/.artifacts/build/f278a67685d44d7ecd7b/isa-22505e2f9cc715de.s\n\n按源码一行一行看（条数：这一行编出几条指令）：\n  行  条数  源码                                                          其中\n   2    19  int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标   标量运算 1、标量访存 4、向量运算 7、等访存 2、调度 5\n   3    11  if (i < n) out[i] = a[i] + b[i];                // 多出来的…  标量运算 1、向量运算 4、向量访存 3、等访存 1、调度 1、程序控制 1\n   4     1  }                                                             程序控制 1\n\n按程序顺序（#：第几条；行：来自源码第几行，– 是没记在哪一行上）：\n   #  行  类别      指令\n   0   2  调度      s_clause 0x1\n   1   2  标量访存  s_load_b32 s2, s[0:1], 0x2c\n   2   2  标量访存  s_load_b32 s3, s[0:1], 0x18\n   3   2  等访存    s_wait_kmcnt 0x0\n   4   2  标量运算  s_and_b32 s2, s2, 0xffff\n   5   2  调度      s_delay_alu instid0(SALU_CYCLE_1)\n   6   2  向量运算  v_mad_co_u64_u32 v[0:1], null, ttmp9, s2, v[0:1]\n   7   3  标量运算  s_mov_b32 s2, exec_lo\n   8   3  向量运算  v_cmpx_gt_i32_e64 s3, v0\n   9   3  程序控制  s_cbranch_execz .LBB0_2\n  10   2  标量访存  s_load_b128 s[4:7], s[0:1], 0x0\n  11   2  向量运算  v_ashrrev_i32_e32 v1, 31, v0\n  12   2  标量访存  s_load_b64 s[0:1], s[0:1], 0x10\n  13   2  调度      s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)\n  14   2  向量运算  v_lshlrev_b64_e32 v[0:1], 2, v[0:1]\n  15   2  等访存    s_wait_kmcnt 0x0\n  16   2  向量运算  v_add_co_u32 v2, vcc_lo, s4, v0\n  17   2  调度      s_delay_alu instid0(VALU_DEP_1)\n  18   2  向量运算  v_add_co_ci_u32_e64 v3, null, s5, v1, vcc_lo\n  19   2  向量运算  v_add_co_u32 v4, vcc_lo, s6, v0\n  20   2  调度      s_wait_alu depctr_va_vcc(0)\n  21   2  向量运算  v_add_co_ci_u32_e64 v5, null, s7, v1, vcc_lo\n  22   3  向量访存  global_load_b32 v2, v[2:3], off\n  23   3  向量访存  global_load_b32 v3, v[4:5], off\n  24   3  向量运算  v_add_co_u32 v0, vcc_lo, s0, v0\n  25   3  调度      s_wait_alu depctr_va_vcc(0)\n  26   3  向量运算  v_add_co_ci_u32_e64 v1, null, s1, v1, vcc_lo\n  27   3  等访存    s_wait_loadcnt 0x0\n  28   3  向量运算  v_add_f32_e32 v2, v2, v3\n  29   3  向量访存  global_store_b32 v[0:1], v2, off\n  30   4  程序控制  s_endpgm"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "放大一行：if 那一行编出的指令",
+      "code": "isa.line(\"if (i < n)\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "第 3 行：if (i < n) out[i] = a[i] + b[i];                // 多出来的线程什么也不做\n编出 11 条指令：标量运算 1、向量运算 4、向量访存 3、等访存 1、调度 1、程序控制 1\n   #  类别      指令\n   7  标量运算  s_mov_b32 s2, exec_lo\n   8  向量运算  v_cmpx_gt_i32_e64 s3, v0\n   9  程序控制  s_cbranch_execz .LBB0_2\n  22  向量访存  global_load_b32 v2, v[2:3], off\n  23  向量访存  global_load_b32 v3, v[4:5], off\n  24  向量运算  v_add_co_u32 v0, vcc_lo, s0, v0\n  25  调度      s_wait_alu depctr_va_vcc(0)\n  26  向量运算  v_add_co_ci_u32_e64 v1, null, s1, v1, vcc_lo\n  27  等访存    s_wait_loadcnt 0x0\n  28  向量运算  v_add_f32_e32 v2, v2, v3\n  29  向量访存  global_store_b32 v[0:1], v2, off\nIsaLine(第 3 行，11 条指令)"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "标量和向量：算下标那一行，组号在 ttmp9，线程号在 v0",
+      "code": "index = isa.line(\"int i =\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "第 2 行：int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n编出 19 条指令：标量运算 1、标量访存 4、向量运算 7、等访存 2、调度 5\n   #  类别      指令\n   0  调度      s_clause 0x1\n   1  标量访存  s_load_b32 s2, s[0:1], 0x2c\n   2  标量访存  s_load_b32 s3, s[0:1], 0x18\n   3  等访存    s_wait_kmcnt 0x0\n   4  标量运算  s_and_b32 s2, s2, 0xffff\n   5  调度      s_delay_alu instid0(SALU_CYCLE_1)\n   6  向量运算  v_mad_co_u64_u32 v[0:1], null, ttmp9, s2, v[0:1]\n  10  标量访存  s_load_b128 s[4:7], s[0:1], 0x0\n  11  向量运算  v_ashrrev_i32_e32 v1, 31, v0\n  12  标量访存  s_load_b64 s[0:1], s[0:1], 0x10\n  13  调度      s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)\n  14  向量运算  v_lshlrev_b64_e32 v[0:1], 2, v[0:1]\n  15  等访存    s_wait_kmcnt 0x0\n  16  向量运算  v_add_co_u32 v2, vcc_lo, s4, v0\n  17  调度      s_delay_alu instid0(VALU_DEP_1)\n  18  向量运算  v_add_co_ci_u32_e64 v3, null, s5, v1, vcc_lo\n  19  向量运算  v_add_co_u32 v4, vcc_lo, s6, v0\n  20  调度      s_wait_alu depctr_va_vcc(0)\n  21  向量运算  v_add_co_ci_u32_e64 v5, null, s7, v1, vcc_lo"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "2-6 的 add_loop：组数定死，每个线程循环算完自己那一份",
+      "lang": "hip",
+      "code": "%%hip add_loop --entry add_loop\n__global__ void add_loop(const float* a, const float* b, float* out, int n) {\n    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += gridDim.x * blockDim.x)\n        out[i] = a[i] + b[i];  // 一圈算一个：读 a[i]、b[i]，等它们回来，加，写\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "add_loop · 编译完成 · 22.88 s · 现在可以用 add_loop(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "这张卡的 SIMD 数",
+      "code": "simds = 2 * card[\"cus\"]  # 这张卡的 SIMD 数：每个 CU 两条",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "add_loop 的汇编：一圈读两条，加之前等两条都回来",
+      "code": "loop = hg.isa(add_loop)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "add_loop · gfx1201 · wave32 · 44 条指令 · VGPR 7 个 · SGPR 13 个\n  标量运算 7 · 标量访存 5 · 向量运算 13 · 向量访存 3 · 等访存 3 · 调度 10 · 程序控制 3\n  同时在路上的读：每个 lane 最多 8 字节（2 条读）\n  完整的汇编：/work/repo/notebooks/.artifacts/build/081e05b0429266ce82eb/isa-f4add5e6fae16fe1.s\n\n按源码一行一行看（条数：这一行编出几条指令）：\n  行  条数  源码                                                          其中\n   2    25  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; …  标量运算 7、标量访存 5、向量运算 4、等访存 2、调度 5、程序控制 2\n   3    18  out[i] = a[i] + b[i];  // 一圈算一个：读 a[i]、b[i]，等它们…  向量运算 9、向量访存 3、等访存 1、调度 5\n   4     1  }                                                             程序控制 1\n\n按程序顺序（#：第几条；行：来自源码第几行，– 是没记在哪一行上）：\n   #  行  类别      指令\n   0   2  调度      s_clause 0x1\n   1   2  标量访存  s_load_b32 s2, s[0:1], 0x2c\n   2   2  标量访存  s_load_b32 s8, s[0:1], 0x18\n   3   2  等访存    s_wait_kmcnt 0x0\n   4   2  标量运算  s_and_b32 s9, s2, 0xffff\n   5   2  标量运算  s_mov_b32 s2, exec_lo\n   6   2  向量运算  v_mad_co_u64_u32 v[0:1], null, ttmp9, s9, v[0:1]\n   7   2  调度      s_delay_alu instid0(VALU_DEP_1)\n   8   2  向量运算  v_cmpx_gt_i32_e64 s8, v0\n   9   2  程序控制  s_cbranch_execz .LBB0_3\n  10   2  标量运算  s_add_nc_u64 s[2:3], s[0:1], 32\n  11   2  标量访存  s_load_b32 s10, s[2:3], 0x0\n  12   2  调度      s_clause 0x1\n  13   2  标量访存  s_load_b128 s[4:7], s[0:1], 0x0\n  14   2  标量访存  s_load_b64 s[2:3], s[0:1], 0x10\n  15   2  等访存    s_wait_kmcnt 0x0\n  16   2  标量运算  s_mul_i32 s1, s10, s9\n  17   2  标量运算  s_mov_b32 s9, 0\n  18   3  向量运算  v_ashrrev_i32_e32 v1, 31, v0\n  19   3  调度      s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_2) | instid1(VALU_DEP_2)\n  20   3  向量运算  v_lshlrev_b64_e32 v[1:2], 2, v[0:1]\n  21   2  调度      s_wait_alu depctr_sa_sdst(0)\n  22   2  向量运算  v_add_nc_u32_e32 v0, s1, v0\n  23   3  向量运算  v_add_co_u32 v3, vcc_lo, s4, v1\n  24   3  调度      s_wait_alu depctr_va_vcc(0)\n  25   3  调度      s_delay_alu instid0(VALU_DEP_3)\n  26   3  向量运算  v_add_co_ci_u32_e64 v4, null, s5, v2, vcc_lo\n  27   3  向量运算  v_add_co_u32 v5, vcc_lo, s6, v1\n  28   3  调度      s_wait_alu depctr_va_vcc(0)\n  29   3  向量运算  v_add_co_ci_u32_e64 v6, null, s7, v2, vcc_lo\n  30   3  向量访存  global_load_b32 v3, v[3:4], off\n  31   3  向量访存  global_load_b32 v4, v[5:6], off\n  32   2  向量运算  v_cmp_le_i32_e32 vcc_lo, s8, v0\n  33   3  向量运算  v_add_co_u32 v1, s0, s2, v1\n  34   3  调度      s_wait_alu depctr_va_sdst(0)\n  35   3  向量运算  v_add_co_ci_u32_e64 v2, null, s3, v2, s0\n  36   2  标量运算  s_or_b32 s9, vcc_lo, s9\n  37   3  等访存    s_wait_loadcnt 0x0\n  38   3  向量运算  v_add_f32_e32 v3, v3, v4\n  39   3  向量访存  global_store_b32 v[1:2], v3, off\n  40   2  调度      s_wait_alu depctr_sa_sdst(0)\n  41   2  标量运算  s_and_not1_b32 exec_lo, exec_lo, s9\n  42   2  程序控制  s_cbranch_execnz .LBB0_2\n  43   4  程序控制  s_endpgm"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "同一个 kernel：full 派满，few 只派 SIMD 数个 wave",
+      "code": "waits = hg.compare(\n    {\"full\": lambda: add_loop(x, y, out=out),  # 派满：一个线程只算一个\n     \"few\": lambda: add_loop(x, y, out=out, block=card[\"wave\"], grid_limit=simds)},  # 一组一个 wave\n    bytes_moved=12 * n,  # 每个元素读 4 + 4 字节，写 4 字节\n)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "     中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 full\nfull    0.3345 0.3343 0.3349     601.8     106.3%     1.00×\nfew      1.088  1.085  1.093     185.0      32.7%     0.31×"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "挑战（参考解）：一圈先读 8 个数，再写 4 个",
+      "lang": "hip",
+      "code": "%%hip add_more --entry add_more\n__global__ void add_more(const float* a, const float* b, float* out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x, step = gridDim.x * blockDim.x;  // step：一轮的线程数\n    for (; i + 3 * step < n; i += 4 * step) {  // 一圈算 4 个：先读 8 个数，再写 4 个\n        float a0 = a[i], a1 = a[i + step], a2 = a[i + 2 * step], a3 = a[i + 3 * step];\n        float b0 = b[i], b1 = b[i + step], b2 = b[i + 2 * step], b3 = b[i + 3 * step];\n        out[i] = a0 + b0, out[i + step] = a1 + b1, out[i + 2 * step] = a2 + b2, out[i + 3 * step] = a3 + b3;\n    }\n    for (; i < n; i += step) out[i] = a[i] + b[i];  // 剩下的一圈算一个\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "add_more · 编译完成 · 22.83 s · 现在可以用 add_more(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "七个长度加护栏校验",
+      "code": "step = simds * card[\"wave\"]  # 一轮的线程数\nlengths = [1, 1000, 4 * step - 1, 4 * step + 1, 1 << 20, (1 << 22) + 3, 1 << 24]\nchecks = hg.check(lambda a, b, out: add_more(a, b, out=out, block=card[\"wave\"], grid_limit=simds),\n                  torch.add, lengths, inputs=2, guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1（最大绝对误差 0）\n  ✓ 1000（最大绝对误差 0）\n  ✓ 16383（最大绝对误差 0）\n  ✓ 16385（最大绝对误差 0）\n  ✓ 1048576（最大绝对误差 0）\n  ✓ 4194307（最大绝对误差 0）\n  ✓ 16777216（最大绝对误差 0）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "用汇编验收：在路上的读，和 wave 一样少时的耗时",
+      "code": "base, mine = hg.isa(add_loop, listing=False), hg.isa(add_more, listing=False)\nresult = hg.compare(\n    {\"base\": lambda: add_loop(x, y, out=out, block=card[\"wave\"], grid_limit=simds),\n     \"mine\": lambda: add_more(x, y, out=out, block=card[\"wave\"], grid_limit=simds)},\n    bytes_moved=12 * n,\n)\nmetrics = result.metrics(\"mine\") | {\"inflight\": mine.inflight, \"base_inflight\": base.inflight}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "add_loop · gfx1201 · wave32 · 44 条指令 · VGPR 7 个 · SGPR 13 个\n  标量运算 7 · 标量访存 5 · 向量运算 13 · 向量访存 3 · 等访存 3 · 调度 10 · 程序控制 3\n  同时在路上的读：每个 lane 最多 8 字节（2 条读）\n  完整的汇编：/work/repo/notebooks/.artifacts/build/081e05b0429266ce82eb/isa-f4add5e6fae16fe1.s\nadd_more · gfx1201 · wave32 · 130 条指令 · VGPR 18 个 · SGPR 16 个\n  标量运算 18 · 标量访存 4 · 向量运算 49 · 向量访存 15 · 等访存 5 · 调度 34 · 程序控制 5\n  同时在路上的读：每个 lane 最多 32 字节（8 条读）\n  完整的汇编：/work/repo/notebooks/.artifacts/build/6a2487cb2d148430d1e7/isa-c6fcb2baeff8aa80.s\n     中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 base\nbase     1.108  1.106  1.113     181.7      32.1%     1.00×\nmine    0.3782 0.3764 0.3809     532.4      94.1%     2.93×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"trial-read-isa\", \"hip\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：3-2 读懂 ISA（HIP 路线）\n  校验：7/7 通过\n  测量：median_ms 0.3782 · p10_ms 0.3764 · p90_ms 0.3809 · gbps 532.4 · peak_gbps 565.9 · base_ms 1.108 · inflight 32 · base_inflight 8\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/trial/read-isa/#lab=HGPU1.TZHLasMwEEV_JWhbW4w0sh7eFbrtJmQRugmKLNsi8QPbCYWQf-84hKQIxIzOnXuRdGNXVoqMzYtvIivZMiV_zqfoqzzNnmVsGi7LCto0UucXKiVInQuZS9yBLrEoAX-IVfGaAklvrPfdOvL5_bXZ-ioO_Wa73zgwsNnvSNjUv0RpFxIE9eEys1Kre8Zif13npyF0pBDAaZFgGabQrsFcIIePFb_ZlJahJ4jcEmvSokJdWyMD_6cj79DGcJpX-9HPc6xYaVbnxZ-pIt5FsgoPQRer5PtDRw1wNFYUQjkhrUIDKmOjgBfTCpWzxlhUKAm5F7LgsAC6tQVZWEFhzXEkVKDk6LTW0gqnCqNpKvrT4Ul1wR3FSAkWlLIUd_RzfJgKLsCikE4rhQ4d5aW-PqempV8hV3hq34f0Ivf7Hw\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZHLasMwEEV_JWhbW4w0sh7eFbrtJmQRugmKLNsi8QPbCYWQf-84hKQIxIzOnXuRdGNXVoqMzYtvIivZMiV_zqfoqzzNnmVsGi7LCto0UucXKiVInQuZS9yBLrEoAX-IVfGaAklvrPfdOvL5_bXZ-ioO_Wa73zgwsNnvSNjUv0RpFxIE9eEys1Kre8Zif13npyF0pBDAaZFgGabQrsFcIIePFb_ZlJahJ4jcEmvSokJdWyMD_6cj79DGcJpX-9HPc6xYaVbnxZ-pIt5FsgoPQRer5PtDRw1wNFYUQjkhrUIDKmOjgBfTCpWzxlhUKAm5F7LgsAC6tQVZWEFhzXEkVKDk6LTW0gqnCqNpKvrT4Ul1wR3FSAkWlLIUd_RzfJgKLsCikE4rhQ4d5aW-PqempV8hV3hq34f0Ivf7Hw\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/trial-read-isa/20261223T063503Z-4c06aae5.json\n星级由关卡页按本关规则计算。\nSubmission('trial-read-isa'，HIP 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：给 add_loop 的三个指针加上 __restrict__",
+      "lang": "hip",
+      "code": "%%hip add_loop_restrict --entry add_loop\n__global__ void add_loop(const float* __restrict__ a, const float* __restrict__ b, float* __restrict__ out, int n) {\n    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += gridDim.x * blockDim.x)\n        out[i] = a[i] + b[i];  // 只多了 __restrict__：告诉编译器三个指针互不重叠\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "add_loop_restrict · 编译完成 · 22.72 s · 现在可以用 add_loop_restrict(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：看在路上的读，按 few 的配置计时",
+      "code": "restrict = hg.isa(add_loop_restrict, listing=False)\nhg.compare(\n    {\"add_loop\": lambda: add_loop(x, y, out=out, block=card[\"wave\"], grid_limit=simds),\n     \"restrict\": lambda: add_loop_restrict(x, y, out=out, block=card[\"wave\"], grid_limit=simds)},\n    bytes_moved=12 * n,\n)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "add_loop · gfx1201 · wave32 · 44 条指令 · VGPR 7 个 · SGPR 13 个\n  标量运算 7 · 标量访存 5 · 向量运算 13 · 向量访存 3 · 等访存 3 · 调度 10 · 程序控制 3\n  同时在路上的读：每个 lane 最多 8 字节（2 条读）\n  完整的汇编：/work/repo/notebooks/.artifacts/build/b257af901ea7186c31c6/isa-43a30f3b30d6cb3e.s\n         中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 add_loop\nadd_loop       1.1  1.096  1.105     183.1      32.4%         1.00×\nrestrict     1.085  1.082  1.088     185.6      32.8%         1.01×\nComparison(2 个实现，基线 'add_loop')"
+        }
+      ]
+    }
+  ]
+}

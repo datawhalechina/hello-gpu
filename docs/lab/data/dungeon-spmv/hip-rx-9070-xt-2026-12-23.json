@@ -1,0 +1,593 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "amdjiahangpan",
+  "date": "2026-12-23",
+  "note": "R-08 的参考运行：Notebook 里标了 TODO 的地方换成参考解（SpMV HIP 版 spmv 换成副本页题解的写法，config 的 block 改成 256），按读者的顺序（3-7 → 3-8 → 3-9 → 卷积 → 量化矩阵乘 → SpMV → 排序，每道 HIP 在前、Triton 在后）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "dungeon-spmv",
+    "route": "hip",
+    "at": "2026-12-23T07:17:21Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 0.4212009906768799,
+      "p10_ms": 0.4203330099582672,
+      "p90_ms": 0.42308898866176603,
+      "gbps": 517.6585070457868,
+      "peak_gbps": 570.6887966827534,
+      "copy_ms": 0.3689209967851639,
+      "torch_ms": 14.233491897583008,
+      "skew_median_ms": 0.6439809799194336,
+      "skew_p10_ms": 0.6356818795204162,
+      "skew_p90_ms": 0.647505122423172,
+      "skew_gbps": 326.1570800216449,
+      "skew_peak_gbps": 570.6887966827534,
+      "skew_copy_ms": 0.3607404977083206,
+      "skew_torch_ms": 4.935531139373779
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 570.6887966827534,
+      "tflops": 48.31686018293711
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "动手 · copy",
+      "note": "规整的：2048 × 2048 网格上的五点差分（4194304 行）；copy 拷贝同样多的字节（val、col、row_ptr、x 各读一遍，y 写一遍）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.37031999230384827,
+        0.3696010112762451,
+        0.36952000856399536,
+        0.3696799874305725,
+        0.36987999081611633,
+        0.36876100301742554,
+        0.3699609935283661,
+        0.37060099840164185,
+        0.36876100301742554,
+        0.36976099014282227,
+        0.3683609962463379,
+        0.3706809878349304,
+        0.3717209994792938,
+        0.3713209927082062,
+        0.3691610097885132,
+        0.3701210021972656,
+        0.3685609996318817,
+        0.36924099922180176,
+        0.37152099609375,
+        0.3690809905529022,
+        0.3702009916305542,
+        0.3689210116863251,
+        0.3685609996318817,
+        0.36928099393844604,
+        0.3700009882450104,
+        0.3677609860897064,
+        0.3700009882450104,
+        0.36920100450515747,
+        0.3691610097885132,
+        0.3688809871673584
+      ]
+    },
+    {
+      "label": "动手 · torch",
+      "note": "规整的：2048 × 2048 网格上的五点差分（4194304 行）；copy 拷贝同样多的字节（val、col、row_ptr、x 各读一遍，y 写一遍）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        14.205024719238281,
+        14.292875289916992,
+        14.439756393432617,
+        14.398506164550781,
+        14.331905364990234,
+        14.264334678649902,
+        14.299735069274902,
+        14.255595207214355,
+        14.25440502166748,
+        14.26722526550293,
+        14.257035255432129,
+        14.302104949951172,
+        14.23045539855957,
+        14.26087474822998,
+        14.236425399780273,
+        14.243885040283203,
+        14.258094787597656,
+        14.25389575958252,
+        14.249774932861328,
+        14.262755393981934,
+        14.238405227661133,
+        14.23519515991211,
+        14.260835647583008,
+        14.231124877929688,
+        14.262345314025879,
+        14.251344680786133,
+        14.255205154418945,
+        14.260564804077148,
+        14.240164756774902,
+        14.257124900817871
+      ]
+    },
+    {
+      "label": "动手 · skew_copy",
+      "note": "行长悬殊的：1048576 行，行长按幂律抽，最长 65536 个；copy 拷贝同样多的字节（val、col、row_ptr、x 各读一遍，y 写一遍）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.3619999885559082,
+        0.36180099844932556,
+        0.36184000968933105,
+        0.36155998706817627,
+        0.3616809844970703,
+        0.36208099126815796,
+        0.36132100224494934,
+        0.361640989780426,
+        0.36232098937034607,
+        0.36184099316596985,
+        0.36100098490715027,
+        0.3616809844970703,
+        0.3617610037326813,
+        0.3619210124015808,
+        0.3619610071182251,
+        0.360960990190506,
+        0.36108100414276123,
+        0.3622409999370575,
+        0.3614009916782379,
+        0.3617610037326813,
+        0.3614009916782379,
+        0.3608410060405731,
+        0.36208000779151917,
+        0.36215999722480774,
+        0.3621610105037689,
+        0.36108100414276123,
+        0.3611609935760498,
+        0.3628009855747223,
+        0.36320099234580994,
+        0.36132100224494934
+      ]
+    },
+    {
+      "label": "动手 · skew_torch",
+      "note": "行长悬殊的：1048576 行，行长按幂律抽，最长 65536 个；copy 拷贝同样多的字节（val、col、row_ptr、x 各读一遍，y 写一遍）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        5.048932075500488,
+        5.054693222045898,
+        5.046012878417969,
+        5.031053066253662,
+        5.050451755523682,
+        5.075132846832275,
+        5.035772800445557,
+        5.042892932891846,
+        5.053133010864258,
+        5.026853084564209,
+        5.038092136383057,
+        5.067692756652832,
+        5.032691955566406,
+        5.031611919403076,
+        5.026573181152344,
+        5.075013160705566,
+        5.050611972808838,
+        5.031652927398682,
+        5.051853179931641,
+        5.0660929679870605,
+        5.030732154846191,
+        5.045012950897217,
+        5.037773132324219,
+        5.0467729568481445,
+        5.055491924285889,
+        5.028932094573975,
+        5.033932209014893,
+        5.065133094787598,
+        5.032732963562012,
+        5.043491840362549
+      ]
+    },
+    {
+      "label": "copy",
+      "note": "规整的：2048 × 2048 网格上的五点差分（4194304 行）；copy 拷贝同样多的字节（val、col、row_ptr、x 各读一遍，y 写一遍）；mine 是题解：一组 256 个线程算 64 行，一行 4 个 lane，长行整组读（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.37007999420166016,
+        0.3681600093841553,
+        0.3691610097885132,
+        0.36904099583625793,
+        0.3688009977340698,
+        0.37036100029945374,
+        0.3696010112762451,
+        0.36868101358413696,
+        0.3688809871673584,
+        0.36847999691963196,
+        0.3680810034275055,
+        0.36900100111961365,
+        0.3688409924507141,
+        0.3680410087108612,
+        0.3684009909629822,
+        0.369720995426178,
+        0.3680410087108612,
+        0.36827999353408813,
+        0.36904099583625793,
+        0.3707210123538971,
+        0.36896100640296936,
+        0.3699609935283661,
+        0.36744099855422974,
+        0.3704409897327423,
+        0.3677609860897064,
+        0.3696799874305725,
+        0.36920100450515747,
+        0.3694010078907013,
+        0.3685210049152374,
+        0.3688409924507141
+      ]
+    },
+    {
+      "label": "torch",
+      "note": "规整的：2048 × 2048 网格上的五点差分（4194304 行）；copy 拷贝同样多的字节（val、col、row_ptr、x 各读一遍，y 写一遍）；mine 是题解：一组 256 个线程算 64 行，一行 4 个 lane，长行整组读（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        14.221831321716309,
+        14.238411903381348,
+        14.218432426452637,
+        14.186982154846191,
+        14.260590553283691,
+        14.25105094909668,
+        14.257620811462402,
+        14.206341743469238,
+        14.225932121276855,
+        14.197630882263184,
+        14.211851119995117,
+        14.250191688537598,
+        14.267552375793457,
+        14.25149154663086,
+        14.203710556030273,
+        14.235051155090332,
+        14.194731712341309,
+        14.218762397766113,
+        14.234292030334473,
+        14.192880630493164,
+        14.227161407470703,
+        14.232691764831543,
+        14.213582038879395,
+        14.238661766052246,
+        14.53274154663086,
+        14.408331871032715,
+        14.265381813049316,
+        14.215372085571289,
+        14.262922286987305,
+        14.241101264953613
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "规整的：2048 × 2048 网格上的五点差分（4194304 行）；copy 拷贝同样多的字节（val、col、row_ptr、x 各读一遍，y 写一遍）；mine 是题解：一组 256 个线程算 64 行，一行 4 个 lane，长行整组读（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.42103999853134155,
+        0.4253610074520111,
+        0.42152100801467896,
+        0.42100098729133606,
+        0.42107999324798584,
+        0.420960009098053,
+        0.4217199981212616,
+        0.4198009967803955,
+        0.42148101329803467,
+        0.4200809895992279,
+        0.42072099447250366,
+        0.42176100611686707,
+        0.4230409860610962,
+        0.4213609993457794,
+        0.42288100719451904,
+        0.42124098539352417,
+        0.4211609959602356,
+        0.42124098539352417,
+        0.4208010137081146,
+        0.42052099108695984,
+        0.4219209849834442,
+        0.4198009967803955,
+        0.42256098985671997,
+        0.4235210120677948,
+        0.42044100165367126,
+        0.42124098539352417,
+        0.4339210093021393,
+        0.4209209978580475,
+        0.4203610122203827,
+        0.4208810031414032
+      ]
+    },
+    {
+      "label": "skew_copy",
+      "note": "行长悬殊的：1048576 行，行长按幂律抽，最长 65536 个；copy 拷贝同样多的字节（val、col、row_ptr、x 各读一遍，y 写一遍）；mine 是题解：一组 256 个线程算 64 行，一行 4 个 lane，长行整组读（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.3609600067138672,
+        0.36107999086380005,
+        0.3606809973716736,
+        0.3614810109138489,
+        0.3604409992694855,
+        0.3604409992694855,
+        0.3604010045528412,
+        0.3601999878883362,
+        0.3619610071182251,
+        0.3603209853172302,
+        0.36024099588394165,
+        0.36156100034713745,
+        0.36072099208831787,
+        0.3609600067138672,
+        0.3614799976348877,
+        0.36108100414276123,
+        0.3606809973716736,
+        0.36052098870277405,
+        0.3611209988594055,
+        0.36100098490715027,
+        0.36083999276161194,
+        0.36072099208831787,
+        0.36232098937034607,
+        0.36024099588394165,
+        0.3604010045528412,
+        0.360601007938385,
+        0.36076000332832336,
+        0.3601210117340088,
+        0.3611609935760498,
+        0.36108100414276123
+      ]
+    },
+    {
+      "label": "skew_torch",
+      "note": "行长悬殊的：1048576 行，行长按幂律抽，最长 65536 个；copy 拷贝同样多的字节（val、col、row_ptr、x 各读一遍，y 写一遍）；mine 是题解：一组 256 个线程算 64 行，一行 4 个 lane，长行整组读（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        4.927929878234863,
+        4.937571048736572,
+        4.939210891723633,
+        4.931371212005615,
+        4.935851097106934,
+        4.932371139526367,
+        4.93117094039917,
+        4.967370986938477,
+        4.933771133422852,
+        4.934250831604004,
+        4.927731037139893,
+        4.957810878753662,
+        4.959370136260986,
+        4.982770919799805,
+        4.935211181640625,
+        4.937530040740967,
+        4.933610916137695,
+        4.9317708015441895,
+        4.9734110832214355,
+        4.936370849609375,
+        4.940330982208252,
+        4.934290885925293,
+        4.9563307762146,
+        4.940690994262695,
+        4.931011199951172,
+        4.934569835662842,
+        4.931970119476318,
+        4.935131072998047,
+        4.976251125335693,
+        4.936450958251953
+      ]
+    },
+    {
+      "label": "skew_mine",
+      "note": "行长悬殊的：1048576 行，行长按幂律抽，最长 65536 个；copy 拷贝同样多的字节（val、col、row_ptr、x 各读一遍，y 写一遍）；mine 是题解：一组 256 个线程算 64 行，一行 4 个 lane，长行整组读（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.6424409747123718,
+        0.6413609981536865,
+        0.6342009902000427,
+        0.6466820240020752,
+        0.6368409991264343,
+        0.6400820016860962,
+        0.6458010077476501,
+        0.6400420069694519,
+        0.64336097240448,
+        0.6473219990730286,
+        0.6472010016441345,
+        0.6458420157432556,
+        0.6474810242652893,
+        0.6357619762420654,
+        0.6349610090255737,
+        0.6333209872245789,
+        0.6422820091247559,
+        0.6388810276985168,
+        0.645442008972168,
+        0.6453610062599182,
+        0.650081992149353,
+        0.6450809836387634,
+        0.6433219909667969,
+        0.6366410255432129,
+        0.6450420022010803,
+        0.6446009874343872,
+        0.637561023235321,
+        0.6466010212898254,
+        0.6488009691238403,
+        0.6477220058441162
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查和 GPU 卡片",
+      "code": "import warnings\n\nimport torch\nimport hello_gpu as hg\n\nwarnings.filterwarnings(\"ignore\", message=\"Sparse CSR tensor support is in beta\")  # torch 的稀疏张量还标着 beta\ntorch.manual_seed(0)\nenv = hg.check_env()\ncard = hg.device_card()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。\n我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：570.7 GB/s · 48.32 TFLOPS\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TY5Pa8MwDMW_StB1rpHsxP9ug157KT2UXUbqOlnYEpfMy1ZKvvuU04ZAQvyk994DFggkoC0QQKEyO1I7pU9oA5lQqxcQcE3LEBOEB0ztyBOeD_vq2F5TnqrjufJosTqf-LDvfphyJ4XEe_z6hGBqAd_twn9aCRjTmOf76-VeEjOy6BvvNGG9CkjTspnMOY4sQyi5WKXkOb5t6SRpiU8b_mPzUPLEUEvHrB9KHbvOWRXlvzvWvqX2fRPvLzf2bSxK45z1xjhlG80RS_eRN1Q7qck4g-SU15ZoXX8B"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "CSR：三个数组，按 CSR 算和稠密的 a @ x 比",
+      "code": "a = torch.tensor([[0, 5, 0, 0], [0, 0, 0, 0], [2, 0, 7, 1], [0, 0, 4, 0.0]])  # 4 × 4，第 1 行是空的\ns = a.to_sparse_csr()\nrow_ptr, col, val = s.crow_indices().int(), s.col_indices().int(), s.values()\nprint(\"row_ptr\", row_ptr.tolist(), \"  col\", col.tolist(), \"  val\", val.tolist())\nx = torch.tensor([1.0, 2.0, 3.0, 4.0])\nrow = torch.repeat_interleave(torch.arange(4), (row_ptr[1:] - row_ptr[:-1]).long())  # 每个数在第几行\ny = torch.zeros(4).index_add_(0, row, val * x[col.long()])  # 第 i 行：这一段的 val 乘上 x 的对应几个，加起来\nprint(\"按 CSR 算\", y.tolist(), \"  稠密的 a @ x\", (a @ x).tolist())",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "row_ptr [0, 1, 1, 4, 5]   col [1, 0, 2, 3, 2]   val [5.0, 2.0, 7.0, 1.0, 4.0]\n按 CSR 算 [10.0, 0.0, 27.0, 12.0]   稠密的 a @ x [10.0, 0.0, 27.0, 12.0]"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "规整的矩阵：网格上的五点差分",
+      "code": "def stencil(n):  # n × n 网格上的五点差分：第 p 行是点 p 和它上下左右的点\n    p = torch.arange(n * n, device=\"cuda\")\n    i, j = p // n, p % n\n    cand = torch.stack([p - n, p - 1, p, p + 1, p + n], 1)  # 每行最多 5 个列号，从小到大\n    keep = torch.stack([i > 0, j > 0, torch.ones_like(i, dtype=torch.bool), j < n - 1, i < n - 1], 1)  # 出了网格的不要\n    row_ptr = torch.cat([p.new_zeros(1), keep.sum(1).cumsum(0)]).int()\n    col = cand[keep]\n    val = torch.where(col == p.repeat_interleave(keep.sum(1)), 4.0, -1.0)  # 对角线上是 4，邻居是 -1\n    return row_ptr, col.int(), val, torch.randn(n * n, device=\"cuda\")  # 最后一个是 x",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "行长悬殊的矩阵：行长按幂律抽",
+      "code": "def skewed(rows, longest):  # 行长按幂律抽：长度不小于 t 的占 (8 / t)^1.5，最长 longest 个\n    lengths = (8 * (1 - torch.rand(rows, device=\"cuda\")) ** (-2 / 3)).long().clamp(max=longest)\n    row = torch.repeat_interleave(torch.arange(rows, device=\"cuda\"), lengths)  # 每个数在第几行\n    key = row * rows + torch.randint(0, rows, row.shape, device=\"cuda\")  # 列号随机；按 key 排，行内从小到大\n    row_ptr = torch.cat([lengths.new_zeros(1), lengths.cumsum(0)]).int()\n    col = (key.sort().values % rows).int()\n    return row_ptr, col, torch.randn(col.numel(), device=\"cuda\"), torch.randn(rows, device=\"cuda\")",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "两个矩阵的行数、每行几个",
+      "code": "regular = stencil(2048)  # 419 万行\nskew = skewed(1 << 20, 1 << 16)  # 105 万行，最长的一行最多 65536 个\nfor name, (row_ptr, col, val, x) in ((\"规整的\", regular), (\"行长悬殊的\", skew)):\n    lengths = (row_ptr[1:] - row_ptr[:-1]).float()\n    print(f\"{name}：{lengths.numel()} 行，{col.numel()} 个数；每行平均 {lengths.mean():.1f} 个，\"\n          f\"最长 {int(lengths.max())} 个，超过 512 个的有 {int((lengths > 512).sum())} 行\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "规整的：4194304 行，20963328 个数；每行平均 5.0 个，最长 5 个，超过 512 个的有 0 行\n行长悬殊的：1048576 行，24682005 个数；每行平均 23.5 个，最长 65536 个，超过 512 个的有 2049 行"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "最少要搬多少字节",
+      "code": "def bytes_of(row_ptr, col):  # 最少要搬的字节：val、col、row_ptr、x 各读一遍，y 写一遍（方阵：x、y 都和行数一样长）\n    rows = row_ptr.numel() - 1\n    return 8 * col.numel() + 4 * (rows + 1) + 8 * rows",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "copy 和 torch 的 CSR A @ x",
+      "code": "def board(row_ptr, col, val, x, lines):  # 一张表：copy、torch（这版 PyTorch 走得通时）和 lines 里的几行\n    n = bytes_of(row_ptr, col)\n    src, dst = torch.empty(n // 8, device=\"cuda\"), torch.empty(n // 8, device=\"cuda\")  # 读、写各 n / 2 字节\n    table = {\"copy\": lambda: dst.copy_(src)}\n    try:\n        A = torch.sparse_csr_tensor(row_ptr, col, val, (x.numel(), x.numel()))\n        A @ x  # 先试一次\n        table[\"torch\"] = lambda: A @ x\n    except RuntimeError as error:\n        print(\"这版 PyTorch 在这张卡上走不通稀疏矩阵乘向量：\", str(error).strip().splitlines()[0])\n    return hg.compare(table | lines, bytes_moved=n, baseline=\"copy\")\n\nregular_board, skew_board = board(*regular, {}), board(*skew, {})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 copy\ncopy     0.3696 0.3686 0.3707     590.0     103.4%     1.00×\ntorch     14.26  14.23  14.31      15.3       2.7%     0.03×\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 copy\ncopy     0.3618 0.3611 0.3622     580.6     101.7%     1.00×\ntorch     5.044  5.031  5.066      41.6       7.3%     0.07×"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "torch 启动了哪个 kernel（hg.trace）",
+      "code": "if \"torch\" in skew_board.timings:  # torch 走得通时才看\n    A = torch.sparse_csr_tensor(*skew[:3], (skew[3].numel(),) * 2)\n    trace = hg.trace({\"torch\": lambda: A @ skew[3]}, plot=False)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "torch：启动了 2 个 kernel，另有 3 次拷贝，GPU 忙了 904.2 µs\n  这一行从开始到算完 15.902 ms，GPU 忙的时间占 6%；CPU 交完这一行用了 15.902 ms（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子          kernel                               GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::matmul  Memcpy DtoH                                  170.2     88.2         9.8%\n  2  aten::matmul  Memcpy HtoD                                 4288.3      8.6         0.9%\n  3  aten::matmul  __amd_rocclr_fillBufferUnAligned.kd        14959.1      2.7         0.3%\n  4  aten::matmul  Memcpy HtoD                                14969.9      8.5         0.9%\n  5  aten::matmul  csrmvn_adaptive_kernel                     15043.3    796.2        88.1%\n最耗时的是第 5 个：aten::matmul 启动的 csrmvn_adaptive_kernel，占 GPU 时间的 88.1%\n\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T071650348662Z-65c90688.json（格式见实验档案馆 docs/lab/schema.json 的 trace）"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "spmv（题解）：短行 4 个 lane 一行，长行整组一起读",
+      "lang": "hip",
+      "code": "%%hip spmv --preset spmv_f32 --entry spmv\nconstexpr int BM = 64;  // 一组算 y 的 64 行：每行 blockDim.x / 64 个 lane，block 是 256 时一行 4 个\n__global__ void spmv(const int* row_ptr, const int* col, const float* val, const float* x, float* y, int rows, int cols) {\n    __shared__ int longs[BM], count;  // 这一组里的长行：比整组的线程还长的行\n    int t = threadIdx.x, g = blockDim.x / BM, row = blockIdx.x * BM + t / g, lane = t % g;\n    if (t == 0) count = 0;\n    __syncthreads();\n    int start = row < rows ? row_ptr[row] : 0, end = row < rows ? row_ptr[row + 1] : 0;\n    bool longrow = end - start > (int)blockDim.x;\n    float sum = 0.0f;\n    if (!longrow)\n        for (int k = start + lane; k < end; k += g) sum += val[k] * x[col[k]];  // 短行：g 个 lane 隔着 g 个读\n    else if (lane == 0)\n        longs[atomicAdd(&count, 1)] = row;  // 长行先记下来\n    for (int d = g / 2; d > 0; d /= 2) sum += __shfl_xor(sum, d);  // g 个 lane 合：异或的距离小于 g，出不了这一小队\n    if (lane == 0 && row < rows && !longrow) y[row] = sum;\n    __syncthreads();  // 这一组的长行都记下了\n    for (int i = 0; i < count; ++i) {  // 长行一行一行来：整组一起读，再合一次\n        int r = longs[i];\n        float s = 0.0f;\n        for (int k = row_ptr[r] + t; k < row_ptr[r + 1]; k += blockDim.x) s += val[k] * x[col[k]];\n        s = block_sum(s);\n        if (t == 0) y[r] = s;\n    }\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "spmv · 编译完成 · 22.91 s · 现在可以用 spmv(row_ptr, col, val, x) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "一组 256 个线程",
+      "code": "config = {\"block\": 256}  # 参考解：一组 256 个线程，一行 4 个 lane",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "七种形状加护栏校验",
+      "code": "def kept(a):  # 绝对值大于 2 的留下；第 0、64、128……行整行留下（长行）\n    keep = (a.abs() > 2) | (torch.arange(a.shape[0], device=a.device) % 64 == 0)[:, None]\n    return torch.where(keep, a, 0.0)\n\ndef run(a, x, out):  # 先把 a 存成 CSR，再交给你的 spmv\n    s = kept(a).to_sparse_csr()\n    return spmv(s.crow_indices().int(), s.col_indices().int(), s.values(), x, out=out, **config)\n\nshapes = [[(1, 1), 1], [(1, 100000), 100000], [(1000, 3), 3], [(33, 65), 65], [(777, 1000), 1000],\n          [(2049, 4097), 4097], [(100000, 7), 7]]  # 每一种：a 的形状、x 的长度\nchecks = hg.check(run, lambda a, x: (kept(a).double() @ x.double()).float(), shapes, atol=1e-3, rtol=1e-4,\n                  guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=0.0001，atol=0.001；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1, 1（最大绝对误差 0）\n  ✓ 1×100000, 100000（最大绝对误差 6.1e-05）\n  ✓ 1000×3, 3（最大绝对误差 4.77e-07）\n  ✓ 33×65, 65（最大绝对误差 9.54e-07）\n  ✓ 777×1000, 1000（最大绝对误差 7.63e-06）\n  ✓ 2049×4097, 4097（最大绝对误差 2.29e-05）\n  ✓ 100000×7, 7（最大绝对误差 9.54e-07）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "mine：准备好的无参函数",
+      "code": "def mine(row_ptr, col, val, x):  # 准备好的无参函数：计时只算 kernel\n    out = torch.empty(row_ptr.numel() - 1, device=\"cuda\")\n    return {\"mine\": spmv.prepare(row_ptr, col, val, x, out=out, **config)}",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "和拷贝比：两个矩阵各一张表",
+      "code": "regular_board = board(*regular, mine(*regular))\nskew_board = board(*skew, mine(*skew))\nmetrics = regular_board.metrics(\"mine\") | skew_board.metrics(\"mine\", prefix=\"skew_\")  # 行长悬殊的表，名字前加 skew_",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 copy\ncopy     0.3689  0.368 0.3701     591.0     103.6%     1.00×\ntorch     14.23   14.2  14.27      15.3       2.7%     0.03×\nmine     0.4212 0.4203 0.4231     517.7      90.7%     0.88×\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 copy\ncopy     0.3607 0.3602 0.3615     582.2     102.0%     1.00×\ntorch     4.936  4.931  4.968      42.6       7.5%     0.07×\nmine      0.644 0.6357 0.6475     326.2      57.2%     0.56×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"dungeon-spmv\", \"hip\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：副本 稀疏矩阵向量乘（HIP 路线）\n  校验：7/7 通过\n  测量：median_ms 0.4212 · p10_ms 0.4203 · p90_ms 0.4231 · gbps 517.7 · peak_gbps 570.7 · copy_ms 0.3689 · torch_ms 14.23 · skew_median_ms 0.644 · skew_p10_ms 0.6357 · skew_p90_ms 0.6475 · skew_gbps 326.2 · skew_peak_gbps 570.7 · skew_copy_ms 0.3607 · skew_torch_ms 4.936\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/dungeon/spmv/#lab=HGPU1.fZBNj9owEIb_CvK1YM2HPWPnVqnXXlZ7WPWC0hAgovkQCexWK_57JxSW7qWKFHn8vPPOvH53Z1fg0o1Tuatd4Tanblf33Woc2rNbumN_mubrfTNYVU52JCBZIa2In0EL1ILwh7FNfW4qk767rmznlq_fvy2eyo2ZLZ5eFhkUFi_PJtxt34zaHwnQ6uo0ukLCZenq7jz3H_uqNQWCt88EU3-s9vNgj-zhy4wf7NhMfWeQfTK2a6ZQbbdJqfL_6My72tfVYZzth3Ic640rdHaeyl92Mt7WZlVdBW29acpu3VoBPpCtCTmDqCTNeekGhA8GzDzTmEiUjOUHY0gppySCKgJswX8OhiKql5iivUeImiRZV10e1jeq4CXZIJFEGjnY5v3w-2bKkjLZONEUUTjf3uZKMXhiDhlT1phsKzMeD_Xr-lMcCZwTZAuCOTDLTfPIJBwloS0QCQIK3QUfwSRohIhElhD1zv9uzyQeLUICIJQQ8r37vwGvkk8pQQOErGbEBPcdH1GDzxwjI3JmZdV8ufwB\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.fZBNj9owEIb_CvK1YM2HPWPnVqnXXlZ7WPWC0hAgovkQCexWK_57JxSW7qWKFHn8vPPOvH53Z1fg0o1Tuatd4Tanblf33Woc2rNbumN_mubrfTNYVU52JCBZIa2In0EL1ILwh7FNfW4qk767rmznlq_fvy2eyo2ZLZ5eFhkUFi_PJtxt34zaHwnQ6uo0ukLCZenq7jz3H_uqNQWCt88EU3-s9vNgj-zhy4wf7NhMfWeQfTK2a6ZQbbdJqfL_6My72tfVYZzth3Ic640rdHaeyl92Mt7WZlVdBW29acpu3VoBPpCtCTmDqCTNeekGhA8GzDzTmEiUjOUHY0gppySCKgJswX8OhiKql5iivUeImiRZV10e1jeq4CXZIJFEGjnY5v3w-2bKkjLZONEUUTjf3uZKMXhiDhlT1phsKzMeD_Xr-lMcCZwTZAuCOTDLTfPIJBwloS0QCQIK3QUfwSRohIhElhD1zv9uzyQeLUICIJQQ8r37vwGvkk8pQQOErGbEBPcdH1GDzxwjI3JmZdV8ufwB\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/dungeon-spmv/20261223T071721Z-a6a4abfb.json\n星级由关卡页按本关规则计算。\nSubmission('dungeon-spmv'，HIP 路线)"
+        }
+      ]
+    }
+  ]
+}
