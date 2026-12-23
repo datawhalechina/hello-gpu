@@ -31,11 +31,12 @@ import type { RunResult } from '@sim/lockstep.ts'
 import { contentError } from './contentError.ts'
 import ThreadBot from './ThreadBot.vue'
 import {
-  blockTiles, botLabel, botTag, cellLabel, defaultArray, describeGrid, gridAt, idleGrid, linked, outsideLabel,
+  blockTiles, botLabel, botTag, cellLabel, defaultArray, describeGrid, gridAt, gridAtParallel, idleGrid, linked, outsideLabel,
   prepareGrid, threadTier, tileCounts, tileLabel, TIERS,
   type BotState, type BotView, type CellView, type GridTarget, type OutsideView, type Writer,
 } from './robot-grid/model.ts'
-import { describeStep, stepGroups, type Launch, type SandboxStep } from './sandbox/run.ts'
+import { parallelSteps } from './sandbox/parallel.ts'
+import { type Launch, type SandboxStep } from './sandbox/run.ts'
 
 const props = withDefaults(defineProps<{
   /** 模拟器的结果：沙盒 result 插槽给的，或者关卡自己用 docs/sim/client.ts 跑的；还没运行是 null */
@@ -105,28 +106,32 @@ const source = computed(() => {
 
 // ── 播放 ────────────────────────────────────────────────────────────────
 
-const groups = computed(() => (data.value ? stepGroups(data.value.events) : []))
-const count = computed(() => groups.value.length)
+const beats = computed(() => (data.value ? parallelSteps(data.value, launch.value) : []))
+const count = computed(() => beats.value.length)
 const external = computed(() => props.step ?? null)
 const ownPlayer = computed(() => props.controls && !external.value && source.value !== null)
 const view = ref<'result' | 'play'>(props.mode)
 const playView = computed(() => ownPlayer.value && view.value === 'play')
-/** 逐步播放走完了几步：0 是还没开始 */
+/** 逐步播放走完了几拍：0 是还没开始 */
 const position = ref(0)
 const playing = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
 
-const span = computed(() => {
+const state = computed(() => {
+  const src = source.value
+  if (!src) return idleGrid(launch.value)
   const ext = external.value
-  if (ext) return { upto: ext.group.to, current: ext.group }
-  if (playView.value) {
-    const g = position.value > 0 ? groups.value[position.value - 1] : null
-    return { upto: g ? g.to : 0, current: g ?? null }
+  if (ext) {
+    if (ext.doneEvents && ext.nowEvents) return gridAtParallel(src, ext.doneEvents, ext.nowEvents)
+    return gridAt(src, ext.group.to, ext.group)
   }
-  return { upto: Number.POSITIVE_INFINITY, current: null }
+  if (playView.value) {
+    if (position.value <= 0) return gridAt(src, 0, null)
+    const beat = beats.value[Math.min(position.value - 1, beats.value.length - 1)]
+    return beat ? gridAtParallel(src, beat.doneEvents, beat.nowEvents) : gridAt(src)
+  }
+  return gridAt(src)
 })
-
-const state = computed(() => (source.value ? gridAt(source.value, span.value.upto, span.value.current) : idleGrid(launch.value)))
 
 function clearTimer() {
   if (timer !== null) clearTimeout(timer)
@@ -173,13 +178,13 @@ watch(data, () => {
   pinned.value = null
 })
 
-const playLabel = computed(() => (playing.value ? '暂停' : position.value >= count.value && count.value ? '重新播放' : '播放'))
+const playLabel = computed(() => (playing.value ? '暂停' : position.value >= count.value && count.value ? '重新播放' : '并行播放'))
 const caption = computed(() => {
   const r = data.value
-  if (!r || !count.value) return '这次运行没有一步可以播放。'
-  if (position.value === 0) return `还没开始：一共 ${count.value} 步（一个 wave 执行一行算一步），点「播放」或「下一步」。`
-  const g = groups.value[position.value - 1]
-  return `第 ${position.value} / ${count.value} 步：${describeStep(g, r.events, { ...launch.value, wave: r.wave })}`
+  if (!r || !count.value) return '这次运行没有可以播放的步骤。'
+  if (position.value === 0) return `还没开始：一共 ${count.value} 个并行拍（所有组与小队同时推进），点「并行播放」或「下一拍」。`
+  const b = beats.value[position.value - 1]
+  return b ? b.summary : ''
 })
 
 // ── 怎么画 ──────────────────────────────────────────────────────────────
@@ -194,7 +199,10 @@ const columns = computed(() => (narrow.value ? 16 : 32))
 
 const blocks = computed(() => {
   const { grid, block } = launch.value
-  return Array.from({ length: grid }, (_, b) => ({ block: b, bots: state.value.bots.slice(b * block, b * block + block) }))
+  return Array.from({ length: grid }, (_, b) => {
+    const bots = state.value.bots.slice(b * block, b * block + block)
+    return { block: b, bots, active: bots.some((bot) => bot.active) }
+  })
 })
 const tiles = computed(() => (tier.value === 'blocks' ? blockTiles(state.value, launch.value) : []))
 
@@ -438,14 +446,14 @@ onBeforeUnmount(() => {
     <div v-if="ownPlayer" class="hg-rgrid__toolbar">
       <div class="hg-rgrid__modes" role="group" aria-label="显示方式">
         <button type="button" class="hg-rgrid__mode" :aria-pressed="view === 'result'" @click="setView('result')">直接看结果</button>
-        <button type="button" class="hg-rgrid__mode" :aria-pressed="view === 'play'" @click="setView('play')">逐步播放</button>
+        <button type="button" class="hg-rgrid__mode" :aria-pressed="view === 'play'" @click="setView('play')">并行播放</button>
       </div>
       <template v-if="playView">
-        <div class="hg-rgrid__transport" role="group" aria-label="逐步播放">
+        <div class="hg-rgrid__transport" role="group" aria-label="并行播放">
           <button type="button" class="hg-rgrid__button" :disabled="position === 0" @click="go(0)">从头</button>
-          <button type="button" class="hg-rgrid__button" :disabled="position === 0" @click="go(position - 1)">上一步</button>
+          <button type="button" class="hg-rgrid__button" :disabled="position === 0" @click="go(position - 1)">上一拍</button>
           <button type="button" class="hg-rgrid__button is-primary" :disabled="!count" @click="playing ? pause() : play()">{{ playLabel }}</button>
-          <button type="button" class="hg-rgrid__button" :disabled="position >= count" @click="go(position + 1)">下一步</button>
+          <button type="button" class="hg-rgrid__button" :disabled="position >= count" @click="go(position + 1)">下一拍</button>
           <button type="button" class="hg-rgrid__button" :disabled="position >= count" @click="go(count)">跳到最后</button>
         </div>
         <input
@@ -455,8 +463,8 @@ onBeforeUnmount(() => {
           :max="count"
           step="1"
           :value="position"
-          aria-label="拖动到第几步"
-          :aria-valuetext="position ? `第 ${position} / ${count} 步` : '还没开始'"
+          aria-label="拖动到第几拍"
+          :aria-valuetext="position ? `第 ${position} / ${count} 拍` : '还没开始'"
           @input="go(Number(($event.target as HTMLInputElement).value))"
         >
         <p class="hg-rgrid__caption">{{ caption }}</p>
@@ -466,7 +474,7 @@ onBeforeUnmount(() => {
 
     <div class="hg-rgrid__head">
       <span class="hg-rgrid__label">派出的线程</span>
-      <span class="hg-rgrid__meta">{{ launch.grid }} 组 × 每组 {{ launch.block }} 个 = {{ threads }} 个</span>
+      <span class="hg-rgrid__meta">{{ launch.grid }} 组 × 每组 {{ launch.block }} 个 = {{ threads }} 个{{ launch.grid > 1 ? '（各组同时并行）' : '（整队锁步并行）' }}</span>
       <span class="hg-rgrid__note">{{ tierNote }}</span>
     </div>
 
@@ -497,9 +505,9 @@ onBeforeUnmount(() => {
       <section
         v-for="b in blocks"
         :key="b.block"
-        v-memo="[b.bots, tier, state.current?.block === b.block, blockSig(b.block)]"
+        v-memo="[b.bots, tier, b.active, blockSig(b.block)]"
         class="hg-rgrid__block"
-        :class="{ 'is-active': state.current?.block === b.block }"
+        :class="{ 'is-active': b.active }"
         :style="groupStyle(b.block)"
         :aria-label="`第 ${b.block} 组（blockIdx.x = ${b.block}），${b.bots.length} 个线程`"
       >

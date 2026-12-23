@@ -1,0 +1,164 @@
+/* 64 格货架：左右半区、配对弧线画布、格子和各种状态（ShelfLayer 和 DualWorkshops 共用；双车间用 is-mini 的小格子）。 */
+
+.tb__half-hdrs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tb__half-lbl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  color: var(--hg-ink-3);
+  font-family: var(--hg-font-mono);
+  font-size: 11px;
+}
+
+.tb__stage {
+  position: relative;
+  padding-top: 28px;
+}
+
+.tb__stage.is-compact { padding-top: 18px; }
+
+.tb__arcs {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 3;
+}
+
+.tb__halves {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tb__halves::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: var(--hg-border-width) dashed var(--hg-border-strong);
+  pointer-events: none;
+}
+
+.tb__cells {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.tb__cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding-top: 6px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-tag);
+  background: var(--hg-surface);
+  color: var(--hg-ink);
+  font-family: var(--hg-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: default;
+}
+
+.tb__cell.is-mini {
+  height: 30px;
+  padding-top: 2px;
+}
+
+.tb__cell.is-wide { font-size: 10px; }
+
+.tb__cell.is-mini.is-xxxx {
+  font-size: 8.5px;
+  letter-spacing: -0.04em;
+}
+
+.tb__cell.is-empty {
+  border-style: dashed;
+  border-color: var(--hg-idle);
+  color: var(--hg-ink-3);
+}
+
+.tb__cell.is-live {
+  border-color: var(--blk);
+  background: var(--blk-soft);
+}
+
+.tb__cell.is-spent {
+  color: var(--hg-ink-3);
+  font-weight: 500;
+}
+
+.tb__cell.is-wrote {
+  outline: 2px solid var(--hg-ink);
+  outline-offset: -1px;
+  z-index: 2;
+  animation: tb-pop 260ms ease-out;
+}
+
+.tb__cell.is-read {
+  outline: 2px dashed var(--hg-accent-ink);
+  outline-offset: -1px;
+}
+
+.tb__cell.is-early,
+.tb__cell.is-unput {
+  border-color: var(--hg-error);
+  background: var(--hg-error-soft);
+  color: var(--hg-error-ink);
+  z-index: 2;
+}
+
+.tb__cell.is-early::after,
+.tb__cell.is-unput::after {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  width: 13px;
+  height: 13px;
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-error);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+}
+
+.tb__cell.is-early::after { content: '!'; }
+
+.tb__cell.is-unput::after { content: '?'; }
+
+@keyframes tb-pop {
+  0% { transform: scale(0.95); }
+  60% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb__cell.is-wrote { animation: none; }
+}
+
+@media (max-width: 680px) {
+  .tb__half-hdrs { display: none; }
+
+  .tb__halves {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .tb__halves::after { display: none; }
+}

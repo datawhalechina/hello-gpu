@@ -28,7 +28,7 @@ const RELIABLE = stageById('forge-reliable-loop')
 // 硬件参数从 hardware.json 读（09 第 4 节），正文不手写。
 const HW = HARDWARE_DEVICES[DEFAULT_DEVICE_ID]
 // 实验档案馆的参考记录在这张卡上测（R-01），硬件参数同样从 hardware.json 读。
-const REF = HARDWARE_DEVICES['ai-pro-r9700']
+const REF = HARDWARE_DEVICES['rx-9070-xt']
 const REF_IC = formatParam(REF.params.infinityCache)
 const L2 = formatParam(HW.params.l2Cache)
 const IC = formatParam(HW.params.infinityCache)
@@ -120,7 +120,7 @@ CPU 计时要等 GPU 算完再停表；更稳的做法是让 GPU 自己记时间
 
 <StopClock />
 
-队列里排着别的活时，CPU 计时把它们也算了进去，GPU 事件只量 begin 和 end 之间的一段。队列空着时，这一段还夹着 GPU 等 CPU 交活的空隙：加法越短，它占得越多。Notebook「动手」的「停表的时机」一段，在真卡上把这几种量法各跑一遍。实验档案馆的参考记录（{{ REF.name }}，2²⁶ 个数的加法）里，`add()` 返回只用了 0.089 ms，等 GPU 算完是 1.402 ms；前面排着两个加法时，CPU 计时量到 3.995 ms，GPU 事件量到 1.328 ms。
+队列里排着别的活时，CPU 计时把它们也算了进去，GPU 事件只量 begin 和 end 之间的一段。队列空着时，这一段还夹着 GPU 等 CPU 交活的空隙：加法越短，它占得越多。Notebook「动手」的「停表的时机」一段，在真卡上把这几种量法各跑一遍。实验档案馆的参考记录（{{ REF.name }}，2²⁶ 个数的加法）里，`add()` 返回只用了 0.066 ms，等 GPU 算完是 1.431 ms；前面排着两个加法时，CPU 计时量到 3.964 ms，GPU 事件量到 1.322 ms。
 
 ## 探索二：预热与波动
 
@@ -134,7 +134,7 @@ CPU 计时要等 GPU 算完再停表；更稳的做法是让 GPU 自己记时间
 
 中位数是样本从快到慢排好以后正中间的那个，偶尔几个慢样本拉不动它。波动用[分位数](/handbook/#percentile)记：p10、p90 之间夹着中间八成样本。报耗时写中位数，再附上 p10 和 p90，别人才看得出你的数稳不稳。
 
-Notebook「预热与波动」一段在真卡上看同样两件事：还没用过的矩阵乘，第一个样本慢多少；同一个加法测两轮，中位数挨得多近。参考记录里，2048×2048 的矩阵乘第一个样本 50.0 ms，后面九个在 1.16–1.35 ms 之间；同一个加法两轮的中位数是 1.3283 ms 和 1.3280 ms。
+Notebook「预热与波动」一段在真卡上看同样两件事：还没用过的矩阵乘，第一个样本慢多少；同一个加法测两轮，中位数挨得多近。参考记录里，2048×2048 的矩阵乘第一个样本 72.6 ms，第二、三个是 1.44 和 1.35 ms；同一个加法两轮的中位数是 1.3216 ms 和 1.3211 ms。
 
 ## 探索三：缓存冷热
 
@@ -146,7 +146,7 @@ Notebook「预热与波动」一段在真卡上看同样两件事：还没用过
 
 冷热各有用处：热缓存像同一份数据被接连处理，冷缓存像每次都来一批新数据。报哪一个，看你的 kernel 在真实程序里碰到的是哪种，报的时候写清楚。
 
-`hg.warm_cold` 轮流测这两种：冷缓存那一次先读一遍 {{ FLUSH }} 的缓冲区，等它读完再计时；热缓存那一次紧跟着再测。Notebook「缓存冷热」一段测 12 MiB 和 768 MiB 两个加法。参考记录里，12 MiB 的热缓存中位数 0.0138 ms、冷缓存 0.0260 ms，差将近一倍；768 MiB 的热缓存 1.328 ms、冷缓存 1.321 ms，分不开。
+`hg.warm_cold` 轮流测这两种：冷缓存那一次先读一遍 {{ FLUSH }} 的缓冲区，等它读完再计时；热缓存那一次紧跟着再测。Notebook「缓存冷热」一段测 12 MiB 和 768 MiB 两个加法。参考记录里，12 MiB 的热缓存中位数 0.014 ms、冷缓存 0.0251 ms，差将近一倍；768 MiB 的热缓存 1.322 ms、冷缓存 1.316 ms，分不开。
 
 ## 原理：可信的耗时要说清四件事
 
@@ -196,9 +196,9 @@ Notebook「预热与波动」一段在真卡上看同样两件事：还没用过
 <DeepDive title="模拟器和示意图简化了什么">
 
 - 噪声模拟器的样本按随机数算：加法本身设成 {{ BASE_MS }} ms，每个样本慢一点（抖动近似正态，只往慢的方向加），少数样本再慢一截，样本之间互不相关。真卡上的样本可能跟着 GPU 频率、温度一起变，前后不一定独立。
-- 第一次调用多花的 {{ FIRST_CALL_EXTRA_MS }} ms 是设定值。真卡上它有多大，看第一次调用要做什么：还没用过的矩阵乘可能要初始化计算库。参考记录（{{ REF.name }}）里，2048×2048 的矩阵乘第一次 50.0 ms，之后的中位数 1.25 ms 上下，第一次多花了将近 49 ms。
+- 第一次调用多花的 {{ FIRST_CALL_EXTRA_MS }} ms 是设定值。真卡上它有多大，看第一次调用要做什么：还没用过的矩阵乘可能要初始化计算库。参考记录（{{ REF.name }}）里，2048×2048 的矩阵乘第一次 72.6 ms，十次的中位数 1.33 ms，第一次多花了 71 ms 上下。
 - 探索一的时间线只看先后：排队、计算各用一个固定的长度，没算 Python 调用、记事件、从同步里返回的开销。
-- 探索三只比装不装得下，没画快多少。参考记录里（Notebook 的练习 3），三个数组一共 48 MiB 时冷缓存是热缓存的 2.6 倍，96 MiB 起两者差不多：{{ REF.name }} 的 Infinity Cache 是 {{ REF_IC }}，冷热在这中间分开。
+- 探索三只比装不装得下，没画快多少。参考记录里（Notebook 的练习 3），三个数组一共 48 MiB 时冷缓存是热缓存的 2.5 倍，96 MiB 起两者差不多：{{ REF.name }} 的 Infinity Cache 是 {{ REF_IC }}，冷热在这中间分开。
 
 </DeepDive>
 
@@ -267,7 +267,7 @@ Agent 看不到上面的图，只读得到计时工具返回的数。下面是�
 - 回到基础：[旧版第 4 章 4.3 测量 PyTorch 向量加法](/part0-intro/chapter4/#_4-3-测量-pytorch-向量加法)：先固定要测的工作，等 GPU 算完再读时间，再讲预热和重复。
 - 深入一层：[旧版第 5 章 5.4 单次样本与批量平均值](/part1-profiling/chapter5/#_5-4-单次样本与批量平均值)：只要几微秒的 kernel，把一批调用夹在一对事件里再求平均，和逐次计时各有什么代价。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon AI PRO R9700" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-11-11" entry="forge-trusted-timing/shared-ai-pro-r9700-2026-11-11">探索一的时间线只看先后，长短是示意；探索二的样本是噪声模拟器按随机数算的，加法本身 {{ BASE_MS }} ms、第一次调用多花 {{ FIRST_CALL_EXTRA_MS }} ms 都是设定值；探索三的缓存大小出自 AMD 产品页（Infinity Cache）和 ROCm 的 GPU 规格表（L2），读的地方按装不装得下推断。正文里三种停表办法、预热前后和冷热两种测法的耗时，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，完整输出和原始样本见档案条目。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-trusted-timing/shared-rx-9070-xt-2026-12-23">探索一的时间线只看先后，长短是示意；探索二的样本是噪声模拟器按随机数算的，加法本身 {{ BASE_MS }} ms、第一次调用多花 {{ FIRST_CALL_EXTRA_MS }} ms 都是设定值；探索三的缓存大小出自 AMD 产品页（Infinity Cache）和 ROCm 的 GPU 规格表（L2），读的地方按装不装得下推断。正文里三种停表办法、预热前后和冷热两种测法的耗时，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，完整输出和原始样本见档案条目。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同新手村各关和 2-1、2-2 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

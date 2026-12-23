@@ -17,6 +17,7 @@ import { XP_EXERCISE_MAX, XP_EXERCISE_MIN } from '../../docs/course/progress.ts'
 import { CODE_LANGS, QUESTION_KIND_LABEL, passMark } from '../../docs/course/placement.ts'
 import { V1_CHAPTERS } from '../../docs/course/v1.ts'
 import { LINK_PLACEHOLDER, PLATFORM_FACTS, PLATFORM_KINDS, STEP_PLACEHOLDER } from '../../docs/course/labPlatforms.ts'
+import { checkStageStars } from '../../docs/course/lab.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -33,7 +34,9 @@ const PARAM_FIELDS = ['label', 'value', 'unit', 'source', 'where']
 const PLATFORM_FIELDS = ['id', 'name', 'kind', 'facts', 'open']
 const OPEN_FIELDS = ['label', 'link', 'steps']
 const EXERCISE_GROUP_FIELDS = ['zone', 'practice', 'items']
-const EXERCISE_FIELDS = ['id', 'slug', 'title', 'practice', 'difficulty', 'xp', 'stages', 'env', 'status']
+const EXERCISE_FIELDS = ['id', 'slug', 'title', 'practice', 'difficulty', 'xp', 'stages', 'env', 'status', 'lab']
+/** lab（星级规则）只有真卡副本写：模拟器副本的星在页面的 challenge.ts 里判。 */
+const EXERCISE_REQUIRED = ['id', 'slug', 'title', 'practice', 'difficulty', 'xp', 'stages', 'env', 'status']
 /** 副本难度的三档，名字跟 outline.ts 的 DIFFICULTY_LABEL。 */
 const DIFFICULTIES = Object.keys(DIFFICULTY_LABEL).map(Number)
 /** sim 是浏览器里的模拟器，gpu 是真卡。 */
@@ -411,7 +414,7 @@ function isObject(value) {
  * 04 第 1、2 节：副本是挂在区域旁边的可选练习，每题 50–150 XP。outline.json 的 exercises 按区域分组，每个区域最多一组，
  * 分组按大纲里区域的顺序排（副本大厅和副本页的上一道 / 下一道都按分组顺序走）；
  * slug 是页面地址 /dungeon/<slug>/ 的最后一段，id 是存档和草稿槽的键，写成 dungeon-<slug>，不能和关卡 id 撞上；
- * 关联关卡 stages 只挂同一个区域的关卡，按大纲顺序排。
+ * 关联关卡 stages 只挂同一个区域的关卡，按大纲顺序排；真卡副本的星级规则 lab 见 checkExerciseLab。
  */
 export function checkExercises(outline) {
   const groups = outline?.exercises
@@ -467,7 +470,7 @@ export function checkExercises(outline) {
       }
       const name = filled(e.id) ? e.id : `${groupName} 第 ${j + 1} 道`
       const at = `outline.json 副本 ${name}`
-      for (const field of EXERCISE_FIELDS) {
+      for (const field of EXERCISE_REQUIRED) {
         if (e[field] === undefined) errors.push(`${at}：缺少字段 ${field}`)
       }
       for (const field of Object.keys(e)) {
@@ -513,9 +516,33 @@ export function checkExercises(outline) {
       if (e.status !== undefined && !EXERCISE_STATUSES.includes(e.status)) {
         errors.push(`${at}：status 只能是 ${EXERCISE_STATUSES.join('、')}，现在是「${e.status}」`)
       }
+      errors.push(...checkExerciseLab(e, at))
     }
   }
   return errors
+}
+
+/**
+ * 真卡副本的星级规则（X-04；07 第 9 节）：格式同关卡的 lab，只有 stars 一项，网页（LabCard）和 hello_gpu 都按它算星。
+ * 只有 env 是 gpu 的副本写：模拟器副本的星在页面的 challenge.ts 里判。真卡副本上线（draft / ready）时必须写：
+ * 副本页的 LabCard 没有规则就画红框，在这里先说清楚缺的是哪一道题的什么。
+ */
+function checkExerciseLab(e, at) {
+  if (e.lab === undefined) {
+    return e.env === 'gpu' && (e.status === 'draft' || e.status === 'ready')
+      ? [`${at}：真卡副本上线（status 是 ${e.status}）要写 lab.stars：副本页的 LabCard 按它算星（07 第 9 节）`]
+      : []
+  }
+  if (e.env !== 'gpu') return [`${at}：只有真卡副本（env: gpu）写 lab，模拟器副本的星在页面的 challenge.ts 里判`]
+  if (!isObject(e.lab) || Object.keys(e.lab).some((key) => key !== 'stars')) {
+    return [`${at}：lab 只写 stars 一项（星级规则，格式同关卡的 lab，07 第 9 节）`]
+  }
+  try {
+    checkStageStars(e.lab.stars)
+  } catch (error) {
+    return [`${at}：lab.stars 写错了：${error.message}`]
+  }
+  return []
 }
 
 /**

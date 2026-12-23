@@ -1,0 +1,114 @@
+/*
+ * 铸造城 Boss 各场景共用的卡片外壳（每个场景用 <style scoped src="./scene.css">）：卡片、眉标、标题、标签、规则说明、
+ * 旋钮区、解读和小字。版式同 2-7 到 2-13 的场景，颜色全部走 tokens.css。
+ */
+.fb {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 20px 0;
+  padding: 20px 22px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-card);
+  background: var(--hg-surface);
+  box-shadow: var(--hg-shadow);
+  color: var(--hg-ink);
+}
+
+.fb__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.fb__eyebrow {
+  color: var(--hg-sky-ink);
+  font-family: var(--hg-font-mono);
+  font-size: var(--hg-text-label);
+  font-weight: 700;
+  letter-spacing: var(--hg-tracking-eyebrow);
+}
+
+.fb__title {
+  font-family: var(--hg-font-display);
+  font-size: 17px;
+}
+
+.fb__tag {
+  margin-left: auto;
+  padding: 1px 8px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: var(--hg-radius-pill);
+  color: var(--hg-ink-2);
+  font-size: 12px;
+}
+
+.fb__rules {
+  margin: 0;
+  color: var(--hg-ink-2);
+  font-size: 15px;
+}
+
+.fb code {
+  font-family: var(--hg-font-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.fb__knobs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 24px;
+  padding: 14px 16px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-control);
+  background: var(--hg-surface-2);
+}
+
+.fb__readout {
+  margin: 0;
+  font-size: 15px;
+}
+
+.fb__verdict {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.fb__note {
+  margin: 0;
+  color: var(--hg-ink-2);
+  font-size: 13px;
+}
+
+/* 过了、没过、没走到：前面有 ✓ ✗ 和文字，不只靠颜色。 */
+.fb .is-pass .fb__state {
+  color: var(--hg-accent-ink);
+}
+
+.fb .is-fail {
+  border-color: var(--hg-error);
+  background: var(--hg-error-soft);
+}
+
+.fb .is-fail .fb__state {
+  color: var(--hg-error-ink);
+}
+
+.fb .is-skip {
+  color: var(--hg-ink-3);
+}
+
+.fb__state {
+  font-family: var(--hg-font-mono);
+  font-weight: 700;
+}
+
+@media (max-width: 520px) {
+  .fb {
+    padding: 16px;
+  }
+}

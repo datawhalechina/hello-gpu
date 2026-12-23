@@ -301,6 +301,103 @@ export function gridAt(src: GridSource, upto = Number.POSITIVE_INFINITY, current
   return { phase, bots, cells, outside: outsideList, summary, current: now }
 }
 
+/**
+ * 并行拍下的网格状态：doneEvents 标出已完成的事件，nowEvents 标出当前这一拍同时执行的事件。
+ * 让所有 block、所有 wave 在同一拍同时亮起并更新写入格子。
+ */
+export function gridAtParallel(src: GridSource, doneEvents: Uint8Array, nowEvents: Uint8Array): GridState {
+  const bots = makeBots(src)
+  const threads = bots.length
+  const cells: CellView[] = []
+  for (let index = 0; index < src.length; index++) cells.push({ index, state: 'empty', writers: [], stores: 0, atomics: 0, active: false })
+  const outside = new Map<number, OutsideView & { ids: Set<number> }>()
+  const seen = new Set<number>()
+  const stored = new Set<number>()
+
+  for (const w of src.writes) {
+    if (!doneEvents[w.event]) continue
+    const bot = bots[w.id]
+    if (!bot) continue
+    const live = nowEvents[w.event] === 1
+    if (w.index >= 0 && w.index < src.length) {
+      const cell = cells[w.index]
+      const key = w.index * threads + w.id
+      if (!seen.has(key)) {
+        seen.add(key)
+        cell.writers.push({ block: bot.block, thread: bot.thread })
+        bot.writes.push(w.index)
+      }
+      if (w.atomic) cell.atomics++
+      else if (!stored.has(key)) {
+        stored.add(key)
+        cell.stores++
+      }
+      if (live) cell.active = true
+      continue
+    }
+    let out = outside.get(w.index)
+    if (!out) {
+      out = { index: w.index, writers: [], active: false, ids: new Set() }
+      outside.set(w.index, out)
+    }
+    if (!out.ids.has(w.id)) {
+      out.ids.add(w.id)
+      out.writers.push({ block: bot.block, thread: bot.thread })
+      bot.outside.push(w.index)
+    }
+    if (live) out.active = true
+  }
+
+  let allDone = true
+  for (let i = 0; i < src.events.length; i++) {
+    if (!doneEvents[i]) {
+      allDone = false
+      break
+    }
+  }
+  const phase: GridPhase = !allDone ? 'running' : src.complete ? 'finished' : 'stopped'
+  const summary = emptySummary(threads, src.length)
+  for (const cell of cells) {
+    if (!cell.writers.length) cell.state = phase === 'finished' ? 'missing' : 'empty'
+    else cell.state = cell.stores >= 2 ? 'dup' : 'write'
+    if (cell.writers.length) summary.written++
+    if (cell.state === 'missing') summary.missing++
+    if (cell.state === 'dup') summary.duplicates++
+  }
+
+  for (const bot of bots) {
+    const key = bot.block * src.waves + Math.floor(bot.thread / src.wave)
+    const started = src.first[key] >= 0 && doneEvents[src.first[key]] === 1
+    const waveDone = src.done[bot.block] === 1 && src.last[key] >= 0 && doneEvents[src.last[key]] === 1
+    if (bot.outside.length) bot.state = 'oob'
+    else if (bot.writes.some((i) => cells[i].state === 'dup')) bot.state = 'dup'
+    else if (bot.writes.length) bot.state = 'write'
+    else if (waveDone) bot.state = 'skip'
+    else bot.state = started ? 'busy' : 'standby'
+    if (bot.state === 'oob') summary.oob++
+    if (bot.state === 'skip') summary.skipped++
+    if (bot.state === 'busy') summary.busy++
+    if (bot.state === 'standby') summary.standby++
+  }
+
+  let now: GridState['current'] = null
+  for (let i = 0; i < src.events.length; i++) {
+    if (!nowEvents[i]) continue
+    const ev = src.events[i]
+    if (!now) now = { block: ev.block, wave: ev.wave }
+    for (let lane = 0; lane < ev.mask.length; lane++) {
+      const thread = ev.wave * src.wave + lane
+      if (ev.mask[lane] === '1' && thread < src.block) {
+        const bot = bots[ev.block * src.block + thread]
+        if (bot) bot.active = true
+      }
+    }
+  }
+
+  const outsideList = [...outside.values()].sort((a, b) => a.index - b.index).map(({ index, writers, active }) => ({ index, writers, active }))
+  return { phase, bots, cells, outside: outsideList, summary, current: now }
+}
+
 // ── 按 block 汇总（线程多的时候） ─────────────────────────────────────────
 
 export interface BlockTile {

@@ -1,0 +1,614 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "Weihong-Liu",
+  "date": "2026-12-23",
+  "note": "R-02 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-5 → 2-6 HIP → 2-6 Triton → 2-7 HIP → 2-7 Triton）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。末尾另接几个练习单元。另在一块 R9700（同为 gfx1201，软件版本相同）上单独跑过一个下标算错、读到没分配地址的 kernel（不在 Notebook 里）：启动照常返回，GPU 一出错，进程就打印 Memory access fault by GPU node-1 (Agent handle: …) on address 0x…. Reason: Page not present or supervisor privilege.，前一行写出出错的 kernel 名字，随后被结束（Aborted，退出码 134），等不到同步那一行；在 Notebook 里内核随即死掉，当前目录多出一个约 175 MB 的 GPU 转储 gpucore.<进程号>.gpu。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-route-advanced",
+    "route": "hip",
+    "at": "2026-12-23T05:49:55Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 1.3244760036468506,
+      "p10_ms": 1.3238150119781493,
+      "p90_ms": 1.326035976409912,
+      "gbps": 608.0188435144512,
+      "peak_gbps": 578.6197724617638,
+      "torch_ms": 1.3265554904937744,
+      "full_ms": 1.316215991973877,
+      "four_ms": 1.3230949640274048
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 578.6197724617638,
+      "tflops": 48.22910193251009
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "torch",
+      "note": "n = 2²⁶ 的 FP32 加法，每次读写 12 × 2²⁶ 字节",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.331995964050293,
+        1.3252760171890259,
+        1.3271549940109253,
+        1.3265960216522217,
+        1.3257559537887573,
+        1.3265149593353271,
+        1.323915958404541,
+        1.3265149593353271,
+        1.32743501663208,
+        1.326315999031067,
+        1.3265149593353271,
+        1.32579505443573,
+        1.326796054840088,
+        1.3249549865722656,
+        1.3269959688186646,
+        1.3251550197601318,
+        1.325914978981018,
+        1.3237160444259644,
+        1.3287949562072754,
+        1.3266749382019043,
+        1.3238359689712524,
+        1.3268749713897705,
+        1.3267560005187988,
+        1.3276759386062622,
+        1.327394962310791,
+        1.3268760442733765,
+        1.3251949548721313,
+        1.3280750513076782,
+        1.327396035194397,
+        1.3263150453567505
+      ]
+    },
+    {
+      "label": "full",
+      "note": "n = 2²⁶ 的 FP32 加法，每次读写 12 × 2²⁶ 字节",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.314795970916748,
+        1.316275954246521,
+        1.3159149885177612,
+        1.3159559965133667,
+        1.3155549764633179,
+        1.3161959648132324,
+        1.3165960311889648,
+        1.3155549764633179,
+        1.3165160417556763,
+        1.3151949644088745,
+        1.3170759677886963,
+        1.3155150413513184,
+        1.3159550428390503,
+        1.316756010055542,
+        1.3150750398635864,
+        1.3162360191345215,
+        1.317234992980957,
+        1.3165160417556763,
+        1.3164750337600708,
+        1.3168350458145142,
+        1.3173160552978516,
+        1.317275047302246,
+        1.3161159753799438,
+        1.3160350322723389,
+        1.316715955734253,
+        1.3170360326766968,
+        1.3156750202178955,
+        1.3161159753799438,
+        1.3168350458145142,
+        1.3159559965133667
+      ]
+    },
+    {
+      "label": "four",
+      "note": "n = 2²⁶ 的 FP32 加法，每次读写 12 × 2²⁶ 字节",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.3247959613800049,
+        1.3236759901046753,
+        1.3210350275039673,
+        1.324396014213562,
+        1.3240749835968018,
+        1.3228759765625,
+        1.3241959810256958,
+        1.322795033454895,
+        1.3214759826660156,
+        1.3225150108337402,
+        1.32231605052948,
+        1.323194980621338,
+        1.3229949474334717,
+        1.3248759508132935,
+        1.3222750425338745,
+        1.3238359689712524,
+        1.321274995803833,
+        1.3241560459136963,
+        1.3243149518966675,
+        1.3203949928283691,
+        1.323315978050232,
+        1.3216350078582764,
+        1.322435975074768,
+        1.322914958000183,
+        1.3236360549926758,
+        1.3247959613800049,
+        1.3225950002670288,
+        1.3246359825134277,
+        1.3225150108337402,
+        1.325916051864624
+      ]
+    },
+    {
+      "label": "one",
+      "note": "n = 2²⁶ 的 FP32 加法，每次读写 12 × 2²⁶ 字节",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.325395941734314,
+        1.3255159854888916,
+        1.3244349956512451,
+        1.3244760036468506,
+        1.324275016784668,
+        1.326035976409912,
+        1.3241150379180908,
+        1.3249950408935547,
+        1.3239959478378296,
+        1.325914978981018,
+        1.3242759704589844,
+        1.3234349489212036,
+        1.3231960535049438,
+        1.3245149850845337,
+        1.3244760036468506,
+        1.3247959613800049,
+        1.323835015296936,
+        1.325435996055603,
+        1.3247950077056885,
+        1.326035976409912,
+        1.3269150257110596,
+        1.324995994567871,
+        1.3241159915924072,
+        1.3239150047302246,
+        1.3262759447097778,
+        1.3236349821090698,
+        1.32395601272583,
+        1.3251149654388428,
+        1.3243160247802734,
+        1.3243550062179565
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查和 GPU 卡片：HIP 路线看「ROCm 和 PyTorch 版本一致」「HIP 编译工具」两行，卡片上有 CU 数和 wave 大小",
+      "code": "import torch\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()\ncard = hg.device_card()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。\n我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：578.6 GB/s · 48.23 TFLOPS\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TY5Na8MwDED_StB1qZFkJ_64DXrtpfRQdhmp62RhS1yyLFsp-e9TThsCCfGkJz1ggUAlNDMEYOR6R7xjfcIqGBcMvUAJ17T0MUF4wNgMUuH5sC-OzTXlsTieC48Wi_NJBrv2R6hkYiTp49cnhNqU8N0ssqe5hCENebq_Xu5zEkYWfeWdJjRrCWlctiNTjoNoCJWEWOY8xbftO0Va4dOG_9jUz3kUqJUT1vWziW3rLEf1b07ct9S8b_LucpO7lXWqJm8tm5psrZ2Y2o-8IeMUsyckr7kiRL-uvw"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "2-2 改好的 vector add：一个线程算一个元素",
+      "lang": "hip",
+      "code": "%%hip vector_add --entry vector_add\n__global__ void vector_add(const float* a, const float* b, float* out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) out[i] = a[i] + b[i];                // 多出来的线程什么也不做\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "vector_add · 编译完成 · 22.91 s · 现在可以用 vector_add(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "数据：2²⁶ 个元素，四个数组各 256 MiB",
+      "code": "n = 1 << 26\nx = torch.randn(n, device=\"cuda\")\ny = torch.randn_like(x)\nout = torch.empty_like(x)\nexpected = x + y",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "按默认配置启动一次，排进另开的 stream，前后用 wait_stream 说清谁等谁",
+      "code": "side = torch.cuda.Stream()                     # 另开一个 stream（HIP 里用 hipStreamCreate 建）\nside.wait_stream(torch.cuda.current_stream())  # side 先等默认 stream 上生成 x、y 的活做完\nwith torch.cuda.stream(side):                  # 这一段里启动的 kernel 都排进 side\n    vector_add(x, y, out=out, block=256)       # 相当于 vector_add<<<⌈n / 256⌉, 256, 0, side>>>\ntorch.cuda.current_stream().wait_stream(side)  # 默认 stream 再等 side 算完，下一行才读得到结果\ntorch.equal(out, expected)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "True"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "配置写错：每组 2048 个线程，启动之前就报错",
+      "code": "try:\n    vector_add(x, y, out=out, block=2048)  # 每组 2048 个线程\nexcept RuntimeError as error:\n    print(str(error).splitlines()[0])",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "block must be between 1 and 1024 on this GPU"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "每组多大：block 从 32 扫到 1024，一个线程还是算一个",
+      "code": "sizes = hg.sweep(\n    lambda block: vector_add(x, y, out=out, block=block),\n    [{\"block\": b} for b in (32, 64, 128, 256, 512, 1024)],\n    expect=expected, bytes_moved=12 * n,  # 每个元素读 4 + 4 字节，写 4 字节\n)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "扫 6 个配置：n = 67108864；这张卡 64 个 CU，wave 大小 32\n              组数 每组线程 每组 wave 每个 CU 分到的 wave 每个线程算几个 中位数 ms 带宽 GB/s 相对最快\nblock=32   2097152       32         1               32768              1     1.316     611.8    1.00×\nblock=64   1048576       64         2               32768              1     1.317     611.7    1.00×\nblock=128   524288      128         4               32768              1     1.317     611.7    1.00×\nblock=256   262144      256         8               32768              1     1.316     611.8    1.00×\nblock=512   131072      512        16               32768              1     1.316     611.9    1.00×\nblock=1024   65536     1024        32               32768              1     1.316     611.7    1.00×\n最快的是 block=512：中位数 1.316 ms，有效带宽 611.9 GB/s，是这张卡实测峰值带宽的 105.7%"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "派满组：block 从 32 到 1024，有效带宽差不多",
+          "x": {
+            "label": "每组线程数 block",
+            "values": [
+              "32",
+              "64",
+              "128",
+              "256",
+              "512",
+              "1024"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                611.8,
+                611.7,
+                611.7,
+                611.8,
+                611.9,
+                611.7
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "组数定死、每个线程还只算一个：定了组数的四行都算错，不计时",
+      "code": "cus = card[\"cus\"]\nfixed = hg.sweep(\n    lambda block, groups=None: vector_add(x, y, out=out, block=block, grid_limit=groups),\n    [{\"block\": 256, \"groups\": g * cus} for g in (1, 4, 16, 64)] + [{\"block\": 256}],  # 最后一个不定组数\n    expect=expected, bytes_moved=12 * n,\n)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "扫 5 个配置：n = 67108864；这张卡 64 个 CU，wave 大小 32\n                         组数 每组线程 每组 wave 每个 CU 分到的 wave 每个线程算几个 中位数 ms 带宽 GB/s 相对最快\nblock=256, groups=64       64      256         8                   8           4096         —         —        —\nblock=256, groups=256     256      256         8                  32           1024         —         —        —\nblock=256, groups=1024   1024      256         8                 128            256         —         —        —\nblock=256, groups=4096   4096      256         8                 512             64         —         —        —\nblock=256              262144      256         8               32768              1     1.317     611.7    1.00×\n  ✗ block=256, groups=64：算错了：有 67092480/67108864 个元素没写到（还是 hg.sweep 事先填的值）；没计时\n  ✗ block=256, groups=256：算错了：有 67043328/67108864 个元素没写到（还是 hg.sweep 事先填的值）；没计时\n  ✗ block=256, groups=1024：算错了：有 66846720/67108864 个元素没写到（还是 hg.sweep 事先填的值）；没计时\n  ✗ block=256, groups=4096：算错了：有 66060288/67108864 个元素没写到（还是 hg.sweep 事先填的值）；没计时\n最快的是 block=256：中位数 1.317 ms，有效带宽 611.7 GB/s，是这张卡实测峰值带宽的 105.7%"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "补上循环：算完 i，往后跳一轮的线程数，直到 i ≥ n",
+      "lang": "hip",
+      "code": "%%hip add_loop --entry add_loop\n__global__ void add_loop(const float* a, const float* b, float* out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    for (; i < n; i += gridDim.x * blockDim.x) out[i] = a[i] + b[i];  // TODO：改成循环：算完 i，i 加上一轮的线程数 gridDim.x * blockDim.x，直到 i ≥ n\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "add_loop · 编译完成 · 22.66 s · 现在可以用 add_loop(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "组数等于 CU 数，七个长度加护栏校验：全 ✓ 才拿得到 ★1",
+      "code": "lengths = [1, 1000, 256 * cus - 1, 256 * cus + 1, 1 << 20, (1 << 22) + 3, 1 << 24]  # 一轮是 256 × CU 数个元素\nchecks = hg.check(lambda a, b, out: add_loop(a, b, out=out, grid_limit=cus),\n                  torch.add, lengths, inputs=2, guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1（最大绝对误差 0）\n  ✓ 1000（最大绝对误差 0）\n  ✓ 16383（最大绝对误差 0）\n  ✓ 16385（最大绝对误差 0）\n  ✓ 1048576（最大绝对误差 0）\n  ✓ 4194307（最大绝对误差 0）\n  ✓ 16777216（最大绝对误差 0）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "补上循环以后再扫一遍：每一行都算对了",
+      "code": "looped = hg.sweep(\n    lambda block, groups=None: add_loop(x, y, out=out, block=block, grid_limit=groups),\n    [{\"block\": 256, \"groups\": g * cus} for g in (1, 4, 16, 64)] + [{\"block\": 256}],\n    expect=expected, bytes_moved=12 * n,\n)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "扫 5 个配置：n = 67108864；这张卡 64 个 CU，wave 大小 32\n                         组数 每组线程 每组 wave 每个 CU 分到的 wave 每个线程算几个 中位数 ms 带宽 GB/s 相对最快\nblock=256, groups=64       64      256         8                   8           4096     1.419     567.7    0.93×\nblock=256, groups=256     256      256         8                  32           1024     1.324     608.5    0.99×\nblock=256, groups=1024   1024      256         8                 128            256      1.43     563.2    0.92×\nblock=256, groups=4096   4096      256         8                 512             64     1.333     604.2    0.99×\nblock=256              262144      256         8               32768              1     1.316     611.8    1.00×\n最快的是 block=256：中位数 1.316 ms，有效带宽 611.8 GB/s，是这张卡实测峰值带宽的 105.7%"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "补上循环以后：组数是 CU 数的 1、4、16、64 倍，再加一行派满",
+          "x": {
+            "label": "组数",
+            "values": [
+              "64 组",
+              "256 组",
+              "1024 组",
+              "4096 组",
+              "262144 组"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                567.7,
+                608.5,
+                563.2,
+                604.2,
+                611.8
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "组数只等于 CU 数：补上更大的 block，挑最快的",
+      "code": "one = hg.sweep(\n    lambda block, groups: add_loop(x, y, out=out, block=block, grid_limit=groups),\n    [{\"block\": b, \"groups\": cus} for b in (64, 128, 256, 512, 1024)],  # TODO：再加几个更大的 block，最大 1024\n    expect=expected, bytes_moved=12 * n,\n)\nbest = one.best or {\"block\": 256}  # 算对了的配置里最快的那个；一个都没算对时先用 256",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "扫 5 个配置：n = 67108864；这张卡 64 个 CU，wave 大小 32\n                      组数 每组线程 每组 wave 每个 CU 分到的 wave 每个线程算几个 中位数 ms 带宽 GB/s 相对最快\nblock=64, groups=64     64       64         2                   2          16384     4.303     187.2    0.31×\nblock=128, groups=64    64      128         4                   4           8192     2.142     375.9    0.62×\nblock=256, groups=64    64      256         8                   8           4096     1.414     569.7    0.94×\nblock=512, groups=64    64      512        16                  16           2048     1.342     600.1    0.99×\nblock=1024, groups=64   64     1024        32                  32           1024     1.324     608.1    1.00×\n最快的是 block=1024, groups=64：中位数 1.324 ms，有效带宽 608.1 GB/s，是这张卡实测峰值带宽的 105.1%"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "组数只等于 CU 数（64 组）：block 小了，带宽上不去",
+          "x": {
+            "label": "每组线程数 block",
+            "values": [
+              "64",
+              "128",
+              "256",
+              "512",
+              "1024"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                187.2,
+                375.9,
+                569.7,
+                600.1,
+                608.1
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "torch、full、four、one 比有效带宽：four、one 都不小于 full 的 0.9",
+      "code": "result = hg.compare(\n    {\"torch\": lambda: torch.add(x, y, out=out),\n     \"full\": lambda: vector_add(x, y, out=out),\n     \"four\": lambda: add_loop(x, y, out=out, grid_limit=4 * cus),\n     \"one\": lambda: add_loop(x, y, out=out, block=best[\"block\"], grid_limit=cus)},\n    bytes_moved=12 * n,\n    baseline=\"full\",\n)\nmetrics = result.metrics(\"one\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 full\ntorch     1.327  1.325  1.328     607.1     104.9%     0.99×\nfull      1.316  1.315  1.317     611.8     105.7%     1.00×\nfour      1.323  1.321  1.325     608.7     105.2%     0.99×\none       1.324  1.324  1.326     608.0     105.1%     0.99×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-route-advanced\", \"hip\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-6 路线进阶（HIP 路线）\n  校验：7/7 通过\n  测量：median_ms 1.324 · p10_ms 1.324 · p90_ms 1.326 · gbps 608 · peak_gbps 578.6 · torch_ms 1.327 · full_ms 1.316 · four_ms 1.323\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/route-advanced/#lab=HGPU1.TY_LasMwEEV_JWhb28xIo5d3hW67CVmEboIqy4lJ_MB2TCHk3zvuK0UgNDp37sy9iUWUmIlpDsckSlH34zHlY3-dUx6qJXQxVSITXx-MT83AVZj5KUGaHGUu1Q50Sb7U-o1ZlZYmsvQmutCuLc-vL5ttqFLfbbb7jQcLm_2Ohcf6gynfKAG5jtdJlIbumUjdsvaPfWxZgVDwYcHcj_G0Di5QFfC04gcbm7nvGKrCMTs2M8W6dlbG4p-OveMpxfO02g9hmjhbaVfnOVz4xbxNbBW_BG2qmtAdWi6wUJLIGgBlyDgNJhMDwh9TDjUgeuuQvGLmH8yA0t4aAu9Rcuz3Yc0JvCY6R0ojkV7BkML58E21dYVhNyvJoDXK_YR_eGqtyQPPspYoE_X1cvmFaCRqnuWtcpbD1f11fCwKnjzvIi0Bufv9Ew\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TY_LasMwEEV_JWhb28xIo5d3hW67CVmEboIqy4lJ_MB2TCHk3zvuK0UgNDp37sy9iUWUmIlpDsckSlH34zHlY3-dUx6qJXQxVSITXx-MT83AVZj5KUGaHGUu1Q50Sb7U-o1ZlZYmsvQmutCuLc-vL5ttqFLfbbb7jQcLm_2Ohcf6gynfKAG5jtdJlIbumUjdsvaPfWxZgVDwYcHcj_G0Di5QFfC04gcbm7nvGKrCMTs2M8W6dlbG4p-OveMpxfO02g9hmjhbaVfnOVz4xbxNbBW_BG2qmtAdWi6wUJLIGgBlyDgNJhMDwh9TDjUgeuuQvGLmH8yA0t4aAu9Rcuz3Yc0JvCY6R0ojkV7BkML58E21dYVhNyvJoDXK_YR_eGqtyQPPspYoE_X1cvmFaCRqnuWtcpbD1f11fCwKnjzvIi0Bufv9Ew\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-route-advanced/20261223T054955Z-08bb96bc.json\n星级由关卡页按本关规则计算。\nSubmission('forge-route-advanced'，HIP 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：rocminfo 报的 wave 名额，每个 CU 最多住几个 wave",
+      "code": "print({key: card[\"rocminfo\"][key] for key in (\"Compute Unit\", \"SIMDs per CU\", \"Max Waves Per CU\", \"Wavefront Size\")})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{'Compute Unit': '64', 'SIMDs per CU': '2', 'Max Waves Per CU': '32(0x20)', 'Wavefront Size': '32(0x20)'}"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：组数换成 CU 数的 2 倍、8 倍，各扫一遍 block",
+      "code": "loop = lambda block, groups: add_loop(x, y, out=out, block=block, grid_limit=groups)\nconfigs = lambda g: [{\"block\": b, \"groups\": g * cus} for b in (64, 128, 256, 512, 1024)]\ntwice = hg.sweep(loop, configs(2), expect=expected, bytes_moved=12 * n, plot=False)\neight = hg.sweep(loop, configs(8), expect=expected, bytes_moved=12 * n, plot=False)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "扫 5 个配置：n = 67108864；这张卡 64 个 CU，wave 大小 32\n                       组数 每组线程 每组 wave 每个 CU 分到的 wave 每个线程算几个 中位数 ms 带宽 GB/s 相对最快\nblock=64, groups=128    128       64         2                   4           8192     2.138     376.7    0.62×\nblock=128, groups=128   128      128         4                   8           4096     1.423     565.8    0.93×\nblock=256, groups=128   128      256         8                  16           2048     1.338     601.7    0.99×\nblock=512, groups=128   128      512        16                  32           1024     1.325     607.9    1.00×\nblock=1024, groups=128  128     1024        32                  64            512     1.394     577.6    0.95×\n最快的是 block=512, groups=128：中位数 1.325 ms，有效带宽 607.9 GB/s，是这张卡实测峰值带宽的 105.1%\n扫 5 个配置：n = 67108864；这张卡 64 个 CU，wave 大小 32\n                       组数 每组线程 每组 wave 每个 CU 分到的 wave 每个线程算几个 中位数 ms 带宽 GB/s 相对最快\nblock=64, groups=512    512       64         2                  16           2048     1.341     600.7    0.99×\nblock=128, groups=512   512      128         4                  32           1024     1.321     609.4    1.00×\nblock=256, groups=512   512      256         8                  64            512     1.384     581.8    0.95×\nblock=512, groups=512   512      512        16                 128            256     1.432     562.5    0.92×\nblock=1024, groups=512  512     1024        32                 256            128     1.366     589.5    0.97×\n最快的是 block=128, groups=512：中位数 1.321 ms，有效带宽 609.4 GB/s，是这张卡实测峰值带宽的 105.3%"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "每个 CU 派 1、2、8 组时，各个 block 的有效带宽（1 组那条线来自挑战里的 one）",
+          "x": {
+            "label": "每组线程数 block",
+            "scale": "log",
+            "values": [
+              64,
+              128,
+              256,
+              512,
+              1024
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "每个 CU 1 组",
+              "values": [
+                187.2,
+                375.9,
+                569.7,
+                600.1,
+                608.0
+              ]
+            },
+            {
+              "name": "每个 CU 2 组",
+              "values": [
+                376.7,
+                565.8,
+                601.7,
+                607.9,
+                577.6
+              ]
+            },
+            {
+              "name": "每个 CU 8 组",
+              "values": [
+                600.7,
+                609.4,
+                581.8,
+                562.5,
+                589.5
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：组数只有 CU 数的 1/4，数据切成 4 段",
+      "code": "q = n // 4  # 练习 2：切成 4 段，组数只有 CU 数的 1/4\nparts = [(x[i * q:(i + 1) * q], y[i * q:(i + 1) * q], out[i * q:(i + 1) * q]) for i in range(4)]\nstreams = [torch.cuda.Stream() for _ in parts]\n\ndef one_stream():\n    for a, b, o in parts:\n        add_loop(a, b, out=o, grid_limit=cus // 4)\n\ndef four_streams():\n    main = torch.cuda.current_stream()\n    for s, (a, b, o) in zip(streams, parts):\n        s.wait_stream(main)\n        with torch.cuda.stream(s):\n            add_loop(a, b, out=o, grid_limit=cus // 4)\n    for s in streams:\n        main.wait_stream(s)",
+      "outputs": []
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：4 段都排在默认 stream 上，和各排进自己的 stream 比",
+      "code": "out.zero_()\nfour_streams()\nprint(\"四个 stream 算得对：\", torch.equal(out, expected))\nsplit = hg.compare({\"one_stream\": one_stream, \"four_streams\": four_streams}, bytes_moved=12 * n, baseline=\"one_stream\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "四个 stream 算得对： True\n             中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 one_stream\none_stream       4.343  4.338  4.349     185.4      32.0%           1.00×\nfour_streams     2.339  2.335  2.344     344.3      59.5%           1.86×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：一个线程一轮算两个，先把两处都读出来再写",
+      "lang": "hip",
+      "code": "%%hip add_pair --entry add_pair\n__global__ void add_pair(const float* a, const float* b, float* out, int n) {\n    int stride = gridDim.x * blockDim.x;  // 练习 3：一轮算两个，步长翻倍\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    for (; i + stride < n; i += 2 * stride) {\n        float a0 = a[i], b0 = b[i], a1 = a[i + stride], b1 = b[i + stride];  // 先把两处都读出来\n        out[i] = a0 + b0;\n        out[i + stride] = a1 + b1;\n    }\n    if (i < n) out[i] = a[i] + b[i];  // 最后剩下的一个\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "add_pair · 编译完成 · 22.65 s · 现在可以用 add_pair(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：组数等于 CU 数，和一轮只算一个的 add_loop 比",
+      "code": "pairs = hg.sweep(lambda block, groups: add_pair(x, y, out=out, block=block, grid_limit=groups),\n                 configs(1), expect=expected, bytes_moved=12 * n, plot=False)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "扫 5 个配置：n = 67108864；这张卡 64 个 CU，wave 大小 32\n                      组数 每组线程 每组 wave 每个 CU 分到的 wave 每个线程算几个 中位数 ms 带宽 GB/s 相对最快\nblock=64, groups=64     64       64         2                   2          16384     2.428     331.6    0.54×\nblock=128, groups=64    64      128         4                   4           8192     1.468     548.5    0.90×\nblock=256, groups=64    64      256         8                   8           4096     1.321     609.8    1.00×\nblock=512, groups=64    64      512        16                  16           2048     1.335     603.2    0.99×\nblock=1024, groups=64   64     1024        32                  32           1024     1.347     597.8    0.98×\n最快的是 block=256, groups=64：中位数 1.321 ms，有效带宽 609.8 GB/s，是这张卡实测峰值带宽的 105.4%"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "组数等于 CU 数：一个线程一轮算一个（add_loop）和算两个（add_pair）",
+          "x": {
+            "label": "每组线程数 block",
+            "scale": "log",
+            "values": [
+              64,
+              128,
+              256,
+              512,
+              1024
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "add_loop（一轮一个）",
+              "values": [
+                187.2,
+                375.9,
+                569.7,
+                600.1,
+                608.0
+              ]
+            },
+            {
+              "name": "add_pair（一轮两个）",
+              "values": [
+                331.6,
+                548.5,
+                609.8,
+                603.2,
+                597.8
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

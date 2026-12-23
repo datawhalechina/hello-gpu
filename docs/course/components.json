@@ -43,6 +43,12 @@
       "behavior": "地址、cache line「车次」、事务数"
     },
     {
+      "name": "ParallelSwimlane",
+      "use": "多小队并排推进 + 同步闸门泳道（`__syncthreads()`）",
+      "behavior": "同一同步段里各小队并排推进；同步画成横跨整组的闸门，先到的等、到齐放行；删掉同步时标出抢跑的小队；可展开段内逐行锁步；键盘可切换同步段",
+      "note": "1-8、1-10 的 scenes 在用，作者 2026-12-11 确认收进组件库。没有在 kit/index.ts 全局注册（不进全站主题包），用到的页面自己 import。"
+    },
+    {
       "name": "LaunchLab",
       "use": "一维启动实验台",
       "behavior": "—"

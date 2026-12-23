@@ -162,134 +162,234 @@
       "lab": { "stars": [
         { "text": "改写的 GELU 和分步写法算得一样：三种形状都通过校验", "rule": { "checksAll": true } },
         { "text": "数据大时，GPU 上的时间最多是分步写法的一半：少读写几遍显存", "rule": { "ratio": ["steps_gpu_ms", "mine_gpu_ms"], "gte": 2 } },
-        { "text": "数据小时，从开始到算完也最多是分步写法的一半：少启动几个 kernel", "rule": { "ratio": ["steps_small_span_ms", "mine_small_span_ms"], "gte": 2 } }
+        { "text": "数据小时，从开始到算完最多是分步写法的三分之二：少启动几个 kernel", "rule": { "ratio": ["steps_small_span_ms", "mine_small_span_ms"], "gte": 1.5 } }
       ] } },
     { "id": "forge-route-advanced", "zone": "forge", "code": "2-6", "slug": "route-advanced", "kind": "stage", "arc": "B 从 PyTorch 到 kernel",
-      "title": "路线进阶", "subtitle": "写法与配置", "lv": 14, "minutes": 30, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "路线进阶", "subtitle": "写法与配置", "lv": 14, "minutes": 30, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "怎样把 kernel 的写法和启动配置调到合适？",
       "hardware": "每组大小、每个线程的工作量和 wave 数，决定了硬件能不能被用满",
       "interaction": "HIP 路线：主机端 API、stream、错误检查与 launch 配置；Triton 路线：BLOCK_SIZE、num_warps 与 autotune",
-      "routeNote": { "shared": "「配置怎样影响硬件利用」的讲解", "hip": "主机端 API、stream、错误检查、launch 配置", "triton": "BLOCK_SIZE、num_warps、autotune" } },
+      "routeNote": { "shared": "「配置怎样影响硬件利用」的讲解", "hip": "主机端 API、stream、错误检查、launch 配置", "triton": "BLOCK_SIZE、num_warps、autotune" },
+      "lab": { "stars": [
+        { "text": "组数定死也算对：七种长度都算完，没有漏算，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "每个 CU 派 4 组：有效带宽达到派满组那一版的 90%", "rule": { "ratio": ["full_ms", "four_ms"], "gte": 0.9 } },
+        { "text": "组数只等于 CU 数：调好每组的配置，有效带宽也达到派满组那一版的 90%", "rule": { "ratio": ["full_ms", "median_ms"], "gte": 0.9 } }
+      ] } },
     { "id": "forge-fusion", "zone": "forge", "code": "2-7", "slug": "fusion", "kind": "stage", "arc": "B 从 PyTorch 到 kernel",
-      "title": "少搬一次数据", "subtitle": "逐元素融合", "lv": 15, "minutes": 35, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "少搬一次数据", "subtitle": "逐元素融合", "lv": 15, "minutes": 35, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "为什么把多个逐元素操作合成一个 kernel 会变快？",
       "hardware": "访存受限时，耗时主要花在读写显存上",
       "interaction": "读写字节计数器：比较 torch 分步写法和融合 kernel；实测 bias + GELU 融合",
-      "routeNote": { "shared": "题目、硬件讲解、挑战目标、实测数据格式", "hip": "HIP 实现", "triton": "Triton 实现" } },
+      "routeNote": { "shared": "题目、硬件讲解、挑战目标、实测数据格式", "hip": "HIP 实现", "triton": "Triton 实现" },
+      "lab": { "stars": [
+        { "text": "融合的 bias + GELU 算对了：几种形状都通过校验，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "比 torch 分步写法快 1.5 倍：中间结果不再写回显存、再读出来", "rule": { "ratio": ["steps_ms", "median_ms"], "gte": 1.5 } },
+        { "text": "和拷贝一遍差不多快：有效带宽达到同一张卡上拷贝的 80%", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
+      ] } },
     { "id": "forge-reduction-practice", "zone": "forge", "code": "2-8", "slug": "reduction-practice", "kind": "stage", "arc": "C 行级算子",
-      "title": "归约实战", "subtitle": "求和与求最大值", "lv": 16, "minutes": 40, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "归约实战", "subtitle": "求和与求最大值", "lv": 16, "minutes": 40, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "求和、求最大值在真卡上怎么写才快？",
       "hardware": "wave 内归约、LDS、跨块合并、原子操作的代价",
       "interaction": "逐轮实验：从朴素版本到两阶段归约，每轮记录耗时和带宽",
-      "routeNote": { "shared": "题目、硬件讲解、挑战目标、实测数据格式", "hip": "HIP 实现", "triton": "Triton 实现" } },
+      "routeNote": { "shared": "题目、硬件讲解、挑战目标、实测数据格式", "hip": "HIP 实现", "triton": "Triton 实现" },
+      "lab": { "stars": [
+        { "text": "两阶段的求最大值算对了：七种长度都对，数全是负的也对", "rule": { "checksAll": true } },
+        { "text": "有效带宽达到同一张卡上 torch.amax 的 80%", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.8 } },
+        { "text": "追上 torch.amax：有效带宽至少是它的 95%", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.95 } }
+      ] } },
     { "id": "forge-softmax", "zone": "forge", "code": "2-9", "slug": "softmax", "kind": "stage", "arc": "C 行级算子",
-      "title": "Softmax", "subtitle": "数值稳定与行内协作", "lv": 17, "minutes": 40, "sim": [], "agentSide": true, "gpu": true, "status": "planned", "routes": "split",
+      "title": "Softmax", "subtitle": "数值稳定与行内协作", "lv": 17, "minutes": 40, "sim": [], "agentSide": true, "gpu": true, "status": "ready", "routes": "split",
       "question": "为什么要先减最大值？一行数据怎样在 block 内协作？",
       "hardware": "一行交给一个 block 或一个 wave；多遍读写和单遍在线算法的区别",
       "interaction": "数值溢出演示；挑战在指定形状下打败 torch.softmax",
-      "routeNote": { "shared": "题目、硬件讲解、挑战目标、实测数据格式", "hip": "HIP 实现", "triton": "Triton 实现" } },
+      "routeNote": { "shared": "题目、硬件讲解、挑战目标、实测数据格式", "hip": "HIP 实现", "triton": "Triton 实现" },
+      "lab": { "stars": [
+        { "text": "只读一遍的 softmax 算对了：七种形状都对，整行加减 1000 也不溢出，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "在 16384 × 4096 上，有效带宽达到同一张卡上 torch.softmax 的 80%", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.8 } },
+        { "text": "在 16384 × 4096 上打败 torch.softmax：比它快", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 1.0 } }
+      ] } },
     { "id": "forge-norm", "zone": "forge", "code": "2-10", "slug": "norm", "kind": "stage", "arc": "C 行级算子",
-      "title": "Norm 与融合", "subtitle": "LayerNorm 与 RMSNorm", "lv": 17, "minutes": 35, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "Norm 与融合", "subtitle": "LayerNorm 与 RMSNorm", "lv": 17, "minutes": 35, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "LayerNorm、RMSNorm 怎样一次读完就算完？",
       "hardware": "归约和逐元素操作融合，减少显存往返",
       "interaction": "实测融合前后的字节数和耗时；挑战打败 torch 版本",
-      "routeNote": { "shared": "题目、硬件讲解、挑战目标、实测数据格式", "hip": "HIP 实现", "triton": "Triton 实现" } },
+      "routeNote": { "shared": "题目、硬件讲解、挑战目标、实测数据格式", "hip": "HIP 实现", "triton": "Triton 实现" },
+      "lab": { "stars": [
+        { "text": "一次读完的 LayerNorm 算对了：七种形状都对，整行偏 1000 也对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "在 16384 × 4096 上，有效带宽达到同一张卡上 F.layer_norm 的 80%", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.8 } },
+        { "text": "在 16384 × 4096 上打败 F.layer_norm：至少快 2%", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 1.02 } }
+      ] } },
     { "id": "forge-torch-integration", "zone": "forge", "code": "2-11", "slug": "torch-integration", "kind": "stage", "arc": "D 接回模型 + 可靠的 Agent",
-      "title": "把算子接回 PyTorch", "subtitle": "自定义算子", "lv": 18, "minutes": 35, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "把算子接回 PyTorch", "subtitle": "自定义算子", "lv": 18, "minutes": 35, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "怎样把自己的 kernel 注册成 PyTorch 算子，并在模型里替换？",
       "hardware": "—",
       "interaction": "注册自定义算子；在一个小模型里替换，校验数值并测一次前向的端到端耗时",
-      "routeNote": { "shared": "在模型里替换、校验、测前向", "hip": "编译成 C++/HIP 扩展再注册", "triton": "用 torch.library 直接包装 Triton kernel" } },
+      "routeNote": { "shared": "在模型里替换、校验、测前向", "hip": "编译成 C++/HIP 扩展再注册", "triton": "用 torch.library 直接包装 Triton kernel" },
+      "lab": { "stars": [
+        { "text": "注册完整、换进模型也算对：五种形状都过了 opcheck 并和参考答案对得上，三种输入下换好的模型和原模型一致", "rule": { "checksAll": true } },
+        { "text": "数据大（16 条序列 × 1024 个 token）：换上以后，一次前向比原模型快", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 1.0 } },
+        { "text": "数据小（1 条序列、16 个 token）：一次前向也比原模型快，省下的启动没被调用的开销吃掉", "rule": { "ratio": ["small_torch_ms", "small_median_ms"], "gte": 1.0 } }
+      ] } },
     { "id": "forge-agent-tools", "zone": "forge", "code": "2-12", "slug": "agent-tools", "kind": "stage", "arc": "D 接回模型 + 可靠的 Agent",
-      "title": "Agent 的工具箱", "subtitle": "工具封装与守门", "lv": 19, "minutes": 35, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "shared",
+      "title": "Agent 的工具箱", "subtitle": "工具封装与守门", "lv": 19, "minutes": 35, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "shared",
       "question": "怎样把编译、校验、计时、分析封装成 Agent 能用的工具？",
       "hardware": "工具在真卡上运行；失败时要返回结构化的原因",
-      "interaction": "逐个调用工具，看失败时 Agent 拿到什么反馈（Agent 修改的是读者所选路线的源码）" },
+      "interaction": "逐个调用工具，看失败时 Agent 拿到什么反馈（Agent 修改的是读者所选路线的源码）",
+      "lab": { "stars": [
+        { "text": "分析工具写对了：六个样例里，没量出数的观察原样交回，量出数的 vs_torch、vs_copy、near_roof 都和工具箱自带的分析一致", "rule": { "checksAll": true } },
+        { "text": "Agent 交的 kernel 过了七种形状的校验，在 16384×4096 上比 torch 的分步写法 F.gelu(x + bias) 快 1.5 倍", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 1.5 } },
+        { "text": "贴近屋顶：有效带宽达到同一张卡上拷贝一遍 x 的 80%（vs_copy 不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
+      ] } },
     { "id": "forge-reliable-loop", "zone": "forge", "code": "2-13", "slug": "reliable-loop", "kind": "stage", "arc": "D 接回模型 + 可靠的 Agent",
-      "title": "可靠的优化闭环", "subtitle": "候选、裁决与停止", "lv": 19, "minutes": 45, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "shared",
+      "title": "可靠的优化闭环", "subtitle": "候选、裁决与停止", "lv": 19, "minutes": 45, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "shared",
       "question": "Agent 怎么管理候选？什么时候接受，什么时候停？",
       "hardware": "测量噪声、配对 A/B、多形状校验",
-      "interaction": "逐步执行候选闭环；识破噪声范围内的「加速」和只测了一个形状的「正确」" },
+      "interaction": "逐步执行候选闭环；识破噪声范围内的「加速」和只测了一个形状的「正确」",
+      "lab": { "stars": [
+        { "text": "裁决写对了：七个样例里，配对改进的中位数超出噪声带才收，噪声带里的「加速」、更慢的候选都不收", "rule": { "checksAll": true } },
+        { "text": "闭环收下了真加速：停下以后在新进程里和起点配对复测，最终版本比起点快 1.2 倍（起点的耗时 ÷ 最终版本的耗时不小于 1.2）", "rule": { "ratio": ["start_ms", "median_ms"], "gte": 1.2 } },
+        { "text": "停在屋顶附近：最终版本的有效带宽达到同一张卡上拷贝一遍 x 的 80%（拷贝的耗时 ÷ 最终版本的耗时不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
+      ] } },
     { "id": "forge-boss", "zone": "forge", "code": "Boss", "slug": "boss", "kind": "boss", "arc": "D 接回模型 + 可靠的 Agent",
-      "title": "铸造城毕业考", "subtitle": "综合", "lv": 20, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "铸造城毕业考", "subtitle": "综合", "lv": 20, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "综合运用铸造城的全部知识",
       "hardware": "—",
       "interaction": "选一个 torch 算子（Softmax、RMSNorm 或 bias + GELU），用自己的路线手写版本打败 torch；再让 Agent 在同一任务上复现，并提交可复核的报告",
-      "routeNote": { "shared": "任务和评分标准", "hip": "用 HIP 完成", "triton": "用 Triton 完成" } },
+      "routeNote": { "shared": "任务和评分标准", "hip": "用 HIP 完成", "triton": "用 Triton 完成" },
+      "lab": { "stars": [
+        { "text": "你的版本和 Agent 交的版本都算对了：报告在新进程里重新校验，七种形状都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "打败 torch，而且不是噪声：报告的复测里，你的版本和 torch 配对比，改进的中位数不小于噪声带（gain ÷ noise 不小于 1，同 2-13 的裁决）", "rule": { "ratio": ["gain", "noise"], "gte": 1 } },
+        { "text": "Agent 在同一任务上复现：它交的版本在同一次复测里也比 torch 快，改进的中位数也不小于噪声带（agent_gain ÷ noise 不小于 1）", "rule": { "ratio": ["agent_gain", "noise"], "gte": 1 } }
+      ] } },
 
     { "id": "trial-rdna4-microarch", "zone": "trial", "code": "3-1", "slug": "rdna4-microarch", "kind": "stage", "arc": "A 显微镜：把全景图放大到微架构",
-      "title": "RDNA4 微架构深入", "subtitle": "WGP、CU 与 SIMD", "lv": 20, "minutes": 60, "sim": [], "agentSide": false, "gpu": false, "status": "planned", "routes": "shared",
+      "title": "RDNA4 微架构深入", "subtitle": "WGP、CU 与 SIMD", "lv": 20, "minutes": 60, "sim": [], "agentSide": false, "gpu": false, "status": "ready", "routes": "shared",
       "question": "WGP、CU、SIMD 里面到底有什么？指令怎样发射？",
       "hardware": "标量与向量单元、寄存器文件、LDS、各级缓存（含 Infinity Cache）、wave32 与 wave64",
       "interaction": "可交互的微架构剖面图，点开每个部件看作用和参数（参数只用官方文档和实测值）" },
     { "id": "trial-read-isa", "zone": "trial", "code": "3-2", "slug": "read-isa", "kind": "stage", "arc": "A 显微镜：把全景图放大到微架构",
-      "title": "读懂 ISA", "subtitle": "源码与机器指令", "lv": 21, "minutes": 60, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "读懂 ISA", "subtitle": "源码与机器指令", "lv": 21, "minutes": 60, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "我写的 HIP / Triton 最后变成了哪些机器指令？",
       "hardware": "s_ 标量指令与 v_ 向量指令、访存指令、s_waitcnt 等待",
       "interaction": "源码与汇编对照视图：点一行源码，高亮对应的指令",
-      "routeNote": { "shared": "汇编本身两条路线一样", "hip": "从 hipcc 的输出看汇编", "triton": "从 Triton 的中间表示一路看到汇编" } },
+      "routeNote": { "shared": "汇编本身两条路线一样", "hip": "从 hipcc 的输出看汇编", "triton": "从 Triton 的中间表示一路看到汇编" },
+      "lab": { "stars": [
+        { "text": "七种长度都算对：比一轮还短的、凑不满整圈的、要转很多圈的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "汇编里每个 lane 同时在路上的读，到一圈算一个的 add_loop 的 4 倍", "rule": { "ratio": ["inflight", "base_inflight"], "gte": 4 } },
+        { "text": "wave 一样少，耗时不到 add_loop 的一半", "rule": { "ratio": ["base_ms", "median_ms"], "gte": 2 } }
+      ] } },
     { "id": "trial-counters-trace", "zone": "trial", "code": "3-3", "slug": "counters-trace", "kind": "stage", "arc": "A 显微镜：把全景图放大到微架构",
-      "title": "硬件计数器与指令追踪", "subtitle": "rocprofv3", "lv": 22, "minutes": 60, "sim": [], "agentSide": true, "gpu": true, "status": "planned", "routes": "shared",
+      "title": "硬件计数器与指令追踪", "subtitle": "rocprofv3", "lv": 22, "minutes": 60, "sim": [], "agentSide": true, "gpu": true, "status": "ready", "routes": "shared",
       "question": "怎样用计数器和 trace 证明一个 kernel 慢在哪？",
       "hardware": "rocprofv3 的计数器与线程追踪；RDNA4 上可用的计数器以实测为准",
-      "interaction": "浏览真实的计数器与 trace 数据；在自己的卡上采集并解读" },
+      "interaction": "浏览真实的计数器与 trace 数据；在自己的卡上采集并解读",
+      "lab": { "stars": [
+        { "text": "七种长度都算对：比一组还短的、凑不满一组的、很长的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "指令追踪作证：mine 每个 wave 花在访存上的周期，不到 chunks 的三分之一", "rule": { "ratio": ["base_mem_cycles", "mem_cycles"], "gte": 3 } },
+        { "text": "和 vector_add 差不多快：耗时不超过它的 1.25 倍", "rule": { "ratio": ["add_ms", "median_ms"], "gte": 0.8 } }
+      ] } },
     { "id": "trial-occupancy", "zone": "trial", "code": "3-4", "slug": "occupancy", "kind": "stage", "arc": "A 显微镜：把全景图放大到微架构",
-      "title": "占用率与寄存器压力", "subtitle": "定量分析", "lv": 23, "minutes": 60, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "占用率与寄存器压力", "subtitle": "定量分析", "lv": 23, "minutes": 60, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "寄存器用多了会怎样？怎样控制？",
       "hardware": "VGPR 和 LDS 预算决定每个 SIMD 能住几个 wave；寄存器溢出到显存的代价",
       "interaction": "改配置，实测占用率和耗时的关系",
-      "routeNote": { "shared": "占用率原理", "hip": "launch bounds、寄存器用量", "triton": "num_warps、num_stages、块大小" } },
+      "routeNote": { "shared": "占用率原理", "hip": "launch bounds、寄存器用量", "triton": "num_warps、num_stages、块大小" },
+      "lab": { "stars": [
+        { "text": "七种长度都算对：比一圈还短的、凑不满一圈的、要转好几圈的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "寄存器放得下：mine 的汇编里没有 scratch，用的 VGPR 就是要的 VGPR", "rule": { "ratio": ["vgpr", "vgpr_needed"], "gte": 1 } },
+        { "text": "和一圈只读一个的 add 差不多快：速度至少是它的九成", "rule": { "ratio": ["add_ms", "median_ms"], "gte": 0.9 } }
+      ] } },
     { "id": "trial-memory-advanced", "zone": "trial", "code": "3-5", "slug": "memory-advanced", "kind": "stage", "arc": "B 访存与协作进阶",
-      "title": "访存进阶", "subtitle": "向量化与 bank 冲突", "lv": 24, "minutes": 60, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "访存进阶", "subtitle": "向量化与 bank 冲突", "lv": 24, "minutes": 60, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "向量化加载、对齐、LDS bank 冲突怎么影响速度？",
       "hardware": "一次加载多个元素；LDS 按 bank 组织，冲突会把访问串行化",
       "interaction": "bank 冲突可视化 + 实测：padding、swizzle 前后对比",
-      "routeNote": { "shared": "bank 冲突原理", "hip": "向量类型、LDS padding 与 swizzle", "triton": "块形状和加载方式；看编译器替你做了哪些" } },
+      "routeNote": { "shared": "bank 冲突原理", "hip": "向量类型、LDS padding 与 swizzle", "triton": "块形状和加载方式；看编译器替你做了哪些" },
+      "lab": { "stars": [
+        { "text": "七种形状都转置对了：一行的、一列的、比一块还小的、行列不是 32 的倍数的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "大矩阵（8192 × 8192，放不进缓存）：至少有拷贝同样多数据的八成速度", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } },
+        { "text": "小矩阵（2048 × 2048，放得进缓存）：也至少有拷贝同样多数据的七成速度", "rule": { "ratio": ["small_copy_ms", "small_median_ms"], "gte": 0.7 } }
+      ] } },
     { "id": "trial-wave-cooperation", "zone": "trial", "code": "3-6", "slug": "wave-cooperation", "kind": "stage", "arc": "B 访存与协作进阶",
-      "title": "wave 内协作", "subtitle": "跨 lane 操作", "lv": 25, "minutes": 60, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "wave 内协作", "subtitle": "跨 lane 操作", "lv": 25, "minutes": 60, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "不经过 LDS，wave 内的线程怎样交换数据？",
       "hardware": "跨 lane 操作（shuffle、DPP），wave 级归约与扫描",
       "interaction": "实测 LDS 归约和 wave 内归约的差别；写一个前缀和",
-      "routeNote": { "shared": "跨 lane 操作原理", "hip": "直接调用 shuffle、DPP", "triton": "tl.reduce、tl.associative_scan，并在汇编里找到对应的跨 lane 指令" } },
+      "routeNote": { "shared": "跨 lane 操作原理", "hip": "直接调用 shuffle、DPP", "triton": "tl.reduce、tl.associative_scan，并在汇编里找到对应的跨 lane 指令" },
+      "lab": { "stars": [
+        { "text": "七种形状都扫对了：一行一个数的、一行只有 3 个数的、比一段还短的、一行 4097 个数的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "大矩阵（4096 × 8192，放不进缓存）：至少有拷贝同样多数据的八成速度", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } },
+        { "text": "小矩阵（1024 × 4096，放得进缓存）：也至少有拷贝同样多数据的七成速度", "rule": { "ratio": ["small_copy_ms", "small_median_ms"], "gte": 0.7 } }
+      ] } },
     { "id": "trial-gemm-tiling", "zone": "trial", "code": "3-7", "slug": "gemm-tiling", "kind": "stage", "arc": "C 计算密集型算子",
-      "title": "GEMM 一", "subtitle": "分块与复用", "lv": 26, "minutes": 90, "sim": [], "agentSide": true, "gpu": true, "status": "planned", "routes": "split",
+      "title": "GEMM 一", "subtitle": "分块与复用", "lv": 26, "minutes": 90, "sim": [], "agentSide": true, "gpu": true, "status": "ready", "routes": "split",
       "question": "为什么分块能省访存？tile 选多大？",
       "hardware": "LDS 分块、寄存器分块、双缓冲；算术强度随分块变大",
       "interaction": "tile 选择游戏（在 LDS 容量、复用次数、占用率之间权衡）+ 实现与实测",
-      "routeNote": { "shared": "题目、硬件讲解、实测", "hip": "HIP 实现", "triton": "Triton 实现" } },
+      "routeNote": { "shared": "题目、硬件讲解、实测", "hip": "HIP 实现", "triton": "Triton 实现" },
+      "lab": { "stars": [
+        { "text": "七种形状都算对：一行乘一列的、K 只有 1 的、M、N、K 都不是块的整数倍的、K 有 4097 的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "大矩阵（4096 × 4096 乘 4096 × 4096）：至少有同一张卡上 torch.mm（FP32）一半的速度", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.5 } },
+        { "text": "小矩阵（1024 × 1024 乘 1024 × 1024，块大了组数就少）：也至少有 torch.mm 一半的速度", "rule": { "ratio": ["small_torch_ms", "small_median_ms"], "gte": 0.5 } }
+      ] } },
     { "id": "trial-gemm-matrix-cores", "zone": "trial", "code": "3-8", "slug": "gemm-matrix-cores", "kind": "stage", "arc": "C 计算密集型算子",
-      "title": "GEMM 二", "subtitle": "矩阵核心", "lv": 27, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "GEMM 二", "subtitle": "矩阵核心", "lv": 27, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "怎样用 RDNA4 的矩阵指令（WMMA）？低精度带来什么？",
       "hardware": "WMMA 指令的数据布局；FP16、BF16 和更低精度（可用范围以实测为准）",
       "interaction": "数据布局可视化 + 实测，和 rocBLAS / hipBLASLt 对比",
-      "routeNote": { "shared": "题目、硬件讲解、实测", "hip": "HIP 实现（WMMA 用 intrinsic）", "triton": "Triton 实现（tl.dot 编译成 WMMA）" } },
+      "routeNote": { "shared": "题目、硬件讲解、实测", "hip": "HIP 实现（WMMA 用 intrinsic）", "triton": "Triton 实现（tl.dot 编译成 WMMA）" },
+      "lab": { "stars": [
+        { "text": "七种形状都算对（FP16）：一行乘一列的、K 只有 1 的、M、N、K 都不是块的整数倍的、K 有 4097 的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "大矩阵（4096 × 4096 乘 4096 × 4096，FP16）：至少有同一张卡上 torch.mm（FP16）四成的速度", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.4 } },
+        { "text": "K 长的矩阵（1024 × 8192 乘 8192 × 1024，输出只有 1024 × 1024，块大了组数就少）：也至少有 torch.mm 四分之一的速度", "rule": { "ratio": ["long_torch_ms", "long_median_ms"], "gte": 0.25 } }
+      ] } },
     { "id": "trial-attention", "zone": "trial", "code": "3-9", "slug": "attention", "kind": "stage", "arc": "C 计算密集型算子",
-      "title": "Attention", "subtitle": "在线 Softmax 与分块", "lv": 28, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "Attention", "subtitle": "在线 Softmax 与分块", "lv": 28, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "在线 Softmax 和分块怎样省掉中间矩阵？",
       "hardware": "把多个阶段融合在一个 kernel 里，中间结果留在寄存器和 LDS",
       "interaction": "手动推进 online softmax 的状态；实测和朴素实现、库实现对比",
-      "routeNote": { "shared": "题目、硬件讲解、实测", "hip": "HIP 实现", "triton": "Triton 实现" } },
+      "routeNote": { "shared": "题目、硬件讲解、实测", "hip": "HIP 实现", "triton": "Triton 实现" },
+      "lab": { "stars": [
+        { "text": "七种形状都算对（FP16，d = 64）：一个 query 一个 key 的、一个 query 一千个 key 的、一千个 query 一个 key 的、N 和 L 都不是 16 的倍数的、key 有 4097 个的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "长序列（8 个 head，N = L = 8192，d = 64）：比照公式一步一步算、中间矩阵进显存的 naive 快一倍以上", "rule": { "ratio": ["naive_ms", "median_ms"], "gte": 2 } },
+        { "text": "长序列：至少有同一张卡上 F.scaled_dot_product_attention（PyTorch 默认挑的后端）一半的速度", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.5 } }
+      ] } },
     { "id": "trial-experiment-method", "zone": "trial", "code": "3-10", "slug": "experiment-method", "kind": "stage", "arc": "C 计算密集型算子",
-      "title": "实验方法", "subtitle": "负结果与适用边界", "lv": 28, "minutes": 60, "sim": [], "agentSide": false, "gpu": false, "status": "planned", "routes": "shared",
+      "title": "实验方法", "subtitle": "负结果与适用边界", "lv": 28, "minutes": 60, "sim": [], "agentSide": false, "gpu": false, "status": "ready", "routes": "shared",
       "question": "怎样证明一次优化真的有效？什么时候该停？",
       "hardware": "—",
       "interaction": "浏览逐轮证据：跨形状泛化、自动调优（autotune）、负结果记录" },
     { "id": "trial-multi-agent", "zone": "trial", "code": "3-11", "slug": "multi-agent", "kind": "stage", "arc": "D 多 Agent 系统",
-      "title": "多 Agent", "subtitle": "分工、编排与记忆", "lv": 29, "minutes": 60, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "shared",
+      "title": "多 Agent", "subtitle": "分工、编排与记忆", "lv": 29, "minutes": 60, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "shared",
       "question": "为什么要拆成多个角色？流程由谁控制？经验怎样跨轮积累？",
       "hardware": "—",
-      "interaction": "把 2-13 的单 Agent 改造成多角色：确定性流程编排，LLM 只负责判断；加入洞察黑板与假设台账" },
+      "interaction": "把 2-13 的单 Agent 改造成多角色：确定性流程编排，LLM 只负责判断；加入洞察黑板与假设台账",
+      "lab": { "stars": [
+        { "text": "编排器的一轮写对了：六个样例里，只派预算够的方向；验证收下的里面换上配对改进最大的那个，不看技术负责人的预期；不管换没换，都把这一轮写进台账", "rule": { "checksAll": true } },
+        { "text": "团队交的是真加速：停下以后在新进程里和起点配对复测，起点的耗时 ÷ 最终版本的耗时不小于 1.2", "rule": { "ratio": ["start_ms", "median_ms"], "gte": 1.2 } },
+        { "text": "停在屋顶附近：最终版本的有效带宽达到同一张卡上拷贝一遍 x 的 80%（拷贝的耗时 ÷ 最终版本的耗时不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
+      ] } },
     { "id": "trial-geak", "zone": "trial", "code": "3-12", "slug": "geak", "kind": "stage", "arc": "D 多 Agent 系统",
       "title": "GEAK 剖析与复现", "subtitle": "工业级算子优化 Agent", "lv": 29, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "shared",
       "question": "一个工业级的算子优化 Agent 是怎么设计的？",
       "hardware": "GEAK 的单 kernel 优化流程（kernel_workflow）；面向推理服务的端到端流程不在本书范围",
-      "interaction": "在容器里用小预算跑官方示例任务，和自己的多 Agent 对比" },
+      "interaction": "在容器里用小预算跑官方示例任务，和自己的多 Agent 对比",
+      "lab": { "stars": [
+        { "text": "照源码写对了 GEAK 一轮的收尾：八个样例里，只算 verify 重测过、算对了、比起点快的候选，挑重测最快的，不看工程师自报的；赢家比累计最优快 2% 以上才换上", "rule": { "checksAll": true } },
+        { "text": "GEAK 交的是真加速：在容器里另开进程，起点和 GEAK 的最终版本在官方示例的 15 个用例上交替配对复测，起点的耗时 ÷ 最终版本的耗时（几何平均）不小于 1.2", "rule": { "ratio": ["start_ms", "median_ms"], "gte": 1.2 } },
+        { "text": "GEAK 的结论站得住：你复测的加速比不低于 GEAK 的 Director 报的 90%（Director 判 TechLead 报的数也用这条线）", "rule": { "ratio": ["speedup", "geak_speedup"], "gte": 0.9 } }
+      ] } },
     { "id": "trial-boss", "zone": "trial", "code": "Boss", "slug": "boss", "kind": "boss", "arc": "D 多 Agent 系统",
-      "title": "试炼场毕业考", "subtitle": "综合", "lv": 30, "minutes": 240, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "split",
+      "title": "试炼场毕业考", "subtitle": "综合", "lv": 30, "minutes": 240, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
       "question": "综合运用试炼场的全部知识",
       "hardware": "—",
       "interaction": "选一个 PyTorch 模型里的热点算子，人加 Agent 联合优化：用计数器给出瓶颈证据，逼近 Roofline 上限，替换进模型并用前向 A/B 证明收益，提交可复现的报告",
-      "routeNote": { "shared": "任务和评分标准", "hip": "用 HIP 完成", "triton": "用 Triton 完成" } }
+      "routeNote": { "shared": "任务和评分标准", "hip": "用 HIP 完成", "triton": "用 Triton 完成" },
+      "lab": { "stars": [
+        { "text": "你的版本和联合版本都算对了：报告在新进程里重新校验，七种形状都对、没有写到输出外面；换进模型以后，前向的输出和按 FP64 算的原模型对得上（三种输入，rtol、atol 都是 1e-4）", "rule": { "checksAll": true } },
+        { "text": "逼近屋顶：联合版本（团队最后的当前版本，没换上新的就是你的版本）在模型里的形状上，有效带宽达到同一张卡上拷贝一遍 x 的 80%（拷贝的耗时 ÷ 联合版本的耗时不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } },
+        { "text": "换进模型，前向真的快了：报告里原模型和换上联合版本的模型轮流测 30 轮，前向配对改进的中位数不小于噪声带（原模型自己和自己比；forward_gain ÷ forward_noise 不小于 1）", "rule": { "ratio": ["forward_gain", "forward_noise"], "gte": 1 } }
+      ] } }
   ],
   "exercises": [
     { "zone": "novice", "practice": "下标、合并访存、原子操作、归约", "items": [
@@ -304,23 +404,63 @@
     ] },
     { "zone": "forge", "practice": "访存方向、归约、融合", "items": [
       { "id": "dungeon-row-col-sum", "slug": "row-col-sum", "title": "行求和与列求和", "practice": "访存方向",
-        "difficulty": 1, "xp": 50, "stages": ["forge-reduction-practice"], "env": "gpu", "status": "planned" },
+        "difficulty": 1, "xp": 50, "stages": ["forge-reduction-practice"], "env": "gpu", "status": "draft",
+        "lab": { "stars": [
+          { "text": "行求和、列求和都算对了：七种形状各对一遍，也没有写到输出外面", "rule": { "checksAll": true } },
+          { "text": "在 1024 × 65536 上，行求和的有效带宽达到同一张卡上 torch 的 80%", "rule": { "ratio": ["row_torch_ms", "row_median_ms"], "gte": 0.8 } },
+          { "text": "在 1024 × 65536 上，列求和的有效带宽也达到同一张卡上 torch 的 80%", "rule": { "ratio": ["col_torch_ms", "col_median_ms"], "gte": 0.8 } }
+        ] } },
       { "id": "dungeon-top-k", "slug": "top-k", "title": "Top-K", "practice": "归约的变体",
-        "difficulty": 3, "xp": 150, "stages": ["forge-reduction-practice"], "env": "gpu", "status": "planned" },
+        "difficulty": 3, "xp": 150, "stages": ["forge-reduction-practice"], "env": "gpu", "status": "draft",
+        "lab": { "stars": [
+          { "text": "七种形状都找对了：每行最大的 8 个数从大到小排好，按交上来的位置也取得到它们", "rule": { "checksAll": true } },
+          { "text": "在 16384 × 4096、K = 8 上，有效带宽达到同一张卡上 torch.topk 的 80%", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.8 } },
+          { "text": "在 16384 × 4096、K = 8 上比 torch.topk 快 3 倍以上", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 3 } }
+        ] } },
       { "id": "dungeon-gelu-silu-fusion", "slug": "gelu-silu-fusion", "title": "GELU / SiLU 融合", "practice": "逐元素融合",
-        "difficulty": 1, "xp": 50, "stages": ["forge-fusion"], "env": "gpu", "status": "planned" },
+        "difficulty": 1, "xp": 50, "stages": ["forge-fusion"], "env": "gpu", "status": "draft",
+        "lab": { "stars": [
+          { "text": "SwiGLU、GeGLU 都算对了：七种形状各对一遍，也没有写到输出外面", "rule": { "checksAll": true } },
+          { "text": "在 16384 × 4096 的 h 上，SwiGLU 比 torch 分两步的写法快 1.25 倍：act(g) 不再写回显存、再读出来", "rule": { "ratio": ["swiglu_steps_ms", "swiglu_median_ms"], "gte": 1.25 } },
+          { "text": "GeGLU 也和 torch 自带的 F.glu 差不多快：有效带宽达到它的 90%", "rule": { "ratio": ["geglu_glu_ms", "geglu_median_ms"], "gte": 0.9 } }
+        ] } },
       { "id": "dungeon-layernorm-variants", "slug": "layernorm-variants", "title": "LayerNorm 变体", "practice": "归约和逐元素的融合",
-        "difficulty": 2, "xp": 100, "stages": ["forge-norm"], "env": "gpu", "status": "planned" }
+        "difficulty": 2, "xp": 100, "stages": ["forge-norm"], "env": "gpu", "status": "draft",
+        "lab": { "stars": [
+          { "text": "分组的 LayerNorm 算对了：七种形状都对，整行偏 1000 也对，也没有写到输出外面", "rule": { "checksAll": true } },
+          { "text": "在 16384 × 4096、每段 128 列上打败 F.group_norm：比它快", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 1.0 } },
+          { "text": "追上 F.layer_norm：最少要搬的字节一样多，有效带宽达到它的 90%", "rule": { "ratio": ["layer_norm_ms", "median_ms"], "gte": 0.9 } }
+        ] } }
     ] },
     { "zone": "trial", "practice": "分块复用、低精度、不规则访存", "items": [
       { "id": "dungeon-implicit-gemm-conv", "slug": "implicit-gemm-conv", "title": "卷积（implicit GEMM）", "practice": "分块复用",
-        "difficulty": 3, "xp": 150, "stages": ["trial-gemm-tiling", "trial-gemm-matrix-cores"], "env": "gpu", "status": "planned" },
+        "difficulty": 3, "xp": 150, "stages": ["trial-gemm-tiling", "trial-gemm-matrix-cores"], "env": "gpu", "status": "draft",
+        "lab": { "stars": [
+          { "text": "七种形状都算对（FP16）：1 × 1 的图、只有 3 个通道的、只有一行的、哪一维都不是块的整数倍的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+          { "text": "在 64 × 56 × 56 × 64 的图、64 个 3 × 3 卷积核上，比先展开再乘（im2col + torch.mm）快：展开的矩阵不进显存", "rule": { "ratio": ["im2col_ms", "median_ms"], "gte": 1 } },
+          { "text": "同一批数据上，至少有同一张卡上 F.conv2d（PyTorch 交给 MIOpen 算）一半的速度", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.5 } }
+        ] } },
       { "id": "dungeon-quantized-matmul", "slug": "quantized-matmul", "title": "量化矩阵乘", "practice": "低精度",
-        "difficulty": 2, "xp": 100, "stages": ["trial-gemm-matrix-cores"], "env": "gpu", "status": "planned" },
+        "difficulty": 2, "xp": 100, "stages": ["trial-gemm-matrix-cores"], "env": "gpu", "status": "draft",
+        "lab": { "stars": [
+          { "text": "七种形状都算对：INT8 乘、INT32 加、乘回两个 scale，和按 FP64 算的只差最后一次舍入，也没有写到输出外面", "rule": { "checksAll": true } },
+          { "text": "在 4096 × 4096 乘 4096 × 4096 上，至少有同一张卡上不量化的 torch.mm（FP16）六成的速度", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.6 } },
+          { "text": "比不量化的 torch.mm（FP16）快：同样的 16 × 16 × 16，INT8 的 WMMA 峰值是 FP16 的两倍", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 1 } }
+        ] } },
       { "id": "dungeon-spmv", "slug": "spmv", "title": "稀疏矩阵向量乘", "practice": "不规则访存",
-        "difficulty": 2, "xp": 100, "stages": ["trial-memory-advanced", "trial-wave-cooperation"], "env": "gpu", "status": "planned" },
+        "difficulty": 2, "xp": 100, "stages": ["trial-memory-advanced", "trial-wave-cooperation"], "env": "gpu", "status": "draft",
+        "lab": { "stars": [
+          { "text": "七种形状都算对：空行、只有一个数的行、十万个数的一行、上万行都很短的都对，也没有写到 y 外面", "rule": { "checksAll": true } },
+          { "text": "在五点差分的规整矩阵上（419 万行，每行最多 5 个数），至少有同一张卡上拷贝同样多字节六成的速度", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.6 } },
+          { "text": "在行长悬殊的矩阵上（105 万行，行长按幂律分布，最长的一行可到 65536 个数），也有拷贝同样多字节四成的速度", "rule": { "ratio": ["skew_copy_ms", "skew_median_ms"], "gte": 0.4 } }
+        ] } },
       { "id": "dungeon-sort", "slug": "sort", "title": "排序", "practice": "wave 内协作",
-        "difficulty": 3, "xp": 150, "stages": ["trial-wave-cooperation"], "env": "gpu", "status": "planned" }
+        "difficulty": 3, "xp": 150, "stages": ["trial-wave-cooperation"], "env": "gpu", "status": "draft",
+        "lab": { "stars": [
+          { "text": "七种形状都排对：一行只有一个数的、不满一个 wave 的、不是 2 的幂的、正好 256 个的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+          { "text": "在 131072 × 256 上比同一张卡上的 torch.sort 快（它还连每个数原来的位置一起排）", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 1 } },
+          { "text": "同一批数据上，有拷贝同样多数据（copy_）八成的速度：排序的那几步都藏进了读写显存的时间里", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
+        ] } }
     ] }
   ]
 }

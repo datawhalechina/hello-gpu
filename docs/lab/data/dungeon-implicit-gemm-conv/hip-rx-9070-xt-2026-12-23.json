@@ -1,0 +1,351 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "Weihong-Liu",
+  "date": "2026-12-23",
+  "note": "R-08 的参考运行：Notebook 里标了 TODO 的地方换成参考解（卷积 HIP 版 conv 换成副本页题解的写法，config 的 block 改成 128），按读者的顺序（3-7 → 3-8 → 3-9 → 卷积 → 量化矩阵乘 → SpMV → 排序，每道 HIP 在前、Triton 在后）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "dungeon-implicit-gemm-conv",
+    "route": "hip",
+    "at": "2026-12-23T07:15:24Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 0.3488209992647171,
+      "p10_ms": 0.34252500534057617,
+      "p90_ms": 0.35468900203704834,
+      "tflops": 42.42148420878271,
+      "peak_tflops": 48.31686018293711,
+      "torch_ms": 0.31596100330352783,
+      "im2col_ms": 1.5126240253448486
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 570.6887966827534,
+      "tflops": 48.31686018293711
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "动手 · torch",
+      "note": "x 是 64 × 56 × 56 × 64（NHWC，FP16），64 个 3 × 3 卷积核，stride 1、补一圈 0；torch 是 F.conv2d，im2col 是先展开再乘",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.3192009925842285,
+        0.3192409873008728,
+        0.3189209997653961,
+        0.3258410096168518,
+        0.32524099946022034,
+        0.32200101017951965,
+        0.31980100274086,
+        0.32096099853515625,
+        0.32096099853515625,
+        0.3213210105895996,
+        0.3202410042285919,
+        0.3192409873008728,
+        0.32040101289749146,
+        0.3197610080242157,
+        0.3253610134124756,
+        0.32580098509788513,
+        0.3261210024356842,
+        0.32284098863601685,
+        0.31832098960876465,
+        0.31940099596977234,
+        0.31836098432540894,
+        0.3170810043811798,
+        0.3168410062789917,
+        0.31808099150657654,
+        0.31644099950790405,
+        0.3163610100746155,
+        0.318681001663208,
+        0.31880098581314087,
+        0.31852200627326965,
+        0.31980100274086
+      ]
+    },
+    {
+      "label": "动手 · im2col",
+      "note": "x 是 64 × 56 × 56 × 64（NHWC，FP16），64 个 3 × 3 卷积核，stride 1、补一圈 0；torch 是 F.conv2d，im2col 是先展开再乘",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.5185250043869019,
+        1.519124984741211,
+        1.52080500125885,
+        1.516165018081665,
+        1.504004955291748,
+        1.5143660306930542,
+        1.5225650072097778,
+        1.5102850198745728,
+        1.5186049938201904,
+        1.515565037727356,
+        1.5127650499343872,
+        1.5152859687805176,
+        1.517164945602417,
+        1.5198849439620972,
+        1.5200450420379639,
+        1.5164849758148193,
+        1.505365014076233,
+        1.517765998840332,
+        1.5184049606323242,
+        1.5146050453186035,
+        1.5175650119781494,
+        1.515725016593933,
+        1.5159649848937988,
+        1.5079649686813354,
+        1.50552499294281,
+        1.5049649477005005,
+        1.516564965248108,
+        1.5194050073623657,
+        1.5218050479888916,
+        1.5170060396194458
+      ]
+    },
+    {
+      "label": "torch",
+      "note": "x 是 64 × 56 × 56 × 64（NHWC，FP16），64 个 3 × 3 卷积核，stride 1、补一圈 0；mine 是题解：一组 4 个 wave 算 64 × 64（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.3158800005912781,
+        0.31328099966049194,
+        0.31380099058151245,
+        0.31356000900268555,
+        0.31619998812675476,
+        0.3166410028934479,
+        0.31720098853111267,
+        0.3162809908390045,
+        0.31696099042892456,
+        0.31592100858688354,
+        0.31624099612236023,
+        0.31676098704338074,
+        0.3165209889411926,
+        0.31492099165916443,
+        0.31380099058151245,
+        0.3141210079193115,
+        0.31540098786354065,
+        0.3158009946346283,
+        0.31568101048469543,
+        0.3160009980201721,
+        0.3152009844779968,
+        0.3147610127925873,
+        0.3142409920692444,
+        0.31480100750923157,
+        0.3160809874534607,
+        0.31676098704338074,
+        0.3162809908390045,
+        0.31752100586891174,
+        0.3181610107421875,
+        0.3165209889411926
+      ]
+    },
+    {
+      "label": "im2col",
+      "note": "x 是 64 × 56 × 56 × 64（NHWC，FP16），64 个 3 × 3 卷积核，stride 1、补一圈 0；mine 是题解：一组 4 个 wave 算 64 × 64（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.5153640508651733,
+        1.5089240074157715,
+        1.5139650106430054,
+        1.5135639905929565,
+        1.5169249773025513,
+        1.5167640447616577,
+        1.5114439725875854,
+        1.5011650323867798,
+        1.5113240480422974,
+        1.51500403881073,
+        1.519163966178894,
+        1.5135639905929565,
+        1.5104049444198608,
+        1.5126440525054932,
+        1.514204978942871,
+        1.5031239986419678,
+        1.5102039575576782,
+        1.5102850198745728,
+        1.512603998184204,
+        1.503924012184143,
+        1.5140049457550049,
+        1.5122439861297607,
+        1.5144850015640259,
+        1.5143239498138428,
+        1.5133240222930908,
+        1.5106450319290161,
+        1.5122840404510498,
+        1.5163650512695312,
+        1.5098040103912354,
+        1.506924033164978
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "x 是 64 × 56 × 56 × 64（NHWC，FP16），64 个 3 × 3 卷积核，stride 1、补一圈 0；mine 是题解：一组 4 个 wave 算 64 × 64（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.3545610010623932,
+        0.34988099336624146,
+        0.35356101393699646,
+        0.34700098633766174,
+        0.3495210111141205,
+        0.3527210056781769,
+        0.351841002702713,
+        0.3482010066509247,
+        0.3614409863948822,
+        0.35336101055145264,
+        0.35072100162506104,
+        0.3460409939289093,
+        0.3446410000324249,
+        0.34988099336624146,
+        0.3558410108089447,
+        0.34220099449157715,
+        0.34460100531578064,
+        0.34780099987983704,
+        0.34956100583076477,
+        0.34296101331710815,
+        0.3386009931564331,
+        0.3425610065460205,
+        0.3494409918785095,
+        0.3452009856700897,
+        0.34192100167274475,
+        0.34564098715782166,
+        0.3439210057258606,
+        0.35120099782943726,
+        0.3574410080909729,
+        0.34484100341796875
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查和 GPU 卡片",
+      "code": "import torch\nimport torch.nn.functional as F\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()\ncard = hg.device_card()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。\n我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：570.7 GB/s · 48.32 TFLOPS\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TY5Pa8MwDMW_StB1qZFsx_9ug157KT2UXUbqOlnYEpfMy1ZKvvuU04ZAQvyk994DFghUQ1sggERpdiR3Up3QBtJB-xeo4ZqWISYID5jakSc8H_bVsb2mPFXHc-XRYnU-8WHf_TDlThKJ9_j1CcHoGr7bhf-UrGFMY57vr5d7SczIom-8U4R6rSFNy2Yy5ziyDKHgYpWS5_i2pROkBD5t-I_NQ8kTQyUcs34oOnadszKKf3esfUvt-ybeX27s21gUxjnrjXHSNoojlu4jb0g7ocg4g-SkV5ZoXX8B"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "数据：NHWC 的 x、w，F.conv2d 算一遍",
+      "code": "x = torch.randn(64, 56, 56, 64, device=\"cuda\").half()  # NHWC：64 张图，56 × 56，64 个通道\nw = torch.randn(64, 3, 3, 64, device=\"cuda\").half()  # 64 个卷积核，每个 3 × 3 × 64：w[k][r][s][c]\nxc, wc = x.permute(0, 3, 1, 2), w.permute(0, 3, 1, 2)  # 同样的数，换成 F.conv2d 认的维度顺序\ny = F.conv2d(xc, wc, padding=1).permute(0, 2, 3, 1)  # 结果也按 NHWC 看：64 × 56 × 56 × 64",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "先展开再乘：A 是 x 的 9 倍，和 F.conv2d 比",
+      "code": "def im2col(x):  # 先展开：返回 (N·H·W) × 9C 的 A\n    n, h, wd, c = x.shape\n    win = F.pad(x, (0, 0, 1, 1, 1, 1)).unfold(1, 3, 1).unfold(2, 3, 1)  # 补一圈 0 再取窗口：(N, H, W, C, 3, 3) 的视图\n    return win.permute(0, 1, 2, 4, 5, 3).reshape(n * h * wd, 9 * c)  # 换成 (r, s, c) 的顺序：这一步才真的抄出来\n\nA = im2col(x)\nB = w.reshape(64, -1).t()  # w 的第 k 行（3 × 3 × 64 个数）就是 B 的第 k 列\nprint(\"A：\", tuple(A.shape), \"，是 x 的\", A.numel() // x.numel(), \"倍\")\nprint(\"A @ B 和 F.conv2d 最多差：\", (A @ B - y.reshape(-1, 64)).abs().max().item(), \"，结果最大到\", y.abs().max().item())",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "A： (200704, 576) ，是 x 的 9 倍\nA @ B 和 F.conv2d 最多差： 0.125 ，结果最大到 129.0"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "展开要多搬多少：hg.trace 和计时",
+      "code": "im2col_mm = lambda: im2col(x) @ B  # 先展开、再乘\nseen = hg.trace({\"torch\": lambda: F.conv2d(xc, wc, padding=1), \"im2col\": im2col_mm}, plot=False)\nflops = 2 * A.shape[0] * 64 * A.shape[1]  # 按矩阵乘数：M × N × K 次乘加，每次 2 个浮点运算\nboard = hg.compare({\"torch\": lambda: F.conv2d(xc, wc, padding=1), \"im2col\": im2col_mm}, flops=flops)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "torch：启动了 3 个 kernel，GPU 忙了 367.0 µs\n  这一行从开始到算完 441.4 µs，GPU 忙的时间占 83%；CPU 交完这一行用了 85.3 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子          kernel                                    GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::conv2d  elementwise_kernel_manual_unroll                   66.3    219.9        59.9%\n  2  aten::conv2d  elementwise_kernel_manual_unroll                  290.6      4.1         1.1%\n  3  aten::conv2d  miopenSp3AsmConvFury_v4_6_0_gfx12_1536v…          298.4    143.0        39.0%\n最耗时的是第 1 个：aten::conv2d 启动的 elementwise_kernel_manual_unroll，占 GPU 时间的 59.9%\n\nim2col：启动了 4 个 kernel，GPU 忙了 1.719 ms\n  这一行从开始到算完 1.806 ms，GPU 忙的时间占 95%；CPU 交完这一行用了 171.4 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子           kernel                                    GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::pad      vectorized_elementwise_kernel                      75.4     14.1         0.8%\n  2  aten::pad      elementwise_kernel_manual_unroll                   93.7     87.8         5.1%\n  3  aten::reshape  elementwise_kernel_manual_unroll                  185.4   1165.6        67.8%\n  4  aten::matmul   Cijk_Alik_Bljk_HHS_BH_Bias_SHB_HA_S_SAB…         1354.9    451.3        26.3%\n最耗时的是第 3 个：aten::reshape 启动的 elementwise_kernel_manual_unroll，占 GPU 时间的 67.8%\n\n        kernel 数    GPU 忙  从开始到算完  GPU 忙的比例  CPU 交完\ntorch           3  367.0 µs      441.4 µs           83%   85.3 µs\nim2col          4  1.719 ms      1.806 ms           95%  171.4 µs\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T071454245333Z-f9e7bbbe.json（格式见实验档案馆 docs/lab/schema.json 的 trace）\n       中位数 ms p10 ms p90 ms 算力 TFLOPS 占峰值算力 相对 torch\ntorch     0.3196 0.3171 0.3254       46.30      95.8%      1.00×\nim2col     1.517  1.506   1.52        9.76      20.2%      0.21×"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "conv（题解）：一组 4 个 wave 算 64 × 64，搬 A 的时候现算地址",
+      "lang": "hip",
+      "code": "%%hip conv --preset conv3x3_f16 --entry conv\nconstexpr int BM = 64; constexpr int BN = 64;  // 一组 4 个 wave：64 个输出像素 × 64 个输出通道，每个 wave 算 32 × 32\n__global__ void conv(const _Float16* x, const _Float16* w, _Float16* y, int N, int H, int W, int C, int K) {\n    __shared__ half8 as[64][2], bs[64][2];  // 一圈：A 的 64 行、B 的 64 列（转过来放），各 16 个通道\n    int t = threadIdx.x, i = t % 16, h = t / 16 % 2, wm = t / 64 * 32, wn = t / 32 % 2 * 32;\n    int m = blockIdx.y * 64 + t / 2, n = m / (H * W), p = m / W % H, q = m % W;  // 这个线程搬第 m 个输出像素：只拆一次\n    int ko = blockIdx.x * 64 + t % 64, ca = 8 * (t % 2), cb = 8 * (t / 64);  // 和第 ko 个卷积核\n    bool vec = C % 8 == 0;  // 8 个通道一次读 16 字节：地址要是 16 字节的倍数\n    float8 acc[4] = {};\n    for (int r = 0; r < 3; ++r)\n        for (int s = 0; s < 3; ++s) {  // 9 格放在外层：一格里的 C 个通道在 x 里挨着，循环里没有除法\n            int ih = p + r - 1, iw = q + s - 1;\n            bool inside = m < N * H * W && ih >= 0 && ih < H && iw >= 0 && iw < W;  // 出了图像的补 0\n            const _Float16* xa = x + (inside ? ((n * H + ih) * W + iw) * C : 0);  // 这一格的像素\n            const _Float16* wb = w + (ko < K ? (ko * 9 + r * 3 + s) * C : 0);  // 第 ko 个卷积核的第 (r, s) 格\n            for (int c0 = 0; c0 < C; c0 += 16) {  // 一圈走 16 个通道\n                half8 va = {}, vb = {};\n                if (vec) {\n                    if (inside && c0 + ca < C) va = *(const half8*)(xa + c0 + ca);\n                    if (ko < K && c0 + cb < C) vb = *(const half8*)(wb + c0 + cb);\n                } else {\n                    for (int e = 0; e < 8; ++e) {\n                        if (inside && c0 + ca + e < C) va[e] = xa[c0 + ca + e];\n                        if (ko < K && c0 + cb + e < C) vb[e] = wb[c0 + cb + e];\n                    }\n                }\n                as[t / 2][t % 2] = va; bs[t % 64][t / 64] = vb;\n                __syncthreads();  // 整组都放好了才能读\n                for (int j = 0; j < 4; ++j)  // 读 A 的 2 份、B 的 2 份，做 2 × 2 条 WMMA：每份用 2 次\n                    acc[j] = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(as[wm + j / 2 * 16 + i][h], bs[wn + j % 2 * 16 + i][h], acc[j]);\n                __syncthreads();  // 整组都算完了，下一圈才能覆盖\n            }\n        }\n    for (int e = 0; e < 32; ++e) {  // D 的一列上 8 个数：第 e / 8 块的第 e % 8 个\n        int mm = blockIdx.y * 64 + wm + e / 16 * 16 + 8 * h + e % 8, kk = blockIdx.x * 64 + wn + e / 8 % 2 * 16 + i;\n        if (mm < N * H * W && kk < K) y[mm * K + kk] = acc[e / 8][e % 8];\n    }\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "conv · 编译完成 · 23.02 s · 现在可以用 conv(x, w) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "一组 128 个线程",
+      "code": "config = {\"block\": 128}  # 参考解：一组 4 个 wave",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "七种形状加护栏校验",
+      "code": "shapes = [[(1, 1, 1, 1), (1, 3, 3, 1)], [(2, 1, 1, 70), (33, 3, 3, 70)], [(1, 5, 7, 3), (8, 3, 3, 3)],\n          [(1, 1, 300, 32), (64, 3, 3, 32)], [(2, 8, 8, 16), (16, 3, 3, 16)], [(3, 17, 13, 24), (40, 3, 3, 24)],\n          [(4, 28, 28, 128), (96, 3, 3, 128)]]  # 每一种：x（N, H, W, C）、w（K, 3, 3, C）的形状\n\ndef reference(x, w):  # 参考答案：F.conv2d 按 FP64 算，换回 NHWC，存成 FP16\n    out = F.conv2d(x.permute(0, 3, 1, 2).double(), w.permute(0, 3, 1, 2).double(), padding=1)\n    return out.permute(0, 2, 3, 1).contiguous().half()\n\nchecks = hg.check(lambda x, w, out: conv(x, w, out=out, **config), reference, shapes, dtype=torch.float16,\n                  atol=1e-2, rtol=2e-3, guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float16，rtol=0.002，atol=0.01；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1×1×1, 1×3×3×1（最大绝对误差 0）\n  ✓ 2×1×1×70, 33×3×3×70（最大绝对误差 0）\n  ✓ 1×5×7×3, 8×3×3×3（最大绝对误差 0）\n  ✓ 1×1×300×32, 64×3×3×32（最大绝对误差 0.0156）\n  ✓ 2×8×8×16, 16×3×3×16（最大绝对误差 0.00781）\n  ✓ 3×17×13×24, 40×3×3×24（最大绝对误差 0.0156）\n  ✓ 4×28×28×128, 96×3×3×128（最大绝对误差 0.0625）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "和 F.conv2d、先展开再乘比",
+      "code": "out = torch.empty(64, 56, 56, 64, device=\"cuda\", dtype=torch.float16)  # 结果按 NHWC：64 个输出通道\nboard = hg.compare({\"torch\": lambda: F.conv2d(xc, wc, padding=1), \"im2col\": im2col_mm,\n                    \"mine\": conv.prepare(x, w, out=out, **config)}, flops=flops)\nmetrics = board.metrics(\"mine\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "       中位数 ms p10 ms p90 ms 算力 TFLOPS 占峰值算力 相对 torch\ntorch      0.316 0.3138  0.317       46.83      96.9%      1.00×\nim2col     1.513  1.507  1.516        9.78      20.2%      0.21×\nmine      0.3488 0.3425 0.3547       42.42      87.8%      0.91×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"dungeon-implicit-gemm-conv\", \"hip\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：副本 卷积（implicit GEMM）（HIP 路线）\n  校验：7/7 通过\n  测量：median_ms 0.3488 · p10_ms 0.3425 · p90_ms 0.3547 · tflops 42.42 · peak_tflops 48.32 · torch_ms 0.316 · im2col_ms 1.513\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/dungeon/implicit-gemm-conv/#lab=HGPU1.TZBNa8MwDIb_SvF1jZHkz-Q22HWX0kPZZQTHSU3rJCRpGZT-9yll64bBWDyvHhndxFVUuBXzUndRVKK59F0c-iLl8ZxCWoou5lyEob-KrZiGy7KGjmnkql74SUC2QCpI7cFVaCrSH8yaeE2BozfR13lteX1_2-zqhtWb3WFTgoPNYc_Brv1iyjcSINfhMovK6vtWRB7J_dMQMicQJB8OLMMUjutgiUrCy4r_2JSWoWeopGfWpUWHtvWOgvyXY3c4xnCaV_1Yz3NsROVW81Kf-cU8R1aFRyDHJtX9Z-YCpNLeE5RlSVY7dLy3EeHJyJABMEqDcRbZOJZPaLT1JQCBcqC90jyuPQ8jQ01SE2qvCbzz9JDG-vT55F4qtN4CeiqVQ_zZwa8ZTWkRQClQhpxXW5EyheH84CgNkiUNxN_iGd7e798\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZBNa8MwDIb_SvF1jZHkz-Q22HWX0kPZZQTHSU3rJCRpGZT-9yll64bBWDyvHhndxFVUuBXzUndRVKK59F0c-iLl8ZxCWoou5lyEob-KrZiGy7KGjmnkql74SUC2QCpI7cFVaCrSH8yaeE2BozfR13lteX1_2-zqhtWb3WFTgoPNYc_Brv1iyjcSINfhMovK6vtWRB7J_dMQMicQJB8OLMMUjutgiUrCy4r_2JSWoWeopGfWpUWHtvWOgvyXY3c4xnCaV_1Yz3NsROVW81Kf-cU8R1aFRyDHJtX9Z-YCpNLeE5RlSVY7dLy3EeHJyJABMEqDcRbZOJZPaLT1JQCBcqC90jyuPQ8jQ01SE2qvCbzz9JDG-vT55F4qtN4CeiqVQ_zZwa8ZTWkRQClQhpxXW5EyheH84CgNkiUNxN_iGd7e798\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/dungeon-implicit-gemm-conv/20261223T071524Z-17e87d2f.json\n星级由关卡页按本关规则计算。\nSubmission('dungeon-implicit-gemm-conv'，HIP 路线)"
+        }
+      ]
+    }
+  ]
+}

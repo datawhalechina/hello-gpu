@@ -1,0 +1,348 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "Weihong-Liu",
+  "date": "2026-12-23",
+  "note": "R-03 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-8 → 2-9 → 2-10 → 行求和与列求和 → Top-K → GELU / SiLU 融合 → LayerNorm 变体，每关 HIP 在前）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。末尾另接几个单元：标「附」的是挑战换配置的对比，其余是练习。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "dungeon-top-k",
+    "route": "triton",
+    "at": "2026-12-23T06:02:15Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 0.46167899668216705,
+      "p10_ms": 0.45148301124572754,
+      "p90_ms": 0.4634820997714996,
+      "gbps": 584.8399471069753,
+      "peak_gbps": 567.3141236891893,
+      "torch_ms": 3.0623724460601807
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 567.3141236891893,
+      "tflops": 48.257519345523505
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "torch",
+      "note": "16384 × 4096 的 FP32，K = 8；有效带宽按读一遍 x、写出每行 8 个数和 8 个位置算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        3.0724730491638184,
+        3.0771119594573975,
+        3.07043194770813,
+        3.063431978225708,
+        3.0586330890655518,
+        3.0630719661712646,
+        3.0569519996643066,
+        3.0637519359588623,
+        3.0623528957366943,
+        3.0671119689941406,
+        3.0712718963623047,
+        3.061232089996338,
+        3.0667929649353027,
+        3.051431894302368,
+        3.057152032852173,
+        3.072511911392212,
+        3.05491304397583,
+        3.062391996383667,
+        3.055232048034668,
+        3.054111957550049,
+        3.064953088760376,
+        3.0695528984069824,
+        3.0621120929718018,
+        3.0749919414520264,
+        3.0617120265960693,
+        3.0594730377197266,
+        3.059112071990967,
+        3.0617120265960693,
+        3.070391893386841,
+        3.0602729320526123
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "16384 × 4096 的 FP32，K = 8；有效带宽按读一遍 x、写出每行 8 个数和 8 个位置算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.46567898988723755,
+        0.4508790075778961,
+        0.4628790020942688,
+        0.46563899517059326,
+        0.4617989957332611,
+        0.46147799491882324,
+        0.4620789885520935,
+        0.46195900440216064,
+        0.4515190124511719,
+        0.4610390067100525,
+        0.4634380042552948,
+        0.4616389870643616,
+        0.46171900629997253,
+        0.4613589942455292,
+        0.46195900440216064,
+        0.4634779989719391,
+        0.4616389870643616,
+        0.46351900696754456,
+        0.4524790048599243,
+        0.46171900629997253,
+        0.46119800209999084,
+        0.4616389870643616,
+        0.4623189866542816,
+        0.46275898814201355,
+        0.4519990086555481,
+        0.46123799681663513,
+        0.4511590003967285,
+        0.46247899532318115,
+        0.4511590003967285,
+        0.4609990119934082
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：前三项都是 ✓ 才能做；再看你这条路线的工具",
+      "code": "import torch\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "准备",
+      "code": "import triton\nimport triton.language as tl",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "最大值带上位置：tl.max 加上 return_indices=True",
+      "code": "@triton.jit\ndef argmax_kernel(x_ptr, values_ptr, indices_ptr, cols, BLOCK: tl.constexpr):\n    g = tl.program_id(0)  # 第 g 个 program 管第 g 行\n    c = tl.arange(0, BLOCK)  # BLOCK 不小于列数：整行一次读进来\n    x = tl.load(x_ptr + g * cols + c, mask=c < cols, other=float(\"-inf\"))\n    best, at = tl.max(x, axis=0, return_indices=True)  # 最大的数和它的位置；一样大时取位置小的\n    tl.store(values_ptr + g, best)\n    tl.store(indices_ptr + g, at)\n\ndef row_argmax(x, k=1):  # 调用方式同 HIP 版：返回 (values, indices)，每行 k 个；这里只找一个\n    values = torch.empty(x.shape[0], k, device=x.device)\n    indices = torch.empty(x.shape[0], k, device=x.device, dtype=torch.int64)\n    argmax_kernel[(x.shape[0],)](x, values, indices, x.shape[1], BLOCK=triton.next_power_of_2(x.shape[1]))\n    return values, indices",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "位置和 torch.argmax 一样；再和 torch.max、torch.topk 比带宽",
+      "code": "x = torch.randn(16384, 4096, device=\"cuda\")\nvalues, indices = row_argmax(x, 1)\nprint(torch.equal(indices[:, 0], torch.argmax(x, dim=-1)))  # 和 torch.argmax 找到的位置一样吗\nhg.compare({\"torch_max\": lambda: torch.max(x, dim=-1), \"row_argmax\": lambda: row_argmax(x, 1),\n            \"torch_topk\": lambda: torch.topk(x, 8)}, bytes_moved=4 * x.numel())  # 带宽都按读一遍 x 算",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "True\n           中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch_max\ntorch_max     0.4484 0.4465 0.4495     598.7     105.5%          1.00×\nrow_argmax    0.4406 0.4296  0.441     609.2     107.4%          1.02×\ntorch_topk     3.064  3.056  3.073      87.6      15.4%          0.15×\nComparison(3 个实现，基线 'torch_max')"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "挑战：找 K 轮（参考解）：tl.max 带上位置，用 tl.where 把找到的数敲掉",
+      "code": "@triton.jit\ndef topk_kernel(x_ptr, values_ptr, indices_ptr, cols, K: tl.constexpr, BLOCK: tl.constexpr):\n    g = tl.program_id(0)  # 第 g 个 program 管第 g 行\n    c = tl.arange(0, BLOCK)  # BLOCK 不小于列数：整行一次读进来，留在寄存器里\n    x = tl.load(x_ptr + g * cols + c, mask=c < cols, other=float(\"-inf\"))\n    for t in tl.static_range(K):  # 第 t 轮找第 t + 1 大的数\n        best, at = tl.max(x, axis=0, return_indices=True)  # TODO：位置也要，现在写死成 0（tl.max 加上 return_indices=True）\n        tl.store(values_ptr + g * K + t, best)\n        tl.store(indices_ptr + g * K + t, at)\n        x = tl.where(c == at, float(\"-inf\"), x)  # TODO：把这一轮找到的数敲掉（换成 float(\"-inf\")），下一轮才找得到下一个",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "一个 program 管一行，BLOCK 取不小于列数的 2 的幂；config 换 num_warps",
+      "code": "def topk(x, k, num_warps=4):  # 调用方式同 HIP 版：返回 (values, indices)，每行 k 个\n    values = torch.empty(x.shape[0], k, device=x.device)\n    indices = torch.empty(x.shape[0], k, device=x.device, dtype=torch.int64)\n    topk_kernel[(x.shape[0],)](x, values, indices, x.shape[1], K=k, BLOCK=triton.next_power_of_2(x.shape[1]),\n                               num_warps=num_warps)\n    return values, indices\n\nconfig = {\"num_warps\": 4}  # 换配置就改这里，校验和比较都用它",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "七种形状校验：交上来的 8 个数和按位置取出来的数，都要是最大的 8 个：全 ✓ 才拿得到 ★1",
+      "code": "K = 8\n\ndef picked(v):  # 交上来的数，和按交上来的位置从 v 里取出来的数\n    values, indices = topk(v, K, **config)\n    return values, v.gather(-1, indices)\n\nchecks = hg.check(picked, lambda v: (torch.topk(v, K, dim=-1).values,) * 2,\n                  [(1, 8), (3, 31), (5, 1000), (7, 2049), (64, 4096), (300, 777), (1000, 333)])",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05）\n  ✓ 1×8（最大绝对误差 0）\n  ✓ 3×31（最大绝对误差 0）\n  ✓ 5×1000（最大绝对误差 0）\n  ✓ 7×2049（最大绝对误差 0）\n  ✓ 64×4096（最大绝对误差 0）\n  ✓ 300×777（最大绝对误差 0）\n  ✓ 1000×333（最大绝对误差 0）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "在 16384 × 4096、K = 8 上和 torch.topk 比",
+      "code": "result = hg.compare({\"torch\": lambda: torch.topk(x, K, dim=-1), \"mine\": lambda: topk(x, K, **config)},\n                    bytes_moved=4 * x.numel() + 12 * K * x.shape[0])  # 读 x；写 K 个 FP32 数和 K 个 int64 位置\nmetrics = result.metrics(\"mine\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch     3.062  3.055  3.072      88.2      15.5%      1.00×\nmine     0.4617 0.4515 0.4635     584.8     103.1%      6.63×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"dungeon-top-k\", \"triton\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：副本 Top-K（Triton 路线）\n  校验：7/7 通过\n  测量：median_ms 0.4617 · p10_ms 0.4515 · p90_ms 0.4635 · gbps 584.8 · peak_gbps 567.3 · torch_ms 3.062\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/dungeon/top-k/#lab=HGPU1.TY_LasMwEEV_xWhbW8xIsl67QrfdhCxCN0GVFcekfmAroRDy7x2n6QOBmJlz75Xmyi7MY8mWHNrEPGvOQ5vGocrjVJ1YyebxnNd5nrs8DjQImToBQlcoKiG3oD0Ij_UbsSZdukjqKxtCv7qeX1-KTWgosNjsCgcGit2WhO3hkyjdKACpj-eFea1uJUvDZfXPY-xJgcDpkCCPczyuD3OUHJ5W_Me-v-aZ5JZY22UVDwdrROT_dJQdjymeljV-CsuSGubNmpzDB1XE-0RR8S7oU9OFYd9TA1xp1MY6p7UVVEFdsgnhB9aorAREoWojTK0Iul-opbICnDMGFQXQ5u8TkdoqbqVzyiBoZ2pJphRO-wfVhktUKKS2Dq2Tj_3vobS-FtIIpTRoQAvmdvsC\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TY_LasMwEEV_xWhbW8xIsl67QrfdhCxCN0GVFcekfmAroRDy7x2n6QOBmJlz75Xmyi7MY8mWHNrEPGvOQ5vGocrjVJ1YyebxnNd5nrs8DjQImToBQlcoKiG3oD0Ij_UbsSZdukjqKxtCv7qeX1-KTWgosNjsCgcGit2WhO3hkyjdKACpj-eFea1uJUvDZfXPY-xJgcDpkCCPczyuD3OUHJ5W_Me-v-aZ5JZY22UVDwdrROT_dJQdjymeljV-CsuSGubNmpzDB1XE-0RR8S7oU9OFYd9TA1xp1MY6p7UVVEFdsgnhB9aorAREoWojTK0Iul-opbICnDMGFQXQ5u8TkdoqbqVzyiBoZ2pJphRO-wfVhktUKKS2Dq2Tj_3vobS-FtIIpTRoQAvmdvsC\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/dungeon-top-k/20261223T060215Z-b2d3cde2.json\n星级由关卡页按本关规则计算。\nSubmission('dungeon-top-k'，Triton 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：挑战换配置，和 torch.topk 比",
+      "code": "configs = hg.compare({\"torch\": lambda: torch.topk(x, K, dim=-1),  # 挑战换配置：num_warps 4、8、16\n                      **{f\"warps_{w}\": (lambda w=w: topk(x, K, num_warps=w)) for w in (4, 8, 16)}},\n                     bytes_moved=4 * x.numel() + 12 * K * x.shape[0])",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "         中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch        3.069  3.065  3.079      88.0      15.5%      1.00×\nwarps_4     0.4614 0.4501 0.4625     585.2     103.2%      6.65×\nwarps_8     0.5158 0.5081 0.5189     523.4      92.3%      5.95×\nwarps_16    0.7696  0.761 0.7731     350.9      61.8%      3.99×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "换配置：K = 8 时和 torch.topk 比",
+          "x": {
+            "label": "配置",
+            "values": [
+              "torch",
+              "warps_4",
+              "warps_8",
+              "warps_16"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                88.0,
+                585.2,
+                523.4,
+                350.9
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：K 从 1 到 64，两边各量一遍",
+      "code": "ks = hg.compare({**{f\"torch_{k}\": (lambda k=k: torch.topk(x, k)) for k in (1, 2, 4, 8, 16, 32, 64)},  # 练习 1：K 变大\n                 **{f\"mine_{k}\": (lambda k=k: topk(x, k, **config)) for k in (1, 2, 4, 8, 16, 32, 64)}},\n                bytes_moved=4 * x.numel())",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "         中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch_1\ntorch_1      2.989  2.979  2.998      89.8      15.8%        1.00×\ntorch_2      3.012  3.006  3.025      89.1      15.7%        0.99×\ntorch_4      3.035  3.027  3.043      88.4      15.6%        0.98×\ntorch_8       3.06  3.053   3.07      87.7      15.5%        0.98×\ntorch_16     3.097  3.091  3.105      86.7      15.3%        0.97×\ntorch_32     3.131  3.127  3.135      85.7      15.1%        0.95×\ntorch_64     3.199  3.195  3.203      83.9      14.8%        0.93×\nmine_1      0.4408   0.43 0.4423     609.0     107.4%        6.78×\nmine_2      0.4435 0.4329 0.4443     605.3     106.7%        6.74×\nmine_4      0.4489 0.4483   0.45     598.0     105.4%        6.66×\nmine_8      0.4622 0.4516 0.4637     580.7     102.4%        6.47×\nmine_16     0.7889 0.7847 0.8209     340.2      60.0%        3.79×\nmine_32      1.569  1.562  1.577     171.1      30.2%        1.91×\nmine_64      3.081   3.07  3.093      87.1      15.4%        0.97×"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "K 从 1 到 64：torch.topk 几乎不变，一轮轮找每多一轮多一份时间",
+          "x": {
+            "label": "K",
+            "scale": "log",
+            "values": [
+              1,
+              2,
+              4,
+              8,
+              16,
+              32,
+              64
+            ]
+          },
+          "y": {
+            "label": "中位数",
+            "unit": "ms"
+          },
+          "series": [
+            {
+              "name": "torch.topk",
+              "values": [
+                2.988894,
+                3.011793,
+                3.035313,
+                3.059913,
+                3.096614,
+                3.131,
+                3.198554
+              ]
+            },
+            {
+              "name": "你的 topk",
+              "values": [
+                0.4408,
+                0.4435,
+                0.4489,
+                0.4622,
+                0.7889,
+                1.568677,
+                3.080715
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：torch.topk 不要求顺序（sorted=False）",
+      "code": "unsorted = hg.compare({\"sorted\": lambda: torch.topk(x, 8), \"unsorted\": lambda: torch.topk(x, 8, sorted=False),  # 练习 2\n                       \"mine\": lambda: topk(x, 8, **config)}, bytes_moved=4 * x.numel() + 12 * 8 * x.shape[0])",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "         中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 sorted\nsorted       3.079  3.073  3.087      87.7      15.5%       1.00×\nunsorted      3.03  3.023  3.037      89.1      15.7%       1.02×\nmine        0.4617 0.4512 0.4635     584.8     103.1%       6.67×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：只写出每行第 K 大的数",
+      "code": "@triton.jit\ndef kth_kernel(x_ptr, values_ptr, cols, K: tl.constexpr, BLOCK: tl.constexpr):  # 练习 3：只写第 K 大的数\n    g = tl.program_id(0)\n    c = tl.arange(0, BLOCK)\n    x = tl.load(x_ptr + g * cols + c, mask=c < cols, other=float(\"-inf\"))\n    for t in tl.static_range(K - 1):  # 敲掉前 K - 1 大的\n        best, at = tl.max(x, axis=0, return_indices=True)\n        x = tl.where(c == at, float(\"-inf\"), x)\n    tl.store(values_ptr + g, tl.max(x, axis=0))\n\ndef kth_value(x, k, num_warps=4):\n    values = torch.empty(x.shape[0], 1, device=x.device)\n    kth_kernel[(x.shape[0],)](x, values, x.shape[1], K=k, BLOCK=triton.next_power_of_2(x.shape[1]), num_warps=num_warps)\n    return values",
+      "outputs": []
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：第 8 大的数七种形状都对，再和写出 8 个的 topk 比",
+      "code": "kth_checks = hg.check(lambda v: kth_value(v, K), lambda v: torch.topk(v, K).values[:, -1:],\n                      [(1, 8), (3, 31), (5, 1000), (7, 2049), (64, 4096), (300, 777), (1000, 333)])\nkth = hg.compare({\"topk\": lambda: topk(x, K, **config), \"kth_value\": lambda: kth_value(x, K)}, bytes_moved=4 * x.numel())",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05）\n  ✓ 1×8（最大绝对误差 0）\n  ✓ 3×31（最大绝对误差 0）\n  ✓ 5×1000（最大绝对误差 0）\n  ✓ 7×2049（最大绝对误差 0）\n  ✓ 64×4096（最大绝对误差 0）\n  ✓ 300×777（最大绝对误差 0）\n  ✓ 1000×333（最大绝对误差 0）\n通过 7/7\n          中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 topk\ntopk          0.462  0.461 0.4659     581.1     102.4%     1.00×\nkth_value    0.4349 0.4336 0.4451     617.2     108.8%     1.06×"
+        }
+      ]
+    }
+  ]
+}

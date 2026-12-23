@@ -7,6 +7,7 @@ description: 64 个零件，合格记 1。每个合格零件要知道自己排�
 
 <script setup>
 import { stageById } from '@course/outline.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import ScanSandbox from './scenes/ScanSandbox.vue'
 import ScanSteps from './scenes/ScanSteps.vue'
 import { BLOCK, EXERCISE_ID, STAR_LABELS, VARIANT_BLOCKS, WAVE, prefixOf, roundsFor, waitsFor } from './challenge.ts'
@@ -109,7 +110,8 @@ while s < blockDim.x:
 - HIP 性能指南：每次同步，块里的线程都要停下来，等最慢的那个走到屏障；只在线程之间真要通过共享内存交换数据时同步（[Synchronization](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/performance_guidelines.html#synchronization)）。
 - rocPRIM 的 block_scan：一组线程一起算前缀和的现成函数，有包含自己的 inclusive_scan 和不含自己的 exclusive_scan 两种（[rocPRIM Scan](https://rocm.docs.amd.com/projects/rocPRIM/en/latest/block_ops/ops_classes/scan.html)）。这道题算的是包含自己的那一种。
 - 每轮隔的格数翻倍的加法，出自 Hillis 和 Steele 1986 年的论文《Data parallel algorithms》（Communications of the ACM 29(12)，[doi:10.1145/7902.7903](https://doi.org/10.1145/7902.7903)）。它一共做的加法比一个人从头加到尾多，换来的是轮数少。
-- 「等几次」只数同步的次数，不算时间：每次同步要等多久，模拟器没有算。在 RX 9070 XT 上各用多久[待实测]。
+- 「等几次」只数同步的次数，不算时间：每次同步要等多久，模拟器没有算。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），每组 {{ BLOCK }} 个线程做一遍前缀和，只在取完等要 {{ REAL.scan.afterUs }} µs，取之前也等要 {{ REAL.scan.bothUs }} µs：多等的 {{ ROUNDS }} 次，每次约 {{ REAL.scan.waitNs }} ns。
+- 「取之前等，取完不等」那一种，在真卡上跑了约 {{ Math.round(REAL.scan.groups / 1e4) }} 万组，一组也没错：两支小队同时放行，都抢在对方放数之前取完了。这是碰巧，没有什么保证它一直这样。结果对，不等于没有数据竞争。
 
 </DeepDive>
 

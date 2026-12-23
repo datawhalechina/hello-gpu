@@ -13,6 +13,7 @@ import PlatformFacts from './PlatformFacts.vue'
 
 // 关卡编号和名字从大纲取（04 第 1 节）；平台的 GPU 和软件版本从 lab-platforms.json 取，每项带出处（09 第 4 节）。
 const YOUR_GPU = stageById('forge-your-gpu')
+const TIMING = stageById('forge-trusted-timing')
 const PANORAMA = stageById('novice-gpu-panorama')
 const CHECK_NB = notebookPath(labTarget('forge-your-gpu'), 'shared')
 const AUP = platformById('aup-learning-cloud')
@@ -36,7 +37,7 @@ const LOCAL_GFX = platformFact(platformById('local'), 'gfx').text
 
 每种环境的最后一步都一样：在 Notebook 里运行 `hg.device_card()`。它打印这张卡的「GPU 卡片」：名称、gfx 架构、CU 数、wave 大小、显存，以及 ROCm、PyTorch、Triton 的版本，最后是一串 `HGCARD1.` 开头的导入码。打出导入码，这个环境就能做实验了。
 
-{{ YOUR_GPU.code }}「{{ YOUR_GPU.title }}」的实验室 Notebook <code translate="no">{{ CHECK_NB }}</code> 第一节「准备」做的就是这件事。这本 Notebook 还没有上线，在那之前，在仓库的 `notebooks/` 目录里新建一个 Notebook，运行这三行：
+{{ YOUR_GPU.code }}「{{ YOUR_GPU.title }}」的实验室 Notebook <code translate="no">{{ CHECK_NB }}</code> 第一节「准备」做的就是这件事。也可以在仓库的 `notebooks/` 目录里新建一个 Notebook，运行这三行：
 
 ```python
 %run common/bootstrap.py
@@ -164,7 +165,7 @@ bash notebooks/tools/serve.sh
 
 它在 `127.0.0.1:8895` 启动 JupyterLab，根目录是 `notebooks/`，并注册「Hello GPU · part0-intro (ROCm)」内核。浏览器打开终端里打印的地址，在根目录新建一个 Notebook，内核选「Hello GPU · part0-intro (ROCm)」，运行[环境检查的三行](#check)。
 
-第 3–5 步用的是 Notebook 的维护者工具（`notebooks/README.md`），用它们在真卡上跑新版实验室的整套流程 [待实测]。
+第 3–5 步用的是 Notebook 的维护者工具（`notebooks/README.md`），2026-12-23 在 RX 9070 XT、Ubuntu 24.04 上照着走过一遍：装好环境，在 JupyterLab 里跑通环境检查的三行，{{ YOUR_GPU.code }} 和 {{ TIMING.code }} 的 Notebook 从头跑到尾都没有报错。
 
 ## 交成绩和导入卡片 {#import}
 

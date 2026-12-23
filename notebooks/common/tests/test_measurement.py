@@ -185,3 +185,16 @@ def test_record_rejects_path_escape_and_missing_evidence(record_context):
         records.save_record("chapter4", kernel=record_context, config={}, measurements=[])
     with pytest.raises(TypeError, match="evidence"):
         records.save_record("chapter4", kernel=record_context, config={"bad": object()}, measurements=[_measurement()])
+
+
+def test_spin_up_runs_only_when_asked(monkeypatch):
+    calls = []
+    clock = iter(value / 10 for value in range(100))
+    monkeypatch.setattr(measurement.torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(measurement.time, "perf_counter", lambda: next(clock))
+    monkeypatch.delenv("HELLO_GPU_SPINUP_S", raising=False)
+    measurement.spin_up(lambda: calls.append("fn"), lambda: calls.append("sync"))
+    assert calls == []
+    monkeypatch.setenv("HELLO_GPU_SPINUP_S", "0.35")
+    measurement.spin_up(lambda: calls.append("fn"), lambda: calls.append("sync"))
+    assert calls == ["fn", "sync"] * 5  # 先空跑两次（可能在加载库），再跑到 0.35 秒

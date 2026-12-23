@@ -157,8 +157,10 @@ function stripInlineCode(line) {
   return line.replace(/`[^`]*`/g, ' ')
 }
 
+/** 页面自己的 .vue 组件：import X from './scenes/X.vue'，或者按需加载的 const X = lazy(() => import('./scenes/X.vue'))（kit/lazy.ts）。 */
 function collectImport(line, imports) {
   const m = /^\s*import\s+([A-Za-z_$][\w$]*)\s+from\s+['"][^'"]+\.vue['"]/.exec(line)
+    ?? /^\s*const\s+([A-Za-z_$][\w$]*)\s*=.*\bimport\(\s*['"][^'"]+\.vue['"]\s*\)/.exec(line)
   if (m) imports.add(m[1])
 }
 

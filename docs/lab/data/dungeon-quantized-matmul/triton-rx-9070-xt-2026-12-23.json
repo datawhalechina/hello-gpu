@@ -1,0 +1,315 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "Weihong-Liu",
+  "date": "2026-12-23",
+  "note": "R-08 的参考运行：Notebook 里标了 TODO 的地方换成参考解（量化矩阵乘 Triton 版 qmm_kernel 换成副本页题解的写法，config 改成题解写的 BM = BN = 128、BK = 64、8 个 wave、num_stages = 2），按读者的顺序（3-7 → 3-8 → 3-9 → 卷积 → 量化矩阵乘 → SpMV → 排序，每道 HIP 在前、Triton 在后）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "dungeon-quantized-matmul",
+    "route": "triton",
+    "at": "2026-12-23T07:16:39Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 0.6732614934444427,
+      "p10_ms": 0.6594380080699921,
+      "p90_ms": 0.7034618973731994,
+      "tflops": 204.1390378185076,
+      "peak_tflops": 48.31686018293711,
+      "torch_ms": 1.0386619567871094
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 570.6887966827534,
+      "tflops": 48.31686018293711
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "动手 · torch",
+      "note": "x、w 都是 4096 × 4096，每行一个 scale 量化成 INT8；torch 是不量化的 torch.mm（FP16）；int_mm 是 torch._int_mm，只算整数和",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.038282036781311,
+        1.0389620065689087,
+        1.0552419424057007,
+        1.0471620559692383,
+        1.0432020425796509,
+        1.0540820360183716,
+        1.0470019578933716,
+        1.0368419885635376,
+        1.0375620126724243,
+        1.038362979888916,
+        1.0422019958496094,
+        1.0466419458389282,
+        1.040761947631836,
+        1.036802053451538,
+        1.0348819494247437,
+        1.0447620153427124,
+        1.0423619747161865,
+        1.0454020500183105,
+        1.0518829822540283,
+        1.0536420345306396,
+        1.0369219779968262,
+        1.038681983947754,
+        1.051561951637268,
+        1.058482050895691,
+        1.049522042274475,
+        1.0482820272445679,
+        1.0412819385528564,
+        1.0523229837417603,
+        1.0391219854354858,
+        1.035841941833496
+      ]
+    },
+    {
+      "label": "动手 · int_mm",
+      "note": "x、w 都是 4096 × 4096，每行一个 scale 量化成 INT8；torch 是不量化的 torch.mm（FP16）；int_mm 是 torch._int_mm，只算整数和",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.6050410270690918,
+        0.6126009821891785,
+        0.6121209859848022,
+        0.6135619878768921,
+        0.6316810250282288,
+        0.6268810033798218,
+        0.6009219884872437,
+        0.5922809839248657,
+        0.595641016960144,
+        0.6246020197868347,
+        0.6176409721374512,
+        0.590520977973938,
+        0.6078019738197327,
+        0.6046410202980042,
+        0.6082010269165039,
+        0.6235619783401489,
+        0.6276010274887085,
+        0.6055219769477844,
+        0.6110410094261169,
+        0.629601001739502,
+        0.6283220052719116,
+        0.6176409721374512,
+        0.591280996799469,
+        0.5674819946289062,
+        0.5853610038757324,
+        0.5972009897232056,
+        0.5788009762763977,
+        0.5720409750938416,
+        0.5793610215187073,
+        0.5962809920310974
+      ]
+    },
+    {
+      "label": "torch",
+      "note": "x、w 都是 4096 × 4096，每行一个 scale 量化成 INT8；torch 是不量化的 torch.mm（FP16）；mine 是题解：BM = BN = 128、BK = 64、8 个 wave、num_stages = 2（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.0407220125198364,
+        1.0440020561218262,
+        1.033761978149414,
+        1.0349229574203491,
+        1.0366020202636719,
+        1.0376019477844238,
+        1.0374419689178467,
+        1.0396820306777954,
+        1.0379630327224731,
+        1.0387619733810425,
+        1.037682056427002,
+        1.0514030456542969,
+        1.0508019924163818,
+        1.051082968711853,
+        1.0478819608688354,
+        1.0374829769134521,
+        1.0372819900512695,
+        1.0379220247268677,
+        1.0357229709625244,
+        1.037682056427002,
+        1.0379220247268677,
+        1.0390030145645142,
+        1.0558420419692993,
+        1.0547629594802856,
+        1.0528420209884644,
+        1.0664030313491821,
+        1.0385619401931763,
+        1.039881944656372,
+        1.0435630083084106,
+        1.0371220111846924
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "x、w 都是 4096 × 4096，每行一个 scale 量化成 INT8；torch 是不量化的 torch.mm（FP16）；mine 是题解：BM = BN = 128、BK = 64、8 个 wave、num_stages = 2（交成绩用的这一张）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.6824809908866882,
+        0.6669610142707825,
+        0.6689220070838928,
+        0.6621209979057312,
+        0.6524819731712341,
+        0.6510009765625,
+        0.6594020128250122,
+        0.6596810221672058,
+        0.6659619808197021,
+        0.6675220131874084,
+        0.7050809860229492,
+        0.6826819777488708,
+        0.6720809936523438,
+        0.6904820203781128,
+        0.6985219717025757,
+        0.7062810063362122,
+        0.6995620131492615,
+        0.699042022228241,
+        0.6752809882164001,
+        0.6594420075416565,
+        0.6617209911346436,
+        0.6642019748687744,
+        0.6698809862136841,
+        0.7032819986343384,
+        0.7083219885826111,
+        0.7018809914588928,
+        0.6790019869804382,
+        0.664480984210968,
+        0.6744419932365417,
+        0.6763219833374023
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查和 GPU 卡片",
+      "code": "import torch\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()\ncard = hg.device_card()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。\n我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：570.7 GB/s · 48.32 TFLOPS\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TY5Pa8MwDMW_StB1qZHsxP9ug157KT2UXYbrOlnYEpfMy1ZKvvuU04ZAQvyk994DFvBUQyjgQaLUO5I7qU5oPGkv3QvUcE3LEBP4B0xh5AnPh311DNeUp-p4rhwarM4nPuy7H6bcSSLxHr8-weumhu-w8J-SNYxpzPP99XIviRkZdK2zirBZa0jTspnMOY4sQyi4WKXkOb5t6QQpgU8b_mPzUPLEUAnLrB9KE7vOGhnFvzvWvqXwvon3lxv7tgaFttY4ra00reKIpfvIG2qsUKStRrLSKUO0rr8"
+        }
+      ]
+    },
+    {
+      "section": "准备",
+      "code": "import triton\nimport triton.language as tl",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "每行一个 scale 和整个一个 scale：还原回来差多少",
+      "code": "def quantize(v):  # 每行一个 scale：这一行绝对值最大的数对到 127，四舍五入成 INT8\n    v = v.float()\n    scale = v.abs().amax(dim=1).clamp(min=1e-8) / 127\n    return torch.round(v / scale[:, None]).clamp(-127, 127).to(torch.int8), scale\n\nx = torch.randn(4096, 4096, device=\"cuda\").half()  # 4096 个 token，每个 4096 维\nx[7] *= 20  # 第 7 个 token 整行大 20 倍\nq, s = quantize(x)\nwhole = x.float().abs().max() / 127  # 对照：整个矩阵只用一个 scale\nfor name, back in ((\"每行一个 scale\", q.float() * s[:, None]), (\"整个一个 scale\", torch.round(x.float() / whole) * whole)):\n    e0, e7 = ((back - x.float()).abs().amax(dim=1) / x.float().abs().amax(dim=1))[[0, 7]].tolist()\n    print(f\"{name}：还原回来最多差这一行最大值的 {e0:.2%}（第 0 行）、{e7:.2%}（第 7 行）\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "每行一个 scale：还原回来最多差这一行最大值的 0.39%（第 0 行）、0.39%（第 7 行）\n整个一个 scale：还原回来最多差这一行最大值的 8.97%（第 0 行）、0.39%（第 7 行）"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "scale 提到求和外面：整数和有多大、量化带来多少误差",
+      "code": "w = torch.randn(4096, 4096, device=\"cuda\").half()  # 同 nn.Linear 的 weight：第 j 行是第 j 个输出的权重\n(xq, sx), (wq, sw) = quantize(x), quantize(w)\ndots = xq.double() @ wq.double().t()  # 整数乘、整数加（按 FP64 算，没有舍入）\ny = dots * sx.double()[:, None] * sw.double()[None, :]  # 最后才乘 scale：每个和只乘一次\nexact = x.double() @ w.double().t()  # 不量化，按 FP64 算准\nprint(\"最大的 |整数和|：\", int(dots.abs().max()), \"；INT32 最大\", 2**31 - 1)\nprint(\"量化带来的相对误差：\", f\"{((y - exact).norm() / exact.norm()).item():.2%}\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "最大的 |整数和|： 431265 ；INT32 最大 2147483647\n量化带来的相对误差： 1.22%"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "torch._int_mm 和不量化的 torch.mm 比",
+      "code": "try:  # 这版 PyTorch 在这张卡上不一定走得通\n    board = hg.compare({\"torch\": lambda: torch.mm(x, w.t()), \"int_mm\": lambda: torch._int_mm(xq, wq.t())},\n                       flops=2 * 4096**3)\nexcept RuntimeError as error:\n    print(\"这版 PyTorch 在这张卡上走不通 torch._int_mm：\", str(error).strip().splitlines()[0])",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "       中位数 ms p10 ms p90 ms 算力 TFLOPS 占峰值算力 相对 torch\ntorch      1.043  1.037  1.054      131.80     272.8%      1.00×\nint_mm    0.6067 0.5793 0.6277      226.55     468.9%      1.72×"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "qmm_kernel（题解）：INT8 的 tl.dot，最后乘一次 scale",
+      "code": "@triton.jit\ndef qmm_kernel(a_ptr, b_ptr, sa_ptr, sb_ptr, c_ptr, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):\n    rows = tl.program_id(0) * BM + tl.arange(0, BM)  # 这个 program 算 C 的 BM 行、BN 列\n    cols = tl.program_id(1) * BN + tl.arange(0, BN)\n    acc = tl.zeros((BM, BN), dtype=tl.int32)  # INT32 累加：整数相加没有舍入\n    for k0 in range(0, K, BK):\n        ks = k0 + tl.arange(0, BK)\n        a = tl.load(a_ptr + rows[:, None] * K + ks[None, :], mask=(rows[:, None] < M) & (ks[None, :] < K), other=0)\n        b = tl.load(b_ptr + cols[None, :] * K + ks[:, None], mask=(ks[:, None] < K) & (cols[None, :] < N), other=0)\n        acc += tl.dot(a, b)  # A、B 是 INT8：编成 IU8 的 WMMA\n    sa = tl.load(sa_ptr + rows, mask=rows < M, other=0.0)  # 这一行的 scale\n    sb = tl.load(sb_ptr + cols, mask=cols < N, other=0.0)  # 这一列的 scale\n    c = acc.to(tl.float32) * sa[:, None] * sb[None, :]  # 最后乘一次\n    mask = (rows[:, None] < M) & (cols[None, :] < N)\n    tl.store(c_ptr + rows[:, None] * N + cols[None, :], c.to(tl.float16), mask=mask)",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "qmm：一个 program 算 C 的一块；配置 128 × 128 × 64、8 个 wave、num_stages = 2",
+      "code": "def qmm(a, b, sa, sb, out=None, BM=64, BN=64, BK=32, num_warps=4, num_stages=1):  # 调用方式同 HIP 版\n    M, K = a.shape\n    N = b.shape[0]\n    out = torch.empty(M, N, device=a.device, dtype=torch.float16) if out is None else out\n    grid = (triton.cdiv(M, BM), triton.cdiv(N, BN))  # 一个 program 算 C 的一块 BM × BN\n    qmm_kernel[grid](a, b, sa, sb, out, M, N, K, BM=BM, BN=BN, BK=BK, num_warps=num_warps, num_stages=num_stages)\n    return out\n\nconfig = {\"BM\": 128, \"BN\": 128, \"BK\": 64, \"num_warps\": 8, \"num_stages\": 2}  # 参考解：题解写的起点",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "七种形状加护栏校验",
+      "code": "def run(x, w, out):  # 校验用：先量化，再交给你的 qmm\n    (xq, sx), (wq, sw) = quantize(x), quantize(w)\n    return qmm(xq, wq, sx, sw, out=out, **config)\n\ndef reference(x, w):  # 参考答案：同样量化好的整数按 FP64 乘，再乘两个 scale，存成 FP16\n    (xq, sx), (wq, sw) = quantize(x), quantize(w)\n    return ((xq.double() @ wq.double().t()) * sx.double()[:, None] * sw.double()[None, :]).half()\n\nshapes = [[(1, 16), (1, 16)], [(1, 4096), (1000, 4096)], [(1000, 16), (1, 16)], [(64, 64), (64, 64)],\n          [(33, 80), (17, 80)], [(129, 4096), (31, 4096)], [(1031, 512), (2049, 512)]]  # 每一种：x、w 的形状\nchecks = hg.check(run, reference, shapes, dtype=torch.float16, atol=1e-2, rtol=2e-3, guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float16，rtol=0.002，atol=0.01；输出前后各留 65536 个元素的护栏）\n  ✓ 1×16（最大绝对误差 0）\n  ✓ 1×4096, 1000×4096（最大绝对误差 0）\n  ✓ 1000×16, 1×16（最大绝对误差 0）\n  ✓ 64×64（最大绝对误差 0.000488）\n  ✓ 33×80, 17×80（最大绝对误差 0）\n  ✓ 129×4096, 31×4096（最大绝对误差 0.0156）\n  ✓ 1031×512, 2049×512（最大绝对误差 0.0625）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "和不量化的 torch.mm 比",
+      "code": "out = torch.empty(4096, 4096, device=\"cuda\", dtype=torch.float16)\nboard = hg.compare({\"torch\": lambda: torch.mm(x, w.t()), \"mine\": lambda: qmm(xq, wq, sx, sw, out=out, **config)},\n                   flops=2 * 4096**3)\nmetrics = board.metrics(\"mine\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 算力 TFLOPS 占峰值算力 相对 torch\ntorch     1.039  1.037  1.053      132.32     273.9%      1.00×\nmine     0.6733 0.6594 0.7035      204.14     422.5%      1.54×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"dungeon-quantized-matmul\", \"triton\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：副本 量化矩阵乘（Triton 路线）\n  校验：7/7 通过\n  测量：median_ms 0.6733 · p10_ms 0.6594 · p90_ms 0.7035 · tflops 204.1 · peak_tflops 48.32 · torch_ms 1.039\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/dungeon/quantized-matmul/#lab=HGPU1.TZDLbsMgEEV_xWLbGM0A4eFdpW67ibKIuokQxo6V-FEbR1Wj_HuHtlELEmI4994BbuzKKtywJfk2sorV69DGcSjfVz-k7jPWZe9Tv17Yhs3jmrIkzV0aBzrwiSoBQpcoSiH3YCrUlXRvxOp47QKpb2zwfXY9v74UO19TdrE7FA4MFIc9CdvmgyitKACpDuvCKq3uGxaHa_bPY-hJgcBpkiCNczjlxhwlh6eM_9jP1SomuSXWdkmFprFGBP5PR9nhFMN5yfGTX5ZYs8rk5OQvtCPeR4oK34I-1p0fjj0VwLWRQqNyUuUhyDQhPNjWKWkBLGjnnKBPndyDGZBKo3VGGonOKWrWXMaJmABFD3EgjUW7BaPJFv35-ODKconaakArnDSIvz_wHYwcpNUa3VYbaxCcut-_AA\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZDLbsMgEEV_xWLbGM0A4eFdpW67ibKIuokQxo6V-FEbR1Wj_HuHtlELEmI4994BbuzKKtywJfk2sorV69DGcSjfVz-k7jPWZe9Tv17Yhs3jmrIkzV0aBzrwiSoBQpcoSiH3YCrUlXRvxOp47QKpb2zwfXY9v74UO19TdrE7FA4MFIc9CdvmgyitKACpDuvCKq3uGxaHa_bPY-hJgcBpkiCNczjlxhwlh6eM_9jP1SomuSXWdkmFprFGBP5PR9nhFMN5yfGTX5ZYs8rk5OQvtCPeR4oK34I-1p0fjj0VwLWRQqNyUuUhyDQhPNjWKWkBLGjnnKBPndyDGZBKo3VGGonOKWrWXMaJmABFD3EgjUW7BaPJFv35-ODKconaakArnDSIvz_wHYwcpNUa3VYbaxCcut-_AA\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/dungeon-quantized-matmul/20261223T071639Z-d02f7c93.json\n星级由关卡页按本关规则计算。\nSubmission('dungeon-quantized-matmul'，Triton 路线)"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "stage": "trial-multi-agent",
+  "task": "rms_norm",
+  "route": "triton",
+  "illustrative": true,
+  "note": "示意轨迹：技术负责人的计划、教训和黑板，工程师的说明，都是教程作者照这套流程写的，不是大模型的原话。Triton 版的源码在没有 GPU 的机器上用解释器跑过校验；HIP 版是同样的改法，校验的结果照着写（这台机器编不了 HIP）。这里只留下校验的结果：收不收、换不换当前版本，看你的卡上配对测出来的数。seen 是作者预期的各方向结论，你的卡上不一样时，照录的教训和指向它的黑板条目不留。以后会换成大模型在真卡上的录制。",
+  "model": null,
+  "recorded_at": null,
+  "start": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef rms_norm_kernel(x_ptr, w_ptr, out_ptr, cols, BLOCK: tl.constexpr):\n    x_row, out_row = x_ptr + tl.program_id(0) * cols, out_ptr + tl.program_id(0) * cols  # 第 g 个 program 管第 g 行\n    c = tl.arange(0, BLOCK)\n    s = tl.zeros([BLOCK], tl.float32)\n    for start in tl.range(0, cols, BLOCK):  # 第一遍：平方和\n        v = tl.load(x_row + start + c, mask=start + c < cols, other=0.0)\n        s += v * v\n    r = tl.rsqrt(tl.sum(s, axis=0) / cols + 1e-5)  # r = 1 / √(mean(x²) + ε)\n    for start in tl.range(0, cols, BLOCK):  # 第二遍：再读一遍 x，乘上 r 和 w，写输出\n        mask = start + c < cols\n        v = tl.load(x_row + start + c, mask=mask)\n        tl.store(out_row + start + c, v * r * tl.load(w_ptr + start + c, mask=mask), mask=mask)\n\ndef rms_norm(x, w, out=None, BLOCK=1024, num_warps=4):\n    out = torch.empty_like(x) if out is None else out\n    rms_norm_kernel[(x.numel() // x.shape[-1],)](x, w, out, x.shape[-1], BLOCK=BLOCK, num_warps=num_warps)\n    return out\n",
+  "cards_seen": [
+    "七种形状里有列数不是 2 的幂的（3×1000、7×333……）：只在计时的 16384×4096 上成立的写法过不了校验",
+    "这个算子慢在按 double 算的那一行：去掉转 float64 的那一行，验证收下，换上了当前版本",
+    "贴近屋顶以后，不碰要搬的字节的改动（编译器提示、少一次乘法）落在噪声带里：先看字节，再看计算"
+  ],
+  "calls": [
+    {
+      "role": "plan",
+      "round": 1,
+      "output": {
+        "stop": false,
+        "reasoning": "先看经验卡片。一张说只在计时的形状上成立的写法过不了校验：这个任务的七种形状里也有 1、31、1000、333、4095、777 列的，不把列数写死成 4096。一张说贴近屋顶以后不碰字节的改动落在噪声带里：先看字节。当前版本读两遍 x（第一遍求平方和，第二遍乘 r 和 w），BLOCK 取不小于列数的 2 的幂，一个 program 一次把整行读进来，留在寄存器里，x 只读一遍。讲 double 的那张这里用不上：源码都是 float。",
+        "directions": [
+          {
+            "key": "one-pass",
+            "title": "整行留在寄存器里",
+            "expected": 0.3,
+            "prompt": "启动时 BLOCK 取 triton.next_power_of_2(cols)，一个 program 一次读进整行（没有数的位置填 0），平方和、乘 r 和 w 都用这一份，不再读第二遍。别的不动。"
+          }
+        ]
+      }
+    },
+    {
+      "role": "implement",
+      "round": 1,
+      "key": "one-pass",
+      "output": {
+        "source": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef rms_norm_kernel(x_ptr, w_ptr, out_ptr, cols, BLOCK: tl.constexpr):\n    c = tl.arange(0, BLOCK)  # BLOCK 不小于列数：整行一次读进来，留在寄存器里\n    v = tl.load(x_ptr + tl.program_id(0) * cols + c, mask=c < cols, other=0.0)  # 没有数的位置填 0：平方和不变\n    r = tl.rsqrt(tl.sum(v * v, axis=0) / cols + 1e-5)\n    tl.store(out_ptr + tl.program_id(0) * cols + c, v * r * tl.load(w_ptr + c, mask=c < cols), mask=c < cols)\n\ndef rms_norm(x, w, out=None, num_warps=4):\n    out = torch.empty_like(x) if out is None else out\n    cols = x.shape[-1]\n    rms_norm_kernel[(x.numel() // cols,)](x, w, out, cols, BLOCK=triton.next_power_of_2(cols), num_warps=num_warps)\n    return out\n",
+        "note": "整行一次读进来，x 只读一遍"
+      },
+      "observation": {
+        "ok": true,
+        "stage": "pair",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "role": "remember",
+      "round": 1,
+      "output": {
+        "lessons": {
+          "one-pass": "x 只读一遍，要搬的字节少了三分之一"
+        },
+        "insights": [
+          {
+            "text": "RMSNorm 读两遍 x 时，整行一次读进寄存器就少搬一遍 x：BLOCK 取不小于列数的 2 的幂",
+            "keys": [
+              "one-pass"
+            ]
+          }
+        ]
+      },
+      "seen": {
+        "one-pass": "confirmed"
+      }
+    },
+    {
+      "role": "plan",
+      "round": 2,
+      "output": {
+        "stop": true,
+        "reasoning": "x 读一遍、out 写一遍，已经是最少的字节；经验卡片说贴近屋顶以后不碰字节的改动落在噪声带里，剩下的预算不值得花：停。"
+      }
+    }
+  ]
+}

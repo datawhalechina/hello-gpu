@@ -9,6 +9,7 @@ description: 一条流水线只有 32 个工位，为什么要派几百个线程
 <script setup>
 import { neighborsOf, stageById } from '@course/outline.ts'
 import { DEFAULT_DEVICE_ID, HARDWARE_DEVICES } from '@course/hardware.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import RegisterLab from './scenes/RegisterLab.vue'
 import ShiftBoard from './scenes/ShiftBoard.vue'
 import WaveLab from './scenes/WaveLab.vue'
@@ -31,6 +32,8 @@ const COALESCING = stageById('novice-coalescing')
 const HW = HARDWARE_DEVICES[DEFAULT_DEVICE_ID]
 const SIMDS_ALL = HW.params.cuCount.value * HW.params.simdsPerCu.value
 const LANES_ALL = SIMDS_ALL * HW.params.lanesPerSimd.value
+const VGPR_KB = HW.params.vgprPerSimd.value
+const VGPRS = (VGPR_KB * 1024) / HW.params.lanesPerSimd.value / 4
 /** 按这一关的示意值，每条流水线都住满名额，要派多少个线程。 */
 const FULL_THREADS = SIMDS_ALL * SLOTS * WAVE
 
@@ -223,8 +226,8 @@ def part_sum(a, part, m):
 
 - 只看一条流水线：派出去的小队都排在它这儿。真卡上，小队分到很多条流水线上，{{ HW.name }} 有 {{ SIMDS_ALL }} 条。
 - 住不下的小队，要等前一批全部做完才一起住进来。真卡上一支做完，空出来的名额和寄存器就能补进下一支。
-- 名额 {{ SLOTS }} 个、每个工位 {{ LANE_VGPRS }} 个寄存器是示意值，借的是上面两份资料里的数：RDNA 2、RDNA 3 每条 SIMD 有 16 个名额，第一代 RDNA 每条 SIMD32 有 1024 个寄存器。{{ HW.name }} 的这两个数[待实测]。一个 WGP 有 {{ WGP_SIMDS }} 条 SIMD、{{ WGP_LDS_KB }} KB LDS，和 {{ HW.name }} 一样（RDNA 4 指令集手册）。
-- 算一步 {{ STEP_CYCLES }} 个周期、仓库一趟 {{ MEM_LATENCY }} 个周期、搬一车 {{ LINE_CYCLES }} 个周期，都是示意值（同第 {{ HIERARCHY.code }}、{{ PREV.code }} 关）。真卡上一条语句会编译成好几条指令，等一趟显存要多久[待实测]。
+- 名额 {{ SLOTS }} 个、每个工位 {{ LANE_VGPRS }} 个寄存器是示意值，借的是上面两份资料里的数：RDNA 2、RDNA 3 每条 SIMD 有 16 个名额，第一代 RDNA 每条 SIMD32 有 1024 个寄存器。{{ HW.name }} 每条 SIMD 也是 {{ REAL.waveSlots }} 个名额（显卡驱动报的数），寄存器是 {{ VGPRS }} 个：每条 SIMD {{ VGPR_KB }} KB，32 个工位、每个数 4 字节，除下来正好（[RDNA 4 指令集手册](https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf) 3.3.2.1 节也写着 {{ VGPRS }} 个的型号怎么分）。一个 WGP 有 {{ WGP_SIMDS }} 条 SIMD、{{ WGP_LDS_KB }} KB LDS，和 {{ HW.name }} 一样（RDNA 4 指令集手册）。
+- 算一步 {{ STEP_CYCLES }} 个周期、仓库一趟 {{ MEM_LATENCY }} 个周期、搬一车 {{ LINE_CYCLES }} 个周期，都是示意值（同第 {{ HIERARCHY.code }}、{{ PREV.code }} 关）。真卡上一条语句会编译成好几条指令，等一趟显存，只派一个线程时约 {{ REAL.ns.vram }} ns，够同一个线程接着算 {{ Math.round(REAL.ns.vram / REAL.ns.fma / 10) * 10 }} 步上下（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>）。
 - 每个线程用几个寄存器，这一关是直接设定的。真程序里由编译器定：用得少了放不下，编译器就把一些数挪到显存，又要跑仓库。
 - 很多小队一起去仓库，模拟器不让它们排队。真卡上一起取数的太多，路会堵，住得多也不一定更快。
 - 准备好的小队里，模拟器先给等得最久的那支算。这是模拟器定的规则，真卡上调度器怎么挑，这一关不讲。
@@ -256,7 +259,7 @@ def part_sum(a, part, m):
 - 回到基础：[旧版第 3 章 3.4 访存等待与指令调度](/part0-intro/chapter3/#_3-4-访存等待与指令调度)，wavefront A 等数据时，调度器先安排已经就绪的 B。
 - 深入一层：[旧版第 3 章补充：执行资源与占用率](/part0-intro/chapter3/experiments#执行资源与占用率)，驻留、就绪、执行三种状态，以及占用率高为什么不一定更快。
 
-<EvidenceCard kind="simulated">这一关的周期数、占用率和藏住的比例，都是模拟器算出来的，不是实测：小队做的每一步来自模拟器跑工作单的事件流，再按示意值排到一条流水线上。算一步 {{ STEP_CYCLES }} 个周期、仓库一趟 {{ MEM_LATENCY }} 个周期、搬一车 {{ LINE_CYCLES }} 个周期、每条流水线 {{ SLOTS }} 个名额、每个工位 {{ LANE_VGPRS }} 个寄存器，都是为了好算、好比定的示意值。{{ HW.name }} 一条 SIMD 的名额和寄存器数、等一趟显存要多久[待实测]，实验档案馆里还没有这一关的记录。工位 {{ LANES_ALL }} 个、流水线 {{ SIMDS_ALL }} 条，是用 AMD 产品页和 RDNA 4 指令集手册上的数算出来的。</EvidenceCard>
+<EvidenceCard kind="simulated">这一关的周期数、占用率和藏住的比例，都是模拟器算出来的，不是实测：小队做的每一步来自模拟器跑工作单的事件流，再按示意值排到一条流水线上。算一步 {{ STEP_CYCLES }} 个周期、仓库一趟 {{ MEM_LATENCY }} 个周期、搬一车 {{ LINE_CYCLES }} 个周期、每条流水线 {{ SLOTS }} 个名额、每个工位 {{ LANE_VGPRS }} 个寄存器，都是为了好算、好比定的示意值。{{ HW.name }} 一条 SIMD 的名额和寄存器数、等一趟显存要多久，写在「模拟器简化了什么？」里，标了出处。工位 {{ LANES_ALL }} 个、流水线 {{ SIMDS_ALL }} 条，是用 AMD 产品页和 RDNA 4 指令集手册上的数算出来的。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同 1-1～1-11 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

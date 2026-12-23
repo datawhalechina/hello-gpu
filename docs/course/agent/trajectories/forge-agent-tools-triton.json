@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "stage": "forge-agent-tools",
+  "task": "bias_gelu",
+  "route": "triton",
+  "illustrative": true,
+  "note": "示意轨迹：思考是教程作者照工具交回的观察写的，不是大模型的原话。每一步的源码都用这套工具真跑过：没有 GPU 的机器上（HIP 用 HIP-CPU 编译，Triton 用解释器），和 AMD Radeon RX 9070 XT 真卡上，交回的观察都一样。这里只留下和平台无关的字段，没有耗时。以后会换成大模型在真卡上的录制。",
+  "model": null,
+  "recorded_at": null,
+  "goal": "你是一个写 GPU kernel 的 Agent，在 Triton 路线上工作。任务：写一个融合的 bias + GELU，out = GELU(x + bias)，GELU(v) = 0.5·v·(1 + erf(v/√2))，和 torch.nn.functional.gelu 的默认公式一样；bias 每列一个数，加到每一行上。\n源码的约定：一段 Python 源码：import torch、triton，写 @triton.jit 的 kernel 和启动函数 bias_gelu(x, b, out=None)。bias_gelu 把结果写进传进来的 out 并返回它（不给 out 时自己新建）；x 的第 i 个元素在第 i % cols 列，cols = b.numel()。\n你只能通过工具在真卡上编译、校验、计时、分析源码。每个工具只收一个参数 source（完整源码），交回一个 JSON：ok 表示通过；失败时 stage 是停在哪一步，reason 是原因，message 是一句说明，其余字段指出位置（line 是源码里的行号；shape、index、row、col 是第一个出错的形状和元素）。没过校验的源码，bench、analyze 不给耗时。\n做法：每次只改一处，先 check 再 bench 或 analyze；所有形状都对、量过耗时以后，用一段话收尾（不再调用工具），说明最后一版改了什么、为什么。",
+  "start": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef bias_gelu_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < n\n    x = tl.load(x_ptr + offsets, mask=mask)\n    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n    tl.store(out_ptr + offsets, x + bias, mask=mask)\n\ndef bias_gelu(x, b, out=None, BLOCK=1024):\n    out = torch.empty_like(x) if out is None else out\n    grid = (triton.cdiv(x.numel(), BLOCK),)\n    bias_gelu_kernel[grid](x, b, out, x.numel(), b.numel(), BLOCK=BLOCK)\n    return out\n",
+  "steps": [
+    {
+      "thought": "先用 check 看起点。它现在只加了偏置，还没有 GELU，应该过不了；看工具说错在哪。",
+      "tool": "check",
+      "source": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef bias_gelu_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < n\n    x = tl.load(x_ptr + offsets, mask=mask)\n    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n    tl.store(out_ptr + offsets, x + bias, mask=mask)\n\ndef bias_gelu(x, b, out=None, BLOCK=1024):\n    out = torch.empty_like(x) if out is None else out\n    grid = (triton.cdiv(x.numel(), BLOCK),)\n    bias_gelu_kernel[grid](x, b, out, x.numel(), b.numel(), BLOCK=BLOCK)\n    return out\n",
+      "observation": {
+        "ok": false,
+        "stage": "check",
+        "reason": "wrong_value",
+        "shape": "1×4096",
+        "passed": 0,
+        "total": 7,
+        "index": 0,
+        "row": 0,
+        "col": 0,
+        "bad": 4094,
+        "of": 4096
+      }
+    },
+    {
+      "thought": "第 0 个元素就不对：算出来的是 x + bias，参考答案是 GELU(x + bias)。写出 out 之前先套上 GELU。",
+      "tool": "check",
+      "source": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef bias_gelu_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < n\n    x = tl.load(x_ptr + offsets, mask=mask)\n    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n    tl.store(out_ptr + offsets, tl.gelu(x + bias), mask=mask)\n\ndef bias_gelu(x, b, out=None, BLOCK=1024):\n    out = torch.empty_like(x) if out is None else out\n    grid = (triton.cdiv(x.numel(), BLOCK),)\n    bias_gelu_kernel[grid](x, b, out, x.numel(), b.numel(), BLOCK=BLOCK)\n    return out\n",
+      "observation": {
+        "ok": false,
+        "stage": "compile",
+        "reason": "compile_error",
+        "line": 11
+      }
+    },
+    {
+      "thought": "第 11 行编译不过：triton.language 里没有 gelu。照公式 GELU(v) = 0.5·v·(1 + erf(v/√2)) 自己算，erf 用 tl.erf。",
+      "tool": "check",
+      "source": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef bias_gelu_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < n\n    x = tl.load(x_ptr + offsets, mask=mask)\n    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n    v = x + bias\n    y = 0.5 * v * (1 + tl.erf(v * 0.7071067811865476))  # GELU(v) = 0.5·v·(1 + erf(v/√2))\n    tl.store(out_ptr + offsets, y)\n\ndef bias_gelu(x, b, out=None, BLOCK=1024):\n    out = torch.empty_like(x) if out is None else out\n    grid = (triton.cdiv(x.numel(), BLOCK),)\n    bias_gelu_kernel[grid](x, b, out, x.numel(), b.numel(), BLOCK=BLOCK)\n    return out\n",
+      "observation": {
+        "ok": false,
+        "stage": "check",
+        "reason": "out_of_bounds",
+        "shape": "3×1000",
+        "passed": 1,
+        "total": 7,
+        "of": 3000,
+        "before": 0,
+        "after": 72,
+        "first": 3000,
+        "last": 3071
+      }
+    },
+    {
+      "thought": "1×4096 过了，3×1000 却写到了 out 后面 72 个位置：最后一块的 offsets 超过了 n，tl.store 没带 mask。改写时把 mask 弄丢了，加回来。",
+      "tool": "check",
+      "source": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef bias_gelu_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < n\n    x = tl.load(x_ptr + offsets, mask=mask)\n    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n    v = x + bias\n    y = 0.5 * v * (1 + tl.erf(v * 0.7071067811865476))  # GELU(v) = 0.5·v·(1 + erf(v/√2))\n    tl.store(out_ptr + offsets, y, mask=mask)\n\ndef bias_gelu(x, b, out=None, BLOCK=1024):\n    out = torch.empty_like(x) if out is None else out\n    grid = (triton.cdiv(x.numel(), BLOCK),)\n    bias_gelu_kernel[grid](x, b, out, x.numel(), b.numel(), BLOCK=BLOCK)\n    return out\n",
+      "observation": {
+        "ok": true,
+        "stage": "check",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "thought": "7 种形状都对了。量一量它在 16384×4096 上要多久。",
+      "tool": "bench",
+      "source": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef bias_gelu_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < n\n    x = tl.load(x_ptr + offsets, mask=mask)\n    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n    v = x + bias\n    y = 0.5 * v * (1 + tl.erf(v * 0.7071067811865476))  # GELU(v) = 0.5·v·(1 + erf(v/√2))\n    tl.store(out_ptr + offsets, y, mask=mask)\n\ndef bias_gelu(x, b, out=None, BLOCK=1024):\n    out = torch.empty_like(x) if out is None else out\n    grid = (triton.cdiv(x.numel(), BLOCK),)\n    bias_gelu_kernel[grid](x, b, out, x.numel(), b.numel(), BLOCK=BLOCK)\n    return out\n",
+      "observation": {
+        "ok": true,
+        "stage": "bench",
+        "shape": "16384×4096",
+        "passed": 7,
+        "total": 7
+      }
+    }
+  ],
+  "final": {
+    "source": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef bias_gelu_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):\n    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < n\n    x = tl.load(x_ptr + offsets, mask=mask)\n    bias = tl.load(b_ptr + offsets % cols, mask=mask)  # 第 i 个元素在第 i % cols 列\n    v = x + bias\n    y = 0.5 * v * (1 + tl.erf(v * 0.7071067811865476))  # GELU(v) = 0.5·v·(1 + erf(v/√2))\n    tl.store(out_ptr + offsets, y, mask=mask)\n\ndef bias_gelu(x, b, out=None, BLOCK=1024):\n    out = torch.empty_like(x) if out is None else out\n    grid = (triton.cdiv(x.numel(), BLOCK),)\n    bias_gelu_kernel[grid](x, b, out, x.numel(), b.numel(), BLOCK=BLOCK)\n    return out\n",
+    "report": "交这一版：7 种形状都对，耗时看第 5 步。它读 x、bias 各一遍，写 out 一遍，搬的字节和起点一样多，只多算了 GELU。比 torch 的分步写法快多少、离拷贝一遍 x 的速度还差多少，bench 没有告诉我：要和别的写法放在一起量。"
+  }
+}

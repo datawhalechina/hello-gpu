@@ -1,0 +1,1701 @@
+{
+ "note": "由 scripts/course/isa-samples.py 生成，不要手改。源码取自 notebooks/src/trial/read-isa.md；指令的类别、行号、每条读的字节数、s_wait_loadcnt 等到几条都由 hello_gpu.assembly 算出（同 hg.isa）。",
+ "arch": "gfx1201",
+ "date": "2026-12-01",
+ "tools": {
+  "hip": "hipcc（HIP 7.15.26333-0000000，AMD clang 23.0.0git）",
+  "triton": "Triton 3.8.0"
+ },
+ "samples": {
+  "hip-vector-add": {
+   "route": "hip",
+   "kernel": "vector_add",
+   "title": "vector add（2-2）",
+   "command": "hipcc --offload-arch=gfx1201 --offload-device-only --no-gpu-bundle-output -S -gline-tables-only -gno-inline-line-tables -O3 -std=c++17",
+   "source": [
+    "__global__ void vector_add(const float* a, const float* b, float* out, int n) {",
+    "    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标",
+    "    if (i < n) out[i] = a[i] + b[i];                // 多出来的线程什么也不做",
+    "}"
+   ],
+   "rows": [
+    {
+     "line": 2,
+     "kind": "调度",
+     "op": "s_clause",
+     "text": "s_clause 0x1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量访存",
+     "op": "s_load_b32",
+     "text": "s_load_b32 s2, s[0:1], 0x2c",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量访存",
+     "op": "s_load_b32",
+     "text": "s_load_b32 s3, s[0:1], 0x18",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "等访存",
+     "op": "s_wait_kmcnt",
+     "text": "s_wait_kmcnt 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量运算",
+     "op": "s_and_b32",
+     "text": "s_and_b32 s2, s2, 0xffff",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "调度",
+     "op": "s_delay_alu",
+     "text": "s_delay_alu instid0(SALU_CYCLE_1)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "向量运算",
+     "op": "v_mad_co_u64_u32",
+     "text": "v_mad_co_u64_u32 v[0:1], null, ttmp9, s2, v[0:1]",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s2, exec_lo",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_cmpx_gt_i32_e64",
+     "text": "v_cmpx_gt_i32_e64 s3, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "程序控制",
+     "op": "s_cbranch_execz",
+     "text": "s_cbranch_execz .LBB0_2",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量访存",
+     "op": "s_load_b128",
+     "text": "s_load_b128 s[4:7], s[0:1], 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "向量运算",
+     "op": "v_ashrrev_i32_e32",
+     "text": "v_ashrrev_i32_e32 v1, 31, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量访存",
+     "op": "s_load_b64",
+     "text": "s_load_b64 s[0:1], s[0:1], 0x10",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "调度",
+     "op": "s_delay_alu",
+     "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "向量运算",
+     "op": "v_lshlrev_b64_e32",
+     "text": "v_lshlrev_b64_e32 v[0:1], 2, v[0:1]",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "等访存",
+     "op": "s_wait_kmcnt",
+     "text": "s_wait_kmcnt 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "向量运算",
+     "op": "v_add_co_u32",
+     "text": "v_add_co_u32 v2, vcc_lo, s4, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "调度",
+     "op": "s_delay_alu",
+     "text": "s_delay_alu instid0(VALU_DEP_1)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "向量运算",
+     "op": "v_add_co_ci_u32_e64",
+     "text": "v_add_co_ci_u32_e64 v3, null, s5, v1, vcc_lo",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "向量运算",
+     "op": "v_add_co_u32",
+     "text": "v_add_co_u32 v4, vcc_lo, s6, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "调度",
+     "op": "s_wait_alu",
+     "text": "s_wait_alu depctr_va_vcc(0)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "向量运算",
+     "op": "v_add_co_ci_u32_e64",
+     "text": "v_add_co_ci_u32_e64 v5, null, s7, v1, vcc_lo",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量访存",
+     "op": "global_load_b32",
+     "text": "global_load_b32 v2, v[2:3], off",
+     "reads": 4,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量访存",
+     "op": "global_load_b32",
+     "text": "global_load_b32 v3, v[4:5], off",
+     "reads": 4,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_add_co_u32",
+     "text": "v_add_co_u32 v0, vcc_lo, s0, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "调度",
+     "op": "s_wait_alu",
+     "text": "s_wait_alu depctr_va_vcc(0)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_add_co_ci_u32_e64",
+     "text": "v_add_co_ci_u32_e64 v1, null, s1, v1, vcc_lo",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "等访存",
+     "op": "s_wait_loadcnt",
+     "text": "s_wait_loadcnt 0x0",
+     "reads": 0,
+     "keep": 0
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_add_f32_e32",
+     "text": "v_add_f32_e32 v2, v2, v3",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量访存",
+     "op": "global_store_b32",
+     "text": "global_store_b32 v[0:1], v2, off",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 4,
+     "kind": "程序控制",
+     "op": "s_endpgm",
+     "text": "s_endpgm",
+     "reads": 0,
+     "keep": null
+    }
+   ],
+   "info": {
+    "vgpr": 6,
+    "sgpr": 10,
+    "wave": 32,
+    "lds": 0,
+    "scratch": 0,
+    "vgpr_spill": 0,
+    "sgpr_spill": 0
+   },
+   "inflight": 8
+  },
+  "hip-add-loop": {
+   "route": "hip",
+   "kernel": "add_loop",
+   "title": "add_loop（2-6）",
+   "command": "hipcc --offload-arch=gfx1201 --offload-device-only --no-gpu-bundle-output -S -gline-tables-only -gno-inline-line-tables -O3 -std=c++17",
+   "source": [
+    "__global__ void add_loop(const float* a, const float* b, float* out, int n) {",
+    "    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += gridDim.x * blockDim.x)",
+    "        out[i] = a[i] + b[i];  // 一圈算一个：读 a[i]、b[i]，等它们回来，加，写",
+    "}"
+   ],
+   "rows": [
+    {
+     "line": 2,
+     "kind": "调度",
+     "op": "s_clause",
+     "text": "s_clause 0x1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量访存",
+     "op": "s_load_b32",
+     "text": "s_load_b32 s2, s[0:1], 0x2c",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量访存",
+     "op": "s_load_b32",
+     "text": "s_load_b32 s8, s[0:1], 0x18",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "等访存",
+     "op": "s_wait_kmcnt",
+     "text": "s_wait_kmcnt 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量运算",
+     "op": "s_and_b32",
+     "text": "s_and_b32 s9, s2, 0xffff",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s2, exec_lo",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "向量运算",
+     "op": "v_mad_co_u64_u32",
+     "text": "v_mad_co_u64_u32 v[0:1], null, ttmp9, s9, v[0:1]",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "调度",
+     "op": "s_delay_alu",
+     "text": "s_delay_alu instid0(VALU_DEP_1)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "向量运算",
+     "op": "v_cmpx_gt_i32_e64",
+     "text": "v_cmpx_gt_i32_e64 s8, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "程序控制",
+     "op": "s_cbranch_execz",
+     "text": "s_cbranch_execz .LBB0_3",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量运算",
+     "op": "s_add_nc_u64",
+     "text": "s_add_nc_u64 s[2:3], s[0:1], 32",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量访存",
+     "op": "s_load_b32",
+     "text": "s_load_b32 s10, s[2:3], 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "调度",
+     "op": "s_clause",
+     "text": "s_clause 0x1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量访存",
+     "op": "s_load_b128",
+     "text": "s_load_b128 s[4:7], s[0:1], 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量访存",
+     "op": "s_load_b64",
+     "text": "s_load_b64 s[2:3], s[0:1], 0x10",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "等访存",
+     "op": "s_wait_kmcnt",
+     "text": "s_wait_kmcnt 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量运算",
+     "op": "s_mul_i32",
+     "text": "s_mul_i32 s1, s10, s9",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s9, 0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_ashrrev_i32_e32",
+     "text": "v_ashrrev_i32_e32 v1, 31, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "调度",
+     "op": "s_delay_alu",
+     "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_2) | instid1(VALU_DEP_2)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_lshlrev_b64_e32",
+     "text": "v_lshlrev_b64_e32 v[1:2], 2, v[0:1]",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "调度",
+     "op": "s_wait_alu",
+     "text": "s_wait_alu depctr_sa_sdst(0)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "向量运算",
+     "op": "v_add_nc_u32_e32",
+     "text": "v_add_nc_u32_e32 v0, s1, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_add_co_u32",
+     "text": "v_add_co_u32 v3, vcc_lo, s4, v1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "调度",
+     "op": "s_wait_alu",
+     "text": "s_wait_alu depctr_va_vcc(0)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "调度",
+     "op": "s_delay_alu",
+     "text": "s_delay_alu instid0(VALU_DEP_3)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_add_co_ci_u32_e64",
+     "text": "v_add_co_ci_u32_e64 v4, null, s5, v2, vcc_lo",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_add_co_u32",
+     "text": "v_add_co_u32 v5, vcc_lo, s6, v1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "调度",
+     "op": "s_wait_alu",
+     "text": "s_wait_alu depctr_va_vcc(0)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_add_co_ci_u32_e64",
+     "text": "v_add_co_ci_u32_e64 v6, null, s7, v2, vcc_lo",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量访存",
+     "op": "global_load_b32",
+     "text": "global_load_b32 v3, v[3:4], off",
+     "reads": 4,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量访存",
+     "op": "global_load_b32",
+     "text": "global_load_b32 v4, v[5:6], off",
+     "reads": 4,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "向量运算",
+     "op": "v_cmp_le_i32_e32",
+     "text": "v_cmp_le_i32_e32 vcc_lo, s8, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_add_co_u32",
+     "text": "v_add_co_u32 v1, s0, s2, v1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "调度",
+     "op": "s_wait_alu",
+     "text": "s_wait_alu depctr_va_sdst(0)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_add_co_ci_u32_e64",
+     "text": "v_add_co_ci_u32_e64 v2, null, s3, v2, s0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量运算",
+     "op": "s_or_b32",
+     "text": "s_or_b32 s9, vcc_lo, s9",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "等访存",
+     "op": "s_wait_loadcnt",
+     "text": "s_wait_loadcnt 0x0",
+     "reads": 0,
+     "keep": 0
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_add_f32_e32",
+     "text": "v_add_f32_e32 v3, v3, v4",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量访存",
+     "op": "global_store_b32",
+     "text": "global_store_b32 v[1:2], v3, off",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "调度",
+     "op": "s_wait_alu",
+     "text": "s_wait_alu depctr_sa_sdst(0)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "标量运算",
+     "op": "s_and_not1_b32",
+     "text": "s_and_not1_b32 exec_lo, exec_lo, s9",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "程序控制",
+     "op": "s_cbranch_execnz",
+     "text": "s_cbranch_execnz .LBB0_2",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 4,
+     "kind": "程序控制",
+     "op": "s_endpgm",
+     "text": "s_endpgm",
+     "reads": 0,
+     "keep": null
+    }
+   ],
+   "info": {
+    "vgpr": 7,
+    "sgpr": 13,
+    "wave": 32,
+    "lds": 0,
+    "scratch": 0,
+    "vgpr_spill": 0,
+    "sgpr_spill": 0
+   },
+   "inflight": 8
+  },
+  "triton-vector-add": {
+   "route": "triton",
+   "kernel": "add_kernel",
+   "title": "vector add（2-2）",
+   "command": "triton.compile（gfx1201，wave32，num_warps=4，BLOCK=1024；指针带 tt.divisibility = 16、tt.pointer_range = 32，n 带 tt.divisibility = 16）",
+   "source": [
+    "@triton.jit",
+    "def add_kernel(a_ptr, b_ptr, out_ptr, n, BLOCK: tl.constexpr):",
+    "    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)",
+    "    mask = offsets < n  # 最后一块伸到数组外面的部分不读不写",
+    "    x = tl.load(a_ptr + offsets, mask=mask)",
+    "    y = tl.load(b_ptr + offsets, mask=mask)",
+    "    tl.store(out_ptr + offsets, x + y, mask=mask)"
+   ],
+   "rows": [
+    {
+     "line": 2,
+     "kind": "标量访存",
+     "op": "s_load_b96",
+     "text": "s_load_b96 s[4:6], s[0:1], 0x10",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_and_b32_e32",
+     "text": "v_and_b32_e32 v0, 31, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_bfe_u32",
+     "text": "s_bfe_u32 s2, ttmp8, 0x50019",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_lshl_b32",
+     "text": "s_lshl_b32 s7, ttmp9, 10",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_lshl_b32",
+     "text": "s_lshl_b32 s2, s2, 5",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s11, 0x31027000",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_and_or_b32",
+     "text": "v_and_or_b32 v0, 0x60, s2, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量访存",
+     "op": "s_load_b128",
+     "text": "s_load_b128 s[0:3], s[0:1], 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s10, 0x7ffffffe",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "调度",
+     "op": "s_delay_alu",
+     "text": "s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_1)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_lshl_or_b32",
+     "text": "v_lshl_or_b32 v0, v0, 2, s7",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 7,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s7, s11",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_or_b32_e32",
+     "text": "v_or_b32_e32 v1, 0x200, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "向量运算",
+     "op": "v_lshlrev_b32_e32",
+     "text": "v_lshlrev_b32_e32 v2, 2, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 4,
+     "kind": "等访存",
+     "op": "s_wait_kmcnt",
+     "text": "s_wait_kmcnt 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 4,
+     "kind": "向量运算",
+     "op": "v_cmp_gt_i32_e32",
+     "text": "v_cmp_gt_i32_e32 vcc_lo, s6, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 4,
+     "kind": "调度",
+     "op": "s_delay_alu",
+     "text": "s_delay_alu instid0(VALU_DEP_3)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "向量运算",
+     "op": "v_lshlrev_b32_e32",
+     "text": "v_lshlrev_b32_e32 v3, 2, v1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 7,
+     "kind": "标量运算",
+     "op": "s_and_b32",
+     "text": "s_and_b32 s5, s5, 0xffff",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "向量运算",
+     "op": "v_cndmask_b32_e32",
+     "text": "v_cndmask_b32_e32 v16, 0x80000000, v2, vcc_lo",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 4,
+     "kind": "向量运算",
+     "op": "v_cmp_gt_i32_e32",
+     "text": "v_cmp_gt_i32_e32 vcc_lo, s6, v1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "标量运算",
+     "op": "s_and_b32",
+     "text": "s_and_b32 s9, s1, 0xffff",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s8, s0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 7,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s6, s10",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "调度",
+     "op": "s_wait_alu",
+     "text": "s_wait_alu depctr_va_vcc(0)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "向量运算",
+     "op": "v_cndmask_b32_e32",
+     "text": "v_cndmask_b32_e32 v17, 0x80000000, v3, vcc_lo",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "调度",
+     "op": "s_clause",
+     "text": "s_clause 0x1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "向量访存",
+     "op": "buffer_load_b128",
+     "text": "buffer_load_b128 v[0:3], v16, s[8:11], null offen",
+     "reads": 16,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "向量访存",
+     "op": "buffer_load_b128",
+     "text": "buffer_load_b128 v[4:7], v17, s[8:11], null offen",
+     "reads": 16,
+     "keep": null
+    },
+    {
+     "line": 6,
+     "kind": "标量运算",
+     "op": "s_and_b32",
+     "text": "s_and_b32 s9, s3, 0xffff",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 6,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s8, s2",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 6,
+     "kind": "调度",
+     "op": "s_clause",
+     "text": "s_clause 0x1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 6,
+     "kind": "向量访存",
+     "op": "buffer_load_b128",
+     "text": "buffer_load_b128 v[8:11], v16, s[8:11], null offen",
+     "reads": 16,
+     "keep": null
+    },
+    {
+     "line": 6,
+     "kind": "向量访存",
+     "op": "buffer_load_b128",
+     "text": "buffer_load_b128 v[12:15], v17, s[8:11], null offen",
+     "reads": 16,
+     "keep": null
+    },
+    {
+     "line": 7,
+     "kind": "等访存",
+     "op": "s_wait_loadcnt",
+     "text": "s_wait_loadcnt 0x1",
+     "reads": 0,
+     "keep": 1
+    },
+    {
+     "line": 7,
+     "kind": "向量运算",
+     "op": "v_dual_add_f32",
+     "text": "v_dual_add_f32 v0, v0, v8 :: v_dual_add_f32 v3, v3, v11",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 7,
+     "kind": "向量运算",
+     "op": "v_dual_add_f32",
+     "text": "v_dual_add_f32 v1, v1, v9 :: v_dual_add_f32 v2, v2, v10",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 7,
+     "kind": "等访存",
+     "op": "s_wait_loadcnt",
+     "text": "s_wait_loadcnt 0x0",
+     "reads": 0,
+     "keep": 0
+    },
+    {
+     "line": 7,
+     "kind": "向量运算",
+     "op": "v_dual_add_f32",
+     "text": "v_dual_add_f32 v5, v5, v13 :: v_dual_add_f32 v4, v4, v12",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 7,
+     "kind": "向量运算",
+     "op": "v_dual_add_f32",
+     "text": "v_dual_add_f32 v7, v7, v15 :: v_dual_add_f32 v6, v6, v14",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 7,
+     "kind": "调度",
+     "op": "s_clause",
+     "text": "s_clause 0x1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 7,
+     "kind": "向量访存",
+     "op": "buffer_store_b128",
+     "text": "buffer_store_b128 v[0:3], v16, s[4:7], null offen",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 7,
+     "kind": "向量访存",
+     "op": "buffer_store_b128",
+     "text": "buffer_store_b128 v[4:7], v17, s[4:7], null offen",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "程序控制",
+     "op": "s_endpgm",
+     "text": "s_endpgm",
+     "reads": 0,
+     "keep": null
+    }
+   ],
+   "info": {
+    "vgpr": 18,
+    "sgpr": 14,
+    "wave": 32,
+    "lds": 0,
+    "scratch": 0,
+    "vgpr_spill": 0,
+    "sgpr_spill": 0
+   },
+   "inflight": 64,
+   "stages": {
+    "2": {
+     "ttir": [
+      "tt.func public @add_kernel(%a_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %b_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %out_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %n: i32 {tt.divisibility = 16 : i32}) attributes {noinline = false}",
+      "tt.return"
+     ],
+     "ttgir": [
+      "tt.func public @add_kernel(%a_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %b_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %out_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %n: i32 {tt.divisibility = 16 : i32}) attributes {noinline = false}",
+      "tt.return"
+     ],
+     "llir": [
+      "ret void"
+     ],
+     "layouts": {}
+    },
+    "3": {
+     "ttir": [
+      "%offsets = tt.get_program_id x : i32",
+      "%offsets_0 = arith.muli %offsets, %c1024_i32 : i32",
+      "%offsets_1 = tt.make_range {end = 1024 : i32, start = 0 : i32} : tensor<1024xi32>",
+      "%offsets_2 = tt.splat %offsets_0 : i32 -> tensor<1024xi32>",
+      "%offsets_3 = arith.addi %offsets_2, %offsets_1 : tensor<1024xi32>"
+     ],
+     "ttgir": [
+      "%offsets = tt.get_program_id x : i32",
+      "%offsets_0 = arith.muli %offsets, %c1024_i32 : i32",
+      "%offsets_1 = tt.make_range {end = 1024 : i32, start = 0 : i32} : tensor<1024xi32, #blocked>",
+      "%offsets_2 = tt.splat %offsets_0 : i32 -> tensor<1024xi32, #blocked>",
+      "%offsets_3 = arith.addi %offsets_2, %offsets_1 : tensor<1024xi32, #blocked>"
+     ],
+     "llir": [
+      "%7 = tail call i32 @llvm.amdgcn.wave.id()",
+      "%8 = tail call i32 @llvm.amdgcn.workgroup.id.x()",
+      "%9 = shl i32 %8, 10",
+      "%10 = tail call i32 @llvm.amdgcn.workitem.id.x()",
+      "%11 = and i32 %10, 31",
+      "%12 = shl i32 %7, 5",
+      "%.masked = and i32 %12, 96",
+      "%13 = or disjoint i32 %.masked, %11",
+      "%14 = shl nuw nsw i32 %13, 2",
+      "%15 = or disjoint i32 %14, %9",
+      "%16 = or disjoint i32 %15, 512"
+     ],
+     "layouts": {
+      "blocked": "#ttg.blocked<{sizePerThread = [4], threadsPerWarp = [32], warpsPerCTA = [4], order = [0]}>"
+     }
+    },
+    "4": {
+     "ttir": [
+      "%mask = tt.splat %n : i32 -> tensor<1024xi32>",
+      "%mask_4 = arith.cmpi slt, %offsets_3, %mask : tensor<1024xi32>"
+     ],
+     "ttgir": [
+      "%mask = tt.splat %n : i32 -> tensor<1024xi32, #blocked>",
+      "%mask_4 = arith.cmpi slt, %offsets_3, %mask : tensor<1024xi32, #blocked>"
+     ],
+     "llir": [
+      "%17 = icmp slt i32 %15, %3",
+      "%18 = icmp slt i32 %16, %3"
+     ],
+     "layouts": {
+      "blocked": "#ttg.blocked<{sizePerThread = [4], threadsPerWarp = [32], warpsPerCTA = [4], order = [0]}>"
+     }
+    },
+    "5": {
+     "ttir": [
+      "%x = tt.splat %a_ptr : !tt.ptr<f32> -> tensor<1024x!tt.ptr<f32>>",
+      "%x_5 = tt.addptr %x, %offsets_3 : tensor<1024x!tt.ptr<f32>>, tensor<1024xi32>",
+      "%x_6 = tt.load %x_5, %mask_4 : tensor<1024x!tt.ptr<f32>>"
+     ],
+     "ttgir": [
+      "%x = amdg.buffer_load %a_ptr[%offsets_3], %mask_4 {contiguity = 4 : i32} : tensor<1024xf32, #blocked>"
+     ],
+     "llir": [
+      "%19 = tail call ptr addrspace(8) @llvm.amdgcn.make.buffer.rsrc.p8.p1(ptr addrspace(1) %0, i16 0, i64 2147483646, i32 822243328)",
+      "%20 = shl i32 %15, 2",
+      "%21 = select i1 %17, i32 %20, i32 -2147483648",
+      "%22 = tail call <4 x float> @llvm.amdgcn.raw.ptr.buffer.load.v4f32(ptr addrspace(8) %19, i32 %21, i32 0, i32 0)",
+      "%23 = extractelement <4 x float> %22, i64 0",
+      "%24 = extractelement <4 x float> %22, i64 1",
+      "%25 = extractelement <4 x float> %22, i64 2",
+      "%26 = extractelement <4 x float> %22, i64 3",
+      "%27 = shl i32 %16, 2",
+      "%28 = select i1 %18, i32 %27, i32 -2147483648",
+      "%29 = tail call <4 x float> @llvm.amdgcn.raw.ptr.buffer.load.v4f32(ptr addrspace(8) %19, i32 %28, i32 0, i32 0)",
+      "%30 = extractelement <4 x float> %29, i64 0",
+      "%31 = extractelement <4 x float> %29, i64 1",
+      "%32 = extractelement <4 x float> %29, i64 2",
+      "%33 = extractelement <4 x float> %29, i64 3"
+     ],
+     "layouts": {
+      "blocked": "#ttg.blocked<{sizePerThread = [4], threadsPerWarp = [32], warpsPerCTA = [4], order = [0]}>"
+     }
+    },
+    "6": {
+     "ttir": [
+      "%y = tt.splat %b_ptr : !tt.ptr<f32> -> tensor<1024x!tt.ptr<f32>>",
+      "%y_7 = tt.addptr %y, %offsets_3 : tensor<1024x!tt.ptr<f32>>, tensor<1024xi32>",
+      "%y_8 = tt.load %y_7, %mask_4 : tensor<1024x!tt.ptr<f32>>"
+     ],
+     "ttgir": [
+      "%y = amdg.buffer_load %b_ptr[%offsets_3], %mask_4 {contiguity = 4 : i32} : tensor<1024xf32, #blocked>"
+     ],
+     "llir": [
+      "%34 = tail call ptr addrspace(8) @llvm.amdgcn.make.buffer.rsrc.p8.p1(ptr addrspace(1) %1, i16 0, i64 2147483646, i32 822243328)",
+      "%35 = tail call <4 x float> @llvm.amdgcn.raw.ptr.buffer.load.v4f32(ptr addrspace(8) %34, i32 %21, i32 0, i32 0)",
+      "%36 = extractelement <4 x float> %35, i64 0",
+      "%37 = extractelement <4 x float> %35, i64 1",
+      "%38 = extractelement <4 x float> %35, i64 2",
+      "%39 = extractelement <4 x float> %35, i64 3",
+      "%40 = tail call <4 x float> @llvm.amdgcn.raw.ptr.buffer.load.v4f32(ptr addrspace(8) %34, i32 %28, i32 0, i32 0)",
+      "%41 = extractelement <4 x float> %40, i64 0",
+      "%42 = extractelement <4 x float> %40, i64 1",
+      "%43 = extractelement <4 x float> %40, i64 2",
+      "%44 = extractelement <4 x float> %40, i64 3"
+     ],
+     "layouts": {
+      "blocked": "#ttg.blocked<{sizePerThread = [4], threadsPerWarp = [32], warpsPerCTA = [4], order = [0]}>"
+     }
+    },
+    "7": {
+     "ttir": [
+      "%0 = tt.splat %out_ptr : !tt.ptr<f32> -> tensor<1024x!tt.ptr<f32>>",
+      "%1 = tt.addptr %0, %offsets_3 : tensor<1024x!tt.ptr<f32>>, tensor<1024xi32>",
+      "%2 = arith.addf %x_6, %y_8 : tensor<1024xf32>",
+      "tt.store %1, %2, %mask_4 : tensor<1024x!tt.ptr<f32>>"
+     ],
+     "ttgir": [
+      "%0 = arith.addf %x, %y : tensor<1024xf32, #blocked>",
+      "amdg.buffer_store %0, %out_ptr[%offsets_3], %mask_4 {contiguity = 4 : i32} : tensor<1024xf32, #blocked>"
+     ],
+     "llir": [
+      "%45 = fadd float %23, %36",
+      "%46 = fadd float %24, %37",
+      "%47 = fadd float %25, %38",
+      "%48 = fadd float %26, %39",
+      "%49 = fadd float %30, %41",
+      "%50 = fadd float %31, %42",
+      "%51 = fadd float %32, %43",
+      "%52 = fadd float %33, %44",
+      "%53 = tail call ptr addrspace(8) @llvm.amdgcn.make.buffer.rsrc.p8.p1(ptr addrspace(1) %2, i16 0, i64 2147483646, i32 822243328)",
+      "%54 = insertelement <4 x float> poison, float %45, i64 0",
+      "%55 = insertelement <4 x float> %54, float %46, i64 1",
+      "%56 = insertelement <4 x float> %55, float %47, i64 2",
+      "%57 = insertelement <4 x float> %56, float %48, i64 3",
+      "tail call void @llvm.amdgcn.raw.ptr.buffer.store.v4f32(<4 x float> %57, ptr addrspace(8) %53, i32 %21, i32 0, i32 0)",
+      "%58 = insertelement <4 x float> poison, float %49, i64 0",
+      "%59 = insertelement <4 x float> %58, float %50, i64 1",
+      "%60 = insertelement <4 x float> %59, float %51, i64 2",
+      "%61 = insertelement <4 x float> %60, float %52, i64 3",
+      "tail call void @llvm.amdgcn.raw.ptr.buffer.store.v4f32(<4 x float> %61, ptr addrspace(8) %53, i32 %28, i32 0, i32 0)"
+     ],
+     "layouts": {
+      "blocked": "#ttg.blocked<{sizePerThread = [4], threadsPerWarp = [32], warpsPerCTA = [4], order = [0]}>"
+     }
+    }
+   }
+  },
+  "triton-add-loop": {
+   "route": "triton",
+   "kernel": "add_loop_kernel",
+   "title": "add_loop（2-6）",
+   "command": "triton.compile（gfx1201，wave32，num_warps=1，BLOCK=32；指针带 tt.divisibility = 16、tt.pointer_range = 32，n 带 tt.divisibility = 16）",
+   "source": [
+    "@triton.jit",
+    "def add_loop_kernel(a_ptr, b_ptr, out_ptr, n, BLOCK: tl.constexpr):",
+    "    for start in tl.range(tl.program_id(0) * BLOCK, n, tl.num_programs(0) * BLOCK):  # 一圈算一块",
+    "        offsets = start + tl.arange(0, BLOCK)",
+    "        mask = offsets < n",
+    "        x = tl.load(a_ptr + offsets, mask=mask)",
+    "        y = tl.load(b_ptr + offsets, mask=mask)",
+    "        tl.store(out_ptr + offsets, x + y, mask=mask)",
+    "",
+    "def add_loop(a, b, out, programs, BLOCK=32):  # 派 programs 个，一个 program 只有一个 wave；返回编好的 kernel",
+    "    return add_loop_kernel[(programs,)](a, b, out, a.numel(), BLOCK=BLOCK, num_warps=1)"
+   ],
+   "rows": [
+    {
+     "line": 2,
+     "kind": "标量访存",
+     "op": "s_load_b32",
+     "text": "s_load_b32 s12, s[0:1], 0x18",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_lshl_b32",
+     "text": "s_lshl_b32 s13, ttmp9, 5",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "等访存",
+     "op": "s_wait_kmcnt",
+     "text": "s_wait_kmcnt 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_cmp_ge_i32",
+     "text": "s_cmp_ge_i32 s13, s12",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "程序控制",
+     "op": "s_cbranch_scc1",
+     "text": "s_cbranch_scc1 .LBB0_3",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "调度",
+     "op": "s_clause",
+     "text": "s_clause 0x2",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量访存",
+     "op": "s_load_b32",
+     "text": "s_load_b32 s3, s[0:1], 0x30",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量访存",
+     "op": "s_load_b128",
+     "text": "s_load_b128 s[16:19], s[0:1], 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量访存",
+     "op": "s_load_b64",
+     "text": "s_load_b64 s[0:1], s[0:1], 0x10",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_lshlrev_b32_e32",
+     "text": "v_lshlrev_b32_e32 v1, 2, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s6, 0x7ffffffe",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s7, 0x31027000",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s10, s6",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s11, s7",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_lshl_or_b32",
+     "text": "v_lshl_or_b32 v1, ttmp9, 7, v1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s2, s6",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "等访存",
+     "op": "s_wait_kmcnt",
+     "text": "s_wait_kmcnt 0x0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_lshl_b32",
+     "text": "s_lshl_b32 s14, s3, 5",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_and_b32",
+     "text": "s_and_b32 s17, s17, 0xffff",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_and_b32",
+     "text": "s_and_b32 s9, s19, 0xffff",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_and_b32",
+     "text": "s_and_b32 s1, s1, 0xffff",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_lshl_b32",
+     "text": "s_lshl_b32 s15, s3, 7",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s4, s16",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s8, s18",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s5, s17",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_mov_b32",
+     "text": "s_mov_b32 s3, s7",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "向量运算",
+     "op": "v_add_nc_u32_e32",
+     "text": "v_add_nc_u32_e32 v2, s13, v0",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_add_co_i32",
+     "text": "s_add_co_i32 s13, s13, s14",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "调度",
+     "op": "s_wait_alu",
+     "text": "s_wait_alu depctr_sa_sdst(0)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "标量运算",
+     "op": "s_cmp_lt_i32",
+     "text": "s_cmp_lt_i32 s13, s12",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "调度",
+     "op": "s_delay_alu",
+     "text": "s_delay_alu instid0(VALU_DEP_1)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 5,
+     "kind": "向量运算",
+     "op": "v_cmp_gt_i32_e32",
+     "text": "v_cmp_gt_i32_e32 vcc_lo, s12, v2",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 6,
+     "kind": "调度",
+     "op": "s_wait_alu",
+     "text": "s_wait_alu depctr_va_vcc(0)",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 6,
+     "kind": "向量运算",
+     "op": "v_cndmask_b32_e32",
+     "text": "v_cndmask_b32_e32 v2, 0x80000000, v1, vcc_lo",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "向量运算",
+     "op": "v_add_nc_u32_e32",
+     "text": "v_add_nc_u32_e32 v1, s15, v1",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 6,
+     "kind": "向量访存",
+     "op": "buffer_load_b32",
+     "text": "buffer_load_b32 v3, v2, s[4:7], null offen",
+     "reads": 4,
+     "keep": null
+    },
+    {
+     "line": 7,
+     "kind": "向量访存",
+     "op": "buffer_load_b32",
+     "text": "buffer_load_b32 v4, v2, s[8:11], null offen",
+     "reads": 4,
+     "keep": null
+    },
+    {
+     "line": 8,
+     "kind": "等访存",
+     "op": "s_wait_loadcnt",
+     "text": "s_wait_loadcnt 0x0",
+     "reads": 0,
+     "keep": 0
+    },
+    {
+     "line": 8,
+     "kind": "向量运算",
+     "op": "v_add_f32_e32",
+     "text": "v_add_f32_e32 v3, v3, v4",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 8,
+     "kind": "向量访存",
+     "op": "buffer_store_b32",
+     "text": "buffer_store_b32 v3, v2, s[0:3], null offen",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 3,
+     "kind": "程序控制",
+     "op": "s_cbranch_scc1",
+     "text": "s_cbranch_scc1 .LBB0_2",
+     "reads": 0,
+     "keep": null
+    },
+    {
+     "line": 2,
+     "kind": "程序控制",
+     "op": "s_endpgm",
+     "text": "s_endpgm",
+     "reads": 0,
+     "keep": null
+    }
+   ],
+   "info": {
+    "vgpr": 5,
+    "sgpr": 22,
+    "wave": 32,
+    "lds": 0,
+    "scratch": 0,
+    "vgpr_spill": 0,
+    "sgpr_spill": 0
+   },
+   "inflight": 8,
+   "stages": {
+    "2": {
+     "ttir": [
+      "tt.func public @add_loop_kernel(%a_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %b_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %out_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %n: i32 {tt.divisibility = 16 : i32}) attributes {noinline = false}",
+      "tt.return"
+     ],
+     "ttgir": [
+      "tt.func public @add_loop_kernel(%a_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %b_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %out_ptr: !tt.ptr<f32> {tt.divisibility = 16 : i32, tt.pointer_range = 32 : i32}, %n: i32 {tt.divisibility = 16 : i32}) attributes {noinline = false}",
+      "tt.return"
+     ],
+     "llir": [
+      "ret void"
+     ],
+     "layouts": {}
+    },
+    "3": {
+     "ttir": [
+      "%0 = tt.get_program_id x : i32",
+      "%1 = arith.muli %0, %c32_i32 : i32",
+      "%2 = tt.get_num_programs x : i32",
+      "%3 = arith.muli %2, %c32_i32 : i32",
+      "scf.for %start = %1 to %n step %3  : i32"
+     ],
+     "ttgir": [
+      "%0 = tt.get_program_id x : i32",
+      "%1 = arith.muli %0, %c32_i32 : i32",
+      "%2 = tt.get_num_programs x : i32",
+      "%3 = arith.muli %2, %c32_i32 : i32",
+      "scf.for %start = %1 to %n step %3  : i32"
+     ],
+     "llir": [
+      "%7 = tail call i32 @llvm.amdgcn.workgroup.id.x()",
+      "%8 = shl i32 %7, 5",
+      "%9 = tail call dereferenceable(256) ptr addrspace(4) @llvm.amdgcn.implicitarg.ptr()",
+      "%10 = load i32, ptr addrspace(4) %9, align 4",
+      "%11 = shl i32 %10, 5",
+      "%14 = icmp slt i32 %8, %3",
+      "br i1 %14, label %.lr.ph, label %._crit_edge",
+      "br label %18",
+      "%31 = add i32 %19, %11",
+      "%32 = icmp slt i32 %31, %3",
+      "br i1 %32, label %18, label %._crit_edge"
+     ],
+     "layouts": {}
+    },
+    "4": {
+     "ttir": [
+      "%offsets = tt.make_range {end = 32 : i32, start = 0 : i32} : tensor<32xi32>",
+      "%offsets_0 = tt.splat %start : i32 -> tensor<32xi32>",
+      "%offsets_1 = arith.addi %offsets_0, %offsets : tensor<32xi32>"
+     ],
+     "ttgir": [
+      "%offsets = tt.make_range {end = 32 : i32, start = 0 : i32} : tensor<32xi32, #blocked>",
+      "%offsets_0 = tt.splat %start : i32 -> tensor<32xi32, #blocked>",
+      "%offsets_1 = arith.addi %offsets_0, %offsets : tensor<32xi32, #blocked>"
+     ],
+     "llir": [
+      "%12 = tail call i32 @llvm.amdgcn.workitem.id.x()",
+      "%13 = and i32 %12, 31",
+      "%20 = or disjoint i32 %19, %13"
+     ],
+     "layouts": {
+      "blocked": "#ttg.blocked<{sizePerThread = [1], threadsPerWarp = [32], warpsPerCTA = [1], order = [0]}>"
+     }
+    },
+    "5": {
+     "ttir": [
+      "%mask = tt.splat %n : i32 -> tensor<32xi32>",
+      "%mask_2 = arith.cmpi slt, %offsets_1, %mask : tensor<32xi32>"
+     ],
+     "ttgir": [
+      "%mask = tt.splat %n : i32 -> tensor<32xi32, #blocked>",
+      "%mask_2 = arith.cmpi slt, %offsets_1, %mask : tensor<32xi32, #blocked>"
+     ],
+     "llir": [
+      "%21 = icmp slt i32 %20, %3"
+     ],
+     "layouts": {
+      "blocked": "#ttg.blocked<{sizePerThread = [1], threadsPerWarp = [32], warpsPerCTA = [1], order = [0]}>"
+     }
+    },
+    "6": {
+     "ttir": [
+      "%x = tt.splat %a_ptr : !tt.ptr<f32> -> tensor<32x!tt.ptr<f32>>",
+      "%x_3 = tt.addptr %x, %offsets_1 : tensor<32x!tt.ptr<f32>>, tensor<32xi32>",
+      "%x_4 = tt.load %x_3, %mask_2 : tensor<32x!tt.ptr<f32>>"
+     ],
+     "ttgir": [
+      "%x = amdg.buffer_load %a_ptr[%offsets_1], %mask_2 : tensor<32xf32, #blocked>"
+     ],
+     "llir": [
+      "%22 = shl i32 %20, 2",
+      "%23 = select i1 %21, i32 %22, i32 -2147483648",
+      "%24 = tail call float @llvm.amdgcn.raw.ptr.buffer.load.f32(ptr addrspace(8) %15, i32 %23, i32 0, i32 0)",
+      "%25 = bitcast float %24 to <1 x float>",
+      "%26 = extractelement <1 x float> %25, i64 0"
+     ],
+     "layouts": {
+      "blocked": "#ttg.blocked<{sizePerThread = [1], threadsPerWarp = [32], warpsPerCTA = [1], order = [0]}>"
+     }
+    },
+    "7": {
+     "ttir": [
+      "%y = tt.splat %b_ptr : !tt.ptr<f32> -> tensor<32x!tt.ptr<f32>>",
+      "%y_5 = tt.addptr %y, %offsets_1 : tensor<32x!tt.ptr<f32>>, tensor<32xi32>",
+      "%y_6 = tt.load %y_5, %mask_2 : tensor<32x!tt.ptr<f32>>"
+     ],
+     "ttgir": [
+      "%y = amdg.buffer_load %b_ptr[%offsets_1], %mask_2 : tensor<32xf32, #blocked>"
+     ],
+     "llir": [
+      "%27 = tail call float @llvm.amdgcn.raw.ptr.buffer.load.f32(ptr addrspace(8) %16, i32 %23, i32 0, i32 0)",
+      "%28 = bitcast float %27 to <1 x float>",
+      "%29 = extractelement <1 x float> %28, i64 0"
+     ],
+     "layouts": {
+      "blocked": "#ttg.blocked<{sizePerThread = [1], threadsPerWarp = [32], warpsPerCTA = [1], order = [0]}>"
+     }
+    },
+    "8": {
+     "ttir": [
+      "%4 = tt.splat %out_ptr : !tt.ptr<f32> -> tensor<32x!tt.ptr<f32>>",
+      "%5 = tt.addptr %4, %offsets_1 : tensor<32x!tt.ptr<f32>>, tensor<32xi32>",
+      "%6 = arith.addf %x_4, %y_6 : tensor<32xf32>",
+      "tt.store %5, %6, %mask_2 : tensor<32x!tt.ptr<f32>>"
+     ],
+     "ttgir": [
+      "%4 = arith.addf %x, %y : tensor<32xf32, #blocked>",
+      "amdg.buffer_store %4, %out_ptr[%offsets_1], %mask_2 : tensor<32xf32, #blocked>"
+     ],
+     "llir": [
+      "%30 = fadd float %26, %29",
+      "tail call void @llvm.amdgcn.raw.ptr.buffer.store.f32(float %30, ptr addrspace(8) %17, i32 %23, i32 0, i32 0)"
+     ],
+     "layouts": {
+      "blocked": "#ttg.blocked<{sizePerThread = [1], threadsPerWarp = [32], warpsPerCTA = [1], order = [0]}>"
+     }
+    }
+   }
+  }
+ }
+}

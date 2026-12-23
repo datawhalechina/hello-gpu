@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "stage": "trial-boss",
+  "task": "rms_norm",
+  "route": "hip",
+  "illustrative": true,
+  "note": "示意轨迹：技术负责人的计划、教训和黑板，工程师的说明，都是教程作者照这套流程写的，不是大模型的原话。不绑起点：团队从你的版本开始量、开始比，工程师交的是录好的完整源码，不是在你的版本上改的。HIP 版的源码照 2-10、3-5 的写法写，这台机器编不了 HIP，校验的结果照着写。这里只留下校验的结果：收不收、换不换当前版本，看你的卡上配对测出来的数，所以录的时候也不写各方向的结论（seen）。",
+  "model": null,
+  "recorded_at": null,
+  "start": null,
+  "cards_seen": [],
+  "calls": [
+    {
+      "role": "plan",
+      "round": 1,
+      "output": {
+        "stop": false,
+        "reasoning": "先看编排器量的数：拷贝 ÷ 当前版本还差多少，就是离屋顶还有多远。RMSNorm 最少要读一遍 x、写一遍 out，这一轮只派和读写有关的两个方向，互不重叠：一个让 x 只读一遍（读进寄存器，第二遍从寄存器里拿）；一个让每个线程一次读写 4 个相邻的数（float4，3-5），读写指令少到四分之一。rsqrtf 一行只算一次，不是瓶颈，这一轮不碰。",
+        "directions": [
+          {
+            "key": "one-pass",
+            "title": "x 只读一遍",
+            "expected": 0.1,
+            "prompt": "一组 256 个线程，每个线程最多拿 16 个数（一行最多 4096 列）：第一遍读进寄存器，顺手求平方和；第二遍从寄存器里拿，乘上 r 和 w 写出去。没有数的位置填 0，平方和不变。别的不动。"
+          },
+          {
+            "key": "vec4",
+            "title": "一次读写 4 个数",
+            "expected": 0.05,
+            "prompt": "列数是 4 的倍数时，每个线程一次读 4 个相邻的数（float4，16 字节），w 和 out 也按 float4 读写；整行留在寄存器里（每个线程最多 4 个 float4）。列数不是 4 的倍数时，行首不一定对齐 16 字节，照一次一个数的写法。"
+          }
+        ]
+      }
+    },
+    {
+      "role": "implement",
+      "round": 1,
+      "key": "one-pass",
+      "output": {
+        "source": "__global__ void rms_norm(const float* x, const float* w, const float* b, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行；RMSNorm 没有 b，不读它\n    float v[16], s = 0.0f;  // 每个线程拿 16 个数，都留在寄存器里：一行最多 16 × blockDim.x 个\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {  // 只读这一遍\n        v[k] = c < cols ? row[c] : 0.0f;  // 没有数的位置填 0：平方和不变\n        s += v[k] * v[k];\n    }\n    float r = rsqrtf(block_sum(s) / cols + 1e-5f);\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)  // 从寄存器里拿，不再读显存\n        if (c < cols) out[blockIdx.x * cols + c] = v[k] * r * w[c];\n}\n",
+        "note": "x 读进寄存器，第二遍从寄存器里拿"
+      },
+      "observation": {
+        "ok": true,
+        "stage": "pair",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "role": "implement",
+      "round": 1,
+      "key": "vec4",
+      "output": {
+        "source": "__global__ void rms_norm(const float* x, const float* w, const float* b, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行；RMSNorm 没有 b，不读它\n    float* dst = out + blockIdx.x * cols;\n    float s = 0.0f;\n    if (cols % 4 == 0) {  // 每一行的开头对齐 16 字节：一次读写 4 个相邻的数\n        const float4* row4 = reinterpret_cast<const float4*>(row);\n        const float4* w4 = reinterpret_cast<const float4*>(w);\n        float4* dst4 = reinterpret_cast<float4*>(dst);\n        float4 v[4];  // 每个线程最多 4 个 float4，都留在寄存器里：一行最多 16 × blockDim.x 个数\n        for (int k = 0, c = threadIdx.x; k < 4; ++k, c += blockDim.x) {\n            v[k] = c < cols / 4 ? row4[c] : make_float4(0.0f, 0.0f, 0.0f, 0.0f);\n            s += v[k].x * v[k].x + v[k].y * v[k].y + v[k].z * v[k].z + v[k].w * v[k].w;\n        }\n        float r = rsqrtf(block_sum(s) / cols + 1e-5f);\n        for (int k = 0, c = threadIdx.x; k < 4; ++k, c += blockDim.x)\n            if (c < cols / 4) {\n                float4 g = w4[c];\n                dst4[c] = make_float4(v[k].x * r * g.x, v[k].y * r * g.y, v[k].z * r * g.z, v[k].w * r * g.w);\n            }\n        return;\n    }\n    float v[16];  // 列数不是 4 的倍数：行首不一定对齐 16 字节，一次一个数\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {\n        v[k] = c < cols ? row[c] : 0.0f;  // 没有数的位置填 0：平方和不变\n        s += v[k] * v[k];\n    }\n    float r = rsqrtf(block_sum(s) / cols + 1e-5f);\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)\n        if (c < cols) dst[c] = v[k] * r * w[c];\n}\n",
+        "note": "列数是 4 的倍数时按 float4 读写，整行留在寄存器里；别的列数一次一个数"
+      },
+      "observation": {
+        "ok": true,
+        "stage": "pair",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "role": "remember",
+      "round": 1,
+      "output": {
+        "lessons": {
+          "one-pass": "x 只读一遍省的是第二遍读：第二遍本来就命中缓存时省不出来，看配对改进",
+          "vec4": "float4 少的是读写指令，不是字节：贴近屋顶以后，这类改动多半落在噪声带里"
+        },
+        "insights": [
+          {
+            "text": "RMSNorm 最少读一遍 x、写一遍 out：离屋顶还远时先查有没有多搬的字节，再动每次读写的宽度",
+            "keys": [
+              "one-pass",
+              "vec4"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "role": "plan",
+      "round": 2,
+      "output": {
+        "stop": true,
+        "reasoning": "第 1 轮的两个方向都和读写有关。看台账：换上了，当前版本已经只读一遍 x、写一遍 out；没换上，说明多搬的字节本来就不多。两种情况下，剩下能想到的改动都不碰字节，按黑板多半落在噪声带里：停，预算留着。"
+      }
+    }
+  ]
+}

@@ -33,7 +33,7 @@ export const SIM_PARAMS = {
    * 示意。一「车」（cache line）多少字节：显存成块搬运，哪怕只要一个数也要搬一整车。
    * 取值理由：wave32 的 32 个线程各读一个 4 字节的数，一共 128 字节，连续访问时正好一车，最好手算。
    * 第一代 RDNA 的 RX 5700 XT，L0、L1、L2 缓存每行都是 128 字节 [1]；
-   * 本教程用的 RX 9070 XT（RDNA 4）没有查到公开的数，[待实测]。
+   * 本教程用的 RX 9070 XT（RDNA 4），驱动报的是 L0 每行 128 字节、L2 256 字节（docs/course/real-card.json）。
    */
   lineBytes: 128,
   /**
@@ -59,7 +59,7 @@ export const SIM_PARAMS = {
    * - lds 10：LDS 就在芯片上，比经过缓存去显存的延迟低得多 [2][4]；取 10，看得出比寄存器远、比显存近得多。
    * - cache 30：从显存取数要经过几层缓存，在缓存里找到就不用再去显存 [3]；地图把几层缓存画成一层，取 30，落在 LDS 和显存之间。
    * - vram 100：同 memLatency（没有命中缓存的显存访问要几百个周期 [3]）。
-   * RX 9070 XT 各级的真实延迟 [待实测]。
+   * RX 9070 XT 各级的实测延迟在 docs/course/real-card.json。
    */
   fetchCycles: { register: 1, lds: 10, cache: 30, vram: 100 },
 
@@ -95,7 +95,7 @@ export const SIM_PARAMS = {
   /**
    * 示意。从发出读显存到数据回来要几个周期（往返延迟），只用在延迟隐藏的时间线里。
    * 取值理由：没有命中缓存的显存访问要几百个周期 [3]；取 100，好算，又比算一步长得多，
-   * 只有一个 wave 时 SIMD 明显在空等。RX 9070 XT 的延迟 [待实测]。
+   * 只有一个 wave 时 SIMD 明显在空等。RX 9070 XT 的实测延迟在 docs/course/real-card.json。
    */
   memLatency: 100,
 
@@ -105,14 +105,14 @@ export const SIM_PARAMS = {
    * 示意。CPU 启动一次 kernel（把工作单交给 GPU）占几个周期：启动那一行从开始到返回。
    * 启动是异步的：这一行返回时 GPU 才刚接到活，CPU 不等它算完就往下走 [5]。
    * 取值理由：比向量加法在 GPU 上的示意时间（几百个周期）短得多，不同步就看表时，量到的数小得一眼看得出不对。
-   * 不是从哪块显卡、哪个驱动量出来的；真卡上启动一次要多久 [待实测]。
+   * 不是从哪块显卡、哪个驱动量出来的；真卡上启动一次要多久，见 docs/course/real-card.json。
    */
   launchCycles: 20,
   /**
    * 示意。程序里第一次启动 kernel，启动那一行要多花几个周期做一次准备，之后的启动不用再做。
    * 真卡上第一次常常更慢：HIP 运行时在第一次调用 HIP API 时才初始化 [6]，GPU 代码默认等到第一次启动 kernel 才装进去 [7]。
    * 取值理由：比向量加法的示意时间长好几倍，不预热时，第一次量到的数明显偏大。
-   * 准备做些什么、花多久、花在 CPU 还是 GPU 上，真卡上各不一样 [待实测]。
+   * 准备做些什么、花多久、花在 CPU 还是 GPU 上，真卡上各不一样；RX 9070 XT 上量到的在 docs/course/real-card.json。
    */
   firstLaunchCycles: 3000,
 
@@ -120,13 +120,13 @@ export const SIM_PARAMS = {
 
   /**
    * 示意。一个 SIMD 最多同时住几个 wave（wave 名额）。占用率 = 住了几个 ÷ 这个数 [3]。
-   * 取值理由：RDNA 2、RDNA 3 每个 SIMD 16 个 [3]，第一代 RDNA 20 个 [1]；RX 9070 XT（RDNA 4）[待实测]。
+   * 取值理由：RDNA 2、RDNA 3 每个 SIMD 16 个 [3]，第一代 RDNA 20 个 [1]；RX 9070 XT（RDNA 4）的驱动报的也是 16 个。
    */
   waveSlots: 16,
   /**
    * 示意。一个 SIMD 有多少个 VGPR（向量寄存器），按 wave32 数，也就是每个 lane 有几个。
    * 取值理由：第一代 RDNA 的 SIMD32 有 1024 个，每个 wave32 用 64 个时住得下 16 个、用 256 个时住 4 个 [1]，好算；
-   * RX 7900 XTX 每个 SIMD 有 1536 个 [3]；RX 9070 XT [待实测]。
+   * RX 7900 XTX 每个 SIMD 有 1536 个 [3]；RX 9070 XT 每条 SIMD 192 KB，也是 1536 个（docs/course/hardware.json）。
    */
   vgprsPerSimd: 1024,
   /**

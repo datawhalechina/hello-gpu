@@ -6,14 +6,18 @@
 from collections import Counter
 import itertools
 import json
+import math
 import sys
 import time
+import warnings
 
 import numpy as np
 import pytest
 import torch
 from torch.autograd import DeviceType
 from torch.autograd.profiler_util import EventList, FunctionEvent
+import torch.nn.functional as F
+from torch.utils._python_dispatch import _disable_current_modes
 
 import hello_gpu as hg
 from hello_gpu import codes, lab, stars
@@ -79,6 +83,10 @@ def _timing(label, *samples):
     ("hg.warm_cold()", lambda: hg.warm_cold(lambda: None)),
     ("hg.roofline()", lambda: hg.roofline({"add": (lambda: None, 1, 12)})),
     ("hg.trace()", lambda: hg.trace({"mlp": lambda: None})),
+    ("hg.sweep()", lambda: hg.sweep(lambda block: None, [{"block": 1}], expect=torch.ones(1))),
+    ("hg.traffic()", lambda: hg.traffic({"steps": lambda: torch.ones(1)})),
+    ("hg.rounds()", lambda: hg.rounds(torch.ones(()))),
+    ("hg.check_op()", lambda: hg.check_op(torch.ops.aten.neg.default, torch.neg, [8])),
 ])
 def test_gpu_functions_explain_a_missing_gpu_in_chinese(monkeypatch, artifacts, name, call, hip, hint):
     monkeypatch.setattr(torch.version, "hip", hip)
@@ -803,6 +811,38 @@ def test_warm_cold_reports_both_sides_and_their_bandwidth(cache_times, capsys):
     (lambda: hg.trace({" ": lambda: None}), ValueError),
     (lambda: hg.trace({"mlp": lambda: None}, repeat=0), ValueError),
     (lambda: hg.trace({"mlp": lambda: None}, warmup=-1), ValueError),
+    (lambda: hg.sweep(42, [{"block": 64}], expect=torch.ones(8)), TypeError),
+    (lambda: hg.sweep(lambda **c: None, {"block": 64}, expect=torch.ones(8)), TypeError),  # 一个配置也要放进列表
+    (lambda: hg.sweep(lambda **c: None, [], expect=torch.ones(8)), ValueError),
+    (lambda: hg.sweep(lambda **c: None, [{"num_warps": 4}], expect=torch.ones(8)), ValueError),  # 数不出组数
+    (lambda: hg.sweep(lambda **c: None, [{"block": 256, "BLOCK": 1024}], expect=torch.ones(8)), ValueError),
+    (lambda: hg.sweep(lambda **c: None, [{"block": 256, "programs": 4}], expect=torch.ones(8)), ValueError),
+    (lambda: hg.sweep(lambda **c: None, [{"block": 0}], expect=torch.ones(8)), ValueError),
+    (lambda: hg.sweep(lambda **c: None, [{"BLOCK": 1024, "num_warps": True}], expect=torch.ones(8)), ValueError),
+    (lambda: hg.sweep(lambda **c: None, [{"block": 64}, {"block": 64}], expect=torch.ones(8)), ValueError),
+    (lambda: hg.sweep(lambda **c: None, [{"block": 64}], expect=[1.0]), TypeError),
+    (lambda: hg.sweep(lambda **c: None, [{"block": 64}], expect=torch.ones(8), bytes_moved=0), ValueError),
+    (lambda: hg.traffic([lambda: torch.ones(1)]), TypeError),
+    (lambda: hg.traffic({}), TypeError),
+    (lambda: hg.traffic({"steps": 42}), TypeError),
+    (lambda: hg.traffic({" ": lambda: torch.ones(1)}), ValueError),
+    (lambda: hg.traffic({"steps": lambda: torch.ones(1)}, repeat=0), ValueError),
+    (lambda: hg.traffic({"steps": lambda: torch.ones(1)}, plot="yes"), TypeError),
+    (lambda: hg.rounds([1.0]), TypeError),
+    (lambda: hg.rounds(torch.ones(0)), TypeError),
+    (lambda: hg.rounds(torch.ones(()), bytes_moved=0), ValueError),
+    (lambda: hg.rounds(torch.ones(()), rtol=1e-3), ValueError),  # 只写了一个误差
+    (lambda: hg.rounds(torch.ones(()), rtol=-1.0, atol=0.0), ValueError),
+    (lambda: hg.rounds(torch.ones(()), repeat=0), ValueError),
+    (lambda: hg.rounds(torch.ones(()), plot="yes"), TypeError),
+    (lambda: _empty_rounds().add([lambda: torch.ones(())]), TypeError),
+    (lambda: _empty_rounds().add({}), TypeError),
+    (lambda: _empty_rounds().add({"atomic": 42}), TypeError),
+    (lambda: _empty_rounds().add({" ": lambda: torch.ones(())}), ValueError),
+    (lambda: hg.check_op(lambda x: -x, torch.neg, [8]), TypeError),  # 没注册的函数：先用 torch.library 注册
+    (lambda: hg.check_op(torch.ops.aten.neg.default, 42, [8]), TypeError),
+    (lambda: hg.check_op(torch.ops.aten.neg.default, torch.neg, []), ValueError),
+    (lambda: hg.check_op(torch.ops.aten.neg.default, torch.neg, [8], rtol=1e-3), ValueError),  # 只写了一个误差
 ])
 def test_stage_helpers_reject_unclear_arguments_before_using_the_gpu(monkeypatch, call, error):
     monkeypatch.setattr(lab, "_require_gpu", lambda caller: pytest.fail("参数不对时不该用到 GPU"))
@@ -1031,6 +1071,17 @@ def test_trace_places_kernels_without_a_launch_by_linked_op_or_by_time():
     assert [event["name"] for event in again["gpu"]] == [event["name"] for event in first["gpu"]]
 
 
+def test_trace_leaves_out_what_was_launched_outside_the_labels():
+    events = _profile(LABELS[:2], MLP)
+    second = next(event for event in events if event.name == LABELS[1] and event.device_type == DeviceType.CPU)
+    before = lab._trace_runs(events, LABELS[:2])
+    # 两遍之间、标注外面启动的小 kernel（_trace_settle）：等了很久才跑完，也不算进前一遍
+    begin = second.time_range.start
+    events += [_event(99_999, "hipLaunchKernel", begin - 40.0, begin - 5.0, "cuda_runtime"),
+               _event(99_999, "tiny", begin - 4.0, begin - 3.0, "kernel", stream=7)]
+    assert lab._trace_runs(events, LABELS[:2]) == before
+
+
 @pytest.fixture
 def traced(fake_gpu, monkeypatch):
     """hg.trace 不用 GPU：profiler 记下的事件换成 _profile 模拟的。往返回的字典里写 {行名: _profile 的参数}。"""
@@ -1142,3 +1193,525 @@ def test_trace_plot_gives_an_op_and_its_kernels_one_color(traced, capsys):
     assert len(set(map(tuple, ops))) == 3  # 三个顶层算子三种颜色
     assert launches == ops and kernels == ops  # 矩阵乘由里层的 aten::mm 启动，颜色跟着顶层的 aten::matmul
     plt.close("all")
+
+
+# ---------------------------------------------------------------- 路线进阶（2-6）
+
+N = 10_000  # 不是 256、1024 的整数倍：最后一组只有一部分线程有活
+
+
+@pytest.fixture
+def sweep_times(fake_gpu, monkeypatch):
+    """没有 GPU：计时换成测试给的中位数（每个配置先真的调用一次），记下计了时的配置；没有缓存的峰值。"""
+    times, timed = {}, []
+
+    def fake_time(fn, label, warmup, repeat, device, caller):
+        fn()
+        timed.append(label)
+        return _timing(label, times.get(label, 1.0))
+
+    monkeypatch.setattr(lab, "_time", fake_time)
+    monkeypatch.setattr(lab, "_cached_peak", lambda device: None)
+    return times, timed
+
+
+def _vectors():
+    a, b = torch.randn(N), torch.randn(N)
+    return a, b, torch.empty(N)
+
+
+def _one_each(a, b, out):
+    """一个线程只算一个元素的 kernel：组数定死、线程比元素少时，后面的元素没人算。"""
+    def launch(block, groups=None):
+        done = min(groups or N, -(-N // block)) * block
+        out[:done] = (a + b)[:done]
+        return out
+    return launch
+
+
+@pytest.mark.parametrize("wave,shapes", [
+    # (组数, 每组线程, 每组 wave, 平均每个 CU 分到的 wave, 每个线程算几个)，按下面 configs 的顺序；这张卡 10 个 CU
+    (32, [(40, 256, 8, 32.0, N / (40 * 256)), (4, 256, 8, 3.2, N / (4 * 256)), (10, 1024, 32, 32.0, N / 10240),
+          (10, 256, 8, 8.0, N / 2560), (3, 128, 4, 1.2, N / 384), (3, 128, 4, 1.2, N / 384)]),
+    # wave 64 的卡：HIP 每组线程数不变、wave 减半；Triton 一个 program 的线程数跟着 wave 大小翻倍
+    (64, [(40, 256, 4, 16.0, N / (40 * 256)), (4, 256, 4, 1.6, N / (4 * 256)), (10, 1024, 16, 16.0, N / 10240),
+          (10, 512, 8, 8.0, N / 5120), (3, 256, 4, 1.2, N / 768), (3, 256, 4, 1.2, N / 768)]),
+])
+def test_sweep_counts_groups_waves_and_work_per_thread_for_both_routes(sweep_times, monkeypatch, capsys, wave, shapes):
+    monkeypatch.setattr(lab, "_device", lambda: {**FAKE, "wave": wave})
+    a, b, out = _vectors()
+    configs = [
+        {"block": 256},                                   # HIP 派满：⌈N / 256⌉ 组
+        {"block": 256, "groups": 4},                      # 组数定死
+        {"block": 1024, "groups": 99},                    # 比派满还多：同 %%hip 的 grid_limit，按派满算
+        {"BLOCK": 1024, "num_warps": 8},                  # Triton 派满：⌈N / BLOCK⌉ 个 program
+        {"BLOCK": 4096},                                  # num_warps 不写是 4
+        {"BLOCK": 1024, "num_warps": 4, "programs": 3},   # program 数定死
+    ]
+    table = hg.sweep(lambda **config: torch.add(a, b, out=out), configs, expect=a + b, plot=False).table
+    got = table[["groups", "threads", "waves", "per_cu", "per_thread"]].to_numpy(dtype=float)
+    np.testing.assert_allclose(got, np.array(shapes, dtype=float))
+    assert f"wave 大小 {wave}" in capsys.readouterr().out
+
+
+def test_sweep_times_only_configs_that_write_every_element(sweep_times, capsys):
+    times, timed = sweep_times
+    a, b, out = _vectors()
+    times.update({"block=256": 2.0, "block=1024": 1.0})
+    # 组数定死的那个排在派满的后面：out 里还留着上一个配置算对的数，照样要查出没写到的元素
+    result = hg.sweep(_one_each(a, b, out), [{"block": 256}, {"block": 256, "groups": 4}, {"block": 1024}],
+                      expect=a + b, bytes_moved=12 * N, plot=False)
+    assert timed == ["block=256", "block=1024"]  # 算错了的不计时
+    assert result.problems == {"block=256, groups=4": "算错了：有 8976/10000 个元素没写到（还是 hg.sweep 事先填的值）"}
+    assert math.isnan(result.table.loc["block=256, groups=4", "median_ms"])
+    assert result.best == {"block": 1024}
+    assert result.table.loc["block=256", "of_best"] == pytest.approx(0.5)
+    assert result.table.loc["block=1024", "gbps"] == pytest.approx(12 * N / 1e6)
+    out_text = capsys.readouterr().out
+    assert "✗ block=256, groups=4" in out_text and "最快的是 block=1024：中位数 1 ms" in out_text
+
+
+def test_sweep_keeps_going_when_a_config_fails_and_reports_why(sweep_times, capsys):
+    a, b, out = _vectors()
+
+    def launch(block):
+        if block > 1024:
+            raise RuntimeError("block must be between 1 and 1024 on this GPU\nException raised from validate")
+        if block == 64:
+            return None  # 忘了返回输出
+        torch.add(a, b, out=out)
+        if block == 128:
+            out[7] += 1.0  # 有一个元素算错了
+        return out
+
+    result = hg.sweep(launch, [{"block": 64}, {"block": 128}, {"block": 256}, {"block": 2048}], expect=a + b,
+                      plot=False)
+    assert "要返回它写的输出" in result.problems["block=64"]
+    assert "1/10000 个元素超出误差" in result.problems["block=128"]
+    assert result.problems["block=2048"] == "运行出错：RuntimeError: block must be between 1 and 1024 on this GPU"
+    assert list(result.timings) == ["block=256"] and result.best == {"block": 256}
+    capsys.readouterr()
+    nothing = hg.sweep(lambda block: None, [{"block": 64}], expect=a + b, plot=False)
+    assert nothing.best is None
+    assert "一个算对的配置都没有" in capsys.readouterr().out
+
+
+def test_sweep_plot_draws_a_bar_per_config_and_the_measured_peak(sweep_times, monkeypatch, capsys):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    times, _ = sweep_times
+    monkeypatch.setattr(lab, "_cached_peak", lambda device: {"gbps": 0.2, "tflops": 1.0})
+    times.update({"block=256": 0.8, "block=1024": 0.6})
+    a, b, out = _vectors()
+    result = hg.sweep(_one_each(a, b, out), [{"block": 256}, {"block": 256, "groups": 4}, {"block": 1024}],
+                      expect=a + b, bytes_moved=12 * N, plot=False)
+    assert "是这张卡实测峰值带宽的 100.0%" in capsys.readouterr().out  # 12 × 10⁴ 字节 ÷ 0.6 ms = 0.2 GB/s
+    axes = lab._plot_sweep(result)
+    assert [bar.get_height() for bar in axes.patches] == pytest.approx([0.15, 0.0, 0.2])  # 没计时的那根是 0
+    assert [line.get_ydata()[0] for line in axes.get_lines() if line.get_linestyle() == "--"] == [0.2]
+    plt.close("all")
+
+
+@pytest.mark.parametrize("four,one,earned", [
+    # 循环写对了：每个 CU 派 4 组、只派 1 组，都和派满组的差不多快
+    (1.32, 1.36, [True, True]),
+    # 组数等于 CU 数、每组还是 256 个线程：wave 不够，慢了一倍
+    (1.33, 2.60, [True, False]),
+    # 步长写成了 blockDim.x：每个元素被好几组重复算，结果对，但慢得多
+    (9.0, 12.0, [False, False]),
+])
+def test_compare_metrics_of_the_fixed_grid_challenge_feed_the_stage_stars(four, one, earned, capsys):
+    result = hg.compare({"torch": _timing("torch", 1.27), "full": _timing("full", 1.30), "four": _timing("four", four),
+                         "one": _timing("one", one)}, bytes_moved=12 << 26, baseline="full")
+    credential = {"checks": {"passed": 7, "total": 7}, "metrics": result.metrics("one")}
+    assert stars.evaluate(_stage_stars("forge-route-advanced"), credential) == [True, *earned]
+
+
+# ---------------------------------------------------------------- 少搬一次数据（2-7）
+
+ROWS, COLS = 64, 48  # x 是 ROWS × COLS，偏置每列一个数
+X_BYTES, B_BYTES = 4 * ROWS * COLS, 4 * COLS
+
+
+def _gelu_steps(v):
+    """2-5 里照 tanh 近似公式一步一步写的 GELU：8 个逐元素的算子。"""
+    return 0.5 * v * (1 + torch.tanh(0.7978845608 * (v + 0.044715 * v**3)))
+
+
+def _hidden_kernel(x, b, out=None):
+    """像 %%hip 或 Triton 写的 kernel：读写不经过 PyTorch 的算子分派，计数器看不见。"""
+    out = torch.empty_like(x) if out is None else out
+    with _disable_current_modes():
+        torch.add(x, b, out=out)
+    return out
+
+
+@pytest.fixture
+def traffic_times(fake_gpu, monkeypatch):
+    """没有 GPU：计数器数 CPU 上的 Tensor；计时换成测试给的中位数（没给的算 1 ms），每行先真的调用一次；没有缓存的峰值。"""
+    times = {}
+
+    def fake_time(fn, label, warmup, repeat, device, caller):
+        fn()
+        return _timing(label, times.get(label, 1.0))
+
+    monkeypatch.setattr(lab, "_traffic_device", lambda: "cpu")
+    monkeypatch.setattr(lab, "_time", fake_time)
+    monkeypatch.setattr(lab, "_cached_peak", lambda device: None)
+    return times
+
+
+def _kinds(frame):
+    """每个算子一项：(算子, 读输入, 读中间结果, 写中间结果, 写输出)，单位字节。"""
+    columns = ["op", "read_input", "read_temp", "write_temp", "write_output"]
+    return [tuple(row) for row in frame[columns].itertuples(index=False)]
+
+
+def test_traffic_counts_what_each_op_of_bias_gelu_reads_and_writes(traffic_times, capsys):
+    x, b = torch.randn(ROWS, COLS), torch.randn(COLS)
+    result = hg.traffic({"steps": lambda: F.gelu(x + b)}, plot=False)
+    # x + b 的结果写回显存，gelu 再读回来：中间结果多搬了一写一读
+    assert _kinds(result.ops["steps"]) == [("aten::add", X_BYTES + B_BYTES, 0, X_BYTES, 0),
+                                           ("aten::gelu", 0, X_BYTES, 0, X_BYTES)]
+    assert result.total == {"steps": 4 * X_BYTES + B_BYTES}
+    assert result.least == {"steps": 2 * X_BYTES + B_BYTES}  # 一个 kernel 算完：读 x、读 b、写结果各一遍
+    out = capsys.readouterr().out
+    assert "steps：2 个算子读写显存" in out and "aten::gelu" in out
+
+
+def test_traffic_tells_intermediates_from_the_output_of_a_long_chain(traffic_times):
+    x, b = torch.randn(ROWS, COLS), torch.randn(COLS)
+    frame = hg.traffic({"steps": lambda: _gelu_steps(x + b)}, plot=False).ops["steps"]
+    # 加偏置再 8 步：读 1 遍输入、10 遍中间结果，写 8 遍中间结果。中间结果用完就释放，内存可能分给后面的结果，
+    # 也不会被认成输出：只有最后一个乘法写输出
+    assert len(frame) == 9
+    sums = frame[["read_input", "read_temp", "write_temp", "write_output"]].sum().tolist()
+    assert sums == [X_BYTES + B_BYTES, 10 * X_BYTES, 8 * X_BYTES, X_BYTES]
+    assert frame["write_output"].tolist() == [0] * 8 + [X_BYTES]
+
+
+def test_traffic_skips_views_and_allocations_and_reads_a_broadcast_once(traffic_times):
+    x, b = torch.randn(ROWS, COLS), torch.randn(COLS)
+    buffer = torch.empty(ROWS, COLS)
+    result = hg.traffic({
+        "out": lambda: torch.add(x, b, out=buffer),  # out= 只写不读
+        "alloc": lambda: torch.add(x, b, out=torch.empty_like(x)),  # empty_like 只分配，不读 x 也不写
+        "inplace": lambda: torch.zeros_like(x).add_(b.expand_as(x)),  # zeros_like 不读 x；expand 出来的 b 只算一份
+        "reshape": lambda: x.t().reshape(-1),  # 转置后拷贝一次；拷贝之后的 _unsafe_view 不搬数据
+        "unsqueeze": lambda: (x + b).unsqueeze_(0),  # 原地改形状，不搬数据
+    }, plot=False)
+    assert _kinds(result.ops["out"]) == [("aten::add", X_BYTES + B_BYTES, 0, 0, X_BYTES)]
+    assert _kinds(result.ops["alloc"]) == [("aten::add", X_BYTES + B_BYTES, 0, 0, X_BYTES)]
+    assert _kinds(result.ops["inplace"]) == [("aten::zeros_like", 0, 0, 0, X_BYTES),
+                                             ("aten::add_", B_BYTES, X_BYTES, 0, X_BYTES)]
+    assert _kinds(result.ops["reshape"]) == [("aten::clone", X_BYTES, 0, 0, X_BYTES)]
+    assert _kinds(result.ops["unsqueeze"]) == [("aten::add", X_BYTES + B_BYTES, 0, 0, X_BYTES)]
+    assert result.least == {"out": 2 * X_BYTES + B_BYTES, "alloc": 2 * X_BYTES + B_BYTES,
+                            "inplace": X_BYTES + B_BYTES, "reshape": 2 * X_BYTES, "unsqueeze": 2 * X_BYTES + B_BYTES}
+
+
+def test_traffic_marks_lines_with_kernels_it_cannot_see(traffic_times, capsys):
+    x, b = torch.randn(ROWS, COLS), torch.randn(COLS)
+    out = torch.empty(ROWS, COLS)
+    result = hg.traffic({"mine": lambda: _hidden_kernel(x, b, out=out),
+                         "half": lambda: F.gelu(_hidden_kernel(x, b)),
+                         "steps": lambda: F.gelu(x + b)}, plot=False)
+    assert result.unseen == ("mine", "half")
+    assert result.ops["mine"].empty
+    assert _kinds(result.ops["half"]) == [("aten::gelu", 0, X_BYTES, 0, X_BYTES)]  # 只看得见 gelu
+    assert math.isnan(result.table.loc["mine", "gbps"]) and math.isnan(result.table.loc["half", "gbps"])
+    assert result.table.loc["steps", "gbps"] == pytest.approx((4 * X_BYTES + B_BYTES) / 1e6)  # 1 ms
+    text = capsys.readouterr().out
+    assert text.count("有计数器看不见的读写") == 2 and "下面只是看得见的那部分" in text
+    assert "看不见" in text and "≥ " in text
+    assert "行的带宽最低" not in text  # 只有一行算得出带宽，没得比
+
+
+def test_traffic_times_each_line_and_skips_lines_that_fail(traffic_times, capsys):
+    x, b = torch.randn(ROWS, COLS), torch.randn(COLS)
+    traffic_times.update(gelu=0.5, steps=1.0)
+    result = hg.traffic({"gelu": lambda: F.gelu(x), "broken": lambda: 1 / 0, "nothing": lambda: None,
+                         "steps": lambda: F.gelu(x + b)}, plot=False)
+    assert list(result.table.index) == ["gelu", "steps"]
+    assert result.table.loc["gelu", "gbps"] == pytest.approx(2 * X_BYTES / 0.5 / 1e6)
+    assert result.table.loc["steps", "ratio"] == pytest.approx((4 * X_BYTES + B_BYTES) / (2 * X_BYTES + B_BYTES))
+    text = capsys.readouterr().out
+    assert "broken：运行出错，这一行没有数：ZeroDivisionError" in text
+    assert "nothing：运行出错，这一行没有数：TypeError: 这一行要返回它算出的结果" in text
+    assert "这 2 行的带宽最低" in text
+    with pytest.raises(RuntimeError, match="每一行都运行出错"):
+        hg.traffic({"broken": lambda: 1 / 0}, plot=False)
+
+
+def test_traffic_plot_puts_each_line_at_its_bytes_and_time(traffic_times, monkeypatch, capsys):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    monkeypatch.setattr(lab, "_cached_peak", lambda device: {"gbps": 0.1, "tflops": 1.0})
+    x, b = torch.randn(ROWS, COLS), torch.randn(COLS)
+    traffic_times.update(gelu=0.5, steps=1.0)
+    result = hg.traffic({"gelu": lambda: F.gelu(x), "steps": lambda: F.gelu(x + b),
+                         "mine": lambda: _hidden_kernel(x, b)}, plot=False)
+    axes = lab._plot_traffic(result)
+    # 横轴是一共搬的 GB，纵轴是中位数 ms；看不见的那行不画
+    np.testing.assert_allclose(axes.collections[0].get_offsets(),
+                               [[2 * X_BYTES / 1e9, 0.5], [(4 * X_BYTES + B_BYTES) / 1e9, 1.0]])
+    assert [text.get_text() for text in axes.texts] == ["gelu", "steps"]
+    peak = next(line for line in axes.get_lines() if line.get_linestyle() == "--")
+    assert peak.get_ydata()[1] / peak.get_xdata()[1] == pytest.approx(1e4)  # 0.1 GB/s：每 GB 要 10⁴ ms
+    plt.close("all")
+
+
+@pytest.mark.parametrize("mine,earned", [
+    (0.95, [True, True]),  # 融合好了：只搬最少的字节，和拷贝一遍差不多快
+    (1.20, [True, False]),  # 比分步写法快 1.5 倍，带宽还差拷贝一截
+    (2.50, [False, False]),  # 算对了，却比分步写法还慢
+])
+def test_compare_metrics_of_the_fusion_challenge_feed_the_stage_stars(mine, earned, capsys):
+    result = hg.compare({"steps": _timing("steps", 1.80), "copy": _timing("copy", 0.88), "mine": _timing("mine", mine)},
+                        bytes_moved=8 << 26)
+    credential = {"checks": {"passed": 7, "total": 7}, "metrics": result.metrics("mine")}
+    assert stars.evaluate(_stage_stars("forge-fusion"), credential) == [True, *earned]
+
+
+# ---------------------------------------------------------------- 归约实战（2-8）
+
+SUM_N = 4096
+
+
+def _empty_rounds():
+    """不经过 hg.rounds() 建的记录本（参考答案是 1）：参数检查的用例拿它试 add()。"""
+    return lab.Rounds(torch.ones(()), bytes_moved=None, rtol=0.0, atol=0.0, warmup=1, repeat=1, plot=False,
+                      peak_gbps=None)
+
+
+@pytest.fixture
+def round_times(fake_gpu, monkeypatch):
+    """没有 GPU：计时换成测试给的中位数（没给的算 1 ms），每轮先真的调用一次，记下计了时的轮；没有缓存的峰值。"""
+    times, timed = {}, []
+
+    def fake_time(fn, label, warmup, repeat, device, caller):
+        fn()
+        timed.append(label)
+        return _timing(label, times.get(label, 1.0))
+
+    monkeypatch.setattr(lab, "_time", fake_time)
+    monkeypatch.setattr(lab, "_cached_peak", lambda device: None)
+    return times, timed
+
+
+def _integers():
+    """-8 到 8 的整数（存成 FP32）：怎么换顺序加，和都逐位相同。"""
+    return torch.randint(-8, 9, (SUM_N,), generator=torch.Generator().manual_seed(0)).float()
+
+
+def test_rounds_time_only_rounds_that_give_the_answer_twice(round_times, capsys):
+    times, timed = round_times
+    x, out = _integers(), torch.zeros(1)
+
+    def forgot_to_zero():  # 像原子加的 kernel 共用一个 out：下一遍之前没清零，第二遍接着上一遍的和加
+        out.add_(x.sum())
+        return out[0]
+
+    times.update(atomic=200.0, block=20.0, two_stage=0.5)
+    log = hg.rounds(x.sum(), bytes_moved=4 * SUM_N)
+    log.add({"atomic": lambda: x.flip(0).cumsum(0)[-1]})  # 倒着一个一个加：整数没有舍入，和 x.sum() 逐位相同
+    log.add({"stale": forgot_to_zero, "block": lambda: x.view(-1, 256).sum(1).sum(), "wrong": lambda: x[1:].sum(),
+             "none": lambda: None, "broken": lambda: 1 / 0, "two_stage": lambda: x.view(16, -1).sum(1).sum()})
+    assert timed == ["atomic", "block", "two_stage"]
+    assert log.problems["stale"].startswith(f"第二遍算错了：算出 {2 * x.sum().item():.9g}，参考答案是 {x.sum().item():.9g}")
+    assert log.problems["wrong"] == f"算错了：算出 {x[1:].sum().item():.9g}，参考答案是 {x.sum().item():.9g}"
+    assert log.problems["none"] == "这一轮要返回算出的结果（一个 Tensor），现在返回的是 NoneType"
+    assert log.problems["broken"] == "运行出错：ZeroDivisionError: division by zero"
+    table = log.table
+    assert list(table.index) == ["atomic", "stale", "block", "wrong", "none", "broken", "two_stage"]
+    assert table.loc["two_stage", "gbps"] == pytest.approx(4 * SUM_N / 0.5 / 1e6)
+    # 没计时的轮跳过：block 比 atomic 快 10 倍，two_stage 比 block 快 40 倍、比第一轮快 400 倍
+    assert table.loc["block", "vs_previous"] == pytest.approx(10.0)
+    assert table.loc["two_stage", "vs_previous"] == pytest.approx(40.0)
+    assert table.loc["two_stage", "vs_first"] == pytest.approx(400.0)
+    assert math.isnan(table.loc["atomic", "vs_previous"]) and math.isnan(table.loc["wrong", "median_ms"])
+    text = capsys.readouterr().out
+    assert "参考答案是" in text and "逐位相同" in text and "✗ broken：运行出错" in text
+
+
+def test_rounds_redo_a_round_in_place(round_times):
+    times, _ = round_times
+    x = _integers()
+    log = hg.rounds(x.sum(), plot=False)
+    times.update(atomic=200.0, block=20.0)
+    log.add({"atomic": lambda: x.sum(), "block": lambda: x[1:].sum()})
+    assert list(log.problems) == ["block"]
+    log.add({"block": lambda: x.sum()})  # 改好了重做：不再算错
+    times["atomic"] = 100.0
+    log.add({"atomic": lambda: x.sum()})  # 重做第一轮：还排在第一，新的中位数换掉旧的
+    assert list(log.table.index) == ["atomic", "block"] and not log.problems
+    assert log.table.loc["block", "vs_previous"] == pytest.approx(5.0)
+    assert "gbps" not in log.table  # 没给 bytes_moved：没有带宽
+
+
+def test_rounds_want_the_same_bits_unless_given_a_tolerance(round_times):
+    x = torch.randn(1 << 16, generator=torch.Generator().manual_seed(0))
+    one_by_one = lambda: x.cumsum(0)[-1]  # 一个一个加：和 x.sum() 的顺序不同，FP32 的舍入也不同
+    assert one_by_one().item() != x.sum().item()
+    exact = hg.rounds(x.sum(), plot=False)
+    exact.add({"one_by_one": one_by_one})
+    assert exact.problems["one_by_one"].startswith("算错了：算出")
+    loose = hg.rounds(x.sum(), rtol=1e-4, atol=1e-3, plot=False)
+    loose.add({"one_by_one": one_by_one})
+    assert not loose.problems and list(loose.timings) == ["one_by_one"]
+
+
+def test_rounds_plot_puts_each_timed_round_on_a_log_scale_under_the_peak(round_times, monkeypatch, capsys):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    times, _ = round_times
+    monkeypatch.setattr(lab, "_cached_peak", lambda device: {"gbps": 0.1, "tflops": 1.0})
+    x = _integers()
+    times.update(atomic=200.0, two_stage=0.5)
+    log = hg.rounds(x.sum(), bytes_moved=4 * SUM_N, plot=False)
+    log.add({"atomic": lambda: x.sum(), "wrong": lambda: x[1:].sum(), "two_stage": lambda: x.sum()})
+    assert log.table.loc["two_stage", "of_peak"] == pytest.approx(4 * SUM_N / 0.5 / 1e6 / 0.1)
+    assert "占峰值带宽" in capsys.readouterr().out
+    axes = lab._plot_rounds(log)
+    assert axes.get_xscale() == "log"
+    # 每个计了时的轮一根横条，画到它的有效带宽；没计时的 wrong 那一行没有条
+    assert [bar.get_x() + bar.get_width() for bar in axes.patches] == pytest.approx([4 * SUM_N / 200 / 1e6,
+                                                                                     4 * SUM_N / 0.5 / 1e6])
+    assert [bar.get_y() + bar.get_height() / 2 for bar in axes.patches] == pytest.approx([0, 2])
+    assert [line.get_xdata()[0] for line in axes.get_lines() if line.get_linestyle() == "--"] == [0.1]
+    plt.close("all")
+
+
+def test_rounds_plot_keeps_only_ascii_in_round_names(round_times):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    x = _integers()
+    log = hg.rounds(x.sum(), plot=False)
+    log.add({"LDS 树": lambda: x.sum(), "__shfl_xor": lambda: x.sum(), "1 个 wave": lambda: x.sum(),
+             "第一轮": lambda: x.sum(), "树 LDS": lambda: x.sum()})
+    axes = lab._plot_rounds(log)
+    # 中文去掉：什么也不剩、和别的撞了的，写上第几轮（顺序同表）
+    assert [t.get_text() for t in axes.get_yticklabels()] == ["#1 LDS", "__shfl_xor", "1 wave", "#4", "#5 LDS"]
+    plt.close("all")
+
+
+@pytest.mark.parametrize("mine,earned", [
+    (0.45, [True, True]),  # 两阶段、组数定死：和 torch.amax 差不多快
+    (0.52, [True, False]),  # 达到 torch.amax 的 80%，还没追上 95%
+    (0.70, [False, False]),  # 只有 torch.amax 的六成多
+])
+def test_compare_metrics_of_the_reduction_challenge_feed_the_stage_stars(mine, earned, capsys):
+    result = hg.compare({"torch": _timing("torch", 0.44), "mine": _timing("mine", mine)}, bytes_moved=4 << 26)
+    credential = {"checks": {"passed": 7, "total": 7}, "metrics": result.metrics("mine")}
+    assert stars.evaluate(_stage_stars("forge-reduction-practice"), credential) == [True, *earned]
+
+
+# ---------------------------------------------------------------- 把算子接回 PyTorch（2-11）
+
+def _rms_ref(x, w):
+    return F.rms_norm(x.double(), x.shape[-1:], w.double(), 1e-5).float()
+
+
+def _rms_op(name, *, fake=None):
+    """在 CPU 上注册一个 RMSNorm 算子 hg_test::<name>（同名的再注册会顶掉旧的）；给了 fake 就一起注册。"""
+    @torch.library.custom_op(f"hg_test::{name}", mutates_args=())
+    def op(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+        return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + 1e-5) * w
+
+    if fake is not None:
+        op.register_fake(fake)
+    return op
+
+
+RMS_SHAPES = [[(1, 1), (1,)], [(3, 100), (100,)], [(2, 7, 64), (64,)]]  # 每项是 x、w 的形状；最后一个是三维的
+
+
+def test_check_op_runs_opcheck_before_comparing_with_the_reference(capsys):
+    op = _rms_op("no_fake")
+    report = hg.check_op(op, _rms_ref, RMS_SHAPES, device="cpu")
+    assert report.passed == 0
+    assert all(case.reason.startswith("opcheck 的 test_faketensor 没过：RuntimeError: There was no fake impl")
+               for case in report.cases)
+    op.register_fake(lambda x, w: torch.empty_like(x))
+    for form in (op, torch.ops.hg_test.no_fake, torch.ops.hg_test.no_fake.default):
+        report = hg.check_op(form, _rms_ref, RMS_SHAPES, device="cpu")
+        assert (report.passed, report.total) == (3, 3)
+    assert [case.shape for case in report.cases] == ["1×1, 1", "3×100, 100", "2×7×64, 64"]
+    out = capsys.readouterr().out
+    assert "校验算子 hg_test::no_fake：3 个形状" in out and "通过 3/3" in out
+
+
+@pytest.mark.parametrize("fake,reason", [
+    (lambda x, w: x, "outputs_alias_inputs"),  # 返回了输入本身：真结果是新的 Tensor
+    (lambda x, w: torch.empty(x.shape[:-1], dtype=x.dtype, device=x.device), "are not equal"),  # 少了一维
+])
+def test_check_op_names_a_wrong_fake(fake, reason):
+    report = hg.check_op(_rms_op("wrong_fake", fake=fake), _rms_ref, RMS_SHAPES[1:2], device="cpu")
+    assert report.passed == 0
+    assert report.cases[0].reason.startswith("opcheck 的 test_faketensor 没过") and reason in report.cases[0].reason
+
+
+def test_check_op_never_hands_a_fake_tensor_a_data_address():
+    # fake 里启动了 kernel：要取假 Tensor 的数据地址。opcheck 默认只给警告、给出空地址，真 kernel 会拿它读写显存
+    def launches_the_kernel(x, w):
+        x.data_ptr()
+        return torch.empty_like(x)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        report = hg.check_op(_rms_op("launching_fake", fake=launches_the_kernel), _rms_ref, RMS_SHAPES[1:2],
+                             device="cpu")
+    assert "test_faketensor" in report.cases[0].reason and "Cannot access data pointer" in report.cases[0].reason
+
+
+def test_check_op_compares_two_draws_with_the_reference():
+    kept = {}  # 像没写输出的 kernel：换一组随机数，拿到的还是上一次的结果
+
+    @torch.library.custom_op("hg_test::stale", mutates_args=())
+    def stale(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+        return kept.setdefault(tuple(x.shape), _rms_ref(x, w)).clone()
+
+    stale.register_fake(lambda x, w: torch.empty_like(x))
+    report = hg.check_op(stale, _rms_ref, RMS_SHAPES[1:2], device="cpu")
+    assert report.cases[0].reason.startswith("换一组随机数后，输出有")
+    report = hg.check_op(_rms_op("half", fake=lambda x, w: torch.empty_like(x)), lambda x, w: _rms_ref(x, w) / 2,
+                         RMS_SHAPES[1:2], device="cpu")
+    assert report.cases[0].reason.startswith("输出有 ") and "个元素超出误差" in report.cases[0].reason
+
+
+def test_check_reports_add_up_for_one_submission():
+    first = hg.check(torch.neg, torch.neg, [4, (2, 3)], device="cpu")
+    second = hg.check(torch.neg, lambda x: x, [5], device="cpu")
+    both = first + second
+    assert (both.passed, both.total, both.all_passed) == (2, 3, False)
+    assert [case.shape for case in both.cases] == ["4", "2×3", "5"]
+    assert lab._checks_dict(both) == {"passed": 2, "total": 3}
+    with pytest.raises(TypeError):
+        first + {"passed": 1, "total": 1}
+
+
+@pytest.mark.parametrize("big,small,earned", [
+    (27.0, 0.31, [True, True]),  # 数据大、数据小都比原模型快
+    (27.0, 0.47, [True, False]),  # 数据小时，多走的那段 Python 吃掉了省下的启动
+    (30.5, 0.31, [False, True]),  # 数据大时反而慢了
+])
+def test_compare_metrics_of_two_tables_feed_the_torch_integration_stars(big, small, earned, capsys):
+    large = hg.compare({"torch": _timing("torch", 30.0), "mine": _timing("mine", big), "none": _timing("none", 25.0)})
+    tiny = hg.compare({"torch": _timing("torch", 0.42), "mine": _timing("mine", small)})
+    metrics = large.metrics("mine") | tiny.metrics("mine", prefix="small_")
+    assert metrics == pytest.approx({
+        "median_ms": big, "p10_ms": big, "p90_ms": big, "torch_ms": 30.0, "none_ms": 25.0,
+        "small_median_ms": small, "small_p10_ms": small, "small_p90_ms": small, "small_torch_ms": 0.42})
+    credential = {"checks": {"passed": 8, "total": 8}, "metrics": metrics}
+    assert stars.evaluate(_stage_stars("forge-torch-integration"), credential) == [True, *earned]
+    for prefix in ("Small_", "1_", "small-", 1):
+        with pytest.raises(ValueError, match="prefix"):
+            tiny.metrics("mine", prefix=prefix)

@@ -10,10 +10,8 @@
  * 第三张放 MemoryView（一支小队每次读写搬几车）。单步交给沙盒。
  */
 import { computed, onMounted, ref } from 'vue'
-import MemoryView from '@kit/MemoryView.vue'
-import RobotGrid from '@kit/RobotGrid.vue'
-import Sandbox from '@kit/Sandbox.vue'
-import WaveView from '@kit/WaveView.vue'
+// 沙盒和三种可视化按需加载、滚到附近才接管（kit/lazy.ts）：跟着页面一起加载，这一关的首屏 JS 要多 30 多 KB（09 第 6 节）。
+import { MemoryView, RobotGrid, Sandbox, WaveView } from '@kit/lazy.ts'
 import type { SandboxOutcome, SandboxRun } from '@kit/sandbox/run.ts'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'

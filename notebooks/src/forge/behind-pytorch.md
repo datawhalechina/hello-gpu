@@ -46,6 +46,8 @@ print(prof.key_averages().table(sort_by="device_time_total", row_limit=12))
 
 看 Name 一列：`aten::` 开头的是 PyTorch 的算子，在 CPU 上运行；`hip` 开头的是 HIP 运行时的调用，例如启动 kernel 的 `hipLaunchKernel`；剩下名字很长的是 GPU 上的 kernel。表头里的 CUDA 指 GPU：ROCm 版 PyTorch 沿用了这个名字。
 
+输出里可能还有 `USDT:` 开头的两行，结尾是 `profiler_start`、`profiler_stop`：这是 profiler 用的 Kineto 库自己打印的日志，每记一次打印一对，不是报错。后面 `hg.trace` 的单元也会有。
+
 这张表按名字汇总，看不出先后，也看不出哪个 kernel 是哪个算子启动的。`hg.trace` 用同一个 profiler 把这一行记几遍，挑中间那一遍，按时间排好：
 
 ```python
@@ -102,7 +104,7 @@ checks = hg.check(mine, gelu_steps, [1000, (64, 1000), (3, 333, 77)])
 
 ### 数据大、数据小各比一次
 
-★2 比数据大的时候：`mine` 在 GPU 上的时间最多是 `gelu_steps` 的一半。★3 比数据小的时候：从开始到算完也最多是一半。
+★2 比数据大的时候：`mine` 在 GPU 上的时间最多是 `gelu_steps` 的一半。★3 比数据小的时候：从开始到算完最多是三分之二。
 
 ```python
 tiny = torch.randn(1 << 10, device="cuda")  # 1024 个数

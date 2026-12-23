@@ -1,14 +1,9 @@
 import DefaultTheme from 'vitepress/theme'
 import './custom.css'
 import './v2/tokens.css'
-import { useData, withBase, type Theme } from 'vitepress'
-import { h, type Component } from 'vue'
-import MermaidDiagram from './MermaidDiagram.vue'
+import { inBrowser, useData, withBase, type Router, type Theme } from 'vitepress'
+import { defineAsyncComponent, h, type Component } from 'vue'
 import SidebarToggle from './SidebarToggle.vue'
-import ImplementationTabs from '../../components/ImplementationTabs.vue'
-import ChapterPrelude from './ChapterPrelude.vue'
-import ChapterMeta from './ChapterMeta.vue'
-import NewStagesNotice from './NewStagesNotice.vue'
 import UiIcon from './UiIcon.vue'
 import HgLayout from './v2/HgLayout.vue'
 import StageLayout from './v2/StageLayout.vue'
@@ -19,18 +14,41 @@ import { registerKit } from '../../components/kit/index.ts'
 // 这些页面不经过默认主题的导航和侧边栏，旧版页面照旧使用默认主题。
 const v2Layouts: Record<string, Component> = { hg: HgLayout, stage: StageLayout, dungeon: DungeonLayout }
 
+// 只有旧版章节页用的组件（连同它们读的旧版目录 outline.mjs）：单独成块，旧版页面用到时才加载，
+// 不进新版页面的首屏 JS（09 第 6 节）。服务端照常渲染，脚本下载完就接管。
+const MermaidDiagram = defineAsyncComponent(() => import('./MermaidDiagram.vue'))
+const ImplementationTabs = defineAsyncComponent(() => import('../../components/ImplementationTabs.vue'))
+const ChapterMeta = defineAsyncComponent(() => import('./ChapterMeta.vue'))
+const ChapterPrelude = defineAsyncComponent(() => import('./ChapterPrelude.vue'))
+const NewStagesNotice = defineAsyncComponent(() => import('./NewStagesNotice.vue'))
+
 // 旧版页面顶部的公告条（M-02 上线切换）：告诉老读者新版已上线、旧版地址不变。
 const Announcement = () => h('div', {
   class: 'announcement-banner',
 }, [h('span', { class: 'announcement-label' }, '新版上线'), h('span', null, '闯关式新版教程已上线（新手村开放），旧版章节地址不变。'), h('a', { href: withBase('/') }, '进入新版 ↗'), h('a', { href: 'https://github.com/datawhalechina/hello-gpu/issues' }, '反馈问题 ↗')])
 
+// 站内换页时，VitePress 先换上新页面，再用 window.scrollTo 回到顶部（后退时恢复原来的位置，带 # 时跳到那一节）。
+// html 上的 scroll-behavior: smooth 本来是给页内锚点用的，却把这一下也变成了从旧位置往上滑：
+// 读者看到新页面先停在半中间，再慢慢滑到顶上，像是在原页面里先跳了一下。
+// 所以换页时临时改成瞬间滚动，两帧以后（VitePress 的滚动已经做完）再恢复。同一页里的锚点跳转不经过这里，照旧平滑。
+function instantScrollOnPageChange(router: Router) {
+  const html = document.documentElement
+  const previous = router.onAfterPageLoad
+  router.onAfterPageLoad = async (to) => {
+    await previous?.(to)
+    html.style.scrollBehavior = 'auto'
+    requestAnimationFrame(() => requestAnimationFrame(() => html.style.removeProperty('scroll-behavior')))
+  }
+}
+
 export default {
   extends: DefaultTheme,
-  enhanceApp({ app }) {
+  enhanceApp({ app, router }) {
     app.component('MermaidDiagram', MermaidDiagram)
     app.component('ImplementationTabs', ImplementationTabs)
     app.component('ChapterMeta', ChapterMeta)
     registerKit(app)
+    if (inBrowser) instantScrollOnPageChange(router)
   },
   Layout() {
     const { frontmatter } = useData()

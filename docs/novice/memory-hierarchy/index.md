@@ -8,6 +8,7 @@ description: 小队要算的数住在不同的地方：工具台、车间货架�
 
 <script setup>
 import { neighborsOf, stageById } from '@course/outline.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import FetchTrip from './scenes/FetchTrip.vue'
 import PlaceData from './scenes/PlaceData.vue'
 import SumSandbox from './scenes/SumSandbox.vue'
@@ -190,7 +191,7 @@ LDS 不在这条路上。货架上的数，是工作单自己放上去的；怎�
 
 <DeepDive title="模拟器简化了什么？">
 
-- 每趟等几个周期是示意值：工具台 {{ C.register }}、货架 {{ C.lds }}、缓存 {{ C.cache }}、仓库 {{ C.vram }}，只排出远近，不是哪块卡的实测。RX 9070 XT 各层的真实延迟[待实测]。
+- 每趟等几个周期是示意值：工具台 {{ C.register }}、货架 {{ C.lds }}、缓存 {{ C.cache }}、仓库 {{ C.vram }}，只排出远近，不是哪块卡的实测。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），只派一个线程、读到上一个才知道下一个在哪：寄存器里的数接着算一步约 {{ REAL.ns.fma }} ns；读一个数，LDS 约 {{ REAL.ns.lds }} ns，L0 约 {{ REAL.ns.l0 }} ns，L2 约 {{ REAL.ns.l2 }}～{{ REAL.ns.l2Far }} ns，Infinity Cache 约 {{ REAL.ns.infinity }} ns，显存约 {{ REAL.ns.vram }} ns。最近的那层缓存 L0 和货架差不多快；可缓存里留着什么由硬件定，货架由你定。
 - 真卡上的缓存分好几层：指令集手册里有 L0、L1、L2 三层（L 后面的数越大，离工位越远），产品页上还有 Infinity Cache。地图把它们画成了一层。
 - 模拟器把趟数一趟一趟地加。真卡上，互不相干的几趟可以一起在路上，等的时间会叠在一起：每个 wave 记着还没回来的访存，要用结果时才停下来等（指令集手册 5.7 节）。
 - 挑战里不模拟缓存，每一趟都按仓库算。模拟器照着代码一行一行地跑：写了 out[t]，就真去一趟仓库。真实的编译器会自己安排寄存器，趟数不一定和代码一一对应。
@@ -228,7 +229,7 @@ LDS 不在这条路上。货架上的数，是工作单自己放上去的；怎�
 - 回到基础：[旧版第 3 章 3.1 数据位置与读写过程](/part0-intro/chapter3/#_3-1-数据位置与读写过程)，跟着一次加法，看数据怎样从数组取到临时值，算完再写回去。
 - 深入一层：[旧版第 3 章补充：寄存器与存储使用范围](/part0-intro/chapter3/experiments#寄存器与存储使用范围)，寄存器还分「每个 lane 一份」和「整支小队共用一份」两种，各层归谁用，寄存器放不下时怎样溢出。
 
-<EvidenceCard kind="simulated">这一关的周期数来自浏览器里的模拟器：每趟等几个周期是示意值（工具台 {{ C.register }}、货架 {{ C.lds }}、缓存 {{ C.cache }}、仓库 {{ C.vram }}），只用来比远近；挑战里的趟数是模拟器照着工作单数出来的，都不是实测。能装多少来自 AMD 的官方资料（产品页、ROCm 规格表、RDNA4 指令集手册）。各层在 RX 9070 XT 上的真实延迟[待实测]。</EvidenceCard>
+<EvidenceCard kind="simulated">这一关的周期数来自浏览器里的模拟器：每趟等几个周期是示意值（工具台 {{ C.register }}、货架 {{ C.lds }}、缓存 {{ C.cache }}、仓库 {{ C.vram }}），只用来比远近；挑战里的趟数是模拟器照着工作单数出来的，都不是实测。能装多少来自 AMD 的官方资料（产品页、ROCm 规格表、RDNA4 指令集手册）。各层在真卡上的延迟写在「模拟器简化了什么？」里，标了硬件和日期。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同 1-1～1-6 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

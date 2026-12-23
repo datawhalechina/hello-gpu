@@ -1,0 +1,779 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "Weihong-Liu",
+  "date": "2026-12-23",
+  "note": "R-10 的参考运行：Notebook 挑战里「写你的版本」的 TODO 换成参考解（x 只读一遍，每个线程最多拿 16 个数留在寄存器里，每组 256 个线程）；从空的 artifact 目录和编译缓存开始，开跑前先运行一次 hg.peak()，同做完 2-4 的读者；团队回放录好的输出（trial-boss-rms_norm-hip.json），不调用大模型，量起点和每次验证都在这张卡上做。末尾接练习 2（SwiGLU 门控融合成一个 kernel，换掉 FeedForward 的中间一步做前向 A/B）、练习 3（1 条序列 × 16 个 token 的 profile），另附两个单元：profile 里每一处启动了哪些 kernel，同样形状的 FP32 q、k、v 上 hg.sdpa 的三个后端；要大模型 API 的练习 1 没跑。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。这张卡上，前向里的 FP32 矩阵乘有的进程里慢三四倍，整个进程都这样，换个进程才变，原因没查明：另外开的 20 个新进程里有 9 个是慢的。这条记录是第 2 次跑的，前向走的是快的那种；第 1 次是慢的，前向约 680 ms，没有用。",
+  "credential": {
+    "v": 1,
+    "stage": "trial-boss",
+    "route": "hip",
+    "at": "2026-12-23T07:58:13Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 16,
+      "total": 16
+    },
+    "metrics": {
+      "median_ms": 0.2052,
+      "p10_ms": 0.20452,
+      "p90_ms": 0.205608,
+      "gbps": 654.1024561403509,
+      "copy_ms": 0.2278,
+      "model_ms": 0.7431300000000001,
+      "torch_ms": 0.20682,
+      "mine_ms": 0.20673999999999998,
+      "forward_ms": 167.95,
+      "forward_noise": 0.00184,
+      "swapped_ms": 163.465,
+      "forward_gain": 0.0262
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 569.0064042437318,
+      "tflops": 48.20191902717168
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "model",
+      "note": "HIP 路线，报告复测：16384×1024 上模型里照公式写的 6 个算子、模型的写法再跑一次（量噪声）、torch 的融合版 F.rms_norm、你的版本、联合版本（团队最后的当前版本）各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是模型里照公式写的 6 个算子",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.73939,
+        0.74451,
+        0.74371,
+        0.74451,
+        0.73663,
+        0.74247,
+        0.74455,
+        0.73991,
+        0.73943,
+        0.74327,
+        0.73615,
+        0.74391,
+        0.74723,
+        0.74299,
+        0.74519,
+        0.73875,
+        0.74455,
+        0.74123,
+        0.73659,
+        0.74495,
+        0.74043,
+        0.74691,
+        0.74343,
+        0.74883,
+        0.74299,
+        0.74503,
+        0.74219,
+        0.74203,
+        0.74343,
+        0.74211
+      ]
+    },
+    {
+      "label": "again",
+      "note": "HIP 路线，报告复测：16384×1024 上模型里照公式写的 6 个算子、模型的写法再跑一次（量噪声）、torch 的融合版 F.rms_norm、你的版本、联合版本（团队最后的当前版本）各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是模型的写法再跑一次（量噪声）",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.74315,
+        0.74583,
+        0.73599,
+        0.74447,
+        0.74287,
+        0.73983,
+        0.75003,
+        0.74107,
+        0.74239,
+        0.73495,
+        0.74075,
+        0.75183,
+        0.74455,
+        0.74479,
+        0.74415,
+        0.73891,
+        0.73771,
+        0.74555,
+        0.74375,
+        0.74363,
+        0.75875,
+        0.73803,
+        0.74511,
+        0.74231,
+        0.74207,
+        0.74663,
+        0.75659,
+        0.74915,
+        0.74135,
+        0.73967
+      ]
+    },
+    {
+      "label": "torch",
+      "note": "HIP 路线，报告复测：16384×1024 上模型里照公式写的 6 个算子、模型的写法再跑一次（量噪声）、torch 的融合版 F.rms_norm、你的版本、联合版本（团队最后的当前版本）各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是torch 的融合版 F.rms_norm",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.20676,
+        0.20644,
+        0.20688,
+        0.2064,
+        0.2062,
+        0.20664,
+        0.20656,
+        0.207,
+        0.20812,
+        0.20708,
+        0.20664,
+        0.2062,
+        0.20672,
+        0.20692,
+        0.20672,
+        0.20684,
+        0.2072,
+        0.20732,
+        0.207,
+        0.20708,
+        0.20684,
+        0.20684,
+        0.20672,
+        0.20728,
+        0.2072,
+        0.20664,
+        0.20672,
+        0.20636,
+        0.2068,
+        0.2072
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "HIP 路线，报告复测：16384×1024 上模型里照公式写的 6 个算子、模型的写法再跑一次（量噪声）、torch 的融合版 F.rms_norm、你的版本、联合版本（团队最后的当前版本）各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是你的版本",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.20704,
+        0.20676,
+        0.2072,
+        0.2066,
+        0.20692,
+        0.21136,
+        0.20668,
+        0.20736,
+        0.20652,
+        0.20676,
+        0.2074,
+        0.20556,
+        0.20656,
+        0.21248,
+        0.20772,
+        0.20668,
+        0.20676,
+        0.20676,
+        0.20712,
+        0.20704,
+        0.20624,
+        0.20592,
+        0.2064,
+        0.2064,
+        0.20676,
+        0.20672,
+        0.2066,
+        0.20644,
+        0.20588,
+        0.2066
+      ]
+    },
+    {
+      "label": "joint",
+      "note": "HIP 路线，报告复测：16384×1024 上模型里照公式写的 6 个算子、模型的写法再跑一次（量噪声）、torch 的融合版 F.rms_norm、你的版本、联合版本（团队最后的当前版本）各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是联合版本（团队最后的当前版本）",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.20456,
+        0.2058,
+        0.20536,
+        0.20536,
+        0.20456,
+        0.20452,
+        0.20568,
+        0.20452,
+        0.20516,
+        0.2052,
+        0.20548,
+        0.20532,
+        0.20568,
+        0.20532,
+        0.205,
+        0.20472,
+        0.20532,
+        0.20524,
+        0.2056,
+        0.20496,
+        0.20528,
+        0.2044,
+        0.20532,
+        0.20496,
+        0.20504,
+        0.20456,
+        0.2048,
+        0.20536,
+        0.20448,
+        0.2052
+      ]
+    },
+    {
+      "label": "forward",
+      "note": "HIP 路线，报告的前向 A/B：h 是 16×1024×1024，原模型、原模型再跑一次（量噪声）、换上你的版本的模型、换上联合版本的模型各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是原模型",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        167.17,
+        167.2,
+        167.22,
+        167.34,
+        167.21,
+        167.45,
+        167.5,
+        167.71,
+        167.73,
+        167.6,
+        167.75,
+        167.82,
+        167.9,
+        167.92,
+        167.98,
+        167.8,
+        168.09,
+        167.99,
+        168.05,
+        168.01,
+        168.03,
+        168.24,
+        168.03,
+        168.32,
+        168.22,
+        168.18,
+        168.29,
+        168.34,
+        168.28,
+        168.35
+      ]
+    },
+    {
+      "label": "forward_again",
+      "note": "HIP 路线，报告的前向 A/B：h 是 16×1024×1024，原模型、原模型再跑一次（量噪声）、换上你的版本的模型、换上联合版本的模型各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是原模型再跑一次（量噪声）",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        167.25,
+        166.73,
+        167.22,
+        167.55,
+        167.46,
+        167.47,
+        167.56,
+        167.4,
+        167.88,
+        167.62,
+        167.69,
+        167.66,
+        167.82,
+        167.68,
+        167.84,
+        167.95,
+        167.93,
+        167.95,
+        168.02,
+        168.04,
+        168.14,
+        167.91,
+        168.05,
+        168.01,
+        168.24,
+        168.07,
+        168.19,
+        168.28,
+        168.33,
+        168.22
+      ]
+    },
+    {
+      "label": "forward_mine",
+      "note": "HIP 路线，报告的前向 A/B：h 是 16×1024×1024，原模型、原模型再跑一次（量噪声）、换上你的版本的模型、换上联合版本的模型各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是换上你的版本的模型",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        162.78,
+        162.95,
+        163.03,
+        162.75,
+        162.86,
+        163.13,
+        163.14,
+        163.25,
+        163.03,
+        163.18,
+        163.62,
+        163.48,
+        163.49,
+        163.41,
+        163.39,
+        163.59,
+        163.49,
+        163.72,
+        163.66,
+        163.74,
+        163.64,
+        163.68,
+        163.93,
+        163.72,
+        163.81,
+        163.81,
+        163.82,
+        163.78,
+        163.94,
+        163.99
+      ]
+    },
+    {
+      "label": "swapped",
+      "note": "HIP 路线，报告的前向 A/B：h 是 16×1024×1024，原模型、原模型再跑一次（量噪声）、换上你的版本的模型、换上联合版本的模型各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是换上联合版本的模型",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        163.08,
+        162.73,
+        163.0,
+        163.15,
+        163.07,
+        163.07,
+        163.03,
+        163.21,
+        163.12,
+        163.13,
+        163.32,
+        163.52,
+        163.3,
+        163.42,
+        163.36,
+        163.49,
+        163.44,
+        163.69,
+        163.65,
+        163.87,
+        163.6,
+        163.84,
+        163.66,
+        163.95,
+        163.95,
+        163.91,
+        163.85,
+        163.88,
+        163.94,
+        163.9
+      ]
+    },
+    {
+      "label": "ab_model",
+      "note": "HIP 路线，动手「先换一版进模型」的前向 A/B：h 是 16×1024×1024，原模型跑两次、换上起点的模型跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是原模型",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        188.04,
+        187.82,
+        188.11,
+        188.01,
+        188.15,
+        188.1,
+        188.3,
+        188.03,
+        188.41,
+        188.35,
+        188.25,
+        188.06,
+        188.27,
+        188.11,
+        188.4,
+        188.28,
+        188.09,
+        188.33,
+        188.56,
+        188.35,
+        188.52,
+        188.42,
+        188.47,
+        188.56,
+        188.31,
+        188.41,
+        188.52,
+        188.83,
+        188.7,
+        188.57
+      ]
+    },
+    {
+      "label": "ab_again",
+      "note": "HIP 路线，动手「先换一版进模型」的前向 A/B：h 是 16×1024×1024，原模型跑两次、换上起点的模型跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是原模型再跑一次（量噪声）",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        187.73,
+        187.79,
+        188.07,
+        187.99,
+        188.1,
+        188.18,
+        188.29,
+        188.27,
+        188.09,
+        188.32,
+        188.33,
+        188.23,
+        188.11,
+        187.99,
+        188.13,
+        188.31,
+        188.23,
+        188.59,
+        188.53,
+        188.16,
+        188.41,
+        188.44,
+        188.42,
+        188.61,
+        188.35,
+        188.55,
+        188.51,
+        188.49,
+        188.47,
+        188.43
+      ]
+    },
+    {
+      "label": "ab_start",
+      "note": "HIP 路线，动手「先换一版进模型」的前向 A/B：h 是 16×1024×1024，原模型跑两次、换上起点的模型跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存；这一组是换上起点（读两遍 x）的模型",
+      "method": "GPU current-stream events, one call per sample, cold cache before each call, synchronize after each call（trialboss 的轮流计时）",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        183.51,
+        183.62,
+        183.85,
+        183.71,
+        183.8,
+        184.02,
+        184.03,
+        184.08,
+        184.0,
+        183.98,
+        183.9,
+        183.68,
+        183.77,
+        184.07,
+        183.95,
+        184.24,
+        184.06,
+        184.1,
+        184.02,
+        184.34,
+        184.12,
+        184.32,
+        184.25,
+        184.07,
+        184.13,
+        184.22,
+        184.51,
+        184.44,
+        184.37,
+        184.3
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：前三项都是 ✓ 才能做；HIP 版看「ROCm 和 PyTorch 版本一致」「HIP 编译工具」两行，Triton 版看「Triton」那一行",
+      "code": "import torch\nimport hello_gpu as hg\nfrom hello_gpu import trialboss as boss\n\ntorch.manual_seed(0)\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "准备",
+      "code": "ROUTE = \"hip\"  # 这本是 HIP 版：你写的、团队改的都是 HIP kernel",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "前向的时间花在哪：5 遍前向按模块归账，再和这张卡的屋顶比；照公式写的几处里 RMSNorm 最多能省",
+      "code": "net, h = boss.model()  # 4 层，每个 token 1024 维；一批 16 条序列 × 1024 个 token\nprof = boss.profile(net, h)  # torch.profiler 记 5 遍前向，按模块归到几处，再和这张卡的屋顶比",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "模型：照 Llama 2 参考实现（model.py）缩小，4 层，每个 token 1024 维，8 个注意力头，SwiGLU 的中间层 2816 维；参数 5139 万个（FP32，206 MB），权重由种子 0 生成\n  每一层：RMSNorm → 注意力（因果）→ 加回残差 → RMSNorm → SwiGLU 的 MLP → 加回残差；最后再 RMSNorm 一次\n输入 h：16 条序列 × 1024 个 token × 1024 维（FP32，67.1 MB）\nAMD Radeon RX 9070 XT（gfx1201）的实测峰值，读取缓存：/work/repo/notebooks/.artifacts/lab/peak/gfx1201-64cu-amd-radeon-rx-9070-xt.json\n  峰值带宽：569.0 GB/s\n    拷贝测试：两块各 512 MiB 的缓冲区之间 copy_，一次读写 1.07 GB，中位数 1.887 ms\n  峰值算力：48.20 TFLOPS\n    FMA 测试：839 万个线程，每个 16 条链 × 256 次 FMA，一次 687 亿次浮点运算，中位数 1.426 ms\n    每个线程只读两个数、写一个数：算术强度约 683 FLOP/字节，几乎全是计算\n一次前向（记了 5 遍，取 GPU 时间排在中间的一遍）：GPU 上 106 个 kernel，一共 186.6 ms；从开始到算完 187.4 ms\n位置                           写法    kernel 数  GPU ms  占前向  最少要搬        要算  屋顶 ms  到屋顶  最多省 ms  前向最多快\n矩阵乘（每层 7 个 nn.Linear）  库             28   110.4   59.1%   5.37 GB  16836 亿次     34.9     32%       75.4       1.68×\n注意力（SDPA 和换布局）        库              8   61.08   32.7%   1.07 GB   1374 亿次     2.85      5%       58.2       1.45×\nRMSNorm（照公式的 6 个算子）   照公式         54   6.683    3.6%   1.21 GB   6.04 亿次     2.12     32%       4.56       1.03×\nSwiGLU 门控（silu、相乘）      照公式          8   5.857    3.1%   2.21 GB   7.38 亿次     3.89     66%       1.97       1.01×\n残差相加                       照公式          8   2.604    1.4%   1.61 GB   1.34 亿次     2.83    109%          0          1×\n屋顶按这张卡的实测峰值算（hg.peak，2-4）：带宽 569.0 GB/s、算力 48.20 TFLOPS；一处的屋顶是「最少要搬 ÷ 带宽」和「要算 ÷ 算力」里大的那个。「到屋顶」是屋顶 ÷ 实测，100% 就是贴着屋顶；超过 100% 是有一部分数据从缓存里读，屋顶按显存带宽算。「前向最多快」：只把这一处做到屋顶，整个前向最多快几倍。\n照公式写的几处里，RMSNorm（照公式的 6 个算子）最多能省 4.56 ms：只把它做到屋顶，前向最多快 1.03 倍。矩阵乘、注意力是库的 kernel（rocBLAS / hipBLASLt、SDPA 选的后端）：3-7、3-8、3-9 自己写的版本，星级门槛只是追上它们的一半上下；在它们身上省时间要换精度、换算法，不在本关。\nprofile 已保存：/work/repo/notebooks/.artifacts/trial-boss/profile-20261223T075341200972Z.json"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "任务卡：在模型里的形状上写一个 RMSNorm，对手是照公式写的 6 个算子",
+      "code": "task = boss.task(ROUTE, net, h)\ntask",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "试炼场 Boss · HIP 路线 · 模型里的 RMSNorm\n模型：照 Llama 2 参考实现缩小，4 层，每个 token 1024 维；RMSNorm 一次前向调用 9 次（每层 2 次，最后 1 次）\n算什么：out = x / √(mean(x²) + ε) · w，mean 是这一行的均值，ε = 1e-5，w 每列一个数\n对手：模型里照公式写的 6 个算子 x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + ε) * w；torch 的融合版 F.rms_norm 也列出来作参照\n校验：7 种形状（1×1、3×31、3×1000、5×333、6×4095、64×4096、300×777），和 F.rms_norm(x, (cols,), w, eps=1e-5) 比；FP32 的默认误差，输出前后留护栏，每种形状换两组随机数各比一次。换进模型以后，前向的输出和按 FP64 算的原模型比（3 种输入，rtol、atol 都是 1e-4）\n计时：16384×1024（模型里一层的激活：16 条序列 × 1024 个 token），和模型的写法、torch 的融合版、拷贝一遍 x 比；有效带宽按最少要搬的 134 MB 算\n你这条路线的约定：一个 HIP kernel：__global__ void rms_norm(const float* x, const float* w, const float* b, float* out, int rows, int cols)。x 是 rows 行、cols 列（cols 是最后一维），w 每列一个数；RMSNorm 没有 b，kernel 拿到的 b 是空指针，不能读；ε 写成 1e-5f。派 rows 组，第 g 组管第 g 行，每组 256 个线程；kernel 前面已经有 block_max(v)、block_sum(v)（hello_gpu 的 norm_f32 写法，同 2-10）\n团队：3-11 的技术负责人、工程师（大模型）和验证、编排器（代码），起点是你的版本\n报告：新进程里重新编译、校验、计时，再做前向 A/B；boss.verify(路径) 在任何一张卡上重跑一遍\n三颗星（关卡页按报告里的数算）：\n  ★1 你的版本和联合版本都算对了：报告在新进程里重新校验，七种形状都对、没有写到输出外面；换进模型以后，前向的输出和按 FP64 算的原模型对得上（三种输入，rtol、atol 都是 1e-4）\n  ★2 逼近屋顶：联合版本（团队最后的当前版本，没换上新的就是你的版本）在模型里的形状上，有效带宽达到同一张卡上拷贝一遍 x 的 80%（拷贝的耗时 ÷ 联合版本的耗时不小于 0.8）\n  ★3 换进模型，前向真的快了：报告里原模型和换上联合版本的模型轮流测 30 轮，前向配对改进的中位数不小于噪声带（原模型自己和自己比；forward_gain ÷ forward_noise 不小于 1）"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "计数器作证：模型的写法每次调用 6 个 kernel；auto 下 FETCH_SIZE 读出 0，WRITE_SIZE 没读出来",
+      "code": "ev = task.evidence()  # 每个实现另起一个进程，热身 1 次、再调用 3 次",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "读计数器：2 个实现，每个另起进程让 rocprofv3 运行；HIP 版的源码没编译过的要先编译，要等一会儿。\n硬件计数器（rocprofv3 --pmc；每个实现先热身 1 次，再调用 3 次，每次调用的几个 kernel 加起来，取中位数）\n数据：16384×1024（模型里一层的激活），最少要搬 134 MB：读一遍 x 和 w、写一遍结果\n                                     每次调用的 kernel  wave 数  从显存读进来  写回显存  读写 ÷ 最少\n  模型里的写法（照公式的 6 个算子）                  6   409856     0：没测到  没读出来            —\n  torch 的融合版（F.rms_norm）                       1   131072     0：没测到  没读出来            —\n  model 每次调用依次启动：vectorized_elementwise_kernel、reduce_kernel、vectorized_elementwise_kernel、vectorized_elementwise_kernel、elementwise_kernel_manual_unroll、elementwise_kernel_manual_unroll\n  model 的 WRITE_SIZE 没读出来：rocprofv3 的输出里没有这个计数器的读数\n  torch 的 WRITE_SIZE 没读出来：rocprofv3 的输出里没有这个计数器的读数\n  SQ_WAVES_sum 是发出的 wave 数；FETCH_SIZE 是从显存读进来的 KB（1 KB = 1024 字节）；WRITE_SIZE 是写回显存的 KB\n  标「0：没测到」的不能用来下结论：kernel 确实读写了显存，读数却是 0。功耗模式：auto（card1，PCI 0000:03:00.0）；RDNA3、RDNA4 在 auto 下关掉了一部分模块的计数器时钟（3-3，https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-rocprofv3.html#gpu-performance-level）。\n模型里的写法每次调用启动 6 个 kernel；读写的字节没测到，剩下的证据是 kernel 数和 wave 数：每个 kernel 都把整块数据过一遍。\n  rocprofv3 的输出和日志：/work/repo/notebooks/.artifacts/trial-boss/counters/20261223T075341211456Z-930f3150"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "先评一版对、但不一定够快的：读两遍 x 的起点过了七种形状，再和模型的写法、torch 的融合版、拷贝比",
+      "code": "start = task.version(task.start, name=\"start\")  # HIP 版这一步要编译，要等一会儿\ntask.check(start)\nresult = task.compare(start)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1, 1（最大绝对误差 0）\n  ✓ 3×31, 31（最大绝对误差 3.58e-07）\n  ✓ 3×1000, 1000（最大绝对误差 9.54e-07）\n  ✓ 5×333, 333（最大绝对误差 4.77e-07）\n  ✓ 6×4095, 4095（最大绝对误差 1.43e-06）\n  ✓ 64×4096, 4096（最大绝对误差 1.91e-06）\n  ✓ 300×777, 777（最大绝对误差 1.91e-06）\n通过 7/7\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 model\nmodel    0.7872 0.7855 0.7891     170.5      30.0%      1.00×\ntorch    0.2275 0.2271 0.2278     590.1     103.7%      3.46×\ncopy     0.2271 0.2267 0.2275     591.1     103.9%      3.47×\nstart    0.2345 0.2342 0.2351     572.3     100.6%      3.36×"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "把起点换进模型：先核对前向的输出，再和原模型轮流测 30 轮；前向快出噪声带",
+      "code": "ab = task.ab(start)  # 先核对前向的输出，再和原模型轮流测 30 轮",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "换上 start 的模型：前向的输出和按 FP64 算的原模型比\n校验 3 个形状（float32，rtol=0.0001，atol=0.0001）\n  ✓ 1×1×1024（最大绝对误差 1.85e-06）\n  ✓ 2×77×1024（最大绝对误差 2.38e-06）\n  ✓ 1×512×1024（最大绝对误差 2.38e-06）\n通过 3/3\n前向 A/B：h 是 16×1024×1024；每一轮原模型跑两次（量噪声）、换上 start 的模型跑一次，谁先谁后每轮换一次，每次调用之前先换掉缓存；测 30 轮\n                     中位数 ms  p10 ms  p90 ms  比原模型（配对改进的中位数）  结论\n  原模型                 188.3     188   188.6                             —  噪声带 ±0.14%\n  换上 start 的模型      184.1   183.7   184.3                         +2.3%  比原模型快"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "你的版本（参考解）：x 只读一遍，每个线程最多拿 16 个数留在寄存器里",
+      "code": "%%hip rms_norm --preset norm_f32 --entry rms_norm\n__global__ void rms_norm(const float* x, const float* w, const float* b, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行，每组 256 个线程；RMSNorm 没有 b（空指针），不能读\n    float v[16], s = 0.0f;  // 每个线程最多拿 16 个数，都留在寄存器里：一行最多 16 × 256 个\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {  // x 只读这一遍\n        v[k] = c < cols ? row[c] : 0.0f;  // 没有数的位置填 0：平方和不变\n        s += v[k] * v[k];\n    }\n    float r = rsqrtf(block_sum(s) / cols + 1e-5f);  // r = 1 / √(mean(x²) + ε)\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)  // 从寄存器里拿，不再读显存\n        if (c < cols) out[blockIdx.x * cols + c] = v[k] * r * w[c];\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "rms_norm · 编译完成 · 22.72 s · 现在可以用 rms_norm(x, w) 或 (x, w, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "包成一版：七种形状校验，再和模型的写法、torch 的融合版、拷贝比",
+      "code": "mine = task.version(rms_norm)  # 记下源码：团队、报告都在新进程里按它重新编译\ntask.check(mine)\nresult = task.compare(mine)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1, 1（最大绝对误差 0）\n  ✓ 3×31, 31（最大绝对误差 3.58e-07）\n  ✓ 3×1000, 1000（最大绝对误差 9.54e-07）\n  ✓ 5×333, 333（最大绝对误差 4.77e-07）\n  ✓ 6×4095, 4095（最大绝对误差 1.43e-06）\n  ✓ 64×4096, 4096（最大绝对误差 1.91e-06）\n  ✓ 300×777, 777（最大绝对误差 1.91e-06）\n通过 7/7\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 model\nmodel    0.7869 0.7855 0.7893     170.6      30.0%      1.00×\ntorch    0.2275 0.2271 0.2278     590.1     103.7%      3.46×\ncopy      0.227 0.2267 0.2279     591.3     103.9%      3.47×\nmine     0.2267 0.2264 0.2271     592.1     104.1%      3.47×"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "和团队一起往屋顶推：x 只读一遍没收下，一次读写 4 个数收下、换上；第 2 轮技术负责人说停",
+      "code": "team = task.team(mine)  # 起点是你的版本\nteam.run(task.recorded())  # 录好的输出不绑起点：计划和源码照录，量起点和每次验证都在你的卡上重新做\nteam.table()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "示意轨迹 · HIP 路线 · rms_norm。示意轨迹：技术负责人的计划、教训和黑板，工程师的说明，都是教程作者照这套流程写的，不是大模型的原话。不绑起点：团队从你的版本开始量、开始比，工程师交的是录好的完整源码，不是在你的版本上改的。HIP 版的源码照 2-10、3-5 的写法写，这台机器编不了 HIP，校验的结果照着写。这里只留下校验的结果：收不收、换不换当前版本，看你的卡上配对测出来的数，所以录的时候也不写各方向的结论（seen）。\n这份录好的输出不绑起点：团队从你给的起点开始量、开始比；工程师交的是录好的完整源码，不是在你的版本上改的。\n\n—— 第 1 轮 ——\n编排器（代码）先量起点：七种形状 ✓ 7/7；同一份源码自己和自己配对测 30 对，再量拷贝一遍 x。\n  起点 0.2279 ms（中位数）；拷贝一遍 x 0.2274 ms，拷贝 ÷ 当前版本 = 1.00；噪声带 ±0.23%\n技术负责人（大模型 · 回放）定方向：这次请求 2,002 字\n  思路：先看编排器量的数：拷贝 ÷ 当前版本还差多少，就是离屋顶还有多远。RMSNorm 最少要读一遍 x、写一遍 out，这一轮只派和读写有关的两个方向，互不重叠：一个让 x 只读一遍（读进寄存器，第二遍从寄存器里拿）；一个让每个线程一次读写 4 个相邻的数（float4，3-5），读写指令少到四分之一。rsqrtf 一行只算一次，不是瓶颈，这一轮不碰。\n  1. one-pass「x 只读一遍」：预期 +10%\n  2. vec4「一次读写 4 个数」：预期 +5.0%\n工程师（大模型 · 回放）写 one-pass「x 只读一遍」：这次请求 1,379 字；预算还剩 5 个\n  说明：x 读进寄存器，第二遍从寄存器里拿\n  源码相对当前版本改了这几行：\n    -    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行，每组 256 个线程；RMSNorm 没有 b（空指针），不能读\n    -    float v[16], s = 0.0f;  // 每个线程最多拿 16 个数，都留在寄存器里：一行最多 16 × 256 个\n    -    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {  // x 只读这一遍\n    +    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行；RMSNorm 没有 b，不读它\n    +    float v[16], s = 0.0f;  // 每个线程拿 16 个数，都留在寄存器里：一行最多 16 × blockDim.x 个\n    +    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {  // 只读这一遍\n    -    float r = rsqrtf(block_sum(s) / cols + 1e-5f);  // r = 1 / √(mean(x²) + ε)\n    +    float r = rsqrtf(block_sum(s) / cols + 1e-5f);\n验证（代码）one-pass：七种形状 ✓ 7/7；和这一轮开始时的当前版本配对测 30 对：不收：配对改进的中位数 +0.02%，噪声带 ±0.21%，30 对里候选快的有 16 对，改进没超出噪声带\n工程师（大模型 · 回放）写 vec4「一次读写 4 个数」：这次请求 1,406 字；预算还剩 4 个\n  说明：列数是 4 的倍数时按 float4 读写，整行留在寄存器里；别的列数一次一个数\n  源码相对当前版本改了这几行：\n    -    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行，每组 256 个线程；RMSNorm 没有 b（空指针），不能读\n    -    float v[16], s = 0.0f;  // 每个线程最多拿 16 个数，都留在寄存器里：一行最多 16 × 256 个\n    -    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {  // x 只读这一遍\n    +    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行；RMSNorm 没有 b，不读它\n    +    float* dst = out + blockIdx.x * cols;\n    +    float s = 0.0f;\n    +    if (cols % 4 == 0) {  // 每一行的开头对齐 16 字节：一次读写 4 个相邻的数\n    +        const float4* row4 = reinterpret_cast<const float4*>(row);\n    +        const float4* w4 = reinterpret_cast<const float4*>(w);\n    +        float4* dst4 = reinterpret_cast<float4*>(dst);\n    +        float4 v[4];  // 每个线程最多 4 个 float4，都留在寄存器里：一行最多 16 × blockDim.x 个数\n    +        for (int k = 0, c = threadIdx.x; k < 4; ++k, c += blockDim.x) {\n    +            v[k] = c < cols / 4 ? row4[c] : make_float4(0.0f, 0.0f, 0.0f, 0.0f);\n    +            s += v[k].x * v[k].x + v[k].y * v[k].y + v[k].z * v[k].z + v[k].w * v[k].w;\n    +        }\n    +        float r = rsqrtf(block_sum(s) / cols + 1e-5f);\n    +        for (int k = 0, c = threadIdx.x; k < 4; ++k, c += blockDim.x)\n    +            if (c < cols / 4) {\n    +                float4 g = w4[c];\n    +                dst4[c] = make_float4(v[k].x * r * g.x, v[k].y * r * g.y, v[k].z * r * g.z, v[k].w * r * g.w);\n    +            }\n    +        return;\n    +    }\n    +    float v[16];  // 列数不是 4 的倍数：行首不一定对齐 16 字节，一次一个数\n    +    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {\n    -    float r = rsqrtf(block_sum(s) / cols + 1e-5f);  // r = 1 / √(mean(x²) + ε)\n    -    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)  // 从寄存器里拿，不再读显存\n    -        if (c < cols) out[blockIdx.x * cols + c] = v[k] * r * w[c];\n    +    float r = rsqrtf(block_sum(s) / cols + 1e-5f);\n    +    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)\n    +        if (c < cols) dst[c] = v[k] * r * w[c];\n验证（代码）vec4：七种形状 ✓ 7/7；和这一轮开始时的当前版本配对测 30 对：收下：配对改进的中位数 +0.33%，噪声带 ±0.31%，30 对里候选快的有 29 对\n编排器（代码）换上 vec4：当前版本换成它（配对改进 +0.33%）；拷贝 ÷ 当前版本 = 1.00\n技术负责人（大模型 · 回放）写记忆：这次请求 583 字\n  台账 +2 行（结论是编排器写的）：one-pass 没快；vec4 换上了\n  黑板 1 条：\n    · RMSNorm 最少读一遍 x、写一遍 out：离屋顶还远时先查有没有多搬的字节，再动每次读写的宽度（证据：one-pass、vec4）\n编排器（代码）第 1 轮结束：派了 2 个方向，预算还剩 4 个；当前版本是第 1 轮换上的 vec4「一次读写 4 个数」\n\n—— 第 2 轮 ——\n技术负责人（大模型 · 回放）定方向：这次请求 3,182 字\n  思路：第 1 轮的两个方向都和读写有关。看台账：换上了，当前版本已经只读一遍 x、写一遍 out；没换上，说明多搬的字节本来就不多。两种情况下，剩下能想到的改动都不碰字节，按黑板多半落在噪声带里：停，预算留着。\n  说停：这一轮不派方向\n编排器（代码）第 2 轮结束：派了 0 个方向，预算还剩 4 个；当前版本是第 1 轮换上的 vec4「一次读写 4 个数」。团队停了：技术负责人说停\n\n跑了 2 轮：派了 2 个方向（预算 6 个），验证了 2 个，换上当前版本 1 次；台账 2 行，黑板 1 条；拷贝 ÷ 当前版本 = 1.00"
+        },
+        {
+          "kind": "table",
+          "columns": [
+            "轮",
+            "方向",
+            "预期",
+            "实测",
+            "结论",
+            "教训"
+          ],
+          "rows": [
+            [
+              1,
+              "one-pass「x 只读一遍」",
+              "+10%",
+              "配对改进 +0.02%，噪声带 ±0.21%",
+              "没快",
+              "x 只读一遍省的是第二遍读：第二遍本来就命中缓存时省不出来，看配对改进"
+            ],
+            [
+              1,
+              "vec4「一次读写 4 个数」",
+              "+5.0%",
+              "配对改进 +0.33%，噪声带 ±0.31%",
+              "换上了",
+              "float4 少的是读写指令，不是字节：贴近屋顶以后，这类改动多半落在噪声带里"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "联合版本：团队最后的当前版本，校验以后换进模型做前向 A/B",
+      "code": "joint = task.joint(team)  # 联合版本：团队最后的当前版本\nab = task.ab(joint)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "团队最后的当前版本是第 1 轮换上的 vec4「一次读写 4 个数」，校验一遍：\n校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1, 1（最大绝对误差 0）\n  ✓ 3×31, 31（最大绝对误差 3.58e-07）\n  ✓ 3×1000, 1000（最大绝对误差 1.43e-06）\n  ✓ 5×333, 333（最大绝对误差 4.77e-07）\n  ✓ 6×4095, 4095（最大绝对误差 1.43e-06）\n  ✓ 64×4096, 4096（最大绝对误差 1.91e-06）\n  ✓ 300×777, 777（最大绝对误差 1.91e-06）\n通过 7/7\n换上 joint 的模型：前向的输出和按 FP64 算的原模型比\n校验 3 个形状（float32，rtol=0.0001，atol=0.0001）\n  ✓ 1×1×1024（最大绝对误差 2.03e-06）\n  ✓ 2×77×1024（最大绝对误差 2.15e-06）\n  ✓ 1×512×1024（最大绝对误差 2.38e-06）\n通过 3/3\n前向 A/B：h 是 16×1024×1024；每一轮原模型跑两次（量噪声）、换上 joint 的模型跑一次，谁先谁后每轮换一次，每次调用之前先换掉缓存；测 30 轮\n                     中位数 ms  p10 ms  p90 ms  比原模型（配对改进的中位数）  结论\n  原模型                 188.3   187.9   188.6                             —  噪声带 ±0.15%\n  换上 joint 的模型      183.8   183.3   184.2                         +2.4%  比原模型快"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "交报告之前再读一遍计数器，交一份可复现的报告：两版都对，联合版本比模型的写法快 72%，前向快出噪声带",
+      "code": "ev = task.evidence(joint)  # 换上以后：kernel 少了几个，读写的字节少了没有\nreport = task.report(mine, joint=team, evidence=ev, profile=prof)\nchecks, metrics = report.checks, report.metrics()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "读计数器：3 个实现，每个另起进程让 rocprofv3 运行；HIP 版的源码没编译过的要先编译，要等一会儿。\n硬件计数器（rocprofv3 --pmc；每个实现先热身 1 次，再调用 3 次，每次调用的几个 kernel 加起来，取中位数）\n数据：16384×1024（模型里一层的激活），最少要搬 134 MB：读一遍 x 和 w、写一遍结果\n                                     每次调用的 kernel  wave 数  从显存读进来  写回显存  读写 ÷ 最少\n  模型里的写法（照公式的 6 个算子）                  6   409856     0：没测到  没读出来            —\n  torch 的融合版（F.rms_norm）                       1   131072     0：没测到  没读出来            —\n  联合版本                                           1   131072     0：没测到  没读出来            —\n  model 每次调用依次启动：vectorized_elementwise_kernel、reduce_kernel、vectorized_elementwise_kernel、vectorized_elementwise_kernel、elementwise_kernel_manual_unroll、elementwise_kernel_manual_unroll\n  model 的 WRITE_SIZE 没读出来：rocprofv3 的输出里没有这个计数器的读数\n  torch 的 WRITE_SIZE 没读出来：rocprofv3 的输出里没有这个计数器的读数\n  joint 的 WRITE_SIZE 没读出来：rocprofv3 的输出里没有这个计数器的读数\n  SQ_WAVES_sum 是发出的 wave 数；FETCH_SIZE 是从显存读进来的 KB（1 KB = 1024 字节）；WRITE_SIZE 是写回显存的 KB\n  标「0：没测到」的不能用来下结论：kernel 确实读写了显存，读数却是 0。功耗模式：auto（card1，PCI 0000:03:00.0）；RDNA3、RDNA4 在 auto 下关掉了一部分模块的计数器时钟（3-3，https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-rocprofv3.html#gpu-performance-level）。\n模型里的写法每次调用启动 6 个 kernel；读写的字节没测到，剩下的证据是 kernel 数和 wave 数：每个 kernel 都把整块数据过一遍。\n  rocprofv3 的输出和日志：/work/repo/notebooks/.artifacts/trial-boss/counters/20261223T075626805156Z-8d82d0c9\n复测：新进程里，你的版本和联合版本各编译一次、过一遍 7 种形状、换进模型核对前向的输出；再和模型的写法轮流测 30 轮，最后做前向 A/B。HIP 版没编译过的源码要先编译，要等一会儿。\n报告 · 试炼场 Boss · 模型里的 RMSNorm · HIP 路线\n在 AMD Radeon RX 9070 XT（gfx1201，64 CU） 上，新进程里复测；ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n校验（7 种形状，同任务卡；换进模型以后，前向的输出和按 FP64 算的原模型比）：\n  你的版本：✓ 7/7；换进模型 ✓ 3/3\n  联合版本：✓ 7/7；换进模型 ✓ 3/3（3-11 的团队，录好的输出：跑了 2 轮，验证 2 个方向，换上 1 次）\nkernel：16384×1024，模型的写法跑两次（量噪声）、torch 的融合版和每一版各跑一次算一轮，测 30 轮，谁先谁后每轮换一次，每次调用之前先换掉缓存：\n                  中位数 ms  p10 ms  p90 ms  带宽 GB/s  比模型的写法  结论            拷贝 ÷ 它\n  模型的写法         0.7431  0.7385  0.7454      180.6             —  噪声带 ±0.98%        0.31\n  torch 的融合版     0.2068  0.2064  0.2072      649.0                                     1.10\n  你的版本           0.2067  0.2062  0.2074      649.4          +72%  比模型的写法快       1.10\n  联合版本           0.2052  0.2045  0.2056      654.1          +72%  比模型的写法快       1.11\n  拷贝一遍 x         0.2278                      589.2                屋顶                 1.00\n前向 A/B：h 是 16×1024×1024；每一轮原模型跑两次（量噪声）、换上你的版本的模型、换上联合版本的模型各跑一次，谁先谁后每轮换一次，每次调用之前先换掉缓存；测 30 轮\n                      中位数 ms  p10 ms  p90 ms  比原模型（配对改进的中位数）  结论\n  原模型                  167.9   167.2   168.3                             —  噪声带 ±0.18%\n  换上你的版本的模型      163.5   162.9   163.8                         +2.6%  比原模型快\n  换上联合版本的模型      163.5   163.1   163.9                         +2.6%  比原模型快\n计数器（2026-12-23T07:56:26Z 采集的读数，复核不重读）：model 6 个 kernel；torch 1 个 kernel；joint 1 个 kernel\n报告存在：/work/repo/notebooks/.artifacts/trial-boss/20261223T075738Z-hip.json\n里面有每一版的源码和指纹（SHA-256）、模型的设置和种子、任务、这张卡和软件版本、每一轮的耗时；boss.verify(路径) 在任何一张卡上重跑一遍。"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "复核：指纹、校验、换进模型的核对和快不快的结论都重现了",
+      "code": "boss.verify(report.path)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "复核：在这张卡上，新进程里把同一个任务重跑一遍（7 种形状、换进模型核对、和模型的写法轮流测 30 轮、前向 A/B）。\n                      报告里                  这一次\n你的版本的指纹        b63dbe7897d0            b63dbe7897d0            ✓\n联合版本的指纹        e337f09b805c            e337f09b805c            ✓\n你的版本的校验        ✓ 7/7；换进模型 ✓ 3/3   ✓ 7/7；换进模型 ✓ 3/3   ✓\n你的版本比模型的写法  比模型的写法快（+72%）  比模型的写法快（+72%）  ✓\n你的版本的前向 A/B    比原模型快（+2.6%）     比原模型快（+2.5%）     ✓\n联合版本的校验        ✓ 7/7；换进模型 ✓ 3/3   ✓ 7/7；换进模型 ✓ 3/3   ✓\n联合版本比模型的写法  比模型的写法快（+72%）  比模型的写法快（+73%）  ✓\n联合版本的前向 A/B    比原模型快（+2.6%）     比原模型快（+2.5%）     ✓\n复核通过：校验、换进模型的核对和快不快的结论都重现了。"
+        },
+        {
+          "kind": "text",
+          "text": "Verification（复核通过：校验、换进模型的核对和快不快的结论都重现了）"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"trial-boss\", \"hip\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：Boss 试炼场毕业考（HIP 路线）\n  校验：16/16 通过\n  测量：median_ms 0.2052 · p10_ms 0.2045 · p90_ms 0.2056 · gbps 654.1 · copy_ms 0.2278 · model_ms 0.7431 · torch_ms 0.2068 · mine_ms 0.2067 · forward_ms 167.9 · forward_noise 0.00184 · swapped_ms 163.5 · forward_gain 0.0262\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/trial/boss/#lab=HGPU1.TZHLasMwEEV_xWhbR-hl-bErdNtNyCJ0UxRZtkVjyVhK0hLy7x2ZJI4ERnPvmTsMvqIzamiOQlS9QQ2Ks1XHzcGHgHI0-1NM4mAnqFSEJyNMbijbML4jZVNUDeVf4LXmbDWgV-TUmFrePz-yrWqNd9l2n9WkJNl-B2Df_YILX8oIhVqfAmqkuOXIuHPqn70egaAEwwUg-lkPaTCmHJO3ZK_ebKN3YHJcgdfbKHTXVSXT-IWDbD0Y_RNS_KRCMC2sLFN0VMf0BGI0EKYXZDStVe57hIJgRgqWo4mSZy0WoV6FQpIKFjtMaZNCYEqYKCQVhBekhtl--nuwrARy9K053pVScMrJ89D7vs9sWcGw0TqzKiWv1wNxnZ8vam4XgMoS18WqOW-DSX0QXQn4yxc1TebBcizkC9wr6xaWSXa7_QM\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZHLasMwEEV_xWhbR-hl-bErdNtNyCJ0UxRZtkVjyVhK0hLy7x2ZJI4ERnPvmTsMvqIzamiOQlS9QQ2Ks1XHzcGHgHI0-1NM4mAnqFSEJyNMbijbML4jZVNUDeVf4LXmbDWgV-TUmFrePz-yrWqNd9l2n9WkJNl-B2Df_YILX8oIhVqfAmqkuOXIuHPqn70egaAEwwUg-lkPaTCmHJO3ZK_ebKN3YHJcgdfbKHTXVSXT-IWDbD0Y_RNS_KRCMC2sLFN0VMf0BGI0EKYXZDStVe57hIJgRgqWo4mSZy0WoV6FQpIKFjtMaZNCYEqYKCQVhBekhtl--nuwrARy9K053pVScMrJ89D7vs9sWcGw0TqzKiWv1wNxnZ8vam4XgMoS18WqOW-DSX0QXQn4yxc1TebBcizkC9wr6xaWSXa7_QM\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/trial-boss/20261223T075813Z-d3491a56.json\n星级由关卡页按本关规则计算。"
+        },
+        {
+          "kind": "text",
+          "text": "Submission('trial-boss'，HIP 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：SwiGLU 门控的 silu(a) · b 合成一个 kernel（%%hip 的默认写法）",
+      "code": "%%hip swiglu\n__global__ void kernel(const float* a, const float* b, float* out, int n) {  // 练习 2：silu(a) · b 一次算完\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) out[i] = a[i] / (1.0f + expf(-a[i])) * b[i];\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "swiglu · 编译完成 · 22.65 s · 现在可以用 swiglu(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：只把 FeedForward 中间那一步换成融合的 kernel，前向 A/B",
+      "code": "class FusedFeedForward(torch.nn.Module):  # 沿用原来的 w1、w2、w3，只把中间那一步换成融合的 kernel\n    def __init__(self, old):\n        super().__init__()\n        self.w1, self.w2, self.w3 = old.w1, old.w2, old.w3\n\n    def forward(self, x):\n        return self.w2(swiglu(self.w1(x), self.w3(x)))\n\nswi = boss.ab(net, h, boss.swap(net, FusedFeedForward, kind=boss.FeedForward), name=\"swiglu\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "换上 swiglu 的模型：前向的输出和按 FP64 算的原模型比\n校验 3 个形状（float32，rtol=0.0001，atol=0.0001）\n  ✓ 1×1×1024（最大绝对误差 1.88e-06）\n  ✓ 2×77×1024（最大绝对误差 2.03e-06）\n  ✓ 1×512×1024（最大绝对误差 1.94e-06）\n通过 3/3\n前向 A/B：h 是 16×1024×1024；每一轮原模型跑两次（量噪声）、换上 swiglu 的模型跑一次，谁先谁后每轮换一次，每次调用之前先换掉缓存；测 30 轮\n                      中位数 ms  p10 ms  p90 ms  比原模型（配对改进的中位数）  结论\n  原模型                  188.5   187.9   188.7                             —  噪声带 ±0.12%\n  换上 swiglu 的模型      186.4   185.8   186.7                         +1.1%  比原模型快"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：推理时一次只来 16 个 token，矩阵乘占了九成多",
+      "code": "small, hs = boss.model(batch=1, seq=16)  # 练习 3：推理时一次只来几个 token\nsmall_prof = boss.profile(small, hs)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "模型：照 Llama 2 参考实现（model.py）缩小，4 层，每个 token 1024 维，8 个注意力头，SwiGLU 的中间层 2816 维；参数 5139 万个（FP32，206 MB），权重由种子 0 生成\n  每一层：RMSNorm → 注意力（因果）→ 加回残差 → RMSNorm → SwiGLU 的 MLP → 加回残差；最后再 RMSNorm 一次\n输入 h：1 条序列 × 16 个 token × 1024 维（FP32，65.5 KB）\nAMD Radeon RX 9070 XT（gfx1201）的实测峰值，读取缓存：/work/repo/notebooks/.artifacts/lab/peak/gfx1201-64cu-amd-radeon-rx-9070-xt.json\n  峰值带宽：569.0 GB/s\n    拷贝测试：两块各 512 MiB 的缓冲区之间 copy_，一次读写 1.07 GB，中位数 1.887 ms\n  峰值算力：48.20 TFLOPS\n    FMA 测试：839 万个线程，每个 16 条链 × 256 次 FMA，一次 687 亿次浮点运算，中位数 1.426 ms\n    每个线程只读两个数、写一个数：算术强度约 683 FLOP/字节，几乎全是计算\n一次前向（记了 5 遍，取 GPU 时间排在中间的一遍）：GPU 上 106 个 kernel，一共 2.091 ms；从开始到算完 27.46 ms\n位置                           写法    kernel 数   GPU ms  占前向  最少要搬       要算  屋顶 ms  到屋顶  最多省 ms  前向最多快\n矩阵乘（每层 7 个 nn.Linear）  库             28    1.851   88.5%    211 MB  16.4 亿次     0.37     20%       1.48       3.43×\nRMSNorm（照公式的 6 个算子）   照公式         54   0.1604    7.7%   1.22 MB  59.0 万次  0.00214      1%      0.158       1.08×\n注意力（SDPA 和换布局）        库              8  0.04931    2.4%   1.05 MB   210 万次  0.00184      4%     0.0475       1.02×\nSwiGLU 门控（silu、相乘）      照公式          8  0.01571    0.8%   2.16 MB  72.1 万次   0.0038     24%     0.0119       1.01×\n残差相加                       照公式          8  0.01439    0.7%   1.57 MB  13.1 万次  0.00276     19%     0.0116       1.01×\n屋顶按这张卡的实测峰值算（hg.peak，2-4）：带宽 569.0 GB/s、算力 48.20 TFLOPS；一处的屋顶是「最少要搬 ÷ 带宽」和「要算 ÷ 算力」里大的那个。「到屋顶」是屋顶 ÷ 实测，100% 就是贴着屋顶；超过 100% 是有一部分数据从缓存里读，屋顶按显存带宽算。「前向最多快」：只把这一处做到屋顶，整个前向最多快几倍。\n照公式写的几处里，RMSNorm（照公式的 6 个算子）最多能省 0.158 ms：只把它做到屋顶，前向最多快 1.08 倍。矩阵乘、注意力是库的 kernel（rocBLAS / hipBLASLt、SDPA 选的后端）：3-7、3-8、3-9 自己写的版本，星级门槛只是追上它们的一半上下；在它们身上省时间要换精度、换算法，不在本关。\nprofile 已保存：/work/repo/notebooks/.artifacts/trial-boss/profile-20261223T075858836436Z.json"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：profile 里每一处启动了哪些 kernel（注意力每层一个 attn_fwd）",
+      "code": "for row in prof.data[\"sites\"]:  # 附：profile 存下的每一处启动了哪些 kernel（名字截短；后面是一次前向里启动几次）\n    print(f\"{row['label']}：\" + \"、\".join(f\"{name} × {count}\" for name, count in row[\"names\"].items()))",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "矩阵乘（每层 7 个 nn.Linear）：Cijk_Alik_Bljk_S_B_Bias_HA_S_SAV_UserAr… × 28\n注意力（SDPA 和换布局）：vectorized_elementwise_kernel × 4、attn_fwd.kd × 4\nRMSNorm（照公式的 6 个算子）：vectorized_elementwise_kernel × 27、reduce_kernel × 9、elementwise_kernel_manual_unroll × 18\nSwiGLU 门控（silu、相乘）：vectorized_elementwise_kernel × 8\n残差相加：vectorized_elementwise_kernel × 8"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：同样形状的 FP32 q、k、v，hg.sdpa 看三个后端：默认挑 EFFICIENT_ATTENTION，FLASH_ATTENTION 不收 FP32",
+      "code": "q = torch.randn(16, 8, 1024, 128, device=\"cuda\")  # 附：模型里注意力的 q、k、v 的形状（FP32，16 条 × 8 个头 × 1024 × 128）\nbackends = hg.sdpa(q, q, q)  # 3-9 的 hg.sdpa：三个后端能不能用，不指定时挑哪个（这里不带因果掩码）",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "F.scaled_dot_product_attention：q 是 (16, 8, 1024, 128)，k、v 是 (16, 8, 1024, 128)，float32，在 cuda:0 上\n  不指定后端时默认挑：EFFICIENT_ATTENTION\n  后端                 能不能用  和 FP32 照公式算的最多差\n  FLASH_ATTENTION      ✗         —\n  EFFICIENT_ATTENTION  ✓         1e-05\n  MATH                 ✓         1.4e-06（照公式一步一步算：S、P 都写进显存）\n  FLASH_ATTENTION 用不了：Memory efficient kernel not used because: (Triggered internally at /__w/rockrel/rockrel/external-builds/pytorch/pytorch/aten/src/ATen/native/transformers/hip/sdp_utils.cpp:1105.)；Memory Efficient attention has been runtime disabled. (Triggered internally at /__w/rockrel/rockrel/external-builds/pytorch/pytorch/aten/src/ATen/native/transformers/sdp_utils_cpp.h:571.)；Flash attention kernel not used because: (Triggered internally at /__w/rockrel/rockrel/external-builds/pytorch/pytorch/aten/src/ATen/native/transformers/hip/sdp_utils.cpp:1107.)；Expected query, key and value to all be of dtype: {Half, BFloat16}. Got Query dtype: float, Key dtype: float, and Value dtype: float instead. (Triggered internally at /__w/rockrel/rockrel/external-builds/pytorch/pytorch/aten/src/ATen/native/transformers/sdp_utils_cpp.h:91.)；cuDNN attention kernel not used because: (Triggered internally at /__w/rockrel/rockrel/external-builds/pytorch/pytorch/aten/src/ATen/native/transformers/hip/sdp_utils.cpp:1109.)；Torch was not compiled with cuDNN attention. (Triggered internally at /__w/rockrel/rockrel/external-builds/pytorch/pytorch/aten/src/ATen/native/transformers/hip/sdp_utils.cpp:857.)\n返回的名字：torch（不指定后端）、efficient、math"
+        }
+      ]
+    }
+  ]
+}

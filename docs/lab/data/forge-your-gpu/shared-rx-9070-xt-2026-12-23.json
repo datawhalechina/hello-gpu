@@ -1,0 +1,327 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "Weihong-Liu",
+  "date": "2026-12-23",
+  "note": "R-01 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-1 → 2-2 HIP → 2-2 Triton → 2-3 → 2-4）从空的 artifact 目录开始各跑一遍，末尾另接几个练习单元。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-your-gpu",
+    "route": "shared",
+    "at": "2026-12-23T05:44:47Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 3,
+      "total": 3
+    },
+    "metrics": {
+      "median_ms": 0.22059795446693897,
+      "trip_ms": 0.5029365420341492,
+      "cpu_ms": 8.993858704343438,
+      "n": 1024.0
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": null,
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "gpu",
+      "note": "1024×1024 的 FP32 矩阵乘，墙钟时间，数据已在显存里",
+      "method": "CPU perf_counter",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.27169566601514816,
+        0.27110008522868156,
+        0.2711862325668335,
+        0.2707536332309246,
+        0.2702353522181511,
+        0.4916582256555557,
+        0.19843690097332,
+        0.22878311574459076,
+        0.22671185433864594,
+        0.3812466748058796,
+        0.1959158107638359,
+        0.22241799160838127,
+        0.2194661647081375,
+        0.22122496739029884,
+        0.22158119827508926,
+        0.2216193825006485,
+        0.2184603363275528,
+        0.22067967802286148,
+        0.2208980731666088,
+        0.22051623091101646,
+        0.22012460976839066,
+        0.22033695131540298,
+        0.21976185962557793,
+        0.19255094230175018,
+        0.21851016208529472,
+        0.2177930437028408,
+        0.2202121540904045,
+        0.21802308037877083,
+        0.21768314763903618,
+        0.2174731343984604
+      ]
+    },
+    {
+      "label": "trip",
+      "note": "1024×1024 的 FP32 矩阵乘，墙钟时间，算上拷进拷回",
+      "method": "CPU perf_counter",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.5121612921357155,
+        0.7183640263974667,
+        0.5131307989358902,
+        0.5129552446305752,
+        0.517033040523529,
+        0.5137007683515549,
+        0.510241836309433,
+        0.5107047036290169,
+        0.5098781548440456,
+        0.5100518465042114,
+        0.5050851032137871,
+        0.5066338926553726,
+        0.5007879808545113,
+        0.49647316336631775,
+        0.49451086670160294,
+        0.48894667997956276,
+        0.4904721863567829,
+        0.4872339777648449,
+        0.5430439487099648,
+        0.486218836158514,
+        0.4812781699001789,
+        0.5098399706184864,
+        0.5136379040777683,
+        0.4833820275962353,
+        0.4824511706829071,
+        0.480912160128355,
+        0.4838709719479084,
+        0.48239482566714287,
+        0.48291217535734177,
+        0.4900200292468071
+      ]
+    },
+    {
+      "label": "cpu",
+      "note": "1024×1024 的 FP32 矩阵乘，墙钟时间",
+      "method": "CPU perf_counter",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        26.996314991265535,
+        16.996670980006456,
+        24.99754587188363,
+        30.99892335012555,
+        14.124925248324871,
+        7.950580213218927,
+        8.960996754467487,
+        7.202699314802885,
+        8.799594826996326,
+        8.992595132440329,
+        10.000901762396097,
+        8.025686256587505,
+        8.145127445459366,
+        8.83228424936533,
+        8.991403970867395,
+        8.99693462997675,
+        9.003264363855124,
+        8.995122276246548,
+        9.00081405416131,
+        8.996059652417898,
+        9.001517202705145,
+        8.996977005153894,
+        9.00297099724412,
+        8.998203091323376,
+        6.576358340680599,
+        7.469005882740021,
+        7.962148170918226,
+        8.04714672267437,
+        7.057282142341137,
+        7.183319889008999
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：前三项是做实验的前提，后三项看 ROCm 版本和两条路线的工具",
+      "code": "import torch\nimport hello_gpu as hg\n\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "准备",
+      "title": "打出这张卡的 GPU 卡片，最后一行是导入码",
+      "code": "card = hg.device_card()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "我的 GPU 卡片\n  名称：AMD Radeon RX 9070 XT\n  架构：gfx1201\n  CU 数：64（PyTorch 的 multi_processor_count 是 32，数的是 WGP，一个 WGP 两个 CU）\n  wave 大小：32\n  显存：15.9 GiB\n  软件：ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0\n  实测峰值：还没测（2-4 关运行 hg.peak() 后补上）\n  rocminfo：CU 数和 wave 大小和上面一致\n导入码（复制到网页的「我的 GPU 卡片」里）：\nHGCARD1.TY67DoMwDEV_BXltiJwHr2yVunZBDKhLRdNAGSASTWkR4t9rplaWbF2d62uvMIMRDJoABiTKNBYylqrCxGhtdHoBBnc399aBWWFsBppwPJ-isrk7P0ZlHRWYYVRXZOzaD1HqQqIgbV9PMKlm8G5m2lOSweAGPy3X2xIcMZFhkRS5Eqg3Bm6c9yOTtwPFCORUlBL8ZB_7d1wojocd_9jUBz8SVDwn1vVB27bNM2n5n2_bvg"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "CU 有几个：PyTorch 报的是 WGP 的个数，rocminfo 和卡片报计算单元",
+      "code": "props = torch.cuda.get_device_properties(0)\ninfo = card[\"rocminfo\"] or {}\nprint(\"PyTorch 的 multi_processor_count：\", props.multi_processor_count)\nprint(\"rocminfo 的 Compute Unit：\", info.get(\"Compute Unit\", \"没读到\"))\nprint(\"卡片上的 CU 数：\", card[\"cus\"])",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "PyTorch 的 multi_processor_count： 32\nrocminfo 的 Compute Unit： 64\n卡片上的 CU 数： 64"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "wave 多大：RDNA 架构是 32",
+      "code": "print(\"PyTorch 的 warp_size：\", props.warp_size)\nprint(\"rocminfo 的 Wavefront Size：\", info.get(\"Wavefront Size\", \"没读到\"))\nprint(\"卡片上的 wave 大小：\", card[\"wave\"])",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "PyTorch 的 warp_size： 32\nrocminfo 的 Wavefront Size： 32(0x20)\n卡片上的 wave 大小： 32"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "显存多少：同一块显存，GiB 和 GB 差 7% 左右",
+      "code": "total = props.total_memory\nfree, _ = torch.cuda.mem_get_info()\nprint(f\"总量：{total} 字节 = {total / 2**30:.1f} GiB = {total / 1e9:.1f} GB\")\nprint(f\"空着：{free / 2**30:.1f} GiB\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "总量：17095983104 字节 = 15.9 GiB = 17.1 GB\n空着：15.7 GiB"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "填全景图：照上面三段的读数填，hg.check_card 核对",
+      "code": "mine = {\n    \"cus\": 64,  # TODO：CU 数（PyTorch 报的不一定是它）\n    \"wave\": 32,  # TODO：wave 大小\n    \"memory_gib\": 15.9,  # TODO：显存总量，单位 GiB，保留一位小数\n}\nchecks = hg.check_card(mine)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "核对你读出的三个数\n  ✓ CU 数：64\n  ✓ wave 大小：32\n  ✓ 显存（GiB）：15.9\n通过 3/3"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "GPU 什么时候划算：1024×1024 的矩阵乘，两行「CPU ÷ GPU」都不小于 1",
+      "code": "n = 1024  # TODO：矩阵边长，最大 4096。改大，直到两行「CPU ÷ GPU」都不小于 1\nrace = hg.race(n)\nmetrics = race.metrics",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "1024×1024 的 FP32 矩阵乘：要算 2·n³ ≈ 21.5 亿次浮点运算，拷进拷回的只有 3·n² 个数（12.6 MB）\n墙钟时间的中位数（预热 5 次，计时 30 次）：\n  CPU（10 个线程）：8.994 ms\n  GPU，数据已在显存里：0.2206 ms，CPU ÷ GPU = 40.8\n  GPU，算上拷进拷回：0.5029 ms，CPU ÷ GPU = 17.9\n两行的「CPU ÷ GPU」都不小于 1：数据已在显存里也好，算上拷进拷回也好，GPU 都比 CPU 快。"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-your-gpu\", \"shared\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-1 开工准备（两条路线共用）\n  校验：3/3 通过\n  测量：median_ms 0.2206 · trip_ms 0.5029 · cpu_ms 8.994 · n 1024\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/your-gpu/#lab=HGPU1.TY9Na8QgEIb_SvDaRMavGHMr9NrLsoellyLGfNAmBmNCy5L_3nEptAji-Dzzjt7JQVpWki3ZwZOW9CEOvvoOe6yGdScliWFPGWyjjb7DC5uw4sDrivGKiyuoVspW6jdknT8mh_adLHbOXc-vL8XFdj4sxeVWGNBQ3K4oDv0XUtwZB4a12zfS1vIsiV-O3B-Dm9FgQHGhkEJ0Yx5MmaDwlPEfi1MKC0JBG2TDlKTr-0ZzR_95mO1G7z62HL_abcPftCInJ_uJJ-Szxyj3EGbfTXZ5n7EAyjkoo42Ssq6NaIx-zFx_qQJuRK0kByGZNBznrPuDNdSgrhoNUuTVlASfyYBLCuf5Aw\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TY9Na8QgEIb_SvDaRMavGHMr9NrLsoellyLGfNAmBmNCy5L_3nEptAji-Dzzjt7JQVpWki3ZwZOW9CEOvvoOe6yGdScliWFPGWyjjb7DC5uw4sDrivGKiyuoVspW6jdknT8mh_adLHbOXc-vL8XFdj4sxeVWGNBQ3K4oDv0XUtwZB4a12zfS1vIsiV-O3B-Dm9FgQHGhkEJ0Yx5MmaDwlPEfi1MKC0JBG2TDlKTr-0ZzR_95mO1G7z62HL_abcPftCInJ_uJJ-Szxyj3EGbfTXZ5n7EAyjkoo42Ssq6NaIx-zFx_qQJuRK0kByGZNBznrPuDNdSgrhoNUuTVlASfyYBLCuf5Aw\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-your-gpu/20261223T054447Z-ecc1a0b2.json\n星级由关卡页按本关规则计算。\nSubmission('forge-your-gpu'，两条路线共用)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：n 从 32 每次翻倍到 4096，两行「CPU ÷ GPU」怎么变",
+      "code": "import contextlib, io\n\nrows = []\nfor n in [32, 64, 128, 256, 512, 1024, 2048, 4096]:\n    with contextlib.redirect_stdout(io.StringIO()):  # 每个 n 只打一行\n        r = hg.race(n)\n    rows.append({\"n\": n, \"cpu_ms\": r.cpu.median_ms, \"gpu_ms\": r.gpu.median_ms, \"trip_ms\": r.trip.median_ms})\n    print(f\"n = {n:4d}：CPU ÷ GPU = {r.cpu.median_ms / r.gpu.median_ms:.3g}（数据已在显存里），\"\n          f\"{r.cpu.median_ms / r.trip.median_ms:.3g}（算上拷进拷回）\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "n =   32：CPU ÷ GPU = 0.0139（数据已在显存里），0.0107（算上拷进拷回）\nn =   64：CPU ÷ GPU = 0.133（数据已在显存里），0.0378（算上拷进拷回）\nn =  128：CPU ÷ GPU = 0.0984（数据已在显存里），0.0807（算上拷进拷回）\nn =  256：CPU ÷ GPU = 23.7（数据已在显存里），17.3（算上拷进拷回）\nn =  512：CPU ÷ GPU = 28.2（数据已在显存里），20.8（算上拷进拷回）\nn = 1024：CPU ÷ GPU = 27.2（数据已在显存里），11.7（算上拷进拷回）\nn = 2048：CPU ÷ GPU = 29.2（数据已在显存里），16.7（算上拷进拷回）\nn = 4096：CPU ÷ GPU = 25.3（数据已在显存里），8.51（算上拷进拷回）"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "同一台机器：RX 9070 XT 对 10 个线程的 i5-12600K；大于 1 就是 GPU 快",
+          "x": {
+            "label": "矩阵边长 n",
+            "scale": "log",
+            "values": [
+              32,
+              64,
+              128,
+              256,
+              512,
+              1024,
+              2048,
+              4096
+            ]
+          },
+          "y": {
+            "label": "CPU ÷ GPU",
+            "scale": "log"
+          },
+          "series": [
+            {
+              "name": "数据已在显存里",
+              "values": [
+                0.0139,
+                0.133,
+                0.0984,
+                23.7,
+                28.2,
+                27.2,
+                29.2,
+                25.3
+              ]
+            },
+            {
+              "name": "算上拷进拷回",
+              "values": [
+                0.0107,
+                0.0378,
+                0.0807,
+                17.3,
+                20.8,
+                11.7,
+                16.7,
+                8.51
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

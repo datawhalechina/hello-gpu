@@ -1,0 +1,588 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "Weihong-Liu",
+  "date": "2026-12-23",
+  "note": "R-04 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-11 HIP → 2-11 Triton → 2-12 → 2-13，共用一本的 2-12、2-13 各按 ROUTE = \"hip\"、\"triton\" 跑一遍）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者。末尾另接几个练习单元（要大模型 API 的练习 1 没跑）。两条路线共用这一本：这条记录是 ROUTE = \"hip\" 的那次运行，凭证、样本里的 candidate、torch、copy 是 HIP 路线的；「附：」开头的单元在同一个内核里换成 Triton 路线再走一遍，样本里 triton_ 开头的三组是它的。回放的是示意轨迹（思考是教程作者写的），工具在这张卡上重新调用。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-agent-tools",
+    "route": "shared",
+    "at": "2026-12-23T06:15:24Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 6,
+      "total": 6
+    },
+    "metrics": {
+      "median_ms": 0.8856929838657379,
+      "p10_ms": 0.88543301820755,
+      "p90_ms": 0.8860729932785034,
+      "gbps": 606.1776549890641,
+      "torch_ms": 1.7651050090789795,
+      "copy_ms": 0.9114560186862946
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 569.7641005977957,
+      "tflops": 48.1351356140857
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "candidate",
+      "note": "HIP 路线：x 是 16384×4096 的 FP32，bias 4096 个数；Agent 交的那一版（回放的最后一版）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.8863930106163025,
+        0.8856729865074158,
+        0.8853930234909058,
+        0.8859130144119263,
+        0.88543301820755,
+        0.8858330249786377,
+        0.8854730129241943,
+        0.8857929706573486,
+        0.885873019695282,
+        0.8860729932785034,
+        0.8855130076408386,
+        0.88543301820755,
+        0.8855130076408386,
+        0.8860329985618591,
+        0.8855929970741272,
+        0.8911929726600647,
+        0.885873019695282,
+        0.8858330249786377,
+        0.8854730129241943,
+        0.8855130076408386,
+        0.8857129812240601,
+        0.8855929970741272,
+        0.8859530091285706,
+        0.8856340050697327,
+        0.8860329985618591,
+        0.8859540224075317,
+        0.8852729797363281,
+        0.8860729932785034,
+        0.8856729865074158,
+        0.8856729865074158
+      ]
+    },
+    {
+      "label": "torch",
+      "note": "HIP 路线：torch 的分步写法 F.gelu(x + bias)，同一份数据",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.765025019645691,
+        1.765025019645691,
+        1.7596639394760132,
+        1.7558239698410034,
+        1.7651050090789795,
+        1.7651050090789795,
+        1.764104962348938,
+        1.7647459506988525,
+        1.765625,
+        1.7652250528335571,
+        1.7659460306167603,
+        1.7658649682998657,
+        1.7634249925613403,
+        1.7643049955368042,
+        1.76454496383667,
+        1.7654249668121338,
+        1.7657450437545776,
+        1.7648259401321411,
+        1.7657049894332886,
+        1.7649849653244019,
+        1.7663450241088867,
+        1.765665054321289,
+        1.7655049562454224,
+        1.7651050090789795,
+        1.7654249668121338,
+        1.769345998764038,
+        1.7663049697875977,
+        1.7633049488067627,
+        1.7630250453948975,
+        1.764585018157959
+      ]
+    },
+    {
+      "label": "copy",
+      "note": "HIP 路线：拷贝一遍 x，同一份数据",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9127969741821289,
+        0.9132360219955444,
+        0.9124760031700134,
+        0.913316011428833,
+        0.9131559729576111,
+        0.9130769968032837,
+        0.9093559980392456,
+        0.9118359684944153,
+        0.9096360206604004,
+        0.9099559783935547,
+        0.9113159775733948,
+        0.9101160168647766,
+        0.9136760234832764,
+        0.909995973110199,
+        0.9122369885444641,
+        0.9098359942436218,
+        0.914795994758606,
+        0.911516010761261,
+        0.9108759760856628,
+        0.910036027431488,
+        0.9117169976234436,
+        0.9099559783935547,
+        0.9119160175323486,
+        0.9093959927558899,
+        0.9087960124015808,
+        0.9110360145568848,
+        0.9113559722900391,
+        0.9133560061454773,
+        0.9113960266113281,
+        0.9129959940910339
+      ]
+    },
+    {
+      "label": "triton_candidate",
+      "note": "Triton 路线：x 是 16384×4096 的 FP32，bias 4096 个数；Agent 交的那一版（回放的最后一版）",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9017040133476257,
+        0.9029439687728882,
+        0.8997839689254761,
+        0.9005439877510071,
+        0.9027050137519836,
+        0.8980640172958374,
+        0.8994640111923218,
+        0.9011439681053162,
+        0.9036650061607361,
+        0.9018639922142029,
+        0.9005039930343628,
+        0.9101449847221375,
+        0.8981840014457703,
+        0.9018239974975586,
+        0.9013850092887878,
+        0.8986639976501465,
+        0.9004639983177185,
+        0.9030240178108215,
+        0.9014250040054321,
+        0.9019839763641357,
+        0.9015839695930481,
+        0.9069039821624756,
+        0.901544988155365,
+        0.9036239981651306,
+        0.8992239832878113,
+        0.9034249782562256,
+        0.9054239988327026,
+        0.9029039740562439,
+        0.9026640057563782,
+        0.9007840156555176
+      ]
+    },
+    {
+      "label": "triton_torch",
+      "note": "Triton 路线：torch 的分步写法 F.gelu(x + bias)，同一份数据",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.7643640041351318,
+        1.7629239559173584,
+        1.7627639770507812,
+        1.7636439800262451,
+        1.7636439800262451,
+        1.7636439800262451,
+        1.7642040252685547,
+        1.763522982597351,
+        1.7622829675674438,
+        1.763443946838379,
+        1.7638039588928223,
+        1.7637239694595337,
+        1.764003038406372,
+        1.7631629705429077,
+        1.7634040117263794,
+        1.7632039785385132,
+        1.7637640237808228,
+        1.7636040449142456,
+        1.7631629705429077,
+        1.763522982597351,
+        1.763003945350647,
+        1.7635639905929565,
+        1.7632830142974854,
+        1.763363003730774,
+        1.7691650390625,
+        1.7635239362716675,
+        1.7628029584884644,
+        1.7628439664840698,
+        1.7636040449142456,
+        1.7633639574050903
+      ]
+    },
+    {
+      "label": "triton_copy",
+      "note": "Triton 路线：拷贝一遍 x，同一份数据",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9176260232925415,
+        0.9158660173416138,
+        0.9141860008239746,
+        0.9143049716949463,
+        0.9167450070381165,
+        0.9165449738502502,
+        0.9169049859046936,
+        0.9142659902572632,
+        0.9141460061073303,
+        0.9169059991836548,
+        0.9172660112380981,
+        0.9140250086784363,
+        0.9179459810256958,
+        0.9170659780502319,
+        0.9160659909248352,
+        0.9139459729194641,
+        0.9163860082626343,
+        0.9154260158538818,
+        0.9137449860572815,
+        0.9178659915924072,
+        0.9176650047302246,
+        0.915585994720459,
+        0.9166659712791443,
+        0.9150260090827942,
+        0.9157450199127197,
+        0.914264976978302,
+        0.9128659963607788,
+        0.9143450260162354,
+        0.9183059930801392,
+        0.913224995136261
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "选路线（这次是 HIP），一键检查",
+      "code": "import hello_gpu as hg\nfrom hello_gpu import agentlab\n\nROUTE = \"hip\"  # Agent 改哪条路线的源码；你走 Triton 路线就改成 \"triton\"\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "工具箱：任务、源码的约定、四个工具的说明，就是 Agent 拿到的工具说明书",
+      "code": "tools = agentlab.Toolbox(ROUTE)  # 每次调用工具，都在一个新进程里运行候选\ntools",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "Agent 的工具箱 · HIP 路线\n任务：融合的 bias + GELU，out = GELU(x + bias)，GELU(v) = 0.5·v·(1 + erf(v/√2))（同 F.gelu 的默认公式）\n源码的约定：一个 HIP kernel：__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols)。n 是 x 的元素个数，cols 是 x 的列数（最后一维），x 的第 i 个元素在第 i % cols 列；每组 256 个线程，派 ⌈n / 256⌉ 组（hello_gpu 的 bias_f32 写法，同 2-7）\n校验：7 种形状（1×4096、3×1000、7×333、64×4096、4×16×768、5×1、1000），参考答案 F.gelu(x + bias)，FP32 的默认误差，输出前后留护栏\n计时：16384×4096，预热和计时的次数同 config.toml，取中位数\n工具（Agent 只能传 source）：\n  compile：编译这份源码（Triton 还在小数据上启动一次，触发编译）。失败时 stage 是 compile，reason 是 syntax、compile_error、signature、load_error 或 missing_entry；line 是源码里的行号，error 是编译器的第一条报错，code 是那一行。\n  check：先编译，再在 7 种形状（x 的形状依次是 1×4096、3×1000、7×333、64×4096、4×16×768、5×1、1000）上和参考答案 F.gelu(x + bias) 比，还查越界写和没写到的元素，遇到第一个出错的形状就停。失败时 stage 是 check，reason 是 wrong_value、not_finite、out_of_bounds、unwritten 或 exception；shape 是出错的形状，passed 是它前面对了几种，index、row、col 是第一个出错的元素，expected、got 是参考值和算出的值。\n  bench：先过 check，再在 16384×4096 上计时（预热以后计时多次，取中位数），计时以后再算一遍、再对一遍。成功时有 median_ms、p10_ms、p90_ms 和有效带宽 gbps；没过校验时不计时，交回校验的失败。\n  analyze：先像 bench 那样量这份源码，再在同一个进程里量 torch 分步写法 F.gelu(x + bias) 和拷贝一遍 x，最后分析：vs_torch 是 torch 的耗时 ÷ 你的耗时，vs_copy 是拷贝的耗时 ÷ 你的耗时（拷贝搬的字节和这个算子差不多，是它能追的上限），vs_copy 到 0.8 算贴近屋顶（near_roof）。没过校验时交回校验的失败。\n每次调用在一个新进程里运行；进程崩了、超时了，也交回结构化的原因。"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "起点：2-7 的加偏置 kernel，还没有 GELU；先编译",
+      "code": "print(tools.start)\ntools.compile(tools.start)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) out[i] = x[i] + bias[i % cols];      // 第 i 个元素在第 i % cols 列\n}\n\n{\n  \"tool\": \"compile\",\n  \"ok\": true,\n  \"stage\": \"compile\",\n  \"cached\": false,\n  \"compile_s\": 22.72,\n  \"seconds\": 24.4\n}"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "校验：第一个形状的第 0 个元素就不对",
+      "code": "tools.check(tools.start)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"check\",\n  \"reason\": \"wrong_value\",\n  \"message\": \"1×4096 上第 0 个元素（第 0 行第 0 列）开始不对：应为 0.6528，算出 0.8218；4096 个里有 4094 个不对\",\n  \"shape\": \"1×4096\",\n  \"passed\": 0,\n  \"total\": 7,\n  \"index\": 0,\n  \"row\": 0,\n  \"col\": 0,\n  \"expected\": 0.6528,\n  \"got\": 0.8218,\n  \"bad\": 4094,\n  \"of\": 4096,\n  \"seconds\": 2.2\n}"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "计时：先过校验，没过就不计时",
+      "code": "tools.bench(tools.start)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{\n  \"tool\": \"bench\",\n  \"ok\": false,\n  \"stage\": \"check\",\n  \"reason\": \"wrong_value\",\n  \"message\": \"1×4096 上第 0 个元素（第 0 行第 0 列）开始不对：应为 0.6528，算出 0.8218；4096 个里有 4094 个不对\",\n  \"shape\": \"1×4096\",\n  \"passed\": 0,\n  \"total\": 7,\n  \"index\": 0,\n  \"row\": 0,\n  \"col\": 0,\n  \"expected\": 0.6528,\n  \"got\": 0.8218,\n  \"bad\": 4094,\n  \"of\": 4096,\n  \"seconds\": 2.3\n}"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "三份各有一处毛病的源码：编译不过、没有边界检查、偏置没取模",
+      "code": "seen = {name: tools.check(source) for name, source in tools.faults.items()}\nagentlab.table(seen)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "编译不过：✗ 停在编译，reason 是 compile_error。第 5 行编译出错：use of undeclared identifier 'erf_f'\n没有边界检查：✗ 停在校验，reason 是 out_of_bounds。3×1000 上写到了输出外面：out 后面 72 个位置被改写（out[3000] 到 out[3071]，out 一共 3000 个元素）\n偏置没取模：✗ 停在校验，reason 是 wrong_value。3×1000 上第 1000 个元素（第 1 行第 0 列）开始不对：应为 -0.1345，算出 -0.1648；3000 个里有 2000 个不对"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "编译不过：hipcc 的报错原文，和交给 Agent 的观察",
+      "code": "tools.raw(seen[\"编译不过\"])  # 编译器、Python 的报错原文\nseen[\"编译不过\"]  # 交给 Agent 的观察",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "原始输出一共 24 行（/work/repo/notebooks/.artifacts/agent-tools/20261223T061256-dbfb9e-hip/004-check/raw.txt）：\nSuccessfully preprocessed all matching files.\n\nError building extension 'hello_gpu_4486c5b40fd4100bba47': [1/3] /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc  -DWITH_HIP -DTORCH_EXTENSION_NAME=hello_gpu_4486c5b40fd4100bba47 -DTORCH_API_INCLUDE_EXTENSION_H -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/torch/csrc/api/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/THH -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/include -isystem /usr/include/python3.12 -O3 -D__HIP_PLATFORM_AMD__=1 -DUSE_ROCM=1 -DHIPBLAS_V2 -fPIC -DCUDA_HAS_FP16=1 -D__HIP_NO_HALF_OPERATORS__=1 -D__HIP_NO_HALF_CONVERSIONS__=1 -DHIP_ENABLE_WARP_SYNC_BUILTINS=1 -std=c++20 --offload-arch=gfx1201 -fno-gpu-rdc -O3 -c /work/repo/notebooks/.artifacts/build/4486c5b40fd4100bba47/kernel.hip -o kernel.cuda.o \nFAILED: [code=1] kernel.cuda.o \n/work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc  -DWITH_HIP -DTORCH_EXTENSION_NAME=hello_gpu_4486c5b40fd4100bba47 -DTORCH_API_INCLUDE_EXTENSION_H -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/torch/csrc/api/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/THH -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/include -isystem /usr/include/python3.12 -O3 -D__HIP_PLATFORM_AMD__=1 -DUSE_ROCM=1 -DHIPBLAS_V2 -fPIC -DCUDA_HAS_FP16=1 -D__HIP_NO_HALF_OPERATORS__=1 -D__HIP_NO_HALF_CONVERSIONS__=1 -DHIP_ENABLE_WARP_SYNC_BUILTINS=1 -std=c++20 --offload-arch=gfx1201 -fno-gpu-rdc -O3 -c /work/repo/notebooks/.artifacts/build/4486c5b40fd4100bba47/kernel.hip -o kernel.cuda.o \nnotebook_kernel.hip:5:37: error: use of undeclared identifier 'erf_f'\n    5 |         out[i] = 0.5f * v * (1.0f + erf_f(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n      |                                     ^~~~~\n1 error generated when compiling for gfx1201.\nfailed to execute:/work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/lib/llvm/bin/clang++  --offload-arch=gfx1201  -DWITH_HIP -DTORCH_EXTENSION_NAME=hello_gpu_4486c5b40fd4100bba47 -DTORCH_API_INCLUDE_EXTENSION_H -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/torch/csrc/api/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/THH -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/include -isystem /usr/include/python3.12 -O3 -D__HIP_PLATFORM_AMD__=1 -DUSE_ROCM=1 -DHIPBLAS_V2 -fPIC -DCUDA_HAS_FP16=1 -D__HIP_NO_HALF_OPERATORS__=1 -D__HIP_NO_HALF_CONVERSIONS__=1 -DHIP_ENABLE_WARP_SYNC_BUILTINS=1 -std=c++20 -fno-gpu-rdc -O3 -c -x hip /work/repo/notebooks/.artifacts/build/4486c5b40fd4100bba47/kernel.hip -o \"kernel.cuda.o\"\n[2/3] c++ -MMD -MF binding.o.d -DTORCH_EXTENSION_NAME=hello_gpu_4486c5b40fd4100bba47 -DTORCH_API_INCLUDE_EXTENSION_H -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/torch/csrc/api/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/THH -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/include -isystem /usr/include/python3.12 -fPIC -std=c++20 -O3 -c /work/repo/notebooks/.artifacts/build/4486c5b40fd4100bba47/binding.cpp -o binding.o -D__HIP_PLATFORM_AMD__=1 -DUSE_ROCM=1 -DHIPBLAS_V2 -fPIC\nninja: build stopped: subcommand failed.\n\nHIP compilation failed. Kernel lines are labelled notebook_kernel.hip. Full output: /work/repo/notebooks/.artifacts/build/4486c5b40fd4100bba47/build.log\nError building extension 'hello_gpu_4486c5b40fd4100bba47': [1/3] /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc  -DWITH_HIP -DTORCH_EXTENSION_NAME=hello_gpu_4486c5b40fd4100bba47 -DTORCH_API_INCLUDE_EXTENSION_H -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/torch/csrc/api/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/THH -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/include -isystem /usr/include/python3.12 -O3 -D__HIP_PLATFORM_AMD__=1 -DUSE_ROCM=1 -DHIPBLAS_V2 -fPIC -DCUDA_HAS_FP16=1 -D__HIP_NO_HALF_OPERATORS__=1 -D__HIP_NO_HALF_CONVERSIONS__=1 -DHIP_ENABLE_WARP_SYNC_BUILTINS=1 -std=c++20 --offload-arch=gfx1201 -fno-gpu-rdc -O3 -c /work/repo/notebooks/.artifacts/build/4486c5b40fd4100bba47/kernel.hip -o kernel.cuda.o \nFAILED: [code=1] kernel.cuda.o \n/work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc  -DWITH_HIP -DTORCH_EXTENSION_NAME=hello_gpu_4486c5b40fd4100bba47 -DTORCH_API_INCLUDE_EXTENSION_H -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/torch/csrc/api/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/THH -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/include -isystem /usr/include/python3.12 -O3 -D__HIP_PLATFORM_AMD__=1 -DUSE_ROCM=1 -DHIPBLAS_V2 -fPIC -DCUDA_HAS_FP16=1 -D__HIP_NO_HALF_OPERATORS__=1 -D__HIP_NO_HALF_CONVERSIONS__=1 -DHIP_ENABLE_WARP_SYNC_BUILTINS=1 -std=c++20 --offload-arch=gfx1201 -fno-gpu-rdc -O3 -c /work/repo/notebooks/.artifacts/build/4486c5b40fd4100bba47/kernel.hip -o kernel.cuda.o \nnotebook_kernel.hip:5:37: error: use of undeclared identifier 'erf_f'\n    5 |         out[i] = 0.5f * v * (1.0f + erf_f(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n      |                                     ^~~~~\n1 error generated when compiling for gfx1201.\nfailed to execute:/work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/lib/llvm/bin/clang++  --offload-arch=gfx1201  -DWITH_HIP -DTORCH_EXTENSION_NAME=hello_gpu_4486c5b40fd4100bba47 -DTORCH_API_INCLUDE_EXTENSION_H -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/torch/csrc/api/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/THH -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/include -isystem /usr/include/python3.12 -O3 -D__HIP_PLATFORM_AMD__=1 -DUSE_ROCM=1 -DHIPBLAS_V2 -fPIC -DCUDA_HAS_FP16=1 -D__HIP_NO_HALF_OPERATORS__=1 -D__HIP_NO_HALF_CONVERSIONS__=1 -DHIP_ENABLE_WARP_SYNC_BUILTINS=1 -std=c++20 -fno-gpu-rdc -O3 -c -x hip /work/repo/notebooks/.artifacts/build/4486c5b40fd4100bba47/kernel.hip -o \"kernel.cuda.o\"\n[2/3] c++ -MMD -MF binding.o.d -DTORCH_EXTENSION_NAME=hello_gpu_4486c5b40fd4100bba47 -DTORCH_API_INCLUDE_EXTENSION_H -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/torch/csrc/api/include -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/torch/include/THH -isystem /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/include -isystem /usr/include/python3.12 -fPIC -std=c++20 -O3 -c /work/repo/notebooks/.artifacts/build/4486c5b40fd4100bba47/binding.cpp -o binding.o -D__HIP_PLATFORM_AMD__=1 -DUSE_ROCM=1 -DHIPBLAS_V2 -fPIC\nninja: build stopped: subcommand failed.\n{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"compile\",\n  \"reason\": \"compile_error\",\n  \"message\": \"第 5 行编译出错：use of undeclared identifier 'erf_f'\",\n  \"line\": 5,\n  \"column\": 37,\n  \"error\": \"use of undeclared identifier 'erf_f'\",\n  \"code\": \"out[i] = 0.5f * v * (1.0f + erf_f(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\",\n  \"errors\": 1,\n  \"seconds\": 14.7\n}"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "回放示意轨迹：思考照录，工具在这张卡上重新调用",
+      "code": "run = agentlab.replay(tools)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "示意轨迹 · HIP 路线 · 5 步\n示意轨迹：思考是教程作者照工具交回的观察写的，不是大模型的原话。每一步的源码都用这套工具真跑过：没有 GPU 的机器上（HIP 用 HIP-CPU 编译，Triton 用解释器），和 AMD Radeon AI PRO R9700 真卡上，交回的观察都一样。这里只留下和平台无关的字段，没有耗时。以后会换成大模型在真卡上的录制。\n\n—— 第 1 步 ——\n思考：先用 check 看起点。它现在只加了偏置，还没有 GELU，应该过不了；看工具说错在哪。\n行动：check(source)，源码就是起点\n观察（在你的卡上）：\n{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"check\",\n  \"reason\": \"wrong_value\",\n  \"message\": \"1×4096 上第 0 个元素（第 0 行第 0 列）开始不对：应为 0.6528，算出 0.8218；4096 个里有 4094 个不对\",\n  \"shape\": \"1×4096\",\n  \"passed\": 0,\n  \"total\": 7,\n  \"index\": 0,\n  \"row\": 0,\n  \"col\": 0,\n  \"expected\": 0.6528,\n  \"got\": 0.8218,\n  \"bad\": 4094,\n  \"of\": 4096,\n  \"seconds\": 2.2\n}\n\n—— 第 2 步 ——\n思考：第 0 个元素就不对：算出来的是 x + bias，参考答案是 GELU(x + bias)。写出 out 之前先套上 GELU。\n行动：check(source)，源码相对上一步改了这几行：\n  -    if (i < n) out[i] = x[i] + bias[i % cols];      // 第 i 个元素在第 i % cols 列\n  +    if (i < n) out[i] = gelu(x[i] + bias[i % cols]);  // 第 i 个元素在第 i % cols 列\n观察（在你的卡上）：\n{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"compile\",\n  \"reason\": \"compile_error\",\n  \"message\": \"第 3 行编译出错：use of undeclared identifier 'gelu'; did you mean 'at::gelu'?\",\n  \"line\": 3,\n  \"column\": 25,\n  \"error\": \"use of undeclared identifier 'gelu'; did you mean 'at::gelu'?\",\n  \"code\": \"if (i < n) out[i] = gelu(x[i] + bias[i % cols]);  // 第 i 个元素在第 i % cols 列\",\n  \"errors\": 2,\n  \"seconds\": 14.7\n}\n\n—— 第 3 步 ——\n思考：第 3 行编译不过：HIP 里没有现成的 gelu。照公式 GELU(v) = 0.5·v·(1 + erf(v/√2)) 自己算，erf 用 float 版的 erff，常数都带 f。\n行动：check(source)，源码相对上一步改了这几行：\n  -    if (i < n) out[i] = gelu(x[i] + bias[i % cols]);  // 第 i 个元素在第 i % cols 列\n  +    float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n  +    out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n观察（在你的卡上）：\n{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"check\",\n  \"reason\": \"out_of_bounds\",\n  \"message\": \"3×1000 上写到了输出外面：out 后面 72 个位置被改写（out[3000] 到 out[3071]，out 一共 3000 个元素）\",\n  \"shape\": \"3×1000\",\n  \"passed\": 1,\n  \"total\": 7,\n  \"before\": 0,\n  \"after\": 72,\n  \"first\": 3000,\n  \"last\": 3071,\n  \"of\": 3000,\n  \"seconds\": 2.3\n}\n\n—— 第 4 步 ——\n思考：1×4096 过了，3×1000 却写到了 out 后面 72 个位置：n 不是 256 的整数倍时，最后一组里 i ≥ n 的线程也写了。改写时把 if (i < n) 弄丢了，加回来。\n行动：check(source)，源码相对上一步改了这几行：\n  -    float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n  -    out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n  +    if (i < n) {\n  +        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n  +        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n  +    }\n观察（在你的卡上）：\n{\n  \"tool\": \"check\",\n  \"ok\": true,\n  \"stage\": \"check\",\n  \"passed\": 7,\n  \"total\": 7,\n  \"max_abs_error\": 0.0,\n  \"seconds\": 24.8\n}\n\n—— 第 5 步 ——\n思考：7 种形状都对了。量一量它在 16384×4096 上要多久。\n行动：bench(source)，源码和上一步一样\n观察（在你的卡上）：\n{\n  \"tool\": \"bench\",\n  \"ok\": true,\n  \"stage\": \"bench\",\n  \"passed\": 7,\n  \"total\": 7,\n  \"shape\": \"16384×4096\",\n  \"median_ms\": 0.8853,\n  \"p10_ms\": 0.885,\n  \"p90_ms\": 0.8858,\n  \"gbps\": 606.5,\n  \"seconds\": 3.7\n}\n\n—— Agent 收尾 ——\n交这一版：7 种形状都对，耗时看第 5 步。它读 x、bias 各一遍，写 out 一遍，搬的字节和起点一样多，只多算了 GELU。比 torch 的分步写法快多少、离拷贝一遍 x 的速度还差多少，bench 没有告诉我：要和别的写法放在一起量。\nrun.final 是它交上来的源码。"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "Agent 交上来的源码",
+      "code": "print(run.final)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "__global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标\n    if (i < n) {\n        float v = x[i] + bias[i % cols];                       // 第 i 个元素在第 i % cols 列\n        out[i] = 0.5f * v * (1.0f + erff(v * 0.70710678f));  // GELU(v) = 0.5·v·(1 + erf(v/√2))\n    }\n}"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "写分析工具：失败原样交回，vs_copy = 拷贝 ÷ 这一版；六个样例全 ✓ 才有 ★1",
+      "code": "def analyze(m):  # m：tools.measure 交回的观察\n    if not m[\"ok\"]:\n        return m  # TODO：没量出数，把 m 原样交回，不做分析\n    vs_copy = m[\"copy_ms\"] / m[\"median_ms\"]  # TODO：拷贝的耗时 m[\"copy_ms\"] ÷ 这一版的耗时 m[\"median_ms\"]\n    return {\"ok\": True, \"tool\": \"analyze\", \"median_ms\": m[\"median_ms\"],\n            \"vs_torch\": m[\"torch_ms\"] / m[\"median_ms\"],  # 大于 1：比 torch 的分步写法快\n            \"vs_copy\": vs_copy, \"near_roof\": vs_copy >= 0.8}  # 到 0.8 算贴近屋顶\n\nchecks = agentlab.check_analyze(analyze)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "核对分析函数：6 个样例（测量的数是编的，只看算得对不对）\n  ✓ 校验没过：原样交回\n  ✓ 编译没过：原样交回\n  ✓ 融合得好\n  ✓ 和 torch 一样慢\n  ✓ 正好是拷贝的 0.8 倍\n  ✓ 比拷贝还快（数据还在缓存里）\n通过 6/6"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "用你的分析工具量 Agent 交的那一版：vs_torch ≥ 1.5 有 ★2，vs_copy ≥ 0.8 有 ★3",
+      "code": "tools.use(analyze)\ntools.analyze(run.final)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "analyze 工具现在用 analyze：Agent 调用 analyze(source) 时，工具箱先测量，再把测量的观察交给它\n{\n  \"tool\": \"analyze\",\n  \"ok\": true,\n  \"median_ms\": 0.8857,\n  \"vs_torch\": 1.9927740770012417,\n  \"vs_copy\": 1.0291295020887432,\n  \"near_roof\": true\n}"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "这次测量的数，交成绩用",
+      "code": "metrics = tools.metrics()  # median_ms、p10_ms、p90_ms、gbps、torch_ms、copy_ms\nmetrics",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{'median_ms': 0.8856929838657379,\n 'p10_ms': 0.88543301820755,\n 'p90_ms': 0.8860729932785034,\n 'gbps': 606.1776549890641,\n 'torch_ms': 1.7651050090789795,\n 'copy_ms': 0.9114560186862946}"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-agent-tools\", \"shared\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-12 Agent 的工具箱（两条路线共用）\n  校验：6/6 通过\n  测量：median_ms 0.8857 · p10_ms 0.8854 · p90_ms 0.8861 · gbps 606.2 · torch_ms 1.765 · copy_ms 0.9115\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/agent-tools/#lab=HGPU1.TZDNasMwEIRfxehaW6z-Jd8KvfYScgi9FFWWHdPYMrYSWkLevasQSBGIXX2zs4yu5EJaVpMt-yGSlvRpHWKD9ZybnNJpIzVZ0zkXth39Gjt88Bk7Dlw3jDdc7EG3TLVcfiDr4mUMqL6S2U9l6vX9rdr5Lqa52h0qBwaqwx6FQ_-DFG_GgWEfzhtptbzVJM6XMr-mMKGCAcWDgpzWcCyLKRMUXgp-snXMaUYoqEU2jFmGvreGB_pPh97hGMP3VuwXv22YptXFOfsTVsiniFbhLphiN_r5c8IGqLVKO-6ssFoZYVxNFgZPJoUAZjkYpZC4J9FguHOCG6tASEz9tZSYoCkzRivprAMt2SPdfYxRBAwUAH6WdcahZUjL78PTMSaVxm3aau6kvt3-AA\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZDNasMwEIRfxehaW6z-Jd8KvfYScgi9FFWWHdPYMrYSWkLevasQSBGIXX2zs4yu5EJaVpMt-yGSlvRpHWKD9ZybnNJpIzVZ0zkXth39Gjt88Bk7Dlw3jDdc7EG3TLVcfiDr4mUMqL6S2U9l6vX9rdr5Lqa52h0qBwaqwx6FQ_-DFG_GgWEfzhtptbzVJM6XMr-mMKGCAcWDgpzWcCyLKRMUXgp-snXMaUYoqEU2jFmGvreGB_pPh97hGMP3VuwXv22YptXFOfsTVsiniFbhLphiN_r5c8IGqLVKO-6ssFoZYVxNFgZPJoUAZjkYpZC4J9FguHOCG6tASEz9tZSYoCkzRivprAMt2SPdfYxRBAwUAH6WdcahZUjL78PTMSaVxm3aau6kvt3-AA\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-agent-tools/20261223T061524Z-c57a5c22.json\n星级由关卡页按本关规则计算。\nSubmission('forge-agent-tools'，两条路线共用)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：只在大数据上出错的候选，七种形状全过，计时以后再对一遍时停下",
+      "code": "late = tools.bench(run.final.replace(\"if (i < n)\", \"if (i < n && i < (1 << 20))\"))  # 练习 2：只在大数据上出错的候选\nlate",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{\n  \"tool\": \"bench\",\n  \"ok\": false,\n  \"stage\": \"bench\",\n  \"reason\": \"unwritten\",\n  \"message\": \"计时以后再算一遍：16384×4096 上有 66060288 个元素没写到（第一个是第 1048576 个）\",\n  \"shape\": \"16384×4096\",\n  \"passed\": 7,\n  \"total\": 7,\n  \"missing\": 66060288,\n  \"index\": 1048576,\n  \"of\": 67108864,\n  \"seconds\": 26.6\n}"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：这一关每次调用工具用了几秒",
+      "code": "[(o[\"tool\"], o.get(\"seconds\")) for o in tools.calls]  # 练习 3：这一关每次调用工具用了几秒",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "[('compile', 24.4),\n ('check', 2.2),\n ('bench', 2.3),\n ('check', 14.7),\n ('check', 24.8),\n ('check', 24.8),\n ('check', 2.2),\n ('check', 14.7),\n ('check', 2.3),\n ('check', 24.8),\n ('bench', 3.7),\n ('measure', 6.3),\n ('analyze', None),\n ('bench', 26.6)]"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "练习 3：HIP 路线这一关每次调用工具用了几秒（按调用的先后）",
+          "x": {
+            "label": "第几次调用",
+            "values": [
+              "1. compile",
+              "2. check",
+              "3. bench",
+              "4. check",
+              "5. check",
+              "6. check",
+              "7. check",
+              "8. check",
+              "9. check",
+              "10. check",
+              "11. bench",
+              "12. measure",
+              "13. bench"
+            ]
+          },
+          "y": {
+            "label": "用时",
+            "unit": "s"
+          },
+          "series": [
+            {
+              "name": "用时",
+              "values": [
+                24.4,
+                2.2,
+                2.3,
+                14.7,
+                24.8,
+                24.8,
+                2.2,
+                14.7,
+                2.3,
+                24.8,
+                3.7,
+                6.3,
+                26.6
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：换成 Triton 路线再走一遍，先编译起点",
+      "code": "tools_triton = agentlab.Toolbox(\"triton\")  # 附：换成 Triton 路线，动手再走一遍\ntools_triton.compile(tools_triton.start)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{\n  \"tool\": \"compile\",\n  \"ok\": true,\n  \"stage\": \"compile\",\n  \"compile_s\": 0.9,\n  \"seconds\": 2.6\n}"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线的起点：同样停在第一个形状的第 0 个元素",
+      "code": "tools_triton.check(tools_triton.start)  # 附：Triton 路线的起点",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"check\",\n  \"reason\": \"wrong_value\",\n  \"message\": \"1×4096 上第 0 个元素（第 0 行第 0 列）开始不对：应为 0.6528，算出 0.8218；4096 个里有 4094 个不对\",\n  \"shape\": \"1×4096\",\n  \"passed\": 0,\n  \"total\": 7,\n  \"index\": 0,\n  \"row\": 0,\n  \"col\": 0,\n  \"expected\": 0.6528,\n  \"got\": 0.8218,\n  \"bad\": 4094,\n  \"of\": 4096,\n  \"seconds\": 2.6\n}"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线的三份毛病",
+      "code": "seen_triton = {name: tools_triton.check(source) for name, source in tools_triton.faults.items()}  # 附：Triton 路线的三份毛病\nagentlab.table(seen_triton)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "编译不过：✗ 停在编译，reason 是 syntax。第 10 行有语法错误：'(' was never closed\n没有边界检查：✗ 停在校验，reason 是 out_of_bounds。3×1000 上写到了输出外面：out 后面 72 个位置被改写（out[3000] 到 out[3071]，out 一共 3000 个元素）\n偏置没取模：✗ 停在校验，reason 是 wrong_value。3×1000 上第 1000 个元素（第 1 行第 0 列）开始不对：应为 -0.1345，算出 -0.1648；3000 个里有 2000 个不对"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线编译不过的原始输出和观察",
+      "code": "tools_triton.raw(seen_triton[\"编译不过\"])  # 附：Triton 路线编译不过的原始输出\nseen_triton[\"编译不过\"]",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "原始输出一共 8 行（/work/repo/notebooks/.artifacts/agent-tools/20261223T061550-111724-triton/003-check/raw.txt）：\nTraceback (most recent call last):\n  File \"/work/repo/notebooks/common/src/hello_gpu/agentlab.py\", line 1403, in _build_triton\n    code = compile(source, str(path), \"exec\")\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/work/repo/notebooks/.artifacts/agent-tools/20261223T061550-111724-triton/003-check/candidate.py\", line 10\n    bias = tl.load(b_ptr + offsets % cols, mask=mask  # 第 i 个元素在第 i % cols 列\n                  ^\nSyntaxError: '(' was never closed\n{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"compile\",\n  \"reason\": \"syntax\",\n  \"message\": \"第 10 行有语法错误：'(' was never closed\",\n  \"line\": 10,\n  \"column\": 19,\n  \"error\": \"'(' was never closed\",\n  \"code\": \"bias = tl.load(b_ptr + offsets % cols, mask=mask  # 第 i 个元素在第 i % cols 列\",\n  \"seconds\": 1.6\n}"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线回放示意轨迹",
+      "code": "run_triton = agentlab.replay(tools_triton)  # 附：Triton 路线回放同一段轨迹",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "示意轨迹 · Triton 路线 · 5 步\n示意轨迹：思考是教程作者照工具交回的观察写的，不是大模型的原话。每一步的源码都用这套工具真跑过：没有 GPU 的机器上（HIP 用 HIP-CPU 编译，Triton 用解释器），和 AMD Radeon AI PRO R9700 真卡上，交回的观察都一样。这里只留下和平台无关的字段，没有耗时。以后会换成大模型在真卡上的录制。\n\n—— 第 1 步 ——\n思考：先用 check 看起点。它现在只加了偏置，还没有 GELU，应该过不了；看工具说错在哪。\n行动：check(source)，源码就是起点\n观察（在你的卡上）：\n{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"check\",\n  \"reason\": \"wrong_value\",\n  \"message\": \"1×4096 上第 0 个元素（第 0 行第 0 列）开始不对：应为 0.6528，算出 0.8218；4096 个里有 4094 个不对\",\n  \"shape\": \"1×4096\",\n  \"passed\": 0,\n  \"total\": 7,\n  \"index\": 0,\n  \"row\": 0,\n  \"col\": 0,\n  \"expected\": 0.6528,\n  \"got\": 0.8218,\n  \"bad\": 4094,\n  \"of\": 4096,\n  \"seconds\": 2.6\n}\n\n—— 第 2 步 ——\n思考：第 0 个元素就不对：算出来的是 x + bias，参考答案是 GELU(x + bias)。写出 out 之前先套上 GELU。\n行动：check(source)，源码相对上一步改了这几行：\n  -    tl.store(out_ptr + offsets, x + bias, mask=mask)\n  +    tl.store(out_ptr + offsets, tl.gelu(x + bias), mask=mask)\n观察（在你的卡上）：\n{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"compile\",\n  \"reason\": \"compile_error\",\n  \"message\": \"第 11 行编译出错：AttributeError(\\\"module 'triton.language' has no attribute 'gelu'\\\")\",\n  \"line\": 11,\n  \"error\": \"AttributeError(\\\"module 'triton.language' has no attribute 'gelu'\\\")\",\n  \"code\": \"tl.store(out_ptr + offsets, tl.gelu(x + bias), mask=mask)\",\n  \"seconds\": 2.3\n}\n\n—— 第 3 步 ——\n思考：第 11 行编译不过：triton.language 里没有 gelu。照公式 GELU(v) = 0.5·v·(1 + erf(v/√2)) 自己算，erf 用 tl.erf。\n行动：check(source)，源码相对上一步改了这几行：\n  -    tl.store(out_ptr + offsets, tl.gelu(x + bias), mask=mask)\n  +    v = x + bias\n  +    y = 0.5 * v * (1 + tl.erf(v * 0.7071067811865476))  # GELU(v) = 0.5·v·(1 + erf(v/√2))\n  +    tl.store(out_ptr + offsets, y)\n观察（在你的卡上）：\n{\n  \"tool\": \"check\",\n  \"ok\": false,\n  \"stage\": \"check\",\n  \"reason\": \"out_of_bounds\",\n  \"message\": \"3×1000 上写到了输出外面：out 后面 72 个位置被改写（out[3000] 到 out[3071]，out 一共 3000 个元素）\",\n  \"shape\": \"3×1000\",\n  \"passed\": 1,\n  \"total\": 7,\n  \"before\": 0,\n  \"after\": 72,\n  \"first\": 3000,\n  \"last\": 3071,\n  \"of\": 3000,\n  \"seconds\": 2.6\n}\n\n—— 第 4 步 ——\n思考：1×4096 过了，3×1000 却写到了 out 后面 72 个位置：最后一块的 offsets 超过了 n，tl.store 没带 mask。改写时把 mask 弄丢了，加回来。\n行动：check(source)，源码相对上一步改了这几行：\n  -    tl.store(out_ptr + offsets, y)\n  +    tl.store(out_ptr + offsets, y, mask=mask)\n观察（在你的卡上）：\n{\n  \"tool\": \"check\",\n  \"ok\": true,\n  \"stage\": \"check\",\n  \"passed\": 7,\n  \"total\": 7,\n  \"max_abs_error\": 2.38e-07,\n  \"seconds\": 2.8\n}\n\n—— 第 5 步 ——\n思考：7 种形状都对了。量一量它在 16384×4096 上要多久。\n行动：bench(source)，源码和上一步一样\n观察（在你的卡上）：\n{\n  \"tool\": \"bench\",\n  \"ok\": true,\n  \"stage\": \"bench\",\n  \"passed\": 7,\n  \"total\": 7,\n  \"shape\": \"16384×4096\",\n  \"median_ms\": 0.9002,\n  \"p10_ms\": 0.8982,\n  \"p90_ms\": 0.9042,\n  \"gbps\": 596.4,\n  \"seconds\": 4.2\n}\n\n—— Agent 收尾 ——\n交这一版：7 种形状都对，耗时看第 5 步。它读 x、bias 各一遍，写 out 一遍，搬的字节和起点一样多，只多算了 GELU。比 torch 的分步写法快多少、离拷贝一遍 x 的速度还差多少，bench 没有告诉我：要和别的写法放在一起量。\nrun.final 是它交上来的源码。"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线，量一量 Agent 交的那一版",
+      "code": "tools_triton.use(analyze)  # 附：Triton 路线，量一量 Agent 交的那一版\ntools_triton.analyze(run_triton.final)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "analyze 工具现在用 analyze：Agent 调用 analyze(source) 时，工具箱先测量，再把测量的观察交给它\n{\n  \"tool\": \"analyze\",\n  \"ok\": true,\n  \"median_ms\": 0.9016,\n  \"vs_torch\": 1.9565217391304348,\n  \"vs_copy\": 1.0157497781721385,\n  \"near_roof\": true\n}"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：Triton 路线这次测量的数",
+      "code": "tools_triton.metrics()  # 附：Triton 路线这次测量的数",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "{'median_ms': 0.9016439914703369,\n 'p10_ms': 0.8991679847240448,\n 'p90_ms': 0.9038409054279327,\n 'gbps': 595.4537501264576,\n 'torch_ms': 1.763522982597351,\n 'copy_ms': 0.9158055186271667}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1426 @@
+{
+ "note": "由 scripts/course/matrix-samples.py 生成，不要手改。源码取自 notebooks/src/trial/gemm-matrix-cores.md；VGPR、scratch、LDS、占用率由 hello_gpu 的 hg.occupancy 读出，按源码一行一行的指令由 hg.isa 读出（同 Notebook）。条数是汇编里写了几条，不是执行了几次。Triton 版按真启动时的特化编译。stores 是 PyTorch 的 .to() 存数再读回来的样子。",
+ "arch": "gfx1201",
+ "date": "2026-12-01",
+ "tools": {
+  "hip": "hipcc（HIP 7.15.26333-0000000，AMD clang 23.0.0git）",
+  "triton": "Triton 3.8.0",
+  "torch": "PyTorch 2.13.0+rocm10.0.0"
+ },
+ "sources": {
+  "hip": {
+   "one_wmma": [
+    "constexpr int BM = 16; constexpr int BN = 16;  // 一组一个 wave，算 C 的一块 16 × 16",
+    "__global__ void one_wmma(const _Float16* a, const _Float16* b, _Float16* c, int M, int N, int K) {  // 这里 M = N = K = 16",
+    "    int lane = threadIdx.x, i = lane % 16, h = lane / 16;  // lane i 和 lane i + 16 分着拿 A 的第 i 行、B 的第 i 列",
+    "    half8 af, bf;  // A、B 各 8 个 FP16，占 4 个 VGPR",
+    "    float8 acc = {};  // C、D 各 8 个 FP32，占 8 个 VGPR",
+    "    for (int e = 0; e < 8; ++e) {",
+    "        af[e] = a[i * K + 8 * h + e];  // A 的第 i 行、第 8h + e 列：lane 0–15 拿前 8 列，lane 16–31 拿后 8 列",
+    "        bf[e] = b[(8 * h + e) * N + i];  // B 的第 8h + e 行、第 i 列",
+    "    }",
+    "    acc = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(af, bf, acc);  // 32 个 lane 一起算 D = A·B + C",
+    "    for (int e = 0; e < 8; ++e) c[lane * 8 + e] = acc[e];  // 不按位置写：每个 lane 把手里的 8 个数原样写出来",
+    "}"
+   ],
+   "wmma_naive": [
+    "constexpr int BM = 16; constexpr int BN = 16;  // 一组一个 wave，算 C 的一块 16 × 16",
+    "__global__ void wmma_naive(const _Float16* a, const _Float16* b, _Float16* c, int M, int N, int K) {  // 不查越界",
+    "    int lane = threadIdx.x, i = lane % 16, h = lane / 16;",
+    "    a += (blockIdx.y * 16 + i) * K + 8 * h; b += 8 * h * N + blockIdx.x * 16 + i;  // 这个 lane 要的 A 的一行、B 的一列",
+    "    float8 acc = {};",
+    "    for (int k0 = 0; k0 < K; k0 += 16) {  // K 一圈走 16，一圈一条 WMMA",
+    "        half8 af = *(const half8*)(a + k0), bf;  // A 的一行上连着的 8 个数：一次读 16 字节",
+    "        for (int e = 0; e < 8; ++e) bf[e] = b[(k0 + e) * N];  // B 的一列上的 8 个数，隔 N 个一个：读 8 次，每次 2 字节",
+    "        acc = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(af, bf, acc);",
+    "    }",
+    "    for (int e = 0; e < 8; ++e) c[(blockIdx.y * 16 + 8 * h + e) * N + blockIdx.x * 16 + i] = acc[e];  // D 的一列上 8 个数",
+    "}"
+   ],
+   "wmma_lds": [
+    "constexpr int BM = 64; constexpr int BN = 64;  // 一组 4 个 wave，算 C 的一块 64 × 64：每个 wave 算 32 × 32，2 × 2 块 WMMA",
+    "__global__ void wmma_lds(const _Float16* a, const _Float16* b, _Float16* c, int M, int N, int K) {  // 不查越界",
+    "    __shared__ half8 as[64][2], bs[64][2];  // K 一圈走 16：A 的 64 行、B 的 64 列（转过来放），各 16 个数，分两份 8 个",
+    "    int t = threadIdx.x, i = t % 16, h = t / 16 % 2, wm = t / 64 * 32, wn = t / 32 % 2 * 32;  // 这个 wave 算哪 32 × 32",
+    "    a += blockIdx.y * 64 * K; b += blockIdx.x * 64; c += blockIdx.y * 64 * N + blockIdx.x * 64; float8 acc[4] = {};",
+    "    for (int k0 = 0; k0 < K; k0 += 16) {",
+    "        as[t / 2][t % 2] = *(const half8*)(a + t / 2 * K + k0 + 8 * (t % 2));  // 128 个线程各搬 A 的一行上 8 个数",
+    "        for (int e = 0; e < 8; ++e) bs[t % 64][t / 64][e] = b[(k0 + 8 * (t / 64) + e) * N + t % 64];  // 各搬 B 的一列上 8 个",
+    "        __syncthreads();  // 整组都放好了才能读。下面读 A 的 2 份、B 的 2 份，做 2 × 2 条 WMMA：每份用 2 次",
+    "        for (int x = 0; x < 4; ++x) acc[x] = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(as[wm + x / 2 * 16 + i][h], bs[wn + x % 2 * 16 + i][h], acc[x]);",
+    "        __syncthreads();  // 整组都算完了，下一圈才能覆盖",
+    "    }",
+    "    for (int x = 0; x < 32; ++x) c[(wm + x / 16 * 16 + 8 * h + x % 8) * N + wn + x / 8 % 2 * 16 + i] = acc[x / 8][x % 8];",
+    "}"
+   ],
+   "mine": [
+    "constexpr int BM = 16; constexpr int BN = 16;  // TODO：一组算 C 的几行几列，跟着你的块改",
+    "__global__ void mine(const _Float16* a, const _Float16* b, _Float16* c, int M, int N, int K) {",
+    "    // TODO：照动手第三段改：LDS、每个 wave 算几块、一次读 16 字节。出界的读放 0、出界的不写；WMMA 要整个 wave 一起做",
+    "    int lane = threadIdx.x, i = lane % 16, h = lane / 16, row = blockIdx.y * 16 + i, col = blockIdx.x * 16 + i; float8 acc = {};",
+    "    for (int k0 = 0; k0 < K; k0 += 16) {",
+    "        half8 af, bf;",
+    "        for (int e = 0, k = k0 + 8 * h; e < 8; ++e, ++k) {",
+    "            af[e] = row < M && k < K ? a[row * K + k] : (_Float16)0;  // A 的第 row 行、第 k 列；出界的放 0",
+    "            bf[e] = col < N && k < K ? b[k * N + col] : (_Float16)0;",
+    "        }",
+    "        acc = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(af, bf, acc);",
+    "    }",
+    "    for (int e = 0, r = blockIdx.y * 16 + 8 * h; e < 8; ++e, ++r) if (r < M && col < N) c[r * N + col] = acc[e];  // 出界的不写",
+    "}"
+   ]
+  },
+  "triton": [
+   "@triton.jit",
+   "def matmul_kernel(a_ptr, b_ptr, c_ptr, M, N, K, BM: tl.constexpr, BN: tl.constexpr, BK: tl.constexpr):",
+   "    rows = tl.program_id(0) * BM + tl.arange(0, BM)  # 这个 program 算 C 的 BM 行、BN 列",
+   "    cols = tl.program_id(1) * BN + tl.arange(0, BN)",
+   "    acc = tl.zeros((BM, BN), dtype=tl.float32)  # 累加用 FP32",
+   "    for k0 in range(0, K, BK):  # K 一圈走 BK",
+   "        ks = k0 + tl.arange(0, BK)",
+   "        a = tl.load(a_ptr + rows[:, None] * K + ks[None, :], mask=(rows[:, None] < M) & (ks[None, :] < K), other=0.0)",
+   "        b = tl.load(b_ptr + ks[:, None] * N + cols[None, :], mask=(ks[:, None] < K) & (cols[None, :] < N), other=0.0)",
+   "        acc += tl.dot(a, b)  # A、B 是 FP16 时编成 WMMA",
+   "    c = acc.to(c_ptr.dtype.element_ty)  # 写回时换成 C 的类型",
+   "    tl.store(c_ptr + rows[:, None] * N + cols[None, :], c, mask=(rows[:, None] < M) & (cols[None, :] < N))"
+  ]
+ },
+ "hip": {
+  "rows": {
+   "one_wmma": {
+    "block": 32,
+    "vgpr": 21,
+    "scratch": 0,
+    "lds": 0,
+    "waves": 16
+   },
+   "wmma_naive": {
+    "block": 32,
+    "vgpr": 30,
+    "scratch": 0,
+    "lds": 0,
+    "waves": 16
+   },
+   "wmma_lds": {
+    "block": 128,
+    "vgpr": 59,
+    "scratch": 0,
+    "lds": 4096,
+    "waves": 16
+   },
+   "mine": {
+    "block": 32,
+    "vgpr": 25,
+    "scratch": 0,
+    "lds": 0,
+    "waves": 16
+   }
+  },
+  "lines": {
+   "one_wmma": {
+    "loadA": {
+     "line": 7,
+     "source": "af[e] = a[i * K + 8 * h + e];  // A 的第 i 行、第 8h + e 列：lane 0–15 拿前 8 列，lane 16–31 拿后 8 列",
+     "ops": [
+      {
+       "op": "v_ashrrev_i32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_lshlrev_b64_e32",
+       "count": 1
+      },
+      {
+       "op": "s_delay_alu",
+       "count": 2
+      },
+      {
+       "op": "v_add_co_u32",
+       "count": 1
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 1
+      },
+      {
+       "op": "v_add_co_ci_u32_e64",
+       "count": 1
+      },
+      {
+       "op": "global_load_b128",
+       "count": 1
+      }
+     ]
+    },
+    "loadB": {
+     "line": 8,
+     "source": "bf[e] = b[(8 * h + e) * N + i];  // B 的第 8h + e 行、第 i 列",
+     "ops": [
+      {
+       "op": "s_wait_kmcnt",
+       "count": 1
+      },
+      {
+       "op": "v_mad_co_u64_u32",
+       "count": 3
+      },
+      {
+       "op": "s_delay_alu",
+       "count": 10
+      },
+      {
+       "op": "v_ashrrev_i32_e32",
+       "count": 2
+      },
+      {
+       "op": "v_lshlrev_b64_e32",
+       "count": 2
+      },
+      {
+       "op": "v_add_co_u32",
+       "count": 8
+      },
+      {
+       "op": "s_ashr_i32",
+       "count": 1
+      },
+      {
+       "op": "v_add_co_ci_u32_e64",
+       "count": 8
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 8
+      },
+      {
+       "op": "s_lshl_b64",
+       "count": 1
+      },
+      {
+       "op": "s_clause",
+       "count": 1
+      },
+      {
+       "op": "global_load_d16_b16",
+       "count": 4
+      },
+      {
+       "op": "v_or_b32_e32",
+       "count": 1
+      },
+      {
+       "op": "s_wait_loadcnt",
+       "count": 4
+      },
+      {
+       "op": "global_load_d16_hi_b16",
+       "count": 4
+      }
+     ]
+    },
+    "wmma": {
+     "line": 10,
+     "source": "acc = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(af, bf, acc);  // 32 个 lane 一起算 D = A·B + C",
+     "ops": [
+      {
+       "op": "s_wait_loadcnt",
+       "count": 1
+      },
+      {
+       "op": "v_wmma_f32_16x16x16_f16",
+       "count": 1
+      }
+     ]
+    },
+    "store": {
+     "line": 11,
+     "source": "for (int e = 0; e < 8; ++e) c[lane * 8 + e] = acc[e];  // 不按位置写：每个 lane 把手里的 8 个数原样写出来",
+     "ops": [
+      {
+       "op": "v_lshlrev_b32_e32",
+       "count": 1
+      },
+      {
+       "op": "s_delay_alu",
+       "count": 2
+      },
+      {
+       "op": "v_cvt_f16_f32_e32",
+       "count": 8
+      },
+      {
+       "op": "global_store_b128",
+       "count": 1
+      }
+     ]
+    }
+   },
+   "wmma_naive": {
+    "loadA": {
+     "line": 7,
+     "source": "half8 af = *(const half8*)(a + k0), bf;  // A 的一行上连着的 8 个数：一次读 16 字节",
+     "ops": [
+      {
+       "op": "global_load_b128",
+       "count": 1
+      }
+     ]
+    },
+    "loadB": {
+     "line": 8,
+     "source": "for (int e = 0; e < 8; ++e) bf[e] = b[(k0 + e) * N];  // B 的一列上的 8 个数，隔 N 个一个：读 8 次，每次 2 字节",
+     "ops": [
+      {
+       "op": "s_wait_alu",
+       "count": 11
+      },
+      {
+       "op": "s_ashr_i32",
+       "count": 1
+      },
+      {
+       "op": "s_lshl_b64",
+       "count": 1
+      },
+      {
+       "op": "v_add_co_u32",
+       "count": 8
+      },
+      {
+       "op": "v_add_co_ci_u32_e64",
+       "count": 8
+      },
+      {
+       "op": "s_delay_alu",
+       "count": 5
+      },
+      {
+       "op": "s_clause",
+       "count": 1
+      },
+      {
+       "op": "global_load_d16_b16",
+       "count": 4
+      },
+      {
+       "op": "s_wait_loadcnt",
+       "count": 4
+      },
+      {
+       "op": "global_load_d16_hi_b16",
+       "count": 4
+      }
+     ]
+    },
+    "wmma": {
+     "line": 9,
+     "source": "acc = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(af, bf, acc);",
+     "ops": [
+      {
+       "op": "s_wait_loadcnt",
+       "count": 1
+      },
+      {
+       "op": "v_wmma_f32_16x16x16_f16",
+       "count": 1
+      }
+     ]
+    },
+    "store": {
+     "line": 11,
+     "source": "for (int e = 0; e < 8; ++e) c[(blockIdx.y * 16 + 8 * h + e) * N + blockIdx.x * 16 + i] = acc[e];  // D 的一列上 8 个数",
+     "ops": [
+      {
+       "op": "v_mad_co_u64_u32",
+       "count": 1
+      },
+      {
+       "op": "v_mov_b32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_cvt_f16_f32_e32",
+       "count": 8
+      },
+      {
+       "op": "v_lshlrev_b64_e32",
+       "count": 8
+      },
+      {
+       "op": "v_add_nc_u32_e32",
+       "count": 7
+      },
+      {
+       "op": "s_delay_alu",
+       "count": 3
+      },
+      {
+       "op": "v_add_co_u32",
+       "count": 8
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 8
+      },
+      {
+       "op": "v_add_co_ci_u32_e64",
+       "count": 8
+      },
+      {
+       "op": "s_clause",
+       "count": 2
+      },
+      {
+       "op": "global_store_b16",
+       "count": 5
+      },
+      {
+       "op": "global_store_d16_hi_b16",
+       "count": 3
+      }
+     ]
+    }
+   },
+   "wmma_lds": {
+    "loadA": {
+     "line": 7,
+     "source": "as[t / 2][t % 2] = *(const half8*)(a + t / 2 * K + k0 + 8 * (t % 2));  // 128 个线程各搬 A 的一行上 8 个数",
+     "ops": [
+      {
+       "op": "global_load_b128",
+       "count": 1
+      },
+      {
+       "op": "s_wait_loadcnt",
+       "count": 1
+      },
+      {
+       "op": "ds_store_b128",
+       "count": 1
+      }
+     ]
+    },
+    "storeB": {
+     "line": 8,
+     "source": "for (int e = 0; e < 8; ++e) bs[t % 64][t / 64][e] = b[(k0 + 8 * (t / 64) + e) * N + t % 64];  // 各搬 B 的一列上 8 个",
+     "ops": [
+      {
+       "op": "v_ashrrev_i32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_lshlrev_b64_e32",
+       "count": 1
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 9
+      },
+      {
+       "op": "s_delay_alu",
+       "count": 4
+      },
+      {
+       "op": "v_add_co_u32",
+       "count": 8
+      },
+      {
+       "op": "v_add_co_ci_u32_e64",
+       "count": 8
+      },
+      {
+       "op": "global_load_d16_b16",
+       "count": 4
+      },
+      {
+       "op": "s_wait_loadcnt",
+       "count": 5
+      },
+      {
+       "op": "global_load_d16_hi_b16",
+       "count": 4
+      },
+      {
+       "op": "ds_store_b128",
+       "count": 1
+      }
+     ]
+    },
+    "compute": {
+     "line": 10,
+     "source": "for (int x = 0; x < 4; ++x) acc[x] = __builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(as[wm + x / 2 * 16 + i][h], bs[wn + x % 2 * 16 + i][h], acc[x]);",
+     "ops": [
+      {
+       "op": "ds_load_b128",
+       "count": 4
+      },
+      {
+       "op": "s_wait_dscnt",
+       "count": 2
+      },
+      {
+       "op": "v_wmma_f32_16x16x16_f16",
+       "count": 4
+      }
+     ]
+    }
+   }
+  },
+  "wmma": {
+   "one_wmma": "v_wmma_f32_16x16x16_f16 v[1:8], v[13:16], v[9:12], 0",
+   "wmma_naive": "v_wmma_f32_16x16x16_f16 v[1:8], v[18:21], v[14:17], v[1:8]",
+   "wmma_lds": "v_wmma_f32_16x16x16_f16 v[2:9], v[51:54], v[43:46], v[2:9]"
+  }
+ },
+ "triton": {
+  "one": "16×16 · 1 个 wave",
+  "layout": {
+   "text": "#ttg.amd_wmma<{version = 2, isTranspose = true, ctaLayout = {}}>",
+   "version": 2,
+   "isTranspose": true,
+   "kWidth": [
+    8
+   ],
+   "warps": {
+    "m": 1,
+    "n": 1
+   }
+  },
+  "wmma": "v_wmma_f32_16x16x16_f16 v[0:7], v[21:24], v[17:20], v[0:7]",
+  "rows": {
+   "16×16 · 1 个 wave": {
+    "BM": 16,
+    "BN": 16,
+    "BK": 16,
+    "warps": 1,
+    "stages": 1,
+    "vgpr": 25,
+    "scratch": 0,
+    "lds": 512,
+    "waves": 16,
+    "waveGrid": {
+     "m": 1,
+     "n": 1
+    }
+   },
+   "64×64 · 4 个 wave": {
+    "BM": 64,
+    "BN": 64,
+    "BK": 32,
+    "warps": 4,
+    "stages": 1,
+    "vgpr": 81,
+    "scratch": 0,
+    "lds": 4096,
+    "waves": 16,
+    "waveGrid": {
+     "m": 2,
+     "n": 2
+    }
+   },
+   "128×128 · 8 个 wave": {
+    "BM": 128,
+    "BN": 128,
+    "BK": 32,
+    "warps": 8,
+    "stages": 2,
+    "vgpr": 119,
+    "scratch": 0,
+    "lds": 16384,
+    "waves": 12,
+    "waveGrid": {
+     "m": 2,
+     "n": 4
+    }
+   }
+  },
+  "lines": {
+   "16×16 · 1 个 wave": {
+    "loadA": {
+     "line": 11,
+     "source": "a = tl.load(a_ptr + rows[:, None] * K + ks[None, :], mask=(rows[:, None] < M) & (ks[None, :] < K), other=0.0)",
+     "ops": [
+      {
+       "op": "v_cmp_gt_i32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_dual_mov_b32",
+       "count": 1
+      },
+      {
+       "op": "v_lshlrev_b32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_add_nc_u32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_cmp_gt_i32_e64",
+       "count": 1
+      },
+      {
+       "op": "s_and_b32",
+       "count": 1
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 1
+      },
+      {
+       "op": "v_cndmask_b32_e64",
+       "count": 1
+      },
+      {
+       "op": "buffer_load_b128",
+       "count": 1
+      },
+      {
+       "op": "s_wait_loadcnt",
+       "count": 1
+      },
+      {
+       "op": "ds_bpermute_b32",
+       "count": 4
+      }
+     ]
+    },
+    "loadB": {
+     "line": 12,
+     "source": "b = tl.load(b_ptr + ks[:, None] * N + cols[None, :], mask=(ks[:, None] < K) & (cols[None, :] < N), other=0.0)",
+     "ops": [
+      {
+       "op": "v_cmp_gt_i32_e64",
+       "count": 2
+      },
+      {
+       "op": "s_and_b32",
+       "count": 1
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 1
+      },
+      {
+       "op": "v_cndmask_b32_e64",
+       "count": 1
+      },
+      {
+       "op": "buffer_load_b128",
+       "count": 1
+      },
+      {
+       "op": "s_wait_loadcnt",
+       "count": 1
+      },
+      {
+       "op": "ds_store_b128",
+       "count": 1
+      },
+      {
+       "op": "ds_load_u16_d16",
+       "count": 4
+      },
+      {
+       "op": "s_wait_dscnt",
+       "count": 4
+      },
+      {
+       "op": "ds_load_u16_d16_hi",
+       "count": 4
+      }
+     ]
+    },
+    "dot": {
+     "line": 13,
+     "source": "acc += tl.dot(a, b)  # A、B 是 FP16 时编成 WMMA",
+     "ops": [
+      {
+       "op": "s_wait_dscnt",
+       "count": 1
+      },
+      {
+       "op": "v_wmma_f32_16x16x16_f16",
+       "count": 1
+      }
+     ]
+    },
+    "store": {
+     "line": 15,
+     "source": "tl.store(c_ptr + rows[:, None] * N + cols[None, :], c, mask=(rows[:, None] < M) & (cols[None, :] < N))",
+     "ops": [
+      {
+       "op": "s_and_b32",
+       "count": 2
+      },
+      {
+       "op": "s_delay_alu",
+       "count": 2
+      },
+      {
+       "op": "v_mul_lo_u32",
+       "count": 1
+      },
+      {
+       "op": "v_cmp_gt_i32_e32",
+       "count": 1
+      },
+      {
+       "op": "s_mov_b32",
+       "count": 2
+      },
+      {
+       "op": "v_cmp_gt_i32_e64",
+       "count": 1
+      },
+      {
+       "op": "v_add_lshl_u32",
+       "count": 1
+      },
+      {
+       "op": "v_cndmask_b32_e32",
+       "count": 1
+      },
+      {
+       "op": "buffer_store_b128",
+       "count": 1
+      }
+     ]
+    }
+   },
+   "64×64 · 4 个 wave": {
+    "loadA": {
+     "line": 11,
+     "source": "a = tl.load(a_ptr + rows[:, None] * K + ks[None, :], mask=(rows[:, None] < M) & (ks[None, :] < K), other=0.0)",
+     "ops": [
+      {
+       "op": "v_cmp_gt_i32_e64",
+       "count": 2
+      },
+      {
+       "op": "v_lshlrev_b32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_and_b32_e32",
+       "count": 2
+      },
+      {
+       "op": "v_xor_b32_e32",
+       "count": 2
+      },
+      {
+       "op": "v_bfe_i32",
+       "count": 1
+      },
+      {
+       "op": "v_cmp_gt_i32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_lshl_or_b32",
+       "count": 2
+      },
+      {
+       "op": "v_add_nc_u32_e32",
+       "count": 1
+      },
+      {
+       "op": "s_and_b32",
+       "count": 2
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 1
+      },
+      {
+       "op": "v_cndmask_b32_e64",
+       "count": 2
+      },
+      {
+       "op": "s_clause",
+       "count": 1
+      },
+      {
+       "op": "buffer_load_b128",
+       "count": 2
+      },
+      {
+       "op": "s_barrier_signal",
+       "count": 2
+      },
+      {
+       "op": "s_barrier_wait",
+       "count": 2
+      },
+      {
+       "op": "ds_store_b128",
+       "count": 2
+      },
+      {
+       "op": "s_wait_dscnt",
+       "count": 1
+      },
+      {
+       "op": "ds_load_b128",
+       "count": 4
+      }
+     ]
+    },
+    "loadB": {
+     "line": 12,
+     "source": "b = tl.load(b_ptr + ks[:, None] * N + cols[None, :], mask=(ks[:, None] < K) & (cols[None, :] < N), other=0.0)",
+     "ops": [
+      {
+       "op": "s_bfe_u32",
+       "count": 1
+      },
+      {
+       "op": "v_cmp_gt_i32_e64",
+       "count": 2
+      },
+      {
+       "op": "v_xor_b32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_dual_mov_b32",
+       "count": 5
+      },
+      {
+       "op": "v_mov_b32_e32",
+       "count": 2
+      },
+      {
+       "op": "s_mov_b32",
+       "count": 5
+      },
+      {
+       "op": "s_and_b32",
+       "count": 1
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 1
+      },
+      {
+       "op": "v_cndmask_b32_e64",
+       "count": 2
+      },
+      {
+       "op": "s_clause",
+       "count": 1
+      },
+      {
+       "op": "buffer_load_b128",
+       "count": 2
+      },
+      {
+       "op": "s_wait_loadcnt",
+       "count": 2
+      },
+      {
+       "op": "v_mov_b16_e32",
+       "count": 12
+      },
+      {
+       "op": "s_wait_dscnt",
+       "count": 2
+      },
+      {
+       "op": "s_barrier_signal",
+       "count": 2
+      },
+      {
+       "op": "s_barrier_wait",
+       "count": 2
+      },
+      {
+       "op": "ds_store_2addr_b32",
+       "count": 4
+      },
+      {
+       "op": "ds_load_b128",
+       "count": 4
+      }
+     ]
+    },
+    "dot": {
+     "line": 13,
+     "source": "acc += tl.dot(a, b)  # A、B 是 FP16 时编成 WMMA",
+     "ops": [
+      {
+       "op": "s_wait_dscnt",
+       "count": 4
+      },
+      {
+       "op": "v_wmma_f32_16x16x16_f16",
+       "count": 8
+      }
+     ]
+    },
+    "store": {
+     "line": 15,
+     "source": "tl.store(c_ptr + rows[:, None] * N + cols[None, :], c, mask=(rows[:, None] < M) & (cols[None, :] < N))",
+     "ops": [
+      {
+       "op": "s_and_b32",
+       "count": 5
+      },
+      {
+       "op": "s_mul_i32",
+       "count": 1
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 4
+      },
+      {
+       "op": "s_add_co_i32",
+       "count": 1
+      },
+      {
+       "op": "v_mul_lo_u32",
+       "count": 2
+      },
+      {
+       "op": "v_cmp_gt_i32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_or_b32_e32",
+       "count": 2
+      },
+      {
+       "op": "v_cmp_gt_i32_e64",
+       "count": 3
+      },
+      {
+       "op": "v_add_lshl_u32",
+       "count": 4
+      },
+      {
+       "op": "v_cndmask_b32_e32",
+       "count": 3
+      },
+      {
+       "op": "v_cndmask_b32_e64",
+       "count": 1
+      },
+      {
+       "op": "s_mov_b32",
+       "count": 2
+      },
+      {
+       "op": "s_clause",
+       "count": 1
+      },
+      {
+       "op": "buffer_store_b128",
+       "count": 4
+      }
+     ]
+    }
+   },
+   "128×128 · 8 个 wave": {
+    "loadA": {
+     "line": 11,
+     "source": "a = tl.load(a_ptr + rows[:, None] * K + ks[None, :], mask=(rows[:, None] < M) & (ks[None, :] < K), other=0.0)",
+     "ops": [
+      {
+       "op": "v_cmp_gt_i32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_cmp_gt_i32_e64",
+       "count": 4
+      },
+      {
+       "op": "v_mad_co_u64_u32",
+       "count": 2
+      },
+      {
+       "op": "s_mul_i32",
+       "count": 1
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 8
+      },
+      {
+       "op": "v_add_lshl_u32",
+       "count": 6
+      },
+      {
+       "op": "s_and_b32",
+       "count": 8
+      },
+      {
+       "op": "s_mov_b32",
+       "count": 2
+      },
+      {
+       "op": "v_cndmask_b32_e64",
+       "count": 6
+      },
+      {
+       "op": "s_clause",
+       "count": 3
+      },
+      {
+       "op": "buffer_load_b128",
+       "count": 6
+      },
+      {
+       "op": "v_lshlrev_b32_e32",
+       "count": 2
+      },
+      {
+       "op": "v_and_b32_e32",
+       "count": 4
+      },
+      {
+       "op": "v_xor_b32_e32",
+       "count": 4
+      },
+      {
+       "op": "v_add_nc_u32_e32",
+       "count": 2
+      },
+      {
+       "op": "s_wait_loadcnt",
+       "count": 2
+      },
+      {
+       "op": "ds_store_b128",
+       "count": 6
+      },
+      {
+       "op": "s_or_b32",
+       "count": 1
+      },
+      {
+       "op": "s_lshl_b32",
+       "count": 1
+      },
+      {
+       "op": "v_and_or_b32",
+       "count": 2
+      },
+      {
+       "op": "v_or3_b32",
+       "count": 1
+      },
+      {
+       "op": "s_wait_dscnt",
+       "count": 3
+      },
+      {
+       "op": "s_barrier_signal",
+       "count": 5
+      },
+      {
+       "op": "s_barrier_wait",
+       "count": 5
+      },
+      {
+       "op": "ds_load_b128",
+       "count": 24
+      },
+      {
+       "op": "s_add_co_i32",
+       "count": 1
+      },
+      {
+       "op": "s_delay_alu",
+       "count": 1
+      },
+      {
+       "op": "v_xad_u32",
+       "count": 1
+      }
+     ]
+    },
+    "loadB": {
+     "line": 12,
+     "source": "b = tl.load(b_ptr + ks[:, None] * N + cols[None, :], mask=(ks[:, None] < K) & (cols[None, :] < N), other=0.0)",
+     "ops": [
+      {
+       "op": "s_bfe_u32",
+       "count": 1
+      },
+      {
+       "op": "s_load_b32",
+       "count": 1
+      },
+      {
+       "op": "v_lshlrev_b32_e32",
+       "count": 5
+      },
+      {
+       "op": "v_lshrrev_b32_e32",
+       "count": 1
+      },
+      {
+       "op": "s_wait_kmcnt",
+       "count": 1
+      },
+      {
+       "op": "v_mad_co_u64_u32",
+       "count": 2
+      },
+      {
+       "op": "v_cmp_gt_i32_e64",
+       "count": 4
+      },
+      {
+       "op": "v_add_lshl_u32",
+       "count": 6
+      },
+      {
+       "op": "s_and_b32",
+       "count": 5
+      },
+      {
+       "op": "v_cndmask_b32_e64",
+       "count": 6
+      },
+      {
+       "op": "s_mov_b32",
+       "count": 5
+      },
+      {
+       "op": "s_clause",
+       "count": 3
+      },
+      {
+       "op": "buffer_load_b128",
+       "count": 6
+      },
+      {
+       "op": "v_xor_b32_e32",
+       "count": 9
+      },
+      {
+       "op": "v_bfe_i32",
+       "count": 1
+      },
+      {
+       "op": "v_and_b32_e32",
+       "count": 4
+      },
+      {
+       "op": "v_lshl_or_b32",
+       "count": 1
+      },
+      {
+       "op": "v_add_nc_u32_e32",
+       "count": 17
+      },
+      {
+       "op": "s_wait_loadcnt",
+       "count": 6
+      },
+      {
+       "op": "v_mov_b16_e32",
+       "count": 36
+      },
+      {
+       "op": "ds_store_2addr_b32",
+       "count": 12
+      },
+      {
+       "op": "s_lshl_b32",
+       "count": 2
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 4
+      },
+      {
+       "op": "s_add_co_i32",
+       "count": 2
+      },
+      {
+       "op": "s_delay_alu",
+       "count": 6
+      },
+      {
+       "op": "ds_load_b128",
+       "count": 12
+      },
+      {
+       "op": "s_mul_i32",
+       "count": 1
+      },
+      {
+       "op": "v_or3_b32",
+       "count": 1
+      },
+      {
+       "op": "v_xad_u32",
+       "count": 1
+      }
+     ]
+    },
+    "dot": {
+     "line": 13,
+     "source": "acc += tl.dot(a, b)  # A、B 是 FP16 时编成 WMMA",
+     "ops": [
+      {
+       "op": "s_wait_dscnt",
+       "count": 25
+      },
+      {
+       "op": "v_wmma_f32_16x16x16_f16",
+       "count": 48
+      },
+      {
+       "op": "s_delay_alu",
+       "count": 2
+      },
+      {
+       "op": "s_cbranch_scc1",
+       "count": 1
+      }
+     ]
+    },
+    "store": {
+     "line": 15,
+     "source": "tl.store(c_ptr + rows[:, None] * N + cols[None, :], c, mask=(rows[:, None] < M) & (cols[None, :] < N))",
+     "ops": [
+      {
+       "op": "s_mul_i32",
+       "count": 1
+      },
+      {
+       "op": "v_mul_lo_u32",
+       "count": 4
+      },
+      {
+       "op": "s_add_co_i32",
+       "count": 1
+      },
+      {
+       "op": "v_or_b32_e32",
+       "count": 2
+      },
+      {
+       "op": "v_cmp_gt_i32_e32",
+       "count": 1
+      },
+      {
+       "op": "v_cmp_gt_i32_e64",
+       "count": 5
+      },
+      {
+       "op": "v_add_lshl_u32",
+       "count": 8
+      },
+      {
+       "op": "s_and_b32",
+       "count": 9
+      },
+      {
+       "op": "v_cndmask_b32_e32",
+       "count": 7
+      },
+      {
+       "op": "s_wait_alu",
+       "count": 6
+      },
+      {
+       "op": "v_cndmask_b32_e64",
+       "count": 1
+      },
+      {
+       "op": "s_mov_b32",
+       "count": 2
+      },
+      {
+       "op": "s_clause",
+       "count": 2
+      },
+      {
+       "op": "buffer_store_b128",
+       "count": 8
+      }
+     ]
+    }
+   }
+  },
+  "formats": {
+   "BF16": {
+    "triton": "bf16",
+    "wmma": [
+     "v_wmma_f32_16x16x16_bf16"
+    ]
+   },
+   "FP8": {
+    "triton": "fp8e4nv",
+    "wmma": [
+     "v_wmma_f32_16x16x16_fp8_fp8"
+    ]
+   },
+   "BF8": {
+    "triton": "fp8e5",
+    "wmma": [
+     "v_wmma_f32_16x16x16_bf8_bf8"
+    ]
+   }
+  }
+ },
+ "stores": {
+  "values": [
+   0.1,
+   1.001,
+   1000.3,
+   70000.0,
+   3000000.0,
+   1e-05,
+   1.0,
+   3.14159265,
+   448.0,
+   464.0,
+   470.0,
+   500.0,
+   57344.0,
+   61440.0,
+   65504.0,
+   65519.0,
+   65520.0,
+   1e-07,
+   3e-08,
+   2.9e-08,
+   0.0009765625,
+   0.0029296875,
+   1.0004882812,
+   1.00146484375,
+   -0.1,
+   -70000.0,
+   1e+38,
+   3.4e+38
+  ],
+  "FP16": [
+   0.0999755859375,
+   1.0009765625,
+   1000.5,
+   "inf",
+   "inf",
+   1.0013580322265625e-05,
+   1.0,
+   3.140625,
+   448.0,
+   464.0,
+   470.0,
+   500.0,
+   57344.0,
+   61440.0,
+   65504.0,
+   65504.0,
+   "inf",
+   1.1920928955078125e-07,
+   5.960464477539063e-08,
+   0.0,
+   0.0009765625,
+   0.0029296875,
+   1.0,
+   1.001953125,
+   -0.0999755859375,
+   "-inf",
+   "inf",
+   "inf"
+  ],
+  "BF16": [
+   0.10009765625,
+   1.0,
+   1000.0,
+   70144.0,
+   2998272.0,
+   1.0013580322265625e-05,
+   1.0,
+   3.140625,
+   448.0,
+   464.0,
+   470.0,
+   500.0,
+   57344.0,
+   61440.0,
+   65536.0,
+   65536.0,
+   65536.0,
+   1.0011717677116394e-07,
+   3.003515303134918e-08,
+   2.898741513490677e-08,
+   0.0009765625,
+   0.0029296875,
+   1.0,
+   1.0,
+   -0.10009765625,
+   -70144.0,
+   9.969209968386869e+37,
+   "inf"
+  ],
+  "FP8": [
+   0.1015625,
+   1.0,
+   448.0,
+   448.0,
+   448.0,
+   0.0,
+   1.0,
+   3.25,
+   448.0,
+   448.0,
+   448.0,
+   448.0,
+   448.0,
+   448.0,
+   448.0,
+   448.0,
+   448.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.00390625,
+   1.0,
+   1.0,
+   -0.1015625,
+   -448.0,
+   448.0,
+   448.0
+  ],
+  "BF8": [
+   0.09375,
+   1.0,
+   1024.0,
+   "inf",
+   "inf",
+   1.52587890625e-05,
+   1.0,
+   3.0,
+   448.0,
+   448.0,
+   448.0,
+   512.0,
+   57344.0,
+   "inf",
+   "inf",
+   "inf",
+   "inf",
+   0.0,
+   0.0,
+   0.0,
+   0.0009765625,
+   0.0029296875,
+   1.0,
+   1.0,
+   -0.09375,
+   "-inf",
+   "inf",
+   "inf"
+  ]
+ }
+}

@@ -81,10 +81,17 @@ test('旧版页面属于哪一章：章里的补充页面跟着所在的章，�
 
 test('旧版页面顶部只提示已经上线的关卡，按这一章写的顺序', () => {
   const live = STAGES.filter(isPublished)
-  const soon = STAGES.filter((s) => !isPublished(s))
-  assert.ok(live.length >= 2 && soon.length >= 1, '大纲里要同时有上线和建设中的关卡')
-  const map = { '/p/chapter1/': [live[1].id, soon[0].id, live[0].id] }
-  assert.deepEqual(noticeStagesOf('p/chapter1/extra.md', map).map((s) => s.id), [live[1].id, live[0].id])
-  assert.deepEqual(noticeStagesOf('p/index.md', map), [])
-  assert.deepEqual(noticeStagesOf('p/chapter2/index.md', { '/p/chapter2/': [soon[0].id] }), [])
+  assert.ok(live.length >= 3, '大纲里要有至少三个上线的关卡')
+  // 大纲里的关卡都上线了：拿一关在这个进程里临时改成建设中，看它被滤掉，测完改回去。
+  const [first, second, soon] = live
+  const status = soon.status
+  soon.status = 'planned'
+  try {
+    const map = { '/p/chapter1/': [second.id, soon.id, first.id] }
+    assert.deepEqual(noticeStagesOf('p/chapter1/extra.md', map).map((s) => s.id), [second.id, first.id])
+    assert.deepEqual(noticeStagesOf('p/index.md', map), [])
+    assert.deepEqual(noticeStagesOf('p/chapter2/index.md', { '/p/chapter2/': [soon.id] }), [])
+  } finally {
+    soon.status = status
+  }
 })

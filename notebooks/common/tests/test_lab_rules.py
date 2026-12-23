@@ -13,7 +13,10 @@ from hello_gpu import codes, stars
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = json.loads((ROOT / "docs" / "course" / "lab-rules.fixtures.json").read_text(encoding="utf-8"))
 OUTLINE = json.loads((ROOT / "docs" / "course" / "outline.json").read_text(encoding="utf-8"))
-LAB_STAGES = {stage["id"]: stage["lab"] for stage in OUTLINE["stages"] if "lab" in stage}
+#: 写了 lab.stars 的真卡关卡和真卡副本（副本的规则格式同关卡，X-04 起有）。
+LAB_STAGES = {item["id"]: item["lab"]
+              for item in [*OUTLINE["stages"], *(e for group in OUTLINE["exercises"] for e in group["items"])]
+              if "lab" in item}
 
 
 def _rules(case):

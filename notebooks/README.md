@@ -14,7 +14,7 @@
 
 ## 新版实验室（铸造城、试炼场）
 
-新版教程里需要真卡的关卡各有一本实验室 Notebook：源文件在 `src/<区域>/<slug>.md`，`npm run nb:build` 生成到 `forge/`、`trial/` 下面，格式见 [07 实验室规范](../course/specs/07-notebook.md)。在哪个平台跑、怎样从零准备到跑通第一个环境检查，见[实验环境指南](../docs/handbook/setup/index.md)。
+新版教程里需要真卡的关卡各有一本实验室 Notebook：源文件在 `src/<区域>/<slug>.md`，`npm run nb:build` 生成到 `forge/`、`trial/` 下面；真卡副本（铸造城、试炼场的练习题）的源文件在 `src/dungeon/<slug>.md`，生成到 `dungeon/` 下面。格式见 [07 实验室规范](../docs/lab/index.md)。在哪个平台跑、怎样从零准备到跑通第一个环境检查，见[实验环境指南](../docs/handbook/setup/index.md)。
 
 ## 章节入口
 

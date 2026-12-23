@@ -45,7 +45,7 @@ const LANES = HW.params.lanesPerSimd.value
 const BOOST = formatParam(HW.params.boostClock)
 const DUAL_TFLOPS = sig((HW.params.cuCount.value * SIMDS * LANES * 2 * 2 * HW.params.boostClock.value) / 1e6)
 // 实验档案馆的参考记录在这张卡上测（R-01），硬件参数同样从 hardware.json 读。
-const REF = HARDWARE_DEVICES['ai-pro-r9700']
+const REF = HARDWARE_DEVICES['rx-9070-xt']
 const REF_BW = formatParam(REF.params.memoryBandwidth)
 const REF_FP32 = formatParam(REF.params.peakFp32)
 const REF_PAGE = sourceOf(REF.params.peakFp32)?.url
@@ -194,7 +194,7 @@ Notebook「屋顶线」一段用 `hg.roofline` 把 {{ N26 }} 个数的加法和 
 <DeepDive title="出处：hg.peak() 怎么测两个峰值">
 
 - 拷贝测试：两块各 512 MiB 的缓冲区之间 `copy_`（显存不到 4 GiB 时取显存的 1/8），先核对拷得对不对，再按 `hg.bench` 的协议计时、取中位数；带宽按读一遍、写一遍算，单位是十进制 GB/s（<a :href="LAB_PY">lab.py</a> 的 `_measure_peak`）。
-- FMA 测试：一个 HIP kernel，{{ THREADS }} 个线程，每个 {{ FMA_TEST.chains }} 条链、每条 {{ FMA_TEST.iterations }} 次 `fmaf`，链写成累加 `s = fmaf(a, b, s)`。结果先和公式对一遍；编译的十几秒里 GPU 空着，先连着跑 0.2 秒等频率升上来，再计时、取中位数。第一次运行要编译它，所以 Triton 路线也要 HIP 编译工具。
+- FMA 测试：一个 HIP kernel，{{ THREADS }} 个线程，每个 {{ FMA_TEST.chains }} 条链、每条 {{ FMA_TEST.iterations }} 次 `fmaf`，链写成累加 `s = fmaf(a, b, s)`。结果先和公式对一遍；编译的十几秒里 GPU 空着，先连着跑 1.5 秒等频率升上来，再计时、取中位数。第一次运行要编译它，所以 Triton 路线也要 HIP 编译工具。
 - 两个峰值按卡缓存在 artifact 目录的 `lab/peak/` 下，后面的关卡直接读；`hg.peak(refresh=True)` 重新测。`hg.device_card()` 把缓存里的峰值写进导入码，本页的「我的 GPU 卡片」读的就是它。
 
 </DeepDive>
@@ -202,7 +202,7 @@ Notebook「屋顶线」一段用 `hg.roofline` 把 {{ N26 }} 个数的加法和 
 <DeepDive title="标称峰值和实测峰值">
 
 - 产品页上的两个数是规格上的峰值：显存带宽写作「Up to {{ BW }}」，FP32 向量算力 {{ FP32 }}（<a :href="PRODUCT_PAGE">{{ HW.name }} 产品页</a>）。
-- 实测的峰值是这张卡在你的驱动、频率和测法下跑出来的。实验档案馆的参考记录在 {{ REF.name }} 上测：峰值带宽 579 GB/s，是它产品页上 {{ REF_BW }} 的九成；峰值算力 48.0 TFLOPS，和产品页的 {{ REF_FP32 }} 差不多（<a :href="REF_PAGE">{{ REF.name }} 产品页</a>）。
+- 实测的峰值是这张卡在你的驱动、频率和测法下跑出来的。实验档案馆的参考记录在 {{ REF.name }} 上测：峰值带宽 566 GB/s，是它产品页上 {{ REF_BW }} 的近九成；峰值算力 48.9 TFLOPS，和产品页的 {{ REF_FP32 }} 差不多（<a :href="REF_PAGE">{{ REF.name }} 产品页</a>）。
 - 产品页的 FP32 算力按每个 lane 每个时钟两条 FMA 算：{{ HW.name }} 是 {{ HW.params.cuCount.value }} 个计算单元 × 每个 {{ SIMDS }} 条 SIMD × 每条 {{ LANES }} 个 lane × 2 条 FMA × 2 次浮点运算 × {{ BOOST }} ≈ {{ DUAL_TFLOPS }} TFLOPS。一个时钟两条靠双发射：一条 VOPD 指令装两个互不相干的运算，一起算，只能在 wave32 里用；三个数都在寄存器里的 FMA，只有累加进结果的 `v_dual_fmac_f32`（d = a × b + d）装得进去（[RDNA4 指令集手册](https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf) 7.8 节，15.3.7 节的表 100、101）。所以 FMA 测试的链写成累加，编译出来是一条条 `v_dual_fmac_f32`。
 - 拷贝测试量的是显存。数据装得进缓存的算子，有效带宽可以比它高（{{ PREV.code }} 关的缓存冷热），点就冒出了带宽的屋顶；`hg.roofline` 碰到这种点会提醒你。
 
@@ -210,14 +210,14 @@ Notebook「屋顶线」一段用 `hg.roofline` 把 {{ N26 }} 个数的加法和 
 
 <DeepDive title="屋顶不止一层">
 
-- FMA 测试量的是 FP32 的向量运算。FP16 的矩阵乘可以用上矩阵核心：产品页标称的 FP16 矩阵算力是 {{ FP16_MATRIX }}，约是 FP32 向量算力的 {{ MATRIX_RATIO }} 倍。参考记录里（Notebook 的练习 3），4096×4096 的 FP16 矩阵乘跑到 134 TFLOPS，是 FMA 测试那层平顶的 2.8 倍。这样的矩阵乘不归 FMA 测试那层平顶管，试炼场的 {{ MATRIX_CORES.code }}「{{ MATRIX_CORES.title }}」细讲。
+- FMA 测试量的是 FP32 的向量运算。FP16 的矩阵乘可以用上矩阵核心：产品页标称的 FP16 矩阵算力是 {{ FP16_MATRIX }}，约是 FP32 向量算力的 {{ MATRIX_RATIO }} 倍。参考记录里（Notebook 的练习 3），4096×4096 的 FP16 矩阵乘跑到 126 TFLOPS，是 FMA 测试那层平顶的 2.6 倍。这样的矩阵乘不归 FMA 测试那层平顶管，试炼场的 {{ MATRIX_CORES.code }}「{{ MATRIX_CORES.title }}」细讲。
 - 缓存也各有一层：数据装得进 L2 或 Infinity Cache 时，读写不用回显存，有效带宽可以比拷贝测试高。这一关只画显存这一层。
 
 </DeepDive>
 
 <DeepDive title="示意图简化了什么">
 
-- 探索一的固定开销设成 {{ OVERHEAD }}，是示意值。参考记录（{{ REF.name }}）里，64 KiB 的拷贝一次 7.32 µs，有效带宽只有 17.9 GB/s。缓存只看装不装得下，没算快多少。
+- 探索一的固定开销设成 {{ OVERHEAD }}，是示意值。参考记录（{{ REF.name }}）里，64 KiB 的拷贝一次 7.68 µs，有效带宽只有 17.1 GB/s。缓存只看装不装得下，没算快多少。
 - 探索二、三按屋顶线的假设算：搬数据和算同时进行，各自跑满峰值。真卡上两件事不一定叠得这么齐，实测的点在屋顶下面。
 - 没导入卡片时，三段探索用实验档案馆里这一关的参考记录（{{ REF.name }}）测的峰值；档案馆里没有记录时，才退回 {{ HW.name }} 的标称峰值，标着「示意」。
 
@@ -247,7 +247,7 @@ n = 1 << 12  # TODO：加法的长度。改大，直到 add 的「占屋顶」�
 k = 16  # TODO：矩阵乘中间那一维。改大，直到 mm 过了拐点
 ```
 
-n 太小，一次加法太短，量到的大多是启动的开销，离屋顶很远。k 越大，矩阵乘每搬 1 字节做的运算越多，点就往右挪，探索三拖的就是它。n、k 各要多大，看你这张卡的两个峰值。参考记录（{{ REF.name }}）的拐点是 82.8 FLOP/字节：n = 2²⁴ 时加法占屋顶 103%；k 翻到 256，矩阵乘的算术强度是 114，过了拐点（k = 128 时按公式只有 60）。
+n 太小，一次加法太短，量到的大多是启动的开销，离屋顶很远。k 越大，矩阵乘每搬 1 字节做的运算越多，点就往右挪，探索三拖的就是它。n、k 各要多大，看你这张卡的两个峰值。参考记录（{{ REF.name }}）的拐点是 86.4 FLOP/字节：n = 2²⁴ 时加法占屋顶 105%；k 翻到 256，矩阵乘的算术强度是 114，过了拐点（k = 128 时按公式只有 60）。
 
 <LabCard />
 
@@ -268,7 +268,7 @@ n 太小，一次加法太短，量到的大多是启动的开销，离屋顶很
 - 回到基础：[旧版第 4 章 4.4.3 一次加法为什么要关心数据移动](/part0-intro/chapter4/#_4-4-3-一次加法为什么要关心数据移动)：从「读两次、写一次」数出 12N 字节，算出加法的算术强度。
 - 深入一层：[旧版第 11 章 11.2 分块与输入复用](/part2-kernels/chapter11/#matmul-reuse)：矩阵乘把读进来的数多用几次，算术强度变高，点往拐点右边挪。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon AI PRO R9700" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-11-11" entry="forge-roofline/shared-ai-pro-r9700-2026-11-11">热身和正文的算式用 {{ HW.name }} 的标称峰值（显存带宽 {{ BW }}、FP32 算力 {{ FP32 }}），出自 AMD 产品页；屋顶线、拐点和算术强度按峰值和工作量公式算。探索一的固定开销 {{ OVERHEAD }} 是示意值，探索二、三按「搬和算同时进行」的假设算。没导入卡片时三段探索用的峰值，和正文里的实测数字，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解。导入 GPU 卡片以后，三段探索用你在 Notebook 里测的峰值，只存在你的浏览器里。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-roofline/shared-rx-9070-xt-2026-12-23">热身和正文的算式用 {{ HW.name }} 的标称峰值（显存带宽 {{ BW }}、FP32 算力 {{ FP32 }}），出自 AMD 产品页；屋顶线、拐点和算术强度按峰值和工作量公式算。探索一的固定开销 {{ OVERHEAD }} 是示意值，探索二、三按「搬和算同时进行」的假设算。没导入卡片时三段探索用的峰值，和正文里的实测数字，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解。导入 GPU 卡片以后，三段探索用你在 Notebook 里测的峰值，只存在你的浏览器里。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同新手村各关和 2-1 到 2-3 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

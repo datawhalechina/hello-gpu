@@ -28,6 +28,27 @@
     hg.trace(lines)        用 torch.profiler 记下几行 PyTorch 代码：CPU 上的算子、启动 kernel 的运行时调用、GPU 上的
                            kernel；打印、画时间线，存成实验档案馆收录的 trace JSON（docs/lab/schema.json 的 trace）
 
+2-6 路线进阶另有一个（也在文件末尾）：
+
+    hg.sweep(launch, configs, expect=...)  扫一遍启动配置：每个配置先算一遍、和参考答案比，算对了再计时；列出组数、
+                           每组线程数和 wave 数、平均每个 CU 分到几个 wave、每个线程要算几个元素，画柱状图
+
+2-7 少搬一次数据另有一个（也在文件末尾）：
+
+    hg.traffic(lines)      读写字节计数器：把几行 PyTorch 代码各运行一遍，数出每个算子读输入、读中间结果、写中间结果、
+                           写输出各多少字节，和最少要搬的字节（输入读一遍、输出写一遍）比；再计时，看耗时是不是跟着字节走
+
+2-8 归约实战另有一个（也在文件末尾）：
+
+    hg.rounds(expect)      逐轮实验的记录本：rounds.add({名字: 无参函数}) 记一轮或几轮，每轮先算两遍、和参考答案比，
+                           对了再计时；打印到现在为止每轮的耗时、有效带宽、比上一轮快几倍，画横条图
+
+2-11 把算子接回 PyTorch 另有一个（也在文件末尾）：
+
+    hg.check_op(op, ref, shapes)  校验注册好的算子：每个形状先过 torch.library.opcheck（查注册的约定：签名、反向、
+                           假 Tensor、torch.compile 的那条路），再和参考答案比。两份校验结果可以相加（hg.check_op(...)
+                           + hg.check(...)），交成绩时一起算
+
 导入本模块不会初始化 GPU。没有 GPU 时，用到 GPU 的函数抛出 RuntimeError，用中文说明原因
 （hg.check_env() 先把每一项的检查结果打印出来，再抛）。
 """
@@ -57,11 +78,13 @@ from uuid import uuid4
 import pandas as pd
 import torch
 from torch.autograd import DeviceType
+from torch.multiprocessing.reductions import StorageWeakRef
+from torch.utils._python_dispatch import TorchDispatchMode
 
 from . import codes
 from .config import configuration, settings
 from .hip import compile_kernel
-from .measurement import Measurement, _counts, _events, benchmark
+from .measurement import Measurement, _counts, _events, benchmark, spin_up
 from .paths import artifact_root
 
 #: 通关链接默认指向的站点；自己部署的镜像站在 config.toml 的 [lab] site 里改。
@@ -80,15 +103,15 @@ _ROUTE_NAMES = {"hip": "HIP 路线", "triton": "Triton 路线", "shared": "两�
 _COPY_BYTES = 512 * 2**20
 # FMA：每个线程 _FMA_CHAINS 条互不依赖的 FMA 链，每条 _FMA_ITERS 次；一次 FMA 记 2 次浮点运算。
 # 链写成累加 s ← a·b + s：编译器能把相邻两条链的 FMA 并成一条双发射指令（gfx11、gfx12 的 v_dual_fmac_f32），
-# 产品页的 FP32 峰值就是按双发射算的。写成 s ← s·b + a 时编译出来是一条一条的 v_fma_f32，在 R9700（gfx1201）上
+# 产品页的 FP32 峰值就是按双发射算的。写成 s ← s·b + a 时编译出来是一条一条的 v_fma_f32，在 RX 9070 XT（gfx1201）上
 # 只测到产品页的一半出头（R-01）。输入 a ∈ [1, 2)、b ∈ [0.25, 0.75)，s 从 a + 0.125·c 起每次加 a·b，
 # 不会溢出，也没有非规格化数，所以结果可以校验：out ≈ Σ_c (a + 0.125·c + _FMA_ITERS · a · b)。
 _FMA_THREADS = 1 << 23
 _FMA_CHAINS = 16
 _FMA_ITERS = 256
-# 编译 FMA kernel 的十几秒里 GPU 空着。计时之前先让它连着跑这么久（秒），等频率升上来再量：R-01 在 R9700 上看到，
-# 刚编译完只预热几次就计时，偶尔只量到升频以后的六成。
-_FMA_WARM_SECONDS = 0.2
+# 编译 FMA kernel 的十几秒里 GPU 空着。计时之前先让它连着跑这么久（秒），等频率升上来再量：在
+# RX 9070 XT 上看到，频率有时先在约 1.6 GHz 停半秒，这时只量到升频以后的一半；0.8 秒以后才稳定。
+_FMA_WARM_SECONDS = 1.5
 _FMA_SOURCE = f"""
 __global__ void kernel(const float* a, const float* b, float* out, int n) {{
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -322,7 +345,7 @@ def _measure_peak(device: Mapping) -> dict:
     deadline = time.perf_counter() + _FMA_WARM_SECONDS
     while time.perf_counter() < deadline:
         fma()
-        torch.cuda.synchronize()  # 一次一次地跑：不等的话，0.2 秒能排进去几千次，GPU 要忙好一阵
+        torch.cuda.synchronize()  # 一次一次地跑：不等的话，1.5 秒能排进去上万次，GPU 要忙好一阵
     timed = benchmark(fma, label="peak FMA", warmup=warmup, repeat=repeat)
 
     moved = 2 * elements * 4
@@ -349,7 +372,7 @@ def peak(*, refresh: bool = False) -> dict:
     - 带宽：两块各 512 MiB（显存不到 4 GiB 时取显存的 1/8）的缓冲区之间 copy_，
       读一遍写一遍，按 config.toml 的预热和重复次数计时，取中位数。
     - 算力：每个线程 16 条互不依赖的 FMA 链、每条 256 次的 HIP kernel（第一次要编译），链写成累加，
-      编译器能用上双发射；先连着跑 0.2 秒等频率升上来，再按预热和重复次数计时，一次 FMA 记 2 次浮点运算，取中位数。
+      编译器能用上双发射；先连着跑 1.5 秒等频率升上来，再按预热和重复次数计时，一次 FMA 记 2 次浮点运算，取中位数。
     """
     _require_gpu("hg.peak()")
     device = _device()
@@ -469,7 +492,7 @@ class CheckCase:
 
 @dataclass(frozen=True)
 class CheckReport:
-    """hg.check() 的结果：每个形状一条，交成绩时用 passed 和 total。"""
+    """hg.check()、hg.check_op() 的结果：每个形状一条，交成绩时用 passed 和 total。两份可以相加，合成一份。"""
 
     cases: tuple[CheckCase, ...]
 
@@ -484,6 +507,12 @@ class CheckReport:
     @property
     def all_passed(self) -> bool:
         return self.total > 0 and self.passed == self.total
+
+    def __add__(self, other: CheckReport) -> CheckReport:
+        """两次校验合成一份，交成绩时一起算，例如 hg.check_op(...) + hg.check(...)。"""
+        if not isinstance(other, CheckReport):
+            return NotImplemented
+        return CheckReport(self.cases + other.cases)
 
     def __repr__(self) -> str:
         return f"CheckReport(通过 {self.passed}/{self.total})"
@@ -610,16 +639,22 @@ def _fence_problem(bits: torch.Tensor, out: torch.Tensor, returned) -> str | Non
     return f"有 {missing}/{out.numel()} 个元素没写到（还是 hg.check 事先填的值）"
 
 
+def _case_inputs(ref, case, *, dtype, device, generator) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
+    """一个用例的一组随机输入，和 ref 在这组输入上算出的参考输出（列表）。"""
+    args = [torch.randn(shape, generator=generator).to(device=device, dtype=dtype) for shape in case]
+    expected = ref(*(arg.clone() for arg in args))
+    wanted = [expected] if isinstance(expected, torch.Tensor) else expected
+    if not isinstance(wanted, (tuple, list)) or not wanted \
+            or not all(isinstance(item, torch.Tensor) for item in wanted):
+        raise TypeError("ref 要返回一个 Tensor，或者几个 Tensor 组成的元组")
+    return args, list(wanted)
+
+
 def _check_case(fn, ref, case, *, dtype, device, rtol, atol, generator, guard) -> CheckCase:
     label = _case_label(case)
     worst = 0.0
     for attempt in range(2):
-        args = [torch.randn(shape, generator=generator).to(device=device, dtype=dtype) for shape in case]
-        expected = ref(*(arg.clone() for arg in args))
-        wanted = [expected] if isinstance(expected, torch.Tensor) else expected
-        if not isinstance(wanted, (tuple, list)) or not wanted \
-                or not all(isinstance(item, torch.Tensor) for item in wanted):
-            raise TypeError("ref 要返回一个 Tensor，或者几个 Tensor 组成的元组")
+        args, wanted = _case_inputs(ref, case, dtype=dtype, device=device, generator=generator)
         if guard:
             if len(wanted) != 1 or not wanted[0].is_floating_point():
                 raise TypeError("guard=True 时 ref 要返回一个浮点 Tensor：护栏只围一个输出")
@@ -628,9 +663,9 @@ def _check_case(fn, ref, case, *, dtype, device, rtol, atol, generator, guard) -
         try:
             if guard:
                 problem = _fence_problem(bits, out, fn(*args, out=out))
-                problem, error = (problem, math.nan) if problem else _difference(out, list(wanted), rtol, atol)
+                problem, error = (problem, math.nan) if problem else _difference(out, wanted, rtol, atol)
             else:
-                problem, error = _difference(fn(*args), list(wanted), rtol, atol)
+                problem, error = _difference(fn(*args), wanted, rtol, atol)
         except Exception as failure:  # 读者的实现出错只算这个形状没通过，继续校验其他形状
             message = (str(failure).strip().splitlines() or [""])[0]
             if guard and isinstance(failure, TypeError) and "unexpected keyword argument 'out'" in message:
@@ -641,6 +676,37 @@ def _check_case(fn, ref, case, *, dtype, device, rtol, atol, generator, guard) -
             return CheckCase(label, False, None if math.isnan(error) else error, prefix + problem)
         worst = max(worst, error)
     return CheckCase(label, True, worst)
+
+
+def _check_settings(dtype, atol, rtol, inputs, seed, device) -> tuple[float, float, torch.Generator, torch.device]:
+    """hg.check()、hg.check_op() 共用的设置：返回 (rtol, atol, 生成输入用的随机数发生器, 设备)。误差都没写时用
+    torch.testing.assert_close 对这个 dtype 的默认值，种子没写时用 config.toml 的 [experiment] seed。写错时抛错。"""
+    if dtype not in _TOLERANCES:
+        raise TypeError("dtype 只能是 torch.float16、torch.bfloat16、torch.float32 或 torch.float64")
+    if (atol is None) != (rtol is None):
+        raise ValueError("atol 和 rtol 要一起写，或者都不写（用默认值）")
+    if atol is not None and (codes.number(atol) is None or atol < 0 or codes.number(rtol) is None or rtol < 0):
+        raise ValueError("atol 和 rtol 要是有限的非负数")
+    if isinstance(inputs, bool) or not isinstance(inputs, int) or inputs < 1:
+        raise ValueError("inputs 要是正整数")
+    if seed is None:
+        seed = settings()["seed"]
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ValueError("seed 要是非负整数")
+    target = torch.device(device)
+    if target.type not in ("cpu", "cuda"):
+        raise ValueError("device 只能是 cuda（ROCm 的 GPU 也叫 cuda）或 cpu")
+    rtol, atol = (rtol, atol) if rtol is not None else _TOLERANCES[dtype]
+    return rtol, atol, torch.Generator().manual_seed(seed), target
+
+
+def _print_cases(report: CheckReport) -> None:
+    for case in report.cases:
+        if case.passed:
+            print(f"  ✓ {case.shape}（最大绝对误差 {case.max_abs_error:.3g}）")
+        else:
+            print(f"  ✗ {case.shape}：{case.reason}")
+    print(f"通过 {report.passed}/{report.total}")
 
 
 def check(fn: Callable, ref: Callable, shapes: Iterable, *, dtype: torch.dtype = torch.float32,
@@ -666,26 +732,10 @@ def check(fn: Callable, ref: Callable, shapes: Iterable, *, dtype: torch.dtype =
         raise TypeError("fn 和 ref 都要是函数（可以调用的对象）")
     if not isinstance(guard, bool):
         raise TypeError("guard 只能写 True 或 False")
-    if dtype not in _TOLERANCES:
-        raise TypeError("dtype 只能是 torch.float16、torch.bfloat16、torch.float32 或 torch.float64")
-    if (atol is None) != (rtol is None):
-        raise ValueError("atol 和 rtol 要一起写，或者都不写（用默认值）")
-    if atol is not None and (codes.number(atol) is None or atol < 0 or codes.number(rtol) is None or rtol < 0):
-        raise ValueError("atol 和 rtol 要是有限的非负数")
-    if isinstance(inputs, bool) or not isinstance(inputs, int) or inputs < 1:
-        raise ValueError("inputs 要是正整数")
-    if seed is None:
-        seed = settings()["seed"]
-    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
-        raise ValueError("seed 要是非负整数")
-    target = torch.device(device)
-    if target.type not in ("cpu", "cuda"):
-        raise ValueError("device 只能是 cuda（ROCm 的 GPU 也叫 cuda）或 cpu")
+    rtol, atol, generator, target = _check_settings(dtype, atol, rtol, inputs, seed, device)
     cases = _cases(shapes, inputs)
     if target.type == "cuda":
         _require_gpu("hg.check()")
-    rtol, atol = (rtol, atol) if rtol is not None else _TOLERANCES[dtype]
-    generator = torch.Generator().manual_seed(seed)
     report = CheckReport(tuple(
         _check_case(fn, ref, case, dtype=dtype, device=target, rtol=rtol, atol=atol, generator=generator,
                     guard=guard)
@@ -693,12 +743,7 @@ def check(fn: Callable, ref: Callable, shapes: Iterable, *, dtype: torch.dtype =
     ))
     fence = f"；输出前后各留 {GUARD_ELEMENTS} 个元素的护栏" if guard else ""
     print(f"校验 {report.total} 个形状（{str(dtype).removeprefix('torch.')}，rtol={rtol:g}，atol={atol:g}{fence}）")
-    for case in report.cases:
-        if case.passed:
-            print(f"  ✓ {case.shape}（最大绝对误差 {case.max_abs_error:.3g}）")
-        else:
-            print(f"  ✗ {case.shape}：{case.reason}")
-    print(f"通过 {report.passed}/{report.total}")
+    _print_cases(report)
     return report
 
 
@@ -787,13 +832,17 @@ class Comparison:
     flops: float | None
     peak: dict | None
 
-    def metrics(self, name: str) -> dict[str, float]:
+    def metrics(self, name: str, *, prefix: str = "") -> dict[str, float]:
         """把 name 这一行变成 hg.submit() 的 metrics。
 
         包括 median_ms、p10_ms、p90_ms；给了 bytes_moved 时有 gbps（有峰值时再加 peak_gbps），
         给了 flops 时有 tflops（和 peak_tflops）；其他实现的名字是小写字母、数字、下划线时，
         再附上它们的中位数 <名字>_ms，例如 torch_ms。
+        prefix 加在每个名字前面：同一关比了两张表（例如数据大、数据小各一张）时，用它把两张表的数合成一份，
+        例如 big.metrics("mine") | small.metrics("mine", prefix="small_")，后一张给出 small_median_ms、small_torch_ms……
         """
+        if not isinstance(prefix, str) or (prefix and not codes.METRIC_NAME.fullmatch(prefix)):
+            raise ValueError(f'prefix 只能用小写字母、数字和下划线，并以字母开头，例如 "small_"；现在是 {prefix!r}')
         if name not in self.timings:
             raise KeyError(f"对比表里没有 {name!r}，现有：{'、'.join(self.timings)}")
         timing = self.timings[name]
@@ -809,7 +858,7 @@ class Comparison:
             key = f"{other}_ms"
             if other != name and codes.METRIC_NAME.fullmatch(key) and key not in result:
                 result[key] = measured.median_ms
-        return result
+        return {prefix + key: value for key, value in result.items()}
 
     def __repr__(self) -> str:
         return f"Comparison({len(self.timings)} 个实现，基线 {self.baseline!r})"
@@ -1466,6 +1515,7 @@ def _paired(first: Callable[[], object], second: Callable[[], object], *, warmup
     前 warmup 轮是预热，结果不要；后面 repeat 轮的结果按顺序各收一份。轮流测，GPU 频率、温度的变化对两边一样。
     """
     results: tuple[list, list] = ([], [])
+    spin_up(first, _synchronize)
     for index in range(warmup + repeat):
         for once, collected in zip((first, second), results):
             value = once()
@@ -2139,7 +2189,7 @@ def _trace_runs(events, labels: list[str]) -> list[dict]:
       - 挂在这一遍标注下面的 PyTorch 算子和运行时调用（profiler 把运行时调用挂在启动它的算子下面）；
       - GPU 上的事件：id 和这一遍里某个运行时调用相同（同一个 correlation id，就是它启动的），或者
         linked_correlation_id 指向这一遍里的算子（新版 PyTorch 才有）；两样都对不上时按开始时间归到这一遍
-        （每一遍之后都等 GPU 算完，下一遍的事件不会早于下一遍开始）。
+        （每一遍之后都等 GPU 算完，下一遍的事件不会早于下一遍开始）。标注外面的运行时调用启动的，哪一遍都不算。
     """
     order = {label: index for index, label in enumerate(labels)}
     cpu = [event for event in events
@@ -2152,6 +2202,7 @@ def _trace_runs(events, labels: list[str]) -> list[dict]:
 
     members: dict[int, list] = {index: [] for index in anchors}
     roles: dict[int, str] = {}
+    outside = set()  # 标注外面的运行时调用（_trace_settle 的小 kernel）的 correlation id：它们启动的不算在哪一遍里
     for event in cpu:
         if id(event) in anchored:
             continue
@@ -2162,6 +2213,8 @@ def _trace_runs(events, labels: list[str]) -> list[dict]:
         if role is not None:
             members[anchored[id(node)]].append(event)
             roles[id(event)] = role
+        elif node is None and _cpu_role(event) == "runtime":
+            outside.add(event.id)
 
     def nearest_op(event):
         node = event.cpu_parent
@@ -2192,7 +2245,7 @@ def _trace_runs(events, labels: list[str]) -> list[dict]:
         elif linked and linked in owned:
             index, op = owned[linked]
             gpu[index].append((event, kind, None, op))
-        else:
+        elif event.id not in outside:
             earlier = [index for start, index in starts if start <= event.time_range.start]
             if earlier:
                 gpu[earlier[-1]].append((event, kind, None, None))
@@ -2210,12 +2263,33 @@ def _record(fn: Callable[[], object], labels: list[str]) -> list:
     每遍之后等 GPU 算完；返回 profiler 记下的全部事件（FunctionEvent）。"""
     from torch.profiler import profile, record_function
 
+    settle = _trace_settle()
     with profile(activities=_trace_activities()) as recorder:
         for label in labels:
+            settle()
             with record_function(label):
                 fn()
             _synchronize()
     return list(recorder.events())
+
+
+def _trace_settle() -> Callable[[], None]:
+    """返回一个函数：在每一遍开始之前、标注外面调用，启动一个很小的 kernel，等它算完。
+
+    profiler 记着 GPU 的时候，GPU 忙过一阵之后的下一次启动可能要多等约 10 毫秒（RX 9070 XT、ROCm 10.0.0 上看到的；
+    不开 profiler 时没有）。让这个小 kernel 去等，要看的那一行就不带这段等待。小 kernel 用的张量先分配好、反复用：
+    每次新建一个张量，等待照样落在后面那一行上。
+    """
+    if not torch.cuda.is_available():
+        return lambda: None
+    tiny = torch.zeros(1, device="cuda")
+
+    def settle() -> None:
+        tiny.add_(1)
+        _synchronize()
+
+    settle()
+    return settle
 
 
 def _trace_line(name: str, fn: Callable[[], object], *, warmup: int, repeat: int) -> dict:
@@ -2224,6 +2298,7 @@ def _trace_line(name: str, fn: Callable[[], object], *, warmup: int, repeat: int
     for _ in range(warmup):
         fn()
     _synchronize()
+    spin_up(fn, _synchronize)
     labels = [f"{_TRACE_TAG} {name} #{index + 1}" for index in range(repeat)]
     runs = _trace_runs(_record(fn, labels), labels)
     if not runs:
@@ -2456,3 +2531,855 @@ def trace(lines: Mapping[str, Callable[[], object]], *, warmup: int = 1, repeat:
     if plot:
         _plot_trace(result)
     return result
+
+
+# ---------------------------------------------------------------- 路线进阶（2-6）
+
+#: Triton 3.8.0 的 AMD 后端不写 num_warps 时用 4（third_party/amd/backend/compiler.py 的 HIPOptions）。
+TRITON_NUM_WARPS = 4
+#: hg.sweep() 用来数组数和 wave 的配置键：HIP 写法一套，Triton 写法一套。别的键照样传给 launch，不参与计算。
+_HIP_SHAPE_KEYS = ("block", "groups")
+_TRITON_SHAPE_KEYS = ("BLOCK", "num_warps", "programs")
+#: hg.sweep() 表里的列名。
+_SWEEP_HEADERS = {
+    "groups": "组数", "threads": "每组线程", "waves": "每组 wave", "per_cu": "每个 CU 分到的 wave",
+    "per_thread": "每个线程算几个", "median_ms": "中位数 ms", "gbps": "带宽 GB/s", "of_best": "相对最快",
+}
+#: hg.sweep() 表里计时那几列的写法；别的列是个数，见 _count_text。
+_SWEEP_FORMATS = {"median_ms": "{:.4g}", "gbps": "{:.1f}", "of_best": "{:.2f}×"}
+
+
+def _config_label(config: Mapping) -> str:
+    """配置在表里的名字，例如 block=256, groups=64。"""
+    return ", ".join(f"{key}={value}" for key, value in config.items())
+
+
+def _shape_style(config) -> str:
+    """检查一个配置，返回它数组数用的写法：hip 或 triton。写得不对时抛 TypeError 或 ValueError。"""
+    if not isinstance(config, Mapping) or not config:
+        raise TypeError('每个配置要写成 {参数名: 值}，例如 {"block": 256} 或 {"BLOCK": 1024, "num_warps": 4}')
+    for key in config:
+        if not isinstance(key, str) or not key.isidentifier():
+            raise ValueError(f"配置里的 {key!r} 要是 launch 的参数名")
+    label = _config_label(config)
+    if ("block" in config) == ("BLOCK" in config):
+        raise ValueError(f"{label}：block（HIP：每组几个线程）和 BLOCK（Triton：每块几个元素）要写一个，只写一个")
+    style, own, other = (("hip", _HIP_SHAPE_KEYS, _TRITON_SHAPE_KEYS) if "block" in config
+                         else ("triton", _TRITON_SHAPE_KEYS, _HIP_SHAPE_KEYS))
+    mixed = [key for key in other if key in config]
+    if mixed:
+        raise ValueError(f"{label}：{'、'.join(mixed)} 是另一条路线的写法。"
+                         "HIP 写 block、groups，Triton 写 BLOCK、num_warps、programs")
+    for key in own:
+        value = config.get(key, 1)
+        if isinstance(value, bool) or not isinstance(value, numbers.Integral) or value < 1:
+            raise ValueError(f"{label}：{key} 要是正整数，现在是 {value!r}")
+    return style
+
+
+def _launch_shape(config: Mapping, n: int, cus: int, wave: int | None) -> dict:
+    """这个配置派出去的样子：组数、每组线程数、每组几个 wave、平均每个 CU 分到几个 wave、每个线程要算几个元素。
+
+    HIP 写法同 %%hip：groups 不写就派满 ⌈n / block⌉ 组，写得比这还多也按派满算（grid_limit 只往少里限）。
+    Triton 写法：一个 program 有 num_warps × wave 大小个线程，programs 不写就派 ⌈n / BLOCK⌉ 个。
+    读不出 wave 大小时，Triton 写法的线程数和两种写法的 wave 数都是 nan。
+    """
+    if "block" in config:
+        threads = int(config["block"])
+        full = -(-n // threads)
+        groups = min(int(config.get("groups", full)), full)
+    else:
+        threads = int(config.get("num_warps", TRITON_NUM_WARPS)) * wave if wave else math.nan
+        groups = int(config.get("programs", -(-n // int(config["BLOCK"]))))
+    waves = math.ceil(threads / wave) if wave and not math.isnan(threads) else math.nan
+    return {"groups": groups, "threads": threads, "waves": waves, "per_cu": groups * waves / cus,
+            "per_thread": n / (groups * threads)}
+
+
+def _sweep_problem(launch: Callable, config: Mapping, expect: torch.Tensor, rtol: float, atol: float) -> str | None:
+    """按这个配置算一遍，把它返回的输出每一位都填成 1，再算一遍，和 expect 比：对的返回 None，不对返回原因。
+
+    先填满再算，没写到的元素才现得出来：不然它们还留着前面别的配置算出的数。"""
+    first = launch(**config)
+    if not isinstance(first, torch.Tensor):
+        return f"launch 要返回它写的输出（一个 Tensor），现在返回的是 {type(first).__name__}"
+    bits = first.view(_GUARD_BITS[first.element_size()]) if first.element_size() in _GUARD_BITS else None
+    if bits is not None:
+        bits.fill_(-1)
+    second = launch(**config)
+    if (bits is not None and isinstance(second, torch.Tensor) and second.data_ptr() == first.data_ptr()
+            and second.shape == expect.shape):
+        missing = int((bits == -1).sum())
+        if missing:
+            return f"算错了：有 {missing}/{expect.numel()} 个元素没写到（还是 hg.sweep 事先填的值）"
+    problem, _ = _difference(second, [expect], rtol, atol)
+    return None if problem is None else f"算错了：{problem}"
+
+
+@dataclass(frozen=True, eq=False)
+class Sweep:
+    """hg.sweep() 的结果。table 每个配置一行（列见 hg.sweep），configs 是每一行的配置；timings 是算对了、计了时的那些，
+    problems 是没计时的那些和原因；n 是元素个数，cus、wave 是这张卡的 CU 数和 wave 大小，peak_gbps 是缓存的实测峰值带宽。"""
+
+    table: pd.DataFrame
+    configs: dict[str, dict]
+    timings: dict[str, Timing]
+    problems: dict[str, str]
+    n: int
+    cus: int
+    wave: int | None
+    peak_gbps: float | None
+
+    @property
+    def best(self) -> dict | None:
+        """算对了的配置里中位数最小的那个（一份新的 dict）；一个都没算对时是 None。"""
+        if not self.timings:
+            return None
+        return dict(self.configs[min(self.timings, key=lambda label: self.timings[label].median_ms)])
+
+    def __repr__(self) -> str:
+        best = self.best
+        tail = f"，最快的是 {_config_label(best)}" if best is not None else "，一个都没算对"
+        return f"Sweep({len(self.configs)} 个配置，算对 {len(self.timings)} 个{tail})"
+
+
+def _count_text(value) -> str:
+    """表里的个数：整数照写，不是整数的写三四位有效数字（同 _plain）；没有的数写 —。"""
+    if value is None or math.isnan(value):
+        return "—"
+    return str(int(value)) if float(value).is_integer() else _plain(float(value))
+
+
+def _sweep_cell(column: str) -> Callable[[object], str]:
+    """表里一列的写法；没有的数由 to_string 的 na_rep 写成 —。"""
+    return _SWEEP_FORMATS[column].format if column in _SWEEP_FORMATS else _count_text
+
+
+def _print_sweep(result: Sweep) -> None:
+    print(f"扫 {len(result.configs)} 个配置：n = {result.n}；这张卡 {result.cus} 个 CU，wave 大小 {result.wave or '未知'}")
+    table = result.table
+    with pd.option_context("display.unicode.east_asian_width", True):
+        print(table.to_string(formatters={column: _sweep_cell(column) for column in table.columns},
+                              header=[_SWEEP_HEADERS[column] for column in table.columns], na_rep="—"))
+    for label, reason in result.problems.items():
+        print(f"  ✗ {label}：{reason}；没计时")
+    best = result.best
+    if best is None:
+        print("一个算对的配置都没有：先把 kernel 改对，再扫一遍")
+        return
+    label = _config_label(best)
+    row = table.loc[label]
+    line = f"最快的是 {label}：中位数 {row['median_ms']:.4g} ms"
+    if "gbps" in table:
+        line += f"，有效带宽 {row['gbps']:.1f} GB/s"
+        if result.peak_gbps:
+            line += f"，是这张卡实测峰值带宽的 {row['gbps'] / result.peak_gbps:.1%}"
+    print(line)
+
+
+def _plot_sweep(result: Sweep):
+    """每个配置一根柱子：有效带宽（没给 bytes_moved 时是中位数），柱顶写平均每个 CU 分到几个 wave；没计时的配置画 ×。
+    有这张卡的实测峰值带宽时画一条虚线。图上的字用英文：不少 Jupyter 环境没有中文字体。返回 Axes。"""
+    import matplotlib.pyplot as plt
+
+    table = result.table
+    column = "gbps" if "gbps" in table else "median_ms"
+    labels = list(table.index)
+    heights = [0.0 if label in result.problems else float(table.loc[label, column]) for label in labels]
+    _, axes = plt.subplots(figsize=(max(6.0, 0.9 * len(labels) + 2.0), 3.4), layout="constrained")
+    axes.bar(range(len(labels)), heights, color="#2f6f83")
+    for index, label in enumerate(labels):
+        if label in result.problems:
+            axes.plot(index, 0, marker="x", markersize=9, color="#b35b30")
+            axes.annotate("not timed", (index, 0), xytext=(0, 8), textcoords="offset points", ha="center",
+                          fontsize=7, color="#b35b30")
+        elif not math.isnan(table.loc[label, "per_cu"]):
+            axes.annotate(f"{_count_text(table.loc[label, 'per_cu'])} waves/CU", (index, heights[index]),
+                          xytext=(0, 2), textcoords="offset points", ha="center", va="bottom", fontsize=7)
+    if column == "gbps" and result.peak_gbps:
+        axes.axhline(result.peak_gbps, linestyle="--", linewidth=1, color="#94a3b8")
+        axes.annotate("measured peak", (len(labels) - 0.5, result.peak_gbps), xytext=(0, 2), textcoords="offset points",
+                      ha="right", va="bottom", fontsize=7, color="#64748b")
+    axes.set_xticks(range(len(labels)), labels, rotation=30, ha="right", fontsize=7)
+    axes.set_ylabel("effective bandwidth (GB/s)" if column == "gbps" else "median time (ms)")
+    axes.set_title(f"launch configs, n = {result.n:,}", fontsize=9, loc="left")
+    axes.grid(axis="y", alpha=0.2)
+    return axes
+
+
+def sweep(launch: Callable[..., torch.Tensor], configs: Iterable[Mapping], *, expect: torch.Tensor,
+          bytes_moved: float | None = None, warmup: int | None = None, repeat: int | None = None,
+          plot: bool = True) -> Sweep:
+    """扫一遍启动配置（2-6 路线进阶）：每个配置先算一遍、和参考答案比，算对了再计时；列出每个配置派出去的样子。
+
+    launch(**配置) 按这个配置启动一次 kernel，返回它写的输出 Tensor（例如 vector_add 返回的 out）。configs 是一组
+    配置，每个都是 {参数名: 值}，原样传给 launch；下面这几个键还用来数组数和 wave，两种写法各写一种：
+      HIP 写法     block：每组几个线程；groups：组数（不写就派满 ⌈n / block⌉ 组，比这还多也按派满算，同 %%hip 的 grid_limit）
+      Triton 写法  BLOCK：每块几个元素；num_warps：一个 program 几个 wave（不写是 4）；programs：组数（不写是 ⌈n / BLOCK⌉）
+    n 是 expect 的元素个数。groups、programs 要由 launch 自己传给 kernel（例如 grid_limit=groups），hg.sweep 只用它们数数。
+
+    每个配置先调用 launch 一次，把它返回的输出每一位都填成 1，再调用一次，和 expect 比（误差同 hg.check）：还有元素没写到、
+    算得不对或者出错，这个配置就不计时，接着扫后面的。算对了的按 hg.bench 的协议计时（warmup、repeat 不写时用
+    config.toml 的 [experiment]）。打印每个配置的组数、每组线程数、每组 wave 数、平均每个 CU 分到几个 wave（整个 kernel
+    一共要接的，不是同时住着的）、每个线程要算几个元素、中位数；给了 bytes_moved（一次调用按算法搬的字节数）再加有效带宽；
+    最后一列是最快的中位数 ÷ 这一行的。plot=True 时画柱状图（图上的字是英文）。返回 Sweep，best 是算对了的配置里最快的那个。
+    """
+    if not callable(launch):
+        raise TypeError("launch 要是函数：launch(**配置) 按这个配置启动一次 kernel，返回它写的输出")
+    if isinstance(configs, (str, bytes, Mapping)) or not isinstance(configs, Iterable):
+        raise TypeError('configs 要是一组配置，例如 [{"block": 128}, {"block": 256}]')
+    labelled: dict[str, dict] = {}
+    for config in configs:
+        _shape_style(config)
+        label = _config_label(config)
+        if label in labelled:
+            raise ValueError(f"配置 {label} 写了两遍")
+        labelled[label] = dict(config)
+    if not labelled:
+        raise ValueError("configs 至少要有一个配置")
+    if not isinstance(expect, torch.Tensor) or expect.numel() == 0:
+        raise TypeError("expect 要是参考答案：一个有元素的 Tensor，例如 x + y")
+    if bytes_moved is not None and codes.positive(bytes_moved) is None:
+        raise ValueError("bytes_moved 要是有限的正数")
+    if not isinstance(plot, bool):
+        raise TypeError("plot 只能写 True 或 False")
+    warmup, repeat = _counts_or_config(warmup, repeat)
+    _counts(warmup, repeat)
+    _require_gpu("hg.sweep()")
+    device = _device()
+    if device["wave"] is None:  # PyTorch 没给 wave 大小时，用 rocminfo 的（同 hg.device_card）
+        device, _ = _card_device()
+    n, cus, wave = expect.numel(), device["cus"], device["wave"]
+    rtol, atol = _TOLERANCES.get(expect.dtype, (0.0, 0.0))
+    peak = _cached_peak(device) if bytes_moved is not None else None
+
+    rows, timings, problems = {}, {}, {}
+    for label, config in labelled.items():
+        rows[label] = _launch_shape(config, n, cus, wave)
+        try:
+            problem = _sweep_problem(launch, config, expect, rtol, atol)
+        except Exception as error:  # 读者的配置出错，只是这一个不计时，接着扫后面的
+            problem = f"运行出错：{_first_line(error)}"
+        if problem is None:
+            try:
+                timings[label] = _time(lambda config=config: launch(**config), label, warmup, repeat, "cuda",
+                                       "hg.sweep()")
+            except Exception as error:
+                problem = f"计时的时候出错：{_first_line(error)}"
+        if problem is not None:
+            problems[label] = problem
+    fastest = min((timing.median_ms for timing in timings.values()), default=math.nan)
+    for label, row in rows.items():
+        median = timings[label].median_ms if label in timings else math.nan
+        row["median_ms"] = median
+        if bytes_moved is not None:
+            row["gbps"] = _rate(bytes_moved, median, 1e6) if label in timings else math.nan
+        row["of_best"] = fastest / median if label in timings and median > 0 else math.nan
+    result = Sweep(pd.DataFrame.from_dict(rows, orient="index"), labelled, timings, problems, n, cus, wave,
+                   float(peak["gbps"]) if peak is not None else None)
+    _print_sweep(result)
+    if plot:
+        _plot_sweep(result)
+    return result
+
+
+# ---------------------------------------------------------------- 少搬一次数据（2-7）
+
+#: hg.traffic() 数的四类读写：(键, 表头)。输入是这一行开始之前就有的 Tensor；中间结果是这一行里算出来、没有返回的；
+#: 输出是这一行返回的结果。
+_TRAFFIC_KINDS = (("read_input", "读输入"), ("read_temp", "读中间结果"), ("write_temp", "写中间结果"),
+                  ("write_output", "写输出"))
+#: 只分配显存、不写数据的算子（empty_like 等）。
+_ALLOCATING = re.compile(r"aten::(?:new_)?empty(?:_like|_strided|_permuted)?")
+#: 只看输入的形状和类型、不读输入数据的算子（zeros_like、new_ones 等）。
+_SHAPE_ONLY = re.compile(r"aten::(?:\w+_like|new_\w+)")
+#: 原地把整块写满、不先读的算子：copy_、fill_、zero_ 和几种随机数。
+_OVERWRITING = frozenset({"aten::copy_", "aten::fill_", "aten::zero_", "aten::normal_", "aten::uniform_",
+                          "aten::random_", "aten::bernoulli_", "aten::exponential_", "aten::geometric_",
+                          "aten::log_normal_", "aten::cauchy_"})
+
+
+def _traffic_device() -> str:
+    """hg.traffic() 数哪种设备上的 Tensor：GPU（ROCm 的 GPU 在 PyTorch 里也叫 cuda）。没有 GPU 的单测换成 cpu。"""
+    return "cuda"
+
+
+def _distinct_bytes(tensor: torch.Tensor) -> int:
+    """这个 Tensor 盖住的元素一共多少字节：广播出来的维（步长是 0）只算一份。"""
+    if tensor.layout != torch.strided:
+        return tensor.numel() * tensor.element_size()
+    count = 1
+    for size, stride in zip(tensor.shape, tensor.stride()):
+        if size == 0:
+            return 0
+        count *= size if stride else 1
+    return count * tensor.element_size()
+
+
+def _tensors_in(value) -> list[torch.Tensor]:
+    """参数或返回值里的 Tensor：一个 Tensor，或者 Tensor 列表（例如 torch.cat 的输入）里的那些。"""
+    if isinstance(value, torch.Tensor):
+        return [value]
+    if isinstance(value, (list, tuple)):
+        return [item for item in value if isinstance(item, torch.Tensor)]
+    return []
+
+
+class _TrafficCounter(TorchDispatchMode):
+    """数一行代码经过的每个 PyTorch 算子读写了多少字节。按算法算：读一个输入就是把它读一遍，写一个结果就是把它写一遍；
+    视图和原地改形状的算子（unsqueeze_ 等）不搬数据，empty_like 这类只分配、不写。自己写的 kernel（%%hip、Triton）
+    不经过 PyTorch 的算子分派，这里看不见；hidden 记下看得出来的两种：算子读了这一行分配、却没有算子写过的缓冲区，
+    或者返回的结果没有算子写过（后一种由 _count_traffic 查）。
+
+    Tensor 按存储认，同一块存储的视图算同一个。数的时候拿着每块存储的弱引用：存储释放以后，它的地址不会分给新的存储，
+    前后两个中间结果不会被认成一个。"""
+
+    def __init__(self, device: str):
+        super().__init__()
+        self.device = device
+        self.ops: list[dict] = []  # 读写了数据的算子：{"name", "reads": [(存储, 字节, 类)], "writes": [(存储, 字节)]}
+        self.made: set[int] = set()  # 这一行里新建的存储
+        self.written: set[int] = set()  # 这一行里写过的存储
+        self.hidden = False  # 有没有计数器看不见的写
+        self._refs: dict[int, StorageWeakRef] = {}
+
+    def key(self, tensor: torch.Tensor) -> int:
+        """tensor 的存储的编号：同一块存储的视图编号相同。"""
+        ref = StorageWeakRef(tensor.untyped_storage())
+        return self._refs.setdefault(ref.cdata, ref).cdata
+
+    def __torch_dispatch__(self, func, types, args=(), kwargs=None):
+        kwargs = kwargs or {}
+        result = func(*args, **kwargs)
+        if torch.Tag.inplace_view in func.tags:  # 原地改形状（unsqueeze_、set_ 等），不搬数据
+            return result
+        schema, name = func._schema, func._schema.name
+        reads, writes, inputs = [], [], set()
+        for position, argument in enumerate(schema.arguments):
+            if not argument.kwarg_only and position < len(args):
+                value = args[position]
+            elif argument.name in kwargs:
+                value = kwargs[argument.name]
+            else:
+                continue
+            alias = argument.alias_info
+            for tensor in _tensors_in(value):
+                if tensor.device.type != self.device:
+                    continue
+                key, size = self.key(tensor), _distinct_bytes(tensor)
+                inputs.add(key)
+                if alias is not None and alias.is_write:  # 原地写的参数，或者 out=
+                    writes.append((key, size))
+                    if argument.is_out or name in _OVERWRITING:
+                        continue
+                elif alias is not None or _SHAPE_ONLY.fullmatch(name):  # 视图只改形状；*_like 只看形状和类型
+                    continue
+                if key in self.made and key not in self.written:
+                    self.hidden = True  # 这块缓冲区是这一行分配的，却没有算子写过：写它的是计数器看不见的 kernel
+                reads.append((key, size, "read_temp" if key in self.made or key in self.written else "read_input"))
+        returned = [result] if len(schema.returns) == 1 else result if isinstance(result, (tuple, list)) else []
+        for argument, value in zip(schema.returns, returned):
+            if argument.alias_info is not None:  # 视图，或者原地写的那个参数（上面已经记了）
+                continue
+            for tensor in _tensors_in(value):
+                if tensor.device.type != self.device:
+                    continue
+                key = self.key(tensor)
+                if key in inputs:  # 和输入共用存储（例如 _unsafe_view）：这是视图，没有搬数据
+                    return result
+                self.made.add(key)
+                if not _ALLOCATING.fullmatch(name):
+                    writes.append((key, _distinct_bytes(tensor)))
+        if reads or writes:
+            self.written.update(key for key, _ in writes)
+            self.ops.append({"name": name, "reads": reads, "writes": writes})
+        return result
+
+
+def _count_traffic(fn: Callable[[], object]) -> dict:
+    """在计数器里调用 fn 一次。返回 {"ops": 每个读写了数据的算子一行（算子名和四类读写的字节数）,
+    "least": 最少要搬的字节, "unseen": 有没有计数器看不见的读写（自己写的 kernel）}。
+
+    最少要搬的字节：这一行读到的每个输入读一遍（同一个输入读了几次只算一次），返回的每个结果写一遍。"""
+    counter = _TrafficCounter(_traffic_device())
+    with counter:
+        result = fn()
+    returned = _tensors_in(result)
+    if not returned or (isinstance(result, (tuple, list)) and len(returned) != len(result)):
+        raise TypeError("这一行要返回它算出的结果：一个 Tensor，或者几个 Tensor 组成的元组")
+    outputs: dict[int, int] = {}
+    for tensor in returned:
+        if tensor.device.type == counter.device:
+            key = counter.key(tensor)
+            outputs[key] = max(outputs.get(key, 0), _distinct_bytes(tensor))
+    rows, inputs = [], {}
+    for op in counter.ops:
+        row = {"op": op["name"], **{kind: 0 for kind, _ in _TRAFFIC_KINDS}}
+        for key, size, kind in op["reads"]:
+            row[kind] += size
+            if kind == "read_input":
+                inputs[key] = max(inputs.get(key, 0), size)
+        for key, size in op["writes"]:
+            row["write_output" if key in outputs else "write_temp"] += size
+        rows.append(row)
+    least = sum(inputs.values()) + sum(size for key, size in outputs.items() if key in counter.written)
+    unseen = counter.hidden or any(key not in counter.written for key in outputs)
+    return {"ops": rows, "least": least, "unseen": unseen}
+
+
+@dataclass(frozen=True, eq=False)
+class Traffic:
+    """hg.traffic() 的结果。table 每行一条：读写显存的算子个数（ops）、四类读写各多少字节（read_input、read_temp、
+    write_temp、write_output）、一共（total）、最少要搬（least）、一共 ÷ 最少（ratio）、中位数（median_ms）和按一共
+    搬的字节算的带宽（gbps）；ops 是每一行里每个算子的四类读写。unseen 是有计数器看不见的读写的那几行（用了自己写的
+    kernel，它们的字节数只是看得见的那部分，没有带宽）；peak_gbps 是缓存的实测峰值带宽，没有是 None。"""
+
+    table: pd.DataFrame
+    ops: dict[str, pd.DataFrame]
+    timings: dict[str, Timing]
+    unseen: tuple[str, ...]
+    peak_gbps: float | None
+
+    @property
+    def total(self) -> dict[str, int]:
+        """{行名: 一共读写的字节数}。"""
+        return {name: int(value) for name, value in self.table["total"].items()}
+
+    @property
+    def least(self) -> dict[str, int]:
+        """{行名: 最少要搬的字节数}：这一行读到的每个输入读一遍，返回的每个结果写一遍。"""
+        return {name: int(value) for name, value in self.table["least"].items()}
+
+    def __repr__(self) -> str:
+        return f"Traffic({len(self.table)} 行：{'、'.join(self.table.index)})"
+
+
+def _traffic_cell(amount: float) -> str:
+    return _bytes(amount) if amount else "—"
+
+
+def _print_traffic(result: Traffic) -> None:
+    table = result.table
+    for name, frame in result.ops.items():
+        row, seen = table.loc[name], name not in result.unseen
+        if not seen:
+            part = "，下面只是看得见的那部分" if len(frame) else ""
+            print(f"{name}：有计数器看不见的读写，多半是自己写的 kernel（%%hip、Triton）。计数器只看得见 PyTorch 的算子"
+                  f"{part}；kernel 读写了多少，要照它的代码自己数")
+        elif not len(frame):
+            print(f"{name}：没有一个 PyTorch 算子读写显存")
+        else:
+            ratio = f"，一共是最少的 {row['ratio']:.2f} 倍" if row["least"] else ""
+            print(f"{name}：{len(frame)} 个算子读写显存，一共 {_bytes(row['total'])}；最少要搬 {_bytes(row['least'])}"
+                  f"（读到的每个输入读一遍、返回的结果写一遍）{ratio}")
+        if len(frame):
+            cells = [["#", "算子", *(header for _, header in _TRAFFIC_KINDS)]]
+            cells += [[str(number), op["op"], *(_traffic_cell(op[kind]) for kind, _ in _TRAFFIC_KINDS)]
+                      for number, op in enumerate(frame.to_dict("records"), 1)]
+            print(_aligned(cells, right={0, 2, 3, 4, 5}, indent="  "))
+        speed = f"；按一共搬的字节算，带宽 {row['gbps']:.1f} GB/s" if not math.isnan(row["gbps"]) else ""
+        print(f"  中位数 {row['median_ms']:.4g} ms{speed}")
+        print()
+    if len(table) > 1:
+        cells = [["", "算子", "一共搬", "其中中间结果", "最少要搬", "一共 ÷ 最少", "中位数 ms", "带宽 GB/s"]]
+        for name, row in table.iterrows():
+            seen = name not in result.unseen
+            total = _bytes(row["total"]) if seen else (f"≥ {_bytes(row['total'])}" if row["total"] else "看不见")
+            cells.append([name, str(int(row["ops"])), total,
+                          _traffic_cell(row["read_temp"] + row["write_temp"]) if seen else "—",
+                          _bytes(row["least"]) if seen else "—",
+                          f"{row['ratio']:.2f}×" if seen and not math.isnan(row["ratio"]) else "—",
+                          f"{row['median_ms']:.4g}", f"{row['gbps']:.1f}" if not math.isnan(row["gbps"]) else "—"])
+        print(_aligned(cells, right={1, 2, 3, 4, 5, 6, 7}))
+    rates = [float(rate) for rate in table["gbps"] if not math.isnan(rate)]
+    if len(rates) > 1:
+        print(f"按一共搬的字节算，这 {len(rates)} 行的带宽最低 {min(rates):.1f} GB/s，最高 {max(rates):.1f} GB/s")
+
+
+def _plot_traffic(result: Traffic):
+    """横轴是每一行一共读写的字节（GB），纵轴是中位数（ms），一行一个点；画一条过原点的拟合线，有这张卡的实测峰值带宽时
+    再画一条峰值线。有计数器看不见的读写的行（字节数不全）不画。图上的字用英文：不少 Jupyter 环境没有中文字体。
+    返回 Axes。"""
+    import matplotlib.pyplot as plt
+
+    table = result.table
+    shown = [name for name in table.index if name not in result.unseen and table.loc[name, "total"] > 0]
+    xs = [float(table.loc[name, "total"]) / 1e9 for name in shown]
+    ys = [float(table.loc[name, "median_ms"]) for name in shown]
+    _, axes = plt.subplots(figsize=(6.4, 3.8), layout="constrained")
+    axes.scatter(xs, ys, color="#2f6f83", zorder=3)
+    places = ((5, 3, "left"), (5, -11, "left"), (-5, 3, "right"), (-5, -11, "right"))
+    for index, (name, x, y) in enumerate(zip(shown, xs, ys)):
+        # 字节数一样的几行（例如拷贝和 GELU）点挨在一起：名字轮流写在点的右上、右下、左上、左下
+        same = sum(1 for other in xs[:index] if math.isclose(other, x, rel_tol=0.01))
+        dx, dy, align = places[same % len(places)]
+        axes.annotate(name, (x, y), xytext=(dx, dy), textcoords="offset points", ha=align, fontsize=8)
+    if xs:
+        right = max(xs) * 1.15
+        slope = sum(x * y for x, y in zip(xs, ys)) / sum(x * x for x in xs)  # 过原点的最小二乘：每 GB 几毫秒
+        axes.plot([0, right], [0, slope * right], linestyle=":", linewidth=1, color="#b35b30",
+                  label=f"fit through 0: {1e3 / slope:.0f} GB/s" if slope > 0 else "fit through 0")
+        if result.peak_gbps:
+            axes.plot([0, right], [0, right / result.peak_gbps * 1e3], linestyle="--", linewidth=1, color="#94a3b8",
+                      label=f"measured peak: {result.peak_gbps:.0f} GB/s")
+        axes.set_xlim(0, right)
+        axes.legend(fontsize=7, frameon=False, loc="upper left")
+    axes.set_ylim(bottom=0)
+    axes.set_xlabel("bytes read + written (GB)")
+    axes.set_ylabel("median time (ms)")
+    axes.set_title("time vs bytes moved", fontsize=9, loc="left")
+    axes.grid(alpha=0.2)
+    return axes
+
+
+def traffic(lines: Mapping[str, Callable[[], object]], *, warmup: int | None = None, repeat: int | None = None,
+            plot: bool = True) -> Traffic:
+    """读写字节计数器（2-7 少搬一次数据）：数几行 PyTorch 代码一共读写了多少字节，再计时，看耗时是不是跟着字节走。
+
+    lines：{名字: 准备好输入的无参函数}，函数返回这一行算出的结果（一个 Tensor，或者几个 Tensor 组成的元组），
+    例如 {"steps": lambda: F.gelu(x + b)}。每一行先在计数器里运行一遍，记下经过的每个 PyTorch 算子读写了哪些 Tensor：
+    按算法算，读一个输入就是把它读一遍，写一个结果就是把它写一遍；视图不搬数据，empty_like 只分配不写。读写分四类：
+    读输入（这一行开始之前就有的 Tensor）、读中间结果、写中间结果（这一行里算出来、没有返回的）、写输出（返回的结果）。
+    最少要搬的字节是读到的每个输入读一遍、返回的结果写一遍，也就是一个 kernel 一次算完要搬的。只数 GPU 上的 Tensor。
+
+    再按 hg.bench 的协议计时（warmup、repeat 不写时用 config.toml 的 [experiment]）。打印每一行每个算子的四类读写、
+    一共、最少、一共 ÷ 最少、中位数和按一共搬的字节算的带宽；plot=True 时画「字节—耗时」散点图（图上的字是英文）。
+    自己写的 kernel（%%hip、Triton）不经过 PyTorch 的算子，计数器看不见。看得出来的两种（返回的结果没有算子写过；算子读了
+    这一行分配、却没有算子写过的缓冲区）这一行就标出来，只列看得见的那部分，不算带宽。某一行运行出错时打印原因、跳过
+    这一行。返回 Traffic。
+    """
+    if not isinstance(lines, Mapping) or not lines:
+        raise TypeError('lines 要写成 {名字: 无参函数}，至少一行，例如 {"steps": lambda: F.gelu(x + b)}')
+    for name, fn in lines.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("每一行都要有名字（非空字符串）")
+        if not callable(fn):
+            raise TypeError(f"{name}：要是准备好输入的无参函数，例如 lambda: F.gelu(x + b)")
+    if not isinstance(plot, bool):
+        raise TypeError("plot 只能写 True 或 False")
+    warmup, repeat = _counts_or_config(warmup, repeat)
+    _counts(warmup, repeat)
+    _require_gpu("hg.traffic()")
+    counted, timings = {}, {}
+    for name, fn in lines.items():
+        try:
+            counted[name] = _count_traffic(fn)
+            timings[name] = _time(fn, name, warmup, repeat, "cuda", "hg.traffic()")
+        except Exception as error:  # 读者的那一行出错，只是这一行不数，接着数后面的
+            counted.pop(name, None)
+            print(f"{name}：运行出错，这一行没有数：{_first_line(error)}")
+    if not counted:
+        raise RuntimeError("hg.traffic()：每一行都运行出错，什么也没数到，原因见上面")
+    rows, ops = {}, {}
+    for name, count in counted.items():
+        frame = pd.DataFrame(count["ops"], columns=["op", *(kind for kind, _ in _TRAFFIC_KINDS)])
+        sums = {kind: int(frame[kind].sum()) for kind, _ in _TRAFFIC_KINDS}
+        total, least, median = sum(sums.values()), count["least"], timings[name].median_ms
+        rows[name] = {"ops": len(frame), **sums, "total": total, "least": least,
+                      "ratio": total / least if least else math.nan, "median_ms": median,
+                      "gbps": math.nan if count["unseen"] or not total else _rate(total, median, 1e6)}
+        ops[name] = frame
+    peak = _cached_peak(_device())
+    result = Traffic(pd.DataFrame.from_dict(rows, orient="index"), ops, timings,
+                     tuple(name for name, count in counted.items() if count["unseen"]),
+                     float(peak["gbps"]) if peak is not None else None)
+    _print_traffic(result)
+    if plot:
+        _plot_traffic(result)
+    return result
+
+
+# ---------------------------------------------------------------- 归约实战（2-8）
+
+def _times(value: float) -> str:
+    """倍数：不用科学记数法，越大写得越粗：0.68 → 0.68×，12.34 → 12.3×，9820.4 → 9820×。"""
+    return f"{value:.0f}×" if value >= 100 else f"{value:.1f}×" if value >= 10 else f"{value:.2f}×"
+
+
+#: hg.rounds() 表里的列：表头和每个数的写法。没有的数（没计时的轮、第一轮的倍数）写 —。
+_ROUND_HEADERS = {
+    "median_ms": ("中位数 ms", "{:.4g}".format), "gbps": ("带宽 GB/s", "{:.1f}".format),
+    "of_peak": ("占峰值带宽", "{:.1%}".format), "vs_previous": ("比上一轮快", _times), "vs_first": ("比第一轮快", _times),
+}
+
+
+def _scalar_text(value: torch.Tensor) -> str:
+    """只有一个元素的 Tensor 写成数：-1234.0 → -1234，0.1 → 0.1。"""
+    return f"{float(value.reshape(-1)[0]):.9g}"
+
+
+def _round_problem(fn: Callable[[], object], expect: torch.Tensor, rtol: float, atol: float) -> str | None:
+    """调用 fn 两遍，每一遍的结果都和 expect 比：都对返回 None，不对返回原因。
+
+    第二遍查得出「接着上一遍的结果算」这类错，例如原子加到同一个 out[0]，下一遍之前却没清零。"""
+    for attempt in range(2):
+        result = fn()
+        if not isinstance(result, torch.Tensor):
+            return f"这一轮要返回算出的结果（一个 Tensor），现在返回的是 {type(result).__name__}"
+        problem, _ = _difference(result, [expect], rtol, atol)
+        if problem is None:
+            continue
+        if (result.numel() == 1 and result.shape == expect.shape and result.dtype == expect.dtype
+                and result.device == expect.device):
+            problem = f"算出 {_scalar_text(result)}，参考答案是 {_scalar_text(expect)}"
+        if attempt:
+            return (f"第二遍算错了：{problem}。第一遍是对的，多半是接着上一遍的结果算了，"
+                    "例如原子加之前没把 out 清零")
+        return f"算错了：{problem}"
+    return None
+
+
+class Rounds:
+    """hg.rounds() 的记录本（2-8 归约实战）：add() 记一轮或几轮，每轮先校验、再计时；table 是到现在为止每轮一行。
+
+    expect 是参考答案；bytes_moved 是一次调用按算法读写的字节数（None 表示没给，就没有带宽）；rtol、atol 是和参考答案
+    比的误差（都是 0 时要逐位相同）；peak_gbps 是这张卡缓存的实测峰值带宽，没有是 None。names 是记过的轮，按第一次记的
+    先后排；timings 是算对了、计了时的那些，problems 是没算对、没计时的那些和原因。
+    """
+
+    def __init__(self, expect: torch.Tensor, *, bytes_moved: float | None, rtol: float, atol: float, warmup: int,
+                 repeat: int, plot: bool, peak_gbps: float | None):
+        self.expect = expect
+        self.bytes_moved = bytes_moved
+        self.rtol, self.atol = rtol, atol
+        self.warmup, self.repeat = warmup, repeat
+        self.plot = plot
+        self.peak_gbps = peak_gbps
+        self.names: list[str] = []
+        self.timings: dict[str, Timing] = {}
+        self.problems: dict[str, str] = {}
+
+    @property
+    def table(self) -> pd.DataFrame:
+        """每轮一行：中位数（median_ms）；给了 bytes_moved 时有有效带宽（gbps），有峰值时再加占峰值带宽（of_peak）；
+        上一个计了时的轮的中位数 ÷ 这一轮的（vs_previous），第一个计了时的轮的 ÷ 这一轮的（vs_first）。没计时的轮是 nan。"""
+        rows, previous, first = {}, None, None
+        for name in self.names:
+            timing = self.timings.get(name)
+            median = timing.median_ms if timing is not None else math.nan
+            row = {"median_ms": median}
+            if self.bytes_moved is not None:
+                row["gbps"] = _rate(self.bytes_moved, median, 1e6) if timing is not None else math.nan
+                if self.peak_gbps:
+                    row["of_peak"] = row["gbps"] / self.peak_gbps
+            faster = timing is not None and median > 0
+            row["vs_previous"] = previous / median if faster and previous is not None else math.nan
+            row["vs_first"] = first / median if faster and first is not None else math.nan
+            if timing is not None:
+                previous = median
+                first = median if first is None else first
+            rows[name] = row
+        return pd.DataFrame.from_dict(rows, orient="index")
+
+    def add(self, lines: Mapping[str, Callable[[], object]]) -> None:
+        """记一轮或几轮：lines 是 {这一轮的名字: 准备好输入的无参函数}，函数返回算出的结果（一个 Tensor）。
+
+        每轮先调用两遍，两遍的结果都要和参考答案对得上，才按 hg.bench 的协议计时；对不上或者出错的那一轮不计时，写明原因，
+        接着记后面的。记过的名字再记一次就是重做这一轮：位置不变，旧的数换成新的。记完打印到现在为止的表；plot=True、
+        计了时的轮有两个以上时再画横条图。
+        """
+        if not isinstance(lines, Mapping) or not lines:
+            raise TypeError('lines 要写成 {名字: 无参函数}，至少一轮，例如 {"atomic": lambda: atomic_sum(x)[0]}')
+        for name, fn in lines.items():
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("每一轮都要有名字（非空字符串）")
+            if not callable(fn):
+                raise TypeError(f"{name}：要是准备好输入的无参函数，例如 lambda: atomic_sum(x)[0]")
+        for name, fn in lines.items():
+            if name not in self.names:
+                self.names.append(name)
+            self.timings.pop(name, None)
+            self.problems.pop(name, None)
+            try:
+                problem = _round_problem(fn, self.expect, self.rtol, self.atol)
+            except Exception as error:  # 读者的这一轮出错，只是这一轮不计时，接着记后面的
+                problem = f"运行出错：{_first_line(error)}"
+            if problem is None:
+                try:
+                    self.timings[name] = _time(fn, name, self.warmup, self.repeat, "cuda", "hg.rounds()")
+                except Exception as error:
+                    problem = f"计时的时候出错：{_first_line(error)}"
+            if problem is not None:
+                self.problems[name] = problem
+        _print_rounds(self)
+        if self.plot and len(self.timings) >= 2:
+            _plot_rounds(self)
+
+    def __repr__(self) -> str:
+        return f"Rounds({len(self.names)} 轮，计了时的 {len(self.timings)} 轮)"
+
+
+def _print_rounds(result: Rounds) -> None:
+    table = result.table
+    with pd.option_context("display.unicode.east_asian_width", True):
+        print(table.to_string(formatters={column: _ROUND_HEADERS[column][1] for column in table.columns},
+                              header=[_ROUND_HEADERS[column][0] for column in table.columns], na_rep="—"))
+    for name, reason in result.problems.items():
+        print(f"  ✗ {name}：{reason}；没计时")
+    if result.bytes_moved is not None and result.peak_gbps is None:
+        print("（还没有这张卡的实测峰值，所以没有占峰值带宽：2-4 关运行 hg.peak() 之后就有了）")
+
+
+def _ascii_labels(names: list[str]) -> list[str]:
+    """图上用的名字：只留 ASCII 字符，例如「LDS 树」画成 LDS，「1 个 wave」画成 1 wave（不少 Jupyter 环境没有中文字体，画中文
+    会变成方块，还打一串警告）。去掉以后什么也不剩、或者和别的名字撞了，前面写上这是第几轮（#1、#2……，顺序同表）。"""
+    stripped = [" ".join("".join(ch if ch.isascii() else " " for ch in name).split()) for name in names]
+    return [label if label and stripped.count(label) == 1 else f"#{index + 1} {label}".rstrip()
+            for index, label in enumerate(stripped)]
+
+
+def _plot_rounds(result: Rounds):
+    """每轮一根横条，第一轮在最上面：有效带宽（没给 bytes_moved 时是中位数），横轴取对数，几轮之间能差上百倍；
+    条尾写中位数。没计时的轮在左边画 ×。有这张卡的实测峰值带宽时画一条竖虚线。图上的字用英文，每轮的名字只留 ASCII
+    字符（_ascii_labels）：不少 Jupyter 环境没有中文字体。返回 Axes。"""
+    import matplotlib.pyplot as plt
+
+    table = result.table
+    column = "gbps" if "gbps" in table else "median_ms"
+    names = list(table.index)
+    timed = [index for index, name in enumerate(names) if name in result.timings]
+    values = [float(table.loc[names[index], column]) for index in timed]
+    marks = values + ([result.peak_gbps] if column == "gbps" and result.peak_gbps else [])
+    left, right = min(values) / 4, max(marks) * 4
+    _, axes = plt.subplots(figsize=(6.4, 0.42 * len(names) + 1.3), layout="constrained")
+    axes.set_xscale("log")
+    axes.barh(timed, [value - left for value in values], left=left, color="#2f6f83")
+    for index, value in zip(timed, values):
+        axes.annotate(f"{table.loc[names[index], 'median_ms']:.3g} ms", (value, index), xytext=(3, 0),
+                      textcoords="offset points", va="center", fontsize=7)
+    for index, name in enumerate(names):
+        if name not in result.timings:
+            axes.plot(left * 1.15, index, marker="x", markersize=8, color="#b35b30")
+            axes.annotate("not timed", (left * 1.15, index), xytext=(8, 0), textcoords="offset points", va="center",
+                          fontsize=7, color="#b35b30")
+    if column == "gbps" and result.peak_gbps:
+        axes.axvline(result.peak_gbps, linestyle="--", linewidth=1, color="#94a3b8")
+        axes.annotate("measured peak", (result.peak_gbps, len(names) - 0.5), xytext=(-3, -2), textcoords="offset points",
+                      ha="right", va="bottom", fontsize=7, color="#64748b")
+    axes.set_xlim(left, right)
+    axes.set_yticks(range(len(names)), _ascii_labels(names), fontsize=8)
+    axes.invert_yaxis()
+    axes.set_xlabel("effective bandwidth (GB/s, log scale)" if column == "gbps" else "median time (ms, log scale)")
+    axes.set_title("one row per round", fontsize=9, loc="left")
+    axes.grid(axis="x", alpha=0.2)
+    return axes
+
+
+def rounds(expect: torch.Tensor, *, bytes_moved: float | None = None, rtol: float | None = None,
+           atol: float | None = None, warmup: int | None = None, repeat: int | None = None,
+           plot: bool = True) -> Rounds:
+    """逐轮实验的记录本（2-8 归约实战）：同一道题换着写法一轮一轮地做，每轮先和参考答案比，对了再计时，记下耗时和带宽。
+
+    expect 是参考答案，一个有元素的 Tensor，例如 x.sum()。返回 Rounds，用 rounds.add({名字: 无参函数}) 记一轮或几轮：
+    每轮先调用两遍，两遍都和 expect 对得上才计时（hg.bench 的协议；warmup、repeat 不写时用 config.toml 的 [experiment]）。
+    rtol、atol 一起写，或者都不写；不写时要和 expect 逐位相同。浮点数换个顺序相加，舍入就可能不一样；输入都是小整数、
+    加到哪一步都远小于 2²⁴ 时，每一步都没有舍入，任何顺序都得到同一个数，这时不用写误差。
+    bytes_moved 是一次调用按算法读写的字节数（例如读一遍 n 个 FP32 数是 4 * n），给了才有有效带宽和占峰值带宽
+    （峰值读 hg.peak() 的缓存，不现场测）。plot=True 时每次记完画横条图（计了时的轮有两个以上时）。
+    """
+    if not isinstance(expect, torch.Tensor) or expect.numel() == 0:
+        raise TypeError("expect 要是参考答案：一个有元素的 Tensor，例如 x.sum()")
+    if bytes_moved is not None and codes.positive(bytes_moved) is None:
+        raise ValueError("bytes_moved 要是有限的正数")
+    if (atol is None) != (rtol is None):
+        raise ValueError("atol 和 rtol 要一起写，或者都不写（要逐位相同）")
+    if atol is not None and (codes.number(atol) is None or atol < 0 or codes.number(rtol) is None or rtol < 0):
+        raise ValueError("atol 和 rtol 要是有限的非负数")
+    if not isinstance(plot, bool):
+        raise TypeError("plot 只能写 True 或 False")
+    warmup, repeat = _counts_or_config(warmup, repeat)
+    _counts(warmup, repeat)
+    _require_gpu("hg.rounds()")
+    peak = _cached_peak(_device()) if bytes_moved is not None else None
+    result = Rounds(expect, bytes_moved=float(bytes_moved) if bytes_moved is not None else None,
+                    rtol=float(rtol or 0.0), atol=float(atol or 0.0), warmup=warmup, repeat=repeat, plot=plot,
+                    peak_gbps=float(peak["gbps"]) if peak is not None else None)
+    target = f"参考答案是 {_scalar_text(expect)}" if expect.numel() == 1 else f"参考答案的形状是 {tuple(expect.shape)}"
+    exact = "逐位相同" if result.rtol == 0 and result.atol == 0 else f"在误差以内（rtol={result.rtol:g}，atol={result.atol:g}）"
+    speed = f"；带宽按一次读写 {_bytes(result.bytes_moved)} 算" if result.bytes_moved is not None else ""
+    print(f"逐轮记录：{target}。每轮先算两遍，都和它{exact}才计时{speed}")
+    return result
+
+
+# ---------------------------------------------------------------- 把算子接回 PyTorch（2-11）
+
+#: hg.check_op() 认的算子：torch.ops 里的 OpOverload（带 .default）、OpOverloadPacket（不带），
+#: 和 torch.library.custom_op、triton_op 返回的对象。
+_OP_TYPES = (torch._ops.OpOverload, torch._ops.OpOverloadPacket, torch.library.CustomOpDef)
+
+
+def _op_name(op) -> str:
+    """注册好的算子的全名，例如 hello::rms_norm。"""
+    for name in (getattr(op, "_qualname", None), getattr(op, "_qualified_op_name", None),
+                 getattr(getattr(op, "_schema", None), "name", None)):
+        if isinstance(name, str) and name:
+            return name
+    return _callable_name(op)
+
+
+def _opcheck_problem(op, args: list[torch.Tensor]) -> str | None:
+    """用 torch.library.opcheck 查这一组输入：每一项都过返回 None，否则返回第一项没过的名字和报错的第一行。
+
+    opcheck 自己建的假 Tensor 默认还让取数据地址：只给一条警告，拿到的是空地址。假 Tensor 要是一路走到了真 kernel
+    （fake 里调用了 kernel，或者 Triton kernel 没套 wrap_triton），kernel 可能拿着空地址去读写显存，整个进程跟着出错。
+    查的时候改成直接报错，同 torch.compile、torch.export 的做法：这一项记为没过，kernel 不会启动。
+    """
+    import torch._functorch.config as functorch_config
+
+    with functorch_config.patch(fake_tensor_allow_unsafe_data_ptr_access=False):
+        outcomes = torch.library.opcheck(op, tuple(args), raise_exception=False)
+    for test, outcome in outcomes.items():
+        if outcome != "SUCCESS":
+            reason = _first_line(outcome) if isinstance(outcome, BaseException) else str(outcome)
+            return f"opcheck 的 {test} 没过：{reason}"
+    return None
+
+
+def _check_op_case(op, ref, case, *, dtype, device, rtol, atol, generator) -> CheckCase:
+    label = _case_label(case)
+    worst = 0.0
+    for attempt in range(2):
+        args, wanted = _case_inputs(ref, case, dtype=dtype, device=device, generator=generator)
+        try:
+            # opcheck 查的是注册的约定，一个形状查一组输入就够；第二组随机数只为再比一次结果
+            problem, error = (_opcheck_problem(op, args) if attempt == 0 else None), math.nan
+            if problem is None:
+                problem, error = _difference(op(*args), wanted, rtol, atol)
+        except Exception as failure:  # 读者的算子出错只算这个形状没通过，继续校验其他形状
+            return CheckCase(label, False, None, f"运行出错：{_first_line(failure)}")
+        if problem is not None:
+            prefix = "换一组随机数后，" if attempt else ""
+            return CheckCase(label, False, None if math.isnan(error) else error, prefix + problem)
+        worst = max(worst, error)
+    return CheckCase(label, True, worst)
+
+
+def check_op(op, ref: Callable, shapes: Iterable, *, dtype: torch.dtype = torch.float32, atol: float | None = None,
+             rtol: float | None = None, inputs: int = 1, seed: int | None = None, device: str = "cuda") -> CheckReport:
+    """校验注册好的算子（2-11 把算子接回 PyTorch）：每个形状先用 torch.library.opcheck 查注册得对不对，再和 ref 比。
+
+    op 是注册好的算子：torch.ops.<命名空间>.<名字>.default（OpOverload）、不带 .default 的 OpOverloadPacket，
+    或者 torch.library.custom_op、triton_op 返回的对象。opcheck 查注册的约定，不查算得对不对：签名和实际行为对得上
+    （没有改写声明以外的输入，返回的不是输入的别名）、要梯度时注册了反向、假 Tensor（只有形状、类型、设备，没有数据）
+    走得通、torch.compile 的那条路（AOTAutograd，形状当成变量）走得通。都过了，再像 hg.check 一样和 ref 比：shapes、
+    dtype、atol、rtol、inputs、seed、device 的意思同 hg.check，每个形状换两组随机数各比一次，opcheck 只查第一组。
+    哪一项没过，这个形状就没通过，写明原因（opcheck 没过时是第一项没过的名字和报错的第一行），接着校验后面的形状；
+    ref 出错直接抛出。返回 CheckReport，可以和 hg.check() 的结果相加，交成绩时一起算。
+    """
+    if not isinstance(op, _OP_TYPES):
+        raise TypeError("op 要是注册好的算子，例如 torch.ops.hello.rms_norm.default；"
+                        "普通的 Python 函数、%%hip 编出来的 kernel 要先用 torch.library 注册")
+    if not callable(ref):
+        raise TypeError("ref 要是函数（可以调用的对象）")
+    rtol, atol, generator, target = _check_settings(dtype, atol, rtol, inputs, seed, device)
+    cases = _cases(shapes, inputs)
+    if target.type == "cuda":
+        _require_gpu("hg.check_op()")
+    report = CheckReport(tuple(
+        _check_op_case(op, ref, case, dtype=dtype, device=target, rtol=rtol, atol=atol, generator=generator)
+        for case in cases
+    ))
+    print(f"校验算子 {_op_name(op)}：{report.total} 个形状（{str(dtype).removeprefix('torch.')}，rtol={rtol:g}，"
+          f"atol={atol:g}）；每个形状先过 torch.library.opcheck，再和参考答案比")
+    _print_cases(report)
+    return report

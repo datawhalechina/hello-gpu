@@ -10,9 +10,9 @@
  * 挑战组件里内嵌一份：<HintLadder :challenge="ch" />（ch 是 useChallenge 的返回值）；
  * 关卡状态栏的提示按钮打开的是同一份状态，两边一起变。
  */
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { useData } from 'vitepress'
-import { failuresToNext, HINT_STEPS, HINT_UNLOCK, missingErrorParts, type Challenge, type HintStep } from '@course/useChallenge.ts'
+import { emptyRecord, failuresToNext, HINT_STEPS, HINT_UNLOCK, missingErrorParts, type Challenge, type HintStep } from '@course/useChallenge.ts'
 import { MAX_STARS_AFTER_ANSWER } from '@course/progress.ts'
 import { exerciseById } from '@course/outline.ts'
 import { contentError } from './contentError.ts'
@@ -32,10 +32,21 @@ const LINES = [
 const { page } = useData()
 const uid = useId()
 
-const level = computed(() => props.challenge.level.value)
-const record = computed(() => props.challenge.record)
+/**
+ * 挂载之前（服务端渲染、水合）按还没作答的空记录渲染，挂载以后才显示挑战的真实记录。
+ * 平时挑战在 HintLadder 挂载之后才读草稿槽，看不出区别；沙盒按需加载、滚到附近才接管时（kit/lazy.ts），
+ * 页面上的挑战早就读好了，这里要先和服务端渲染的 HTML 对上。
+ */
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
+const EMPTY_RECORD = emptyRecord()
+
+const level = computed(() => (mounted.value ? props.challenge.level.value : 0))
+const record = computed(() => (mounted.value ? props.challenge.record : EMPTY_RECORD))
 const hints = computed(() => props.challenge.hints)
-const error = computed(() => props.challenge.lastError.value)
+const error = computed(() => (mounted.value ? props.challenge.lastError.value : null))
 /** 挑战和综合关的分题：看答案以后本关最高 2 星；探索环节不影响。 */
 const capsStars = computed(() => props.challenge.kind !== 'explore')
 /** 副本的挑战：星的上限说「这道题」，看答案还会展开题解。 */
@@ -67,7 +78,7 @@ const capNote = computed(() => {
 
 /** 新解锁一级时用 aria-live 播报一句。 */
 const announce = ref('')
-watch(level, (now, before) => {
+watch(() => props.challenge.level.value, (now, before) => {
   // 重置以后阶梯回到 0：旧的播报清掉，免得读屏再读到过时的一句。
   announce.value = now > before ? `${STEP_NAMES[HINT_STEPS[now - 1]]}解锁了。` : ''
 })

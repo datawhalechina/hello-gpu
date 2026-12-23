@@ -1,0 +1,488 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "Weihong-Liu",
+  "date": "2026-12-23",
+  "note": "R-03 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-8 → 2-9 → 2-10 → 行求和与列求和 → Top-K → GELU / SiLU 融合 → LayerNorm 变体，每关 HIP 在前）从空的 artifact 目录开始各跑一遍；开跑前先运行一次 hg.peak()，同做完 2-4 的读者，后面的对比表按这份峰值算「占峰值」。末尾另接几个单元：标「附」的是挑战换配置的对比，其余是练习。挑战的 config 换成 block = 512（默认 256），附的换配置单元里有 256、512、1024 三种。TODO 原样的 layer_one 另用 hipcc 编过：方差那一行 mean(x²) − μ² 编成一条 s_fmac_f32（乘加），μ² 不先舍入。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-norm",
+    "route": "hip",
+    "at": "2026-12-23T06:11:04Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 0.899057000875473,
+      "p10_ms": 0.8983010828495026,
+      "p90_ms": 0.8997370779514313,
+      "gbps": 597.1853614144379,
+      "peak_gbps": 567.3141236891893,
+      "steps_ms": 5.343424558639526,
+      "torch_ms": 0.9293175041675568
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": {
+      "gbps": 567.3141236891893,
+      "tflops": 48.257519345523505
+    },
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "steps",
+      "note": "16384 × 4096 的 FP32，w、b 各 4096 个数；有效带宽按 x、w、b 各读一遍、结果写一遍算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        5.349705219268799,
+        5.33550500869751,
+        5.332345008850098,
+        5.3433051109313965,
+        5.33514404296875,
+        5.334225177764893,
+        5.33658504486084,
+        5.3636651039123535,
+        5.342103958129883,
+        5.350345134735107,
+        5.3316650390625,
+        5.348024845123291,
+        5.326865196228027,
+        5.342704772949219,
+        5.348384857177734,
+        5.34806489944458,
+        5.343544006347656,
+        5.3362250328063965,
+        5.352624893188477,
+        5.349225044250488,
+        5.344063758850098,
+        5.347064971923828,
+        5.331104755401611,
+        5.347784996032715,
+        5.357544898986816,
+        5.3524250984191895,
+        5.327545166015625,
+        5.334704875946045,
+        5.338105201721191,
+        5.345864772796631
+      ]
+    },
+    {
+      "label": "torch",
+      "note": "16384 × 4096 的 FP32，w、b 各 4096 个数；有效带宽按 x、w、b 各读一遍、结果写一遍算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9296780228614807,
+        0.9293980002403259,
+        0.9273170232772827,
+        0.9288769960403442,
+        0.9296379685401917,
+        0.9303169846534729,
+        0.9295570254325867,
+        0.9304779767990112,
+        0.9292780160903931,
+        0.9290769696235657,
+        0.9284369945526123,
+        0.9312779903411865,
+        0.9292770028114319,
+        0.9286770224571228,
+        0.929718017578125,
+        0.9293569922447205,
+        0.9289169907569885,
+        0.9285569787025452,
+        0.9302380084991455,
+        0.9309970140457153,
+        0.9287170171737671,
+        0.9280380010604858,
+        0.9292770028114319,
+        0.9275569915771484,
+        0.9293980002403259,
+        0.9298369884490967,
+        0.9302769899368286,
+        0.9277169704437256,
+        0.9287580251693726,
+        0.9298369884490967
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "16384 × 4096 的 FP32，w、b 各 4096 个数；有效带宽按 x、w、b 各读一遍、结果写一遍算",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        0.9000779986381531,
+        0.8995580077171326,
+        0.8992369771003723,
+        0.8999180197715759,
+        0.8981580138206482,
+        0.8988770246505737,
+        0.898717999458313,
+        0.8989570140838623,
+        0.8983169794082642,
+        0.8983979821205139,
+        0.899196982383728,
+        0.8980379700660706,
+        0.8944770097732544,
+        0.9004769921302795,
+        0.8987979888916016,
+        0.8991569876670837,
+        0.8996769785881042,
+        0.8991580009460449,
+        0.8986369967460632,
+        0.8992379903793335,
+        0.899196982383728,
+        0.8997169733047485,
+        0.8993179798126221,
+        0.898597002029419,
+        0.8994770050048828,
+        0.8993979692459106,
+        0.8983969688415527,
+        0.8985980153083801,
+        0.898917019367218,
+        0.8984770178794861
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：前三项都是 ✓ 才能做；再看你这条路线的工具",
+      "code": "import torch\nimport torch.nn.functional as F\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "数据同 2-9：16384 × 4096；照公式分步写 RMSNorm、LayerNorm",
+      "code": "x = torch.randn(16384, 4096, device=\"cuda\")  # 同 2-9：2²⁶ 个 FP32 数，268 MB\nw, b = torch.randn(4096, device=\"cuda\"), torch.randn(4096, device=\"cuda\")  # 每列一个 w、一个 b\neps = 1e-5  # ε：同 F.layer_norm 的默认值\n\ndef rms_steps(v):  # 分步写的 RMSNorm\n    return v * torch.rsqrt(v.pow(2).mean(-1, keepdim=True) + eps) * w\n\ndef layer_steps(v):  # 分步写的 LayerNorm：先减均值，再求方差\n    d = v - v.mean(-1, keepdim=True)\n    return d * torch.rsqrt(d.pow(2).mean(-1, keepdim=True) + eps) * w + b",
+      "outputs": []
+    },
+    {
+      "section": "动手",
+      "title": "数一数四行搬了多少，再计时：分步写的两行是最少的 3.50 倍、6.00 倍；F.rms_norm、F.layer_norm 在 GPU 上各是一个算子",
+      "code": "lines = hg.traffic({\n    \"rms_steps\": lambda: rms_steps(x),\n    \"rms_norm\": lambda: F.rms_norm(x, (4096,), w, eps),\n    \"layer_steps\": lambda: layer_steps(x),\n    \"layer_norm\": lambda: F.layer_norm(x, (4096,), w, b, eps),\n})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "rms_steps：6 个算子读写显存，一共 1.88 GB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 3.50 倍\n  #  算子          读输入  读中间结果  写中间结果  写输出\n  1  aten::pow     268 MB           —      268 MB       —\n  2  aten::mean         —      268 MB     65.5 KB       —\n  3  aten::add          —     65.5 KB     65.5 KB       —\n  4  aten::rsqrt        —     65.5 KB     65.5 KB       —\n  5  aten::mul     268 MB     65.5 KB      268 MB       —\n  6  aten::mul    16.4 KB      268 MB           —  268 MB\n  中位数 3.13 ms；按一共搬的字节算，带宽 600.4 GB/s\n\nrms_norm：1 个算子读写显存，一共 537 MB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 1.00 倍\n  #  算子                   读输入  读中间结果  写中间结果  写输出\n  1  aten::_fused_rms_norm  268 MB           —     65.5 KB  268 MB\n  中位数 0.9377 ms；按一共搬的字节算，带宽 572.7 GB/s\n\nlayer_steps：9 个算子读写显存，一共 3.22 GB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 6.00 倍\n  #  算子          读输入  读中间结果  写中间结果  写输出\n  1  aten::mean    268 MB           —     65.5 KB       —\n  2  aten::sub     268 MB     65.5 KB      268 MB       —\n  3  aten::pow          —      268 MB      268 MB       —\n  4  aten::mean         —      268 MB     65.5 KB       —\n  5  aten::add          —     65.5 KB     65.5 KB       —\n  6  aten::rsqrt        —     65.5 KB     65.5 KB       —\n  7  aten::mul          —      269 MB      268 MB       —\n  8  aten::mul    16.4 KB      268 MB      268 MB       —\n  9  aten::add    16.4 KB      268 MB           —  268 MB\n  中位数 5.354 ms；按一共搬的字节算，带宽 601.7 GB/s\n\nlayer_norm：1 个算子读写显存，一共 537 MB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 1.00 倍\n  #  算子                     读输入  读中间结果  写中间结果  写输出\n  1  aten::native_layer_norm  268 MB           —      131 KB  268 MB\n  中位数 0.9347 ms；按一共搬的字节算，带宽 574.6 GB/s\n\n             算子   一共搬  其中中间结果  最少要搬  一共 ÷ 最少  中位数 ms  带宽 GB/s\nrms_steps       6  1.88 GB       1.07 GB    537 MB        3.50×       3.13      600.4\nrms_norm        1   537 MB       65.5 KB    537 MB        1.00×     0.9377      572.7\nlayer_steps     9  3.22 GB       2.42 GB    537 MB        6.00×      5.354      601.7\nlayer_norm      1   537 MB        131 KB    537 MB        1.00×     0.9347      574.6\n按一共搬的字节算，这 4 行的带宽最低 572.7 GB/s，最高 601.7 GB/s"
+        },
+        {
+          "kind": "chart",
+          "chart": "line",
+          "caption": "Notebook 里的字节—耗时图画成数据：四个点差不多落在一条过原点的直线上",
+          "x": {
+            "label": "一共搬的字节",
+            "unit": "GB",
+            "values": [
+              0.0,
+              0.537,
+              1.88,
+              3.22
+            ]
+          },
+          "y": {
+            "label": "中位数",
+            "unit": "ms"
+          },
+          "series": [
+            {
+              "name": "过原点的拟合（1 GB/s）",
+              "values": [
+                0.0,
+                0.894834,
+                3.132754,
+                5.365674
+              ]
+            },
+            {
+              "name": "rms_steps",
+              "values": [
+                null,
+                null,
+                3.130194,
+                null
+              ]
+            },
+            {
+              "name": "rms_norm",
+              "values": [
+                null,
+                0.937658,
+                null,
+                null
+              ]
+            },
+            {
+              "name": "layer_steps",
+              "values": [
+                null,
+                null,
+                null,
+                5.354431
+              ]
+            },
+            {
+              "name": "layer_norm",
+              "values": [
+                null,
+                0.934699,
+                null,
+                null
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "一行交给一组：读两遍 x 的 RMSNorm，组里合用 block_sum",
+      "lang": "hip",
+      "code": "%%hip rms_two --preset norm_f32 --entry rms_two\n__global__ void rms_two(const float* x, const float* w, const float* b, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;  // 第 g 组管第 g 行；RMSNorm 没有 b，不读它\n    float s = 0.0f;\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) s += row[c] * row[c];  // 第一遍：每个线程先算自己那几列\n    float r = rsqrtf(block_sum(s) / cols + 1e-5f);  // 组里合成整行的平方和：r = 1 / √(mean(x²) + ε)\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) out[blockIdx.x * cols + c] = row[c] * r * w[c];  // 第二遍：写\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "rms_two · 编译完成 · 22.84 s · 现在可以用 rms_two(x, w) 或 (x, w, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "记两轮：分步写法和 two_pass，参考答案是 F.rms_norm",
+      "code": "rounds = hg.rounds(F.rms_norm(x, (4096,), w, eps), bytes_moved=lines.least[\"rms_norm\"],\n                   rtol=1.3e-6, atol=1e-5)  # 误差同 hg.check 对 FP32 的默认值\nrounds.add({\"steps\": lambda: rms_steps(x), \"two_pass\": lambda: rms_two(x, w)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "逐轮记录：参考答案的形状是 (16384, 4096)。每轮先算两遍，都和它在误差以内（rtol=1.3e-06，atol=1e-05）才计时；带宽按一次读写 537 MB 算\n         中位数 ms 带宽 GB/s 占峰值带宽 比上一轮快 比第一轮快\nsteps        3.114     172.4      30.4%          —          —\ntwo_pass    0.9334     575.2     101.4%      3.34×      3.34×"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "整行留在寄存器里：每个线程拿 16 个数，x 只读一遍",
+      "lang": "hip",
+      "code": "%%hip rms_one --preset norm_f32 --entry rms_one\n__global__ void rms_one(const float* x, const float* w, const float* b, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;\n    float v[16], s = 0.0f;  // 每个线程拿 16 个数，都留在寄存器里：一行最多 16 × blockDim.x 个\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {  // 只读这一遍：第 k 个数在第 c 列\n        v[k] = c < cols ? row[c] : 0.0f;  // 没有数的位置填 0：平方和不变\n        s += v[k] * v[k];\n    }\n    float r = rsqrtf(block_sum(s) / cols + 1e-5f);\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)  // 从寄存器里拿，不再读显存\n        if (c < cols) out[blockIdx.x * cols + c] = v[k] * r * w[c];\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "rms_one · 编译完成 · 23.20 s · 现在可以用 rms_one(x, w) 或 (x, w, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "再记两轮：one_read 和 F.rms_norm",
+      "code": "rounds.add({\"one_read\": lambda: rms_one(x, w), \"torch\": lambda: F.rms_norm(x, (4096,), w, eps)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "         中位数 ms 带宽 GB/s 占峰值带宽 比上一轮快 比第一轮快\nsteps        3.114     172.4      30.4%          —          —\ntwo_pass    0.9334     575.2     101.4%      3.34×      3.34×\none_read    0.9271     579.1     102.1%      1.01×      3.36×\ntorch       0.9325     575.8     101.5%      0.99×      3.34×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "四轮的有效带宽（按最少要搬的字节算）：分步写法差了三倍多，三个融合的写法差不多",
+          "x": {
+            "label": "这一轮",
+            "values": [
+              "steps",
+              "two_pass",
+              "one_read",
+              "torch"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                172.4,
+                575.2,
+                579.1,
+                575.8
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "挑战：一次读完的 LayerNorm（参考解）：在寄存器里再走一遍，先减均值再平方，空位不算",
+      "lang": "hip",
+      "code": "%%hip layer_one --preset norm_f32 --entry layer_one\n__global__ void layer_one(const float* x, const float* w, const float* b, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;\n    float v[16], s = 0.0f, q = 0.0f;  // 每个线程拿 16 个数，留在寄存器里\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x) {  // 只读这一遍：同时求和、求平方和\n        v[k] = c < cols ? row[c] : 0.0f;  // 没有数的位置填 0：和、平方和都不变\n        s += v[k];\n    }\n    float mean = block_sum(s) / cols;\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)  // TODO：改成在寄存器里再走一遍，先减均值再平方\n        if (c < cols) q += (v[k] - mean) * (v[k] - mean);\n    float var = block_sum(q) / cols;\n    float r = rsqrtf(var + 1e-5f);\n    for (int k = 0, c = threadIdx.x; k < 16; ++k, c += blockDim.x)\n        if (c < cols) out[blockIdx.x * cols + c] = (v[k] - mean) * r * w[c] + b[c];\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "layer_one · 编译完成 · 23.21 s · 现在可以用 layer_one(x, w) 或 (x, w, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "配置：参考解把 block 从 256 换成 512，一个线程只用上 16 个位置里的 8 个",
+      "code": "config = {\"block\": 512}  # 换配置就改这里，校验和比较都用它；16 × block 要装得下一行",
+      "outputs": []
+    },
+    {
+      "section": "挑战",
+      "title": "七种形状，输入每三行依次加 1000、0、-1000，参考答案按 FP64 算：全 ✓ 才拿得到 ★1",
+      "code": "def shifted(v):  # 同 2-9：第 0、1、2 行分别加 1000、0、-1000，往下每三行一轮\n    return v + 1000.0 * (1 - torch.arange(v.shape[0], device=v.device) % 3)[:, None]\n\nsizes = [(1, 1), (3, 31), (3, 1000), (5, 333), (6, 4095), (64, 4096), (300, 777)]  # 同 2-9\nchecks = hg.check(lambda v, g, h, out: layer_one(shifted(v), g, h, out=out, **config),\n                  lambda v, g, h: F.layer_norm(shifted(v).double(), v.shape[-1:], g.double(), h.double(), eps).float(),\n                  [[(r, c), (c,), (c,)] for r, c in sizes],  # 每项是 x、w、b 的形状\n                  rtol=5e-3, atol=5e-3, guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=0.005，atol=0.005；输出前后各留 65536 个元素的护栏）\n  ✓ 1×1, 1, 1（最大绝对误差 0）\n  ✓ 3×31, 31, 31（最大绝对误差 8.21e-05）\n  ✓ 3×1000, 1000, 1000（最大绝对误差 0.000384）\n  ✓ 5×333, 333, 333（最大绝对误差 0.000377）\n  ✓ 6×4095, 4095, 4095（最大绝对误差 0.000458）\n  ✓ 64×4096, 4096, 4096（最大绝对误差 0.000401）\n  ✓ 300×777, 777, 777（最大绝对误差 0.000795）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "和分步写法、F.layer_norm 比：有效带宽都按 layer_norm 最少要搬的字节算",
+      "code": "out = torch.empty_like(x)\nresult = hg.compare(\n    {\"steps\": lambda: layer_steps(x),  # 分步写法：9 个算子，中间结果进出显存\n     \"torch\": lambda: F.layer_norm(x, (4096,), w, b, eps),\n     \"mine\": lambda: layer_one(x, w, b, out=out, **config)},\n    bytes_moved=lines.least[\"layer_norm\"],  # x、w、b 各读一遍，结果写一遍\n)\nmetrics = result.metrics(\"mine\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\nsteps     5.343  5.332  5.352     100.5      17.7%      0.17×\ntorch    0.9293  0.928 0.9303     577.7     101.8%      1.00×\nmine     0.8991 0.8983 0.8997     597.2     105.3%      1.03×"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-norm\", \"hip\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-10 Norm 与融合（HIP 路线）\n  校验：7/7 通过\n  测量：median_ms 0.8991 · p10_ms 0.8983 · p90_ms 0.8997 · gbps 597.2 · peak_gbps 567.3 · steps_ms 5.343 · torch_ms 0.9293\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/norm/#lab=HGPU1.TZHLasMwEEV_JWhbR8xo9PSu0G03IYvQTXBl2TGpH9hOKIT8e0chtEUgZnTuvQOjm7iKEguxrFWbRCmacW7TdhjnXhRiHi9rfjx1E3fVyqUCZbeotor2YEvEEvQHszpdu8jSmxiqPlte3982u6pO47DZHTYBHGwOexa2zTdTvlEBch8viyitvhciDdfsn8fYswJB8mHBOs7xlAdLJAkvGf-xuVvHgSFJz6ztVh2bxjsV5T8dZ8dTiuclx0_VsqRalC4nr9UXV8z7xFHxIehT3VXDsecGpA8BjAMA74x2VIgJ4Rd5AgSvvA6Gl8Is_LHgyIFzwaAmZF_7OTExwUn0hixq1JpcYFOqzscntU4SE0XWB_SB8q-kaXmEGkmatNLGeEvB5HmPzTwnBhUInQGN1hlj_f3-Aw\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TZHLasMwEEV_JWhbR8xo9PSu0G03IYvQTXBl2TGpH9hOKIT8e0chtEUgZnTuvQOjm7iKEguxrFWbRCmacW7TdhjnXhRiHi9rfjx1E3fVyqUCZbeotor2YEvEEvQHszpdu8jSmxiqPlte3982u6pO47DZHTYBHGwOexa2zTdTvlEBch8viyitvhciDdfsn8fYswJB8mHBOs7xlAdLJAkvGf-xuVvHgSFJz6ztVh2bxjsV5T8dZ8dTiuclx0_VsqRalC4nr9UXV8z7xFHxIehT3VXDsecGpA8BjAMA74x2VIgJ4Rd5AgSvvA6Gl8Is_LHgyIFzwaAmZF_7OTExwUn0hixq1JpcYFOqzscntU4SE0XWB_SB8q-kaXmEGkmatNLGeEvB5HmPzTwnBhUInQGN1hlj_f3-Aw\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-norm/20261223T061104Z-c377358a.json\n星级由关卡页按本关规则计算。\nSubmission('forge-norm'，HIP 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "附：挑战换配置，和 F.layer_norm 比",
+      "code": "configs = hg.compare({\"torch\": lambda: F.layer_norm(x, (4096,), w, b, eps),  # 挑战换配置：block 256、512、1024\n                      **{f\"block_{k}\": (lambda k=k: layer_one(x, w, b, out=out, block=k)) for k in (256, 512, 1024)}},\n                     bytes_moved=lines.least[\"layer_norm\"])",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "           中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch          0.929 0.9279 0.9301     578.0     101.9%      1.00×\nblock_256     0.9284  0.927 0.9298     578.3     101.9%      1.00×\nblock_512      0.899 0.8984 0.9003     597.2     105.3%      1.03×\nblock_1024    0.8934 0.8925 0.9036     601.0     105.9%      1.04×"
+        },
+        {
+          "kind": "chart",
+          "chart": "bar",
+          "caption": "换配置：一次读完的 layer_one 和 F.layer_norm 比",
+          "x": {
+            "label": "配置",
+            "values": [
+              "torch",
+              "block_256",
+              "block_512",
+              "block_1024"
+            ]
+          },
+          "y": {
+            "label": "有效带宽",
+            "unit": "GB/s"
+          },
+          "series": [
+            {
+              "name": "有效带宽",
+              "values": [
+                578.0,
+                578.3,
+                597.2,
+                601.0
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 1：残差加法也放进来：两步各一个算子，一共搬 1.34 GB",
+      "code": "r = torch.randn_like(x)  # 练习 1：残差加法也放进来\nh = x + r\nboth = hg.traffic({\"add\": lambda: x + r, \"norm\": lambda: F.rms_norm(h, (4096,), w, eps)})",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "add：1 个算子读写显存，一共 805 MB；最少要搬 805 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 1.00 倍\n  #  算子       读输入  读中间结果  写中间结果  写输出\n  1  aten::add  537 MB           —           —  268 MB\n  中位数 1.325 ms；按一共搬的字节算，带宽 607.7 GB/s\n\nnorm：1 个算子读写显存，一共 537 MB；最少要搬 537 MB（读到的每个输入读一遍、返回的结果写一遍），一共是最少的 1.00 倍\n  #  算子                   读输入  读中间结果  写中间结果  写输出\n  1  aten::_fused_rms_norm  268 MB           —     65.5 KB  268 MB\n  中位数 0.9326 ms；按一共搬的字节算，带宽 575.7 GB/s\n\n      算子  一共搬  其中中间结果  最少要搬  一共 ÷ 最少  中位数 ms  带宽 GB/s\nadd      1  805 MB             —    805 MB        1.00×      1.325      607.7\nnorm     1  537 MB       65.5 KB    537 MB        1.00×     0.9326      575.7\n按一共搬的字节算，这 2 行的带宽最低 575.7 GB/s，最高 607.7 GB/s"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：行太长，读两遍：每个线程按 Welford 递推，组里用两次 block_sum 合",
+      "lang": "hip",
+      "code": "%%hip layer_long --preset norm_f32 --entry layer_long\n__global__ void layer_long(const float* x, const float* w, const float* b, float* out, int rows, int cols) {\n    const float* row = x + blockIdx.x * cols;  // 练习 2：行太长，读两遍：Welford 递推 + Chan 的合并公式\n    float n = 0.0f, mu = 0.0f, m2 = 0.0f;\n    for (int c = threadIdx.x; c < cols; c += blockDim.x) {  // 第一遍：每个线程一个数一个数地递推\n        float d = row[c] - mu;\n        n += 1.0f; mu += d / n; m2 += d * (row[c] - mu);\n    }\n    float mean = block_sum(n * mu) / cols;  // 整行的均值\n    float var = block_sum(m2 + n * (mu - mean) * (mu - mean)) / cols;  // 整行的 M2 ÷ cols\n    float r = rsqrtf(var + 1e-5f);\n    for (int c = threadIdx.x; c < cols; c += blockDim.x)  // 第二遍：写输出\n        out[blockIdx.x * cols + c] = (row[c] - mean) * r * w[c] + b[c];\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "layer_long · 编译完成 · 23.33 s · 现在可以用 layer_long(x, w) 或 (x, w, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：(6, 262144) 照挑战那样校验，再在 256 × 262144 上和 F.layer_norm 比",
+      "code": "z = torch.randn(256, 262144, device=\"cuda\")\nwz, bz = torch.randn(262144, device=\"cuda\"), torch.randn(262144, device=\"cuda\")\nlong_checks = hg.check(lambda v, g, h, out: layer_long(shifted(v), g, h, out=out),\n                       lambda v, g, h: F.layer_norm(shifted(v).double(), v.shape[-1:], g.double(), h.double(), eps).float(),\n                       [[(6, 262144), (262144,), (262144,)]], rtol=5e-3, atol=5e-3, guard=True)\nlong = hg.compare({\"torch\": lambda: F.layer_norm(z, (262144,), wz, bz, eps), \"mine\": lambda: layer_long(z, wz, bz)},\n                  bytes_moved=4 * (2 * z.numel() + 2 * 262144))",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 1 个形状（float32，rtol=0.005，atol=0.005；输出前后各留 65536 个元素的护栏）\n  ✓ 6×262144, 262144, 262144（最大绝对误差 0.000245）\n通过 1/1\n      中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch     1.428  1.425  1.433     377.4      66.5%      1.00×\nmine      1.451   1.44  1.469     371.3      65.5%      0.98×"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：torch.compile 把分步写法的 9 个 kernel 合成 1 个，再和 F.layer_norm 比",
+      "code": "compiled = torch.compile(layer_steps)  # 练习 3：让编译器替你融合\nfused = hg.trace({\"steps\": lambda: layer_steps(x), \"compiled\": lambda: compiled(x)})\nby_compile = hg.compare({\"torch\": lambda: F.layer_norm(x, (4096,), w, b, eps), \"compiled\": lambda: compiled(x)},\n                        bytes_moved=lines.least[\"layer_norm\"])",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "steps：启动了 9 个 kernel，GPU 忙了 5.290 ms\n  这一行从开始到算完 5.429 ms，GPU 忙的时间占 97%；CPU 交完这一行用了 266.7 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子         kernel                            GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  aten::mean   reduce_kernel                              74.0    508.5         9.6%\n  2  aten::sub    elementwise_kernel_manual_unroll          587.3    818.6        15.5%\n  3  aten::pow    vectorized_elementwise_kernel            1418.5    874.0        16.5%\n  4  aten::mean   reduce_kernel                            2304.8    517.2         9.8%\n  5  aten::add    vectorized_elementwise_kernel            2826.1      1.8         0.0%\n  6  aten::rsqrt  vectorized_elementwise_kernel            2831.5      2.6         0.0%\n  7  aten::mul    elementwise_kernel_manual_unroll         2837.7    823.2        15.6%\n  8  aten::mul    elementwise_kernel_manual_unroll         3673.1    874.4        16.5%\n  9  aten::add    elementwise_kernel_manual_unroll         4559.8    869.5        16.4%\n最耗时的是第 8 个：aten::mul 启动的 elementwise_kernel_manual_unroll，占 GPU 时间的 16.5%\n\ncompiled：启动了 1 个 kernel，GPU 忙了 874.5 µs\n  这一行从开始到算完 1.026 ms，GPU 忙的时间占 85%；CPU 交完这一行用了 140.8 µs（记了 5 遍，这是从开始到算完排在中间的一遍）\n  #  算子                        kernel                                    GPU 上开始 µs  耗时 µs  占 GPU 时间\n  1  Torch-Compiled Region: 0/0  triton_red_fused_add_mean_mul_pow_rsqrt…          151.2    874.5       100.0%\n最耗时的是第 1 个：Torch-Compiled Region: 0/0 启动的 triton_red_fused_add_mean_mul_pow_rsqrt…，占 GPU 时间的 100.0%\n\n          kernel 数    GPU 忙  从开始到算完  GPU 忙的比例  CPU 交完\nsteps             9  5.290 ms      5.429 ms           97%  266.7 µs\ncompiled          1  874.5 µs      1.026 ms           85%  140.8 µs\ntrace 已保存：/work/repo/notebooks/.artifacts/traces/20261223T061141631745Z-2f1943be.json（格式见实验档案馆 docs/lab/schema.json 的 trace）\n         中位数 ms p10 ms p90 ms 带宽 GB/s 占峰值带宽 相对 torch\ntorch       0.9333 0.9319 0.9347     575.3     101.4%      1.00×\ncompiled    0.9094 0.9078 0.9108     590.4     104.1%      1.03×"
+        }
+      ]
+    }
+  ]
+}

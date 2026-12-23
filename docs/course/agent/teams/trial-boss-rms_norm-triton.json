@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "stage": "trial-boss",
+  "task": "rms_norm",
+  "route": "triton",
+  "illustrative": true,
+  "note": "示意轨迹：技术负责人的计划、教训和黑板，工程师的说明，都是教程作者照这套流程写的，不是大模型的原话。不绑起点：团队从你的版本开始量、开始比，工程师交的是录好的完整源码，不是在你的版本上改的。Triton 版的源码在没有 GPU 的机器上用解释器跑过校验。这里只留下校验的结果：收不收、换不换当前版本，看你的卡上配对测出来的数，所以录的时候也不写各方向的结论（seen）。",
+  "model": null,
+  "recorded_at": null,
+  "start": null,
+  "cards_seen": [],
+  "calls": [
+    {
+      "role": "plan",
+      "round": 1,
+      "output": {
+        "stop": false,
+        "reasoning": "一个 program 管一行、整行一次读进来时，读写已经是最少的字节，编译器也会把相邻的读合成宽的读。这一轮派两个不碰字节、只改怎么分活的方向（3-4 的占用率、3-10 的自动调优试的就是这类配置），互不重叠：num_warps 从 4 改成 8，每个线程拿的数少一半；一个 program 管两行，program 少一半，w 读一次给两行用。",
+        "directions": [
+          {
+            "key": "warps-8",
+            "title": "num_warps 改成 8",
+            "expected": 0.03,
+            "prompt": "一个 program 管一行，整行一次读进来、留在寄存器里（BLOCK 取不小于列数的 2 的幂）；启动函数的 num_warps 默认值改成 8。别的不动。"
+          },
+          {
+            "key": "rows-2",
+            "title": "一个 program 管两行",
+            "expected": 0.03,
+            "prompt": "kernel 一次处理相邻两行：行号用 program_id * 2 + tl.arange(0, 2)，数据排成 [2, BLOCK]，按 axis=1 求平方和；超出行数的那一行用 mask 挡住。启动函数派 cdiv(行数, 2) 个 program，多传一个 rows。"
+          }
+        ]
+      }
+    },
+    {
+      "role": "implement",
+      "round": 1,
+      "key": "warps-8",
+      "output": {
+        "source": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef rms_norm_kernel(x_ptr, w_ptr, out_ptr, cols, BLOCK: tl.constexpr):\n    c = tl.arange(0, BLOCK)  # BLOCK 不小于列数：整行一次读进来，留在寄存器里\n    v = tl.load(x_ptr + tl.program_id(0) * cols + c, mask=c < cols, other=0.0)  # 没有数的位置填 0：平方和不变\n    r = tl.rsqrt(tl.sum(v * v, axis=0) / cols + 1e-5)\n    tl.store(out_ptr + tl.program_id(0) * cols + c, v * r * tl.load(w_ptr + c, mask=c < cols), mask=c < cols)\n\ndef rms_norm(x, w, out=None, num_warps=8):\n    out = torch.empty_like(x) if out is None else out\n    cols = x.shape[-1]\n    rms_norm_kernel[(x.numel() // cols,)](x, w, out, cols, BLOCK=triton.next_power_of_2(cols), num_warps=num_warps)\n    return out\n",
+        "note": "整行一次读进来，num_warps 默认 8"
+      },
+      "observation": {
+        "ok": true,
+        "stage": "pair",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "role": "implement",
+      "round": 1,
+      "key": "rows-2",
+      "output": {
+        "source": "import torch\nimport triton\nimport triton.language as tl\n\n@triton.jit\ndef rms_norm_kernel(x_ptr, w_ptr, out_ptr, rows, cols, ROWS: tl.constexpr, BLOCK: tl.constexpr):\n    r = tl.program_id(0) * ROWS + tl.arange(0, ROWS)[:, None]  # 这个 program 管的 ROWS 行\n    c = tl.arange(0, BLOCK)[None, :]  # BLOCK 不小于列数：整行一次读进来，留在寄存器里\n    mask = (r < rows) & (c < cols)\n    v = tl.load(x_ptr + r * cols + c, mask=mask, other=0.0)  # 没有数的位置填 0：平方和不变\n    scale = tl.rsqrt(tl.sum(v * v, axis=1) / cols + 1e-5)  # 每行一个 1 / √(mean(x²) + ε)\n    y = v * scale[:, None] * tl.load(w_ptr + c, mask=c < cols, other=0.0)  # w 读一次，两行一起用\n    tl.store(out_ptr + r * cols + c, y, mask=mask)\n\ndef rms_norm(x, w, out=None, num_warps=4):\n    out = torch.empty_like(x) if out is None else out\n    cols = x.shape[-1]\n    rows = x.numel() // cols\n    rms_norm_kernel[(triton.cdiv(rows, 2),)](x, w, out, rows, cols, ROWS=2, BLOCK=triton.next_power_of_2(cols),\n                                             num_warps=num_warps)\n    return out\n",
+        "note": "一个 program 管相邻两行，w 读一次给两行用"
+      },
+      "observation": {
+        "ok": true,
+        "stage": "pair",
+        "passed": 7,
+        "total": 7
+      }
+    },
+    {
+      "role": "remember",
+      "round": 1,
+      "output": {
+        "lessons": {
+          "warps-8": "num_warps 改的是每个线程拿几个数、一个 CU 上能住几个 program；字节没变，快不快看配对改进",
+          "rows-2": "一个 program 管两行：program 少了，每个线程拿的数多了一倍、寄存器多用了；字节也没变"
+        },
+        "insights": [
+          {
+            "text": "整行一次读进来以后，读写已经是最少的字节；只改怎么分活（num_warps、每个 program 几行）不碰字节，收益要靠配对测出来",
+            "keys": [
+              "warps-8",
+              "rows-2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "role": "plan",
+      "round": 2,
+      "output": {
+        "stop": true,
+        "reasoning": "两个方向都不碰字节，当前版本读一遍 x、写一遍 out：再试下去也是在噪声带里挑，停，预算留着。"
+      }
+    }
+  ]
+}

@@ -140,8 +140,16 @@ const WHO_TEXT = Object.fromEntries(WHO_OPTIONS.map((o) => [o.value, o.label])) 
       <tbody>
         <tr v-for="o in lastRun.outcomes" :key="o.job.id" :class="{ 'is-wrong': !o.correct }">
           <th scope="row">{{ cards[o.index].label }}</th>
-          <td>{{ WHO_TEXT[o.who] }}</td>
-          <td class="is-num">{{ o.beats }} 拍</td>
+          <td>
+            <span>{{ WHO_TEXT[o.who] }}</span>
+            <span class="ta-result__mode" :class="o.who === 'crew' && o.correct ? 'is-par' : ''">{{ o.who === 'crew' ? (o.correct ? '并发齐算' : '并发撞车') : '单人串行' }}</span>
+          </td>
+          <td class="is-num">
+            <div class="ta-result__beats">
+              <span class="ta-result__bar" aria-hidden="true"><span :style="{ width: `${Math.max(3, Math.min(100, (o.beats / 1000) * 100))}%` }" :class="o.who === 'crew' && o.correct ? 'is-fast' : ''" /></span>
+              <span>{{ o.beats }} 拍</span>
+            </div>
+          </td>
           <td>
             <span class="ta-result__mark" :class="o.correct ? 'is-right' : 'is-wrong'">
               <svg v-if="o.correct" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" /></svg>
@@ -348,6 +356,50 @@ const WHO_TEXT = Object.fromEntries(WHO_OPTIONS.map((o) => [o.value, o.label])) 
 .ta-result tfoot th,
 .ta-result tfoot td {
   font-weight: 700;
+}
+
+.ta-result__mode {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: var(--hg-radius-pill);
+  color: var(--hg-ink-3);
+  font-family: var(--hg-font-mono);
+  font-size: 11px;
+}
+
+.ta-result__mode.is-par {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent-ink);
+}
+
+.ta-result__beats {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ta-result__bar {
+  display: inline-block;
+  width: 64px;
+  height: 6px;
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-border);
+  overflow: hidden;
+}
+
+.ta-result__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-ink-3);
+}
+
+.ta-result__bar > span.is-fast {
+  background: var(--hg-accent);
 }
 
 .ta-result__mark {

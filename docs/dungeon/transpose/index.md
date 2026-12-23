@@ -7,6 +7,7 @@ description: 把 9 行 32 列的矩阵转置：用一维的线程编号算出行
 
 <script setup>
 import { stageById } from '@course/outline.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import { SIM_PARAMS } from '@sim/params.ts'
 import MatrixLayout from './scenes/MatrixLayout.vue'
 import TransposeCompare from './scenes/TransposeCompare.vue'
@@ -101,10 +102,20 @@ def transpose(a, b, R, C):
 
 - AMD ROCm Programming Guide 的转置教程：朴素的转置里，相邻线程按行读、按列写。读的地址挨着，能合并成少数几次搬运；写的地址隔着一整列的步长，合并不了，每个线程的写往往要单独搬一次（[Tiling and coalescing: matrix transpose](https://rocm-handbook.amd.com/projects/amd-rocm-programming-guide/en/latest/tutorial/hip-performance-optimization/tiling-matrix-transpose.html)）。
 - 同一篇教程的改法：每组先把一块数顺着读进 LDS，同步以后，再从 LDS 里换个方向取、顺着写回显存，读和写就都能合并。
-- 模拟器只数车，不模拟缓存：上一支小队搬来的车，不会留给下一支用。真卡上跨行读的那一侧，搬来的车可能还在缓存里。两种排法在 RX 9070 XT 上谁快[待实测]。
+- 模拟器只数车，不模拟缓存：上一支小队搬来的车，不会留给下一支用。真卡上跨行读的那一侧，搬来的车可能还在缓存里。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），谁快要看形状，每组 64 个线程：
+
+| 形状 | 顺着 a 排 | 顺着 b 排 |
+| --- | --- | --- |
+| 9 行 2²⁰ 列 | {{ REAL.transpose.alu.flat.a }}～{{ REAL.transpose.memory.flat.a }} ms | {{ REAL.transpose.alu.flat.b }}～{{ REAL.transpose.memory.flat.b }} ms |
+| 2²⁰ 行 9 列 | {{ REAL.transpose.alu.tall.a }}～{{ REAL.transpose.memory.tall.a }} ms | {{ REAL.transpose.alu.tall.b }}～{{ REAL.transpose.memory.tall.b }} ms |
+| 4000 行 4000 列 | {{ REAL.transpose.alu.square.a }}～{{ REAL.transpose.memory.square.a }} ms | {{ REAL.transpose.alu.square.b }}～{{ REAL.transpose.memory.square.b }} ms |
+| 4096 行 4096 列 | {{ REAL.transpose.alu.power.a }}～{{ REAL.transpose.memory.power.a }} ms | {{ REAL.transpose.memory.power.b }}～{{ REAL.transpose.alu.power.b }} ms |
+
+- 表里两个数，是测之前先只做计算、先大量读写显存两种情况：前面跑过什么，会改变用时，但谁快谁慢没有变。
+- 4096 × 4096 的数只比 4000 × 4000 多一点，却慢了几十倍。跨行时地址隔着 2 的整数次幂，很可能都挤到缓存的同几个位置上；原因没有进一步查证。
 
 </DeepDive>
 
 </Solution>
 
-<EvidenceCard kind="simulated">这道题的车次来自浏览器里的模拟器：一车 {{ SIM_PARAMS.lineBytes }} 字节、一个数 {{ SIM_PARAMS.elemBytes }} 字节都是示意值，车次是模拟器照着代码一次一次数出来的，不计时，也不是实测。两种排法在真卡上谁快[待实测]。</EvidenceCard>
+<EvidenceCard kind="simulated">这道题的车次来自浏览器里的模拟器：一车 {{ SIM_PARAMS.lineBytes }} 字节、一个数 {{ SIM_PARAMS.elemBytes }} 字节都是示意值，车次是模拟器照着代码一次一次数出来的，不计时，也不是实测。真卡上的用时写在「出处：转置的读和写」里，标了硬件和日期。</EvidenceCard>

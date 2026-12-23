@@ -568,6 +568,37 @@ const METRIC_LABELS: Record<string, string> = {
   cold_p10_ms: '冷缓存的耗时 p10',
   cold_p90_ms: '冷缓存的耗时 p90',
   cold_gbps: '冷缓存的有效带宽',
+  // 铸造城 Boss 的报告（boss.Report.metrics）：配对改进和噪声带是比例，0.05 就是 5%。
+  gain: '你的版本比 torch 快的比例（配对改进的中位数）',
+  agent_gain: 'Agent 的版本比 torch 快的比例（配对改进的中位数）',
+  noise: '噪声带（torch 自己和自己比的比例）',
+  agent_ms: 'Agent 的版本的耗时中位数',
+  // 3-2 读懂 ISA：hg.isa 从汇编里数出的、每个 lane 同时在路上的读（字节），你的版本和一圈算一个的 add_loop（base）。
+  inflight: '每个 lane 同时在路上的读（hg.isa 从汇编里数的）',
+  base_inflight: 'add_loop（base）每个 lane 同时在路上的读',
+  // 3-3 硬件计数器与指令追踪：hg.thread_trace 量出的每个 wave 平均的周期（Latency + Idle）、其中花在访存上的，
+  // 你的 mine 和改之前的 chunks（base）。
+  cycles: '每个 wave 平均的周期（指令追踪）',
+  mem_cycles: '每个 wave 花在访存上的周期（指令追踪）',
+  base_cycles: 'chunks（base）每个 wave 平均的周期',
+  base_mem_cycles: 'chunks（base）每个 wave 花在访存上的周期',
+  // 3-4 占用率与寄存器压力：hg.occupancy 从 mine 的汇编里读的 VGPR 个数、要的个数（加上存进 scratch 的，4 字节算一个），
+  // 一条 SIMD 最多住几个 wave（hg.occupancy 取的占用率，没有 LDS 时就是编译器写在汇编里的数）。
+  vgpr: '每个 lane 用的 VGPR（hg.occupancy 从汇编里读的）',
+  vgpr_needed: '要的 VGPR（加上存进 scratch 的，4 字节算一个）',
+  waves: '一条 SIMD 最多住几个 wave（hg.occupancy 算的占用率）',
+  // 3-12 GEAK 剖析与复现：geak.reproduce(...).metrics()。在容器里复测官方示例 15 个用例的几何平均加速比，和 GEAK 的
+  // Director 报的几何平均加速比（start_ms、median_ms 按后缀规则显示）。
+  speedup: '你复测的加速比（起点 ÷ GEAK 的最终版本，15 个用例的几何平均）',
+  geak_speedup: 'GEAK 报的加速比（Director 验证的几何平均）',
+  // 试炼场 Boss：trialboss.Report.metrics()。median_ms、p10_ms、p90_ms、gbps 是最终版本（联合版本）在模型里的形状上的，
+  // torch_ms、copy_ms 按后缀规则显示；前向的改进和噪声带是比例，0.05 就是 5%。
+  model_ms: '模型里照公式写的 RMSNorm 的耗时中位数',
+  mine_ms: '你的版本的耗时中位数',
+  forward_ms: '原模型前向的耗时中位数',
+  swapped_ms: '换上联合版本以后前向的耗时中位数',
+  forward_gain: '换上以后前向快的比例（配对改进的中位数）',
+  forward_noise: '前向的噪声带（原模型自己和自己比的比例）',
 }
 
 /** 按后缀认的测量项：长的后缀在前（_roof_tflops 要先于 _tflops，_gpu_ms、_span_ms 要先于 _ms）。 */
@@ -582,8 +613,23 @@ const METRIC_SUFFIXES: readonly [string, string][] = [
   ['_ms', '的耗时中位数'],
 ]
 
+/**
+ * 一关比了两张表时，第二张表的测量项名字前面加了前缀（hg.compare(...).metrics(name, prefix=...)，FG-LAB-11）。
+ * 前缀后面的部分照上面的规则认，标签前面加上是哪张表：small_ 是 2-11 数据小的那张（small_p10_ms → 数据小时：耗时 p10）；
+ * row_、col_ 是副本「行求和与列求和」（X-04）的两张表，两张都带前缀（row_torch_ms → 行求和：torch 的耗时中位数）；
+ * swiglu_、geglu_ 是副本「GELU / SiLU 融合」（X-05）的两张表（geglu_glu_ms → GeGLU：glu 的耗时中位数）；
+ * long_ 是 3-8 K 长的那张表（1024 × 8192 乘 8192 × 1024，long_torch_ms → K 长时：torch 的耗时中位数）；
+ * skew_ 是副本「稀疏矩阵向量乘」（X-07）行长悬殊的那张表（skew_copy_ms → 行长悬殊时：copy 的耗时中位数）。
+ */
+const METRIC_PREFIXES: readonly [string, string][] = [
+  ['small_', '数据小时：'], ['row_', '行求和：'], ['col_', '列求和：'], ['swiglu_', 'SwiGLU：'], ['geglu_', 'GeGLU：'],
+  ['long_', 'K 长时：'], ['skew_', '行长悬殊时：'],
+]
+
 export function metricLabel(name: string): string {
   if (METRIC_LABELS[name]) return METRIC_LABELS[name]
+  const prefix = METRIC_PREFIXES.find(([start]) => name.startsWith(start) && name.length > start.length)
+  if (prefix) return `${prefix[1]}${metricLabel(name.slice(prefix[0].length))}`
   const suffix = METRIC_SUFFIXES.find(([end]) => name.endsWith(end) && name.length > end.length)
   return suffix ? `${name.slice(0, -suffix[0].length)} ${suffix[1]}` : name
 }
@@ -594,6 +640,9 @@ export function metricUnit(name: string): string {
   if (name === 'tflops' || name.endsWith('_tflops')) return 'TFLOPS'
   if (name === 'ridge' || name.endsWith('_intensity')) return 'FLOP/字节'
   if (name.endsWith('_kernels')) return '个'
+  if (name === 'inflight' || name.endsWith('_inflight')) return '字节'
+  if (name === 'cycles' || name.endsWith('_cycles')) return '周期'
+  if (name === 'vgpr' || name === 'vgpr_needed' || name === 'waves') return '个'
   return ''
 }
 

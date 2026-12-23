@@ -10,6 +10,7 @@ description: 上一关你替 Agent 想下一步，这一关把想法写成代码
 import { megabytes, PYODIDE_BYTES } from '@course/agent/pyodide-files.ts'
 import { describeConfig } from '@course/agent/tasks.ts'
 import { neighborsOf, stageById } from '@course/outline.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import { SIM_PARAMS } from '@sim/params.ts'
 import AgentBench from './scenes/AgentBench.vue'
 import RuleLab from './scenes/RuleLab.vue'
@@ -265,7 +266,7 @@ finish(block=block, stride=stride)        # 交卷
 - 回到基础：[旧版第 14 章 14.4 模型怎样调用工具](/part3-agent/chapter14/#_14-4-模型怎样调用工具)，工具名和参数怎样变成一次函数调用，结果怎样回到下一次决定。
 - 深入一层：[旧版第 14 章 14.5 明确这套 Agent 能做什么](/part3-agent/chapter14/#_14-5-明确这套-agent-能做什么)，只想枚举几个参数时，普通的网格搜索可能更简单；Agent 的长处是看着错误信息和实验结果挑下一步。
 
-<EvidenceCard kind="simulated">这一关的周期数和车次，都是浏览器里的模拟器算出来的，不是实测：周期数用的是第 {{ TIMING.code }} 关的示意计时，车次按一车 {{ SIM_PARAMS.lineBytes }} 字节的示意值数，同一组参数每次都一样。一轮最多 {{ STEP_LIMIT }} 步是模拟器的约定，不是 GPU 的限制。你的 Agent 在浏览器里用 Pyodide 运行，调用的工具跑在同一个模拟器上。真卡上这两个参数自动调出来是什么样[待实测]，实验档案馆里还没有这一关的记录。</EvidenceCard>
+<EvidenceCard kind="simulated">这一关的周期数和车次，都是浏览器里的模拟器算出来的，不是实测：周期数用的是第 {{ TIMING.code }} 关的示意计时，车次按一车 {{ SIM_PARAMS.lineBytes }} 字节的示意值数，同一组参数每次都一样。一轮最多 {{ STEP_LIMIT }} 步是模拟器的约定，不是 GPU 的限制。你的 Agent 在浏览器里用 Pyodide 运行，调用的工具跑在同一个模拟器上。在 RX 9070 XT 上，这个任务调不出差别：1000 个数太少，28 组参数都要 {{ REAL.agent.smallUs.min }}～{{ REAL.agent.smallUs.max }} µs，几乎全是启动的开销。换成 2²⁴ 个数，步长 1、2、4 的 21 组都在 {{ REAL.agent.big.min }}～{{ REAL.agent.big.max }} ms，时间花在读写显存上；步长 8 的 7 组 {{ REAL.agent.big8.min }}～{{ REAL.agent.big8.max }} ms，最慢的慢一成多（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>）。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同 1-1～1-13 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

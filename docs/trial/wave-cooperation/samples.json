@@ -1,0 +1,1355 @@
+{
+ "note": "由 scripts/course/wave-samples.py 生成，不要手改。源码取自 notebooks/src/trial/wave-cooperation.md；每类指令几条、按源码一行一行的指令都由 hello_gpu 的 hg.exchanges 读出（同 Notebook）。条数是汇编里写了几条，不是执行了几次。Triton 版按真启动时的特化编译。",
+ "arch": "gfx1201",
+ "date": "2026-12-01",
+ "tools": {
+  "hip": "hipcc（HIP 7.15.26333-0000000，AMD clang 23.0.0git）",
+  "triton": "Triton 3.8.0"
+ },
+ "sources": {
+  "hip": {
+   "exchange": [
+    "__global__ void exchange(const float* x, float* out, int rows, int cols) {  // 一组一个 wave，第 g 组用第 g 种换法",
+    "    int lane = threadIdx.x, v = x[lane];  // x 是 0 到 31：每个 lane 拿出自己的编号",
+    "    int got[] = {__shfl_xor(v, 1),  // 拿 lane ^ 1 的",
+    "                 __shfl_up(v, 1),  // 拿 lane - 1 的；lane 0 往前没有，拿自己的",
+    "                 __shfl(v, 0),  // 都拿 lane 0 的",
+    "                 __builtin_amdgcn_update_dpp(-1, v, 0x111, 0xf, 0xf, false),  // DPP row_shr:1；取不到的留下 -1",
+    "                 __builtin_amdgcn_update_dpp(-1, v, 0x161, 0xf, 0xf, false),  // DPP row_xmask:1：同一行的 lane ^ 1",
+    "                 int(__builtin_amdgcn_permlanex16(v, v, 0x76543210, 0xfedcba98, false, false)),  // 另一行的同一位置",
+    "                 __builtin_amdgcn_readlane(v, 15)};  // 都拿 lane 15 的：先读进 SGPR",
+    "    out[blockIdx.x * 32 + lane] = got[blockIdx.x];",
+    "}"
+   ],
+   "lds_tree": [
+    "__global__ void lds_tree(const float* x, float* out, int n) {  // n 是 32 的整数倍：每个线程正好一个数，不查越界",
+    "    extern __shared__ float lds[];  // reduce_f32：每组 blockDim.x 个 float",
+    "    float v = x[blockIdx.x * blockDim.x + threadIdx.x], total = 0.0f;",
+    "    for (int r = 0; r < 64; ++r) {  // 同一组数，每次加上 r 再合一遍：合 64 次",
+    "        lds[threadIdx.x] = v + r;",
+    "        for (int s = 16; s > 0; s /= 2) {  // 半距树：前一半加上后一半，5 轮",
+    "            __syncthreads();  // 等上一轮都写好",
+    "            if (threadIdx.x < s) lds[threadIdx.x] += lds[threadIdx.x + s];",
+    "        }",
+    "        __syncthreads();",
+    "        if (threadIdx.x == 0) total += lds[0];  // 只有线程 0 读：下一次先改写 lds[0] 的也是它自己",
+    "    }",
+    "    if (threadIdx.x == 0) out[blockIdx.x] = total;",
+    "}"
+   ],
+   "wave_shfl": [
+    "__global__ void wave_shfl(const float* x, float* out, int n) {  // n 是 32 的整数倍",
+    "    float v = x[blockIdx.x * blockDim.x + threadIdx.x], total = 0.0f;",
+    "    for (int r = 0; r < 64; ++r) {",
+    "        float s = v + r;",
+    "        for (int d = 16; d > 0; d /= 2) s += __shfl_xor(s, d);  // 蝶形：和 lane ^ d 交换，5 步后每个 lane 都是 32 个数的和",
+    "        total += s;",
+    "    }",
+    "    if (threadIdx.x == 0) out[blockIdx.x] = total;",
+    "}"
+   ],
+   "wave_dpp": [
+    "constexpr int ROW_XMASK = 0x160;  // DPP 的 row_xmask:k 写作 0x160 + k：拿同一行（16 个 lane）里 lane ^ k 的",
+    "__global__ void wave_dpp(const float* x, float* out, int n) {  // n 是 32 的整数倍",
+    "    float v = x[blockIdx.x * blockDim.x + threadIdx.x], total = 0.0f;",
+    "    for (int r = 0; r < 64; ++r) {",
+    "        float s = v + r;",
+    "        s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_XMASK + 8, 0xf, 0xf, false);  // 取数和加法是同一条指令",
+    "        s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_XMASK + 4, 0xf, 0xf, false);",
+    "        s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_XMASK + 2, 0xf, 0xf, false);",
+    "        s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_XMASK + 1, 0xf, 0xf, false);  // 一行 16 个 lane 都是这一行的和",
+    "        int bits = __float_as_int(s);  // permlanex16 只收整数：按位传过去，再按位变回 float",
+    "        total += s + __int_as_float(__builtin_amdgcn_permlanex16(bits, bits, 0x76543210, 0xfedcba98, false, false));",
+    "    }",
+    "    if (threadIdx.x == 0) out[blockIdx.x] = total;",
+    "}"
+   ],
+   "scan_shfl": [
+    "__global__ void scan_shfl(const float* x, float* out, int rows, int cols) {  // 一组一个 wave，扫 x 的第 g 行（32 个数）",
+    "    int lane = threadIdx.x, i = blockIdx.x * cols + lane;",
+    "    float s = lane < cols ? x[i] : 0.0f;",
+    "    for (int d = 1; d < 32; d *= 2) {  // 每步加上往前第 d 个 lane 的，5 步",
+    "        float t = __shfl_up(s, d);  // lane < d 往前没有，拿到的是自己的，不能加",
+    "        if (lane >= d) s += t;",
+    "    }",
+    "    if (lane < cols) out[i] = s;",
+    "}"
+   ],
+   "scan_dpp": [
+    "constexpr int ROW_SHR = 0x110;  // DPP 的 row_shr:k 写作 0x110 + k：拿同一行往前第 k 个 lane 的",
+    "__global__ void scan_dpp(const float* x, float* out, int rows, int cols) {",
+    "    int lane = threadIdx.x, i = blockIdx.x * cols + lane;",
+    "    float s = lane < cols ? x[i] : 0.0f;",
+    "    s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_SHR + 1, 0xf, 0xf, false);  // 一行开头的 lane 往前没有：加 0",
+    "    s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_SHR + 2, 0xf, 0xf, false);",
+    "    s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_SHR + 4, 0xf, 0xf, false);",
+    "    s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_SHR + 8, 0xf, 0xf, false);  // 两行各扫完了自己的 16 个数",
+    "    float first = __int_as_float(__builtin_amdgcn_readlane(__float_as_int(s), 15));  // 第一行的和（lane 15 的），按位读",
+    "    if (lane >= 16) s += first;  // 第二行再加上第一行的和",
+    "    if (lane < cols) out[i] = s;",
+    "}"
+   ],
+   "naive": [
+    "__global__ void naive(const float* x, float* out, int rows, int cols) {  // 第 g 组扫 x 的第 g 行；一组一个 wave",
+    "    int lane = threadIdx.x;",
+    "    float carry = 0.0f;  // 这一行前面几段的和",
+    "    for (int c = lane; c - lane < cols; c += 32) {  // 一段 32 个数，整个 wave 一起往后走",
+    "        float s = c < cols ? x[blockIdx.x * cols + c] : 0.0f;  // 最后一段不满 32 个：没有数的 lane 拿 0",
+    "        for (int d = 1; d < 32; d *= 2) {  // 同动手第三段的 scan_shfl",
+    "            float t = __shfl_up(s, d);",
+    "            if (lane >= d) s += t;",
+    "        }",
+    "        if (c < cols) out[blockIdx.x * cols + c] = carry + s;",
+    "        carry += __shfl(s, 31);  // lane 31 扫到的就是这一段 32 个数的和",
+    "    }",
+    "}"
+   ]
+  },
+  "triton": [
+   [
+    "@triton.jit",
+    "def exchange_kernel(x_ptr, out_ptr):  # 一个 program 一个 wave（num_warps=1）",
+    "    lane = tl.arange(0, 32)",
+    "    v = tl.load(x_ptr + lane)  # x 是 0 到 31：每个 lane 拿出自己的编号",
+    "    tl.store(out_ptr + lane, tl.gather(v, lane ^ 1, 0))  # 拿 lane ^ 1 的",
+    "    tl.store(out_ptr + 32 + lane, tl.gather(v, tl.maximum(lane - 1, 0), 0))  # 拿 lane - 1 的；lane 0 拿自己的",
+    "    tl.store(out_ptr + 64 + lane, tl.gather(v, lane * 0, 0))  # 都拿 lane 0 的",
+    "    tl.store(out_ptr + 96 + lane, tl.gather(v, lane ^ 16, 0))  # 另一行（隔 16 个 lane）的同一位置",
+    "",
+    "def exchange(x, out):  # 返回编好的 kernel",
+    "    return exchange_kernel[(1,)](x, out, num_warps=1)"
+   ],
+   [
+    "@triton.jit",
+    "def add(a, b):  # 两个数怎么合成一个：tl.reduce、tl.associative_scan 都按它合",
+    "    return a + b",
+    "",
+    "@triton.jit",
+    "def sums_kernel(x_ptr, out_ptr, BLOCK: tl.constexpr):  # 一个 program 合 BLOCK 个数，合 64 次",
+    "    v = tl.load(x_ptr + tl.program_id(0) * BLOCK + tl.arange(0, BLOCK))",
+    "    total = 0.0",
+    "    for r in range(64):  # 每次先加上 r：编译器不能把 64 次并成一次",
+    "        total += tl.reduce(v + r, 0, add)  # 同 tl.sum(v + r)",
+    "    tl.store(out_ptr + tl.program_id(0), total)",
+    "",
+    "def sums(x, out, num_warps):  # 一个 program 256 个数；返回编好的 kernel",
+    "    return sums_kernel[(x.numel() // 256,)](x, out, BLOCK=256, num_warps=num_warps)"
+   ],
+   [
+    "@triton.jit",
+    "def scan_kernel(x_ptr, out_ptr, BLOCK: tl.constexpr):  # 一个 program 扫一行：BLOCK 个数",
+    "    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)",
+    "    v = tl.load(x_ptr + offsets)",
+    "    tl.store(out_ptr + offsets, tl.associative_scan(v, 0, add))  # 同 tl.cumsum(v, 0)",
+    "",
+    "def scan(rows, out, num_warps):  # rows 的每一行扫一遍，一行几个数就是 BLOCK；返回编好的 kernel",
+    "    return scan_kernel[(rows.shape[0],)](rows, out, BLOCK=rows.shape[1], num_warps=num_warps)"
+   ],
+   [
+    "@triton.jit",
+    "def rows_kernel(x_ptr, out_ptr, cols, BLOCK: tl.constexpr):  # 一个 program 扫一行，一段 BLOCK 个数地往后走",
+    "    row = tl.program_id(0)",
+    "    carry = 0.0  # 这一行前面几段的和",
+    "    for start in tl.range(0, cols, BLOCK):",
+    "        offsets = start + tl.arange(0, BLOCK)",
+    "        v = tl.load(x_ptr + row * cols + offsets, mask=offsets < cols, other=0.0)",
+    "        tl.store(out_ptr + row * cols + offsets, carry + tl.associative_scan(v, 0, add), mask=offsets < cols)",
+    "        carry += tl.sum(v, 0)",
+    "",
+    "def naive(x, out):  # 一段 32 个数，一个 wave（同 HIP 版的 naive）；返回编好的 kernel",
+    "    return rows_kernel[(x.shape[0],)](x, out, x.shape[1], BLOCK=32, num_warps=1)"
+   ]
+  ]
+ },
+ "hip": {
+  "exchange": {
+   "name": "exchange",
+   "counts": {
+    "dpp": 2,
+    "permlane": 1,
+    "readlane": 1,
+    "crossbar": 3,
+    "lds": 0,
+    "wait": 1,
+    "barrier": 0
+   },
+   "lines": [
+    {
+     "line": 3,
+     "source": "int got[] = {__shfl_xor(v, 1),  // 拿 lane ^ 1 的",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 4,
+     "source": "__shfl_up(v, 1),  // 拿 lane - 1 的；lane 0 往前没有，拿自己的",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 5,
+     "source": "__shfl(v, 0),  // 都拿 lane 0 的",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 6,
+     "source": "__builtin_amdgcn_update_dpp(-1, v, 0x111, 0xf, 0xf, false),  // DPP row_shr:1；取不到的留下 -1",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_mov_b32_dpp",
+       "control": "row_shr:1",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 7,
+     "source": "__builtin_amdgcn_update_dpp(-1, v, 0x161, 0xf, 0xf, false),  // DPP row_xmask:1：同一行的 lane ^ 1",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_mov_b32_dpp",
+       "control": "row_xmask:1",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 8,
+     "source": "int(__builtin_amdgcn_permlanex16(v, v, 0x76543210, 0xfedcba98, false, false)),  // 另一行的同一位置",
+     "ops": [
+      {
+       "class": "permlane",
+       "op": "v_permlanex16_b32",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 9,
+     "source": "__builtin_amdgcn_readlane(v, 15)};  // 都拿 lane 15 的：先读进 SGPR",
+     "ops": [
+      {
+       "class": "readlane",
+       "op": "v_readlane_b32",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 10,
+     "source": "out[blockIdx.x * 32 + lane] = got[blockIdx.x];",
+     "ops": [
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "instructions": 61
+  },
+  "lds_tree": {
+   "name": "LDS 树",
+   "counts": {
+    "dpp": 0,
+    "permlane": 0,
+    "readlane": 0,
+    "crossbar": 0,
+    "lds": 12,
+    "wait": 12,
+    "barrier": 6
+   },
+   "lines": [
+    {
+     "line": 5,
+     "source": "lds[threadIdx.x] = v + r;",
+     "ops": [
+      {
+       "class": "lds",
+       "op": "ds_store_b32",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 7,
+     "source": "__syncthreads();  // 等上一轮都写好",
+     "ops": [
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      },
+      {
+       "class": "barrier",
+       "op": "s_barrier_wait",
+       "control": "",
+       "count": 5
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_loadcnt_dscnt",
+       "control": "",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "line": 8,
+     "source": "if (threadIdx.x < s) lds[threadIdx.x] += lds[threadIdx.x + s];",
+     "ops": [
+      {
+       "class": "lds",
+       "op": "ds_load_2addr_b32",
+       "control": "",
+       "count": 5
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 5
+      },
+      {
+       "class": "lds",
+       "op": "ds_store_b32",
+       "control": "",
+       "count": 5
+      }
+     ]
+    },
+    {
+     "line": 10,
+     "source": "__syncthreads();",
+     "ops": [
+      {
+       "class": "wait",
+       "op": "s_wait_loadcnt_dscnt",
+       "control": "",
+       "count": 1
+      },
+      {
+       "class": "barrier",
+       "op": "s_barrier_wait",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 11,
+     "source": "if (threadIdx.x == 0) total += lds[0];  // 只有线程 0 读：下一次先改写 lds[0] 的也是它自己",
+     "ops": [
+      {
+       "class": "lds",
+       "op": "ds_load_b32",
+       "control": "",
+       "count": 1
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "instructions": 117
+  },
+  "wave_shfl": {
+   "name": "__shfl_xor",
+   "counts": {
+    "dpp": 0,
+    "permlane": 0,
+    "readlane": 0,
+    "crossbar": 20,
+    "lds": 0,
+    "wait": 14,
+    "barrier": 0
+   },
+   "lines": [
+    {
+     "line": 4,
+     "source": "float s = v + r;",
+     "ops": [
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 5,
+     "source": "for (int d = 16; d > 0; d /= 2) s += __shfl_xor(s, d);  // 蝶形：和 lane ^ d 交换，5 步后每个 lane 都是 32 个数的和",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 20
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 12
+      }
+     ]
+    },
+    {
+     "line": 6,
+     "source": "total += s;",
+     "ops": [
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "instructions": 126
+  },
+  "wave_dpp": {
+   "name": "DPP",
+   "counts": {
+    "dpp": 16,
+    "permlane": 4,
+    "readlane": 0,
+    "crossbar": 0,
+    "lds": 0,
+    "wait": 0,
+    "barrier": 0
+   },
+   "lines": [
+    {
+     "line": 6,
+     "source": "s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_XMASK + 8, 0xf, 0xf, false);  // 取数和加法是同一条指令",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_xmask:8",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "line": 7,
+     "source": "s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_XMASK + 4, 0xf, 0xf, false);",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_xmask:4",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "line": 8,
+     "source": "s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_XMASK + 2, 0xf, 0xf, false);",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_xmask:2",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "line": 9,
+     "source": "s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_XMASK + 1, 0xf, 0xf, false);  // 一行 16 个 lane 都是这一行的和",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_xmask:1",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "line": 11,
+     "source": "total += s + __int_as_float(__builtin_amdgcn_permlanex16(bits, bits, 0x76543210, 0xfedcba98, false, false));",
+     "ops": [
+      {
+       "class": "permlane",
+       "op": "v_permlanex16_b32",
+       "control": "",
+       "count": 4
+      }
+     ]
+    }
+   ],
+   "instructions": 87
+  },
+  "scan_shfl": {
+   "name": "__shfl_up",
+   "counts": {
+    "dpp": 0,
+    "permlane": 0,
+    "readlane": 0,
+    "crossbar": 5,
+    "lds": 0,
+    "wait": 5,
+    "barrier": 0
+   },
+   "lines": [
+    {
+     "line": 5,
+     "source": "float t = __shfl_up(s, d);  // lane < d 往前没有，拿到的是自己的，不能加",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 5
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 6,
+     "source": "if (lane >= d) s += t;",
+     "ops": [
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 3
+      }
+     ]
+    },
+    {
+     "line": 0,
+     "source": "",
+     "ops": [
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "instructions": 90
+  },
+  "scan_dpp": {
+   "name": "DPP",
+   "counts": {
+    "dpp": 4,
+    "permlane": 0,
+    "readlane": 1,
+    "crossbar": 0,
+    "lds": 0,
+    "wait": 0,
+    "barrier": 0
+   },
+   "lines": [
+    {
+     "line": 5,
+     "source": "s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_SHR + 1, 0xf, 0xf, false);  // 一行开头的 lane 往前没有：加 0",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:1",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 6,
+     "source": "s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_SHR + 2, 0xf, 0xf, false);",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:2",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 7,
+     "source": "s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_SHR + 4, 0xf, 0xf, false);",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:4",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 8,
+     "source": "s += __builtin_amdgcn_update_dpp(0.0f, s, ROW_SHR + 8, 0xf, 0xf, false);  // 两行各扫完了自己的 16 个数",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:8",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 9,
+     "source": "float first = __int_as_float(__builtin_amdgcn_readlane(__float_as_int(s), 15));  // 第一行的和（lane 15 的），按位读",
+     "ops": [
+      {
+       "class": "readlane",
+       "op": "v_readlane_b32",
+       "control": "",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "instructions": 41
+  },
+  "naive": {
+   "name": "naive",
+   "counts": {
+    "dpp": 0,
+    "permlane": 0,
+    "readlane": 0,
+    "crossbar": 6,
+    "lds": 0,
+    "wait": 6,
+    "barrier": 0
+   },
+   "lines": [
+    {
+     "line": 7,
+     "source": "float t = __shfl_up(s, d);",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 5
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 5
+      }
+     ]
+    },
+    {
+     "line": 11,
+     "source": "carry += __shfl(s, 31);  // lane 31 扫到的就是这一段 32 个数的和",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 1
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "instructions": 106
+  }
+ },
+ "triton": {
+  "exchange": {
+   "name": "exchange",
+   "counts": {
+    "dpp": 0,
+    "permlane": 0,
+    "readlane": 1,
+    "crossbar": 3,
+    "lds": 0,
+    "wait": 3,
+    "barrier": 0
+   },
+   "lines": [
+    {
+     "line": 8,
+     "source": "tl.store(out_ptr + lane, tl.gather(v, lane ^ 1, 0))  # 拿 lane ^ 1 的",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 1
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 9,
+     "source": "tl.store(out_ptr + 32 + lane, tl.gather(v, tl.maximum(lane - 1, 0), 0))  # 拿 lane - 1 的；lane 0 拿自己的",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 1
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 10,
+     "source": "tl.store(out_ptr + 64 + lane, tl.gather(v, lane * 0, 0))  # 都拿 lane 0 的",
+     "ops": [
+      {
+       "class": "readlane",
+       "op": "v_readlane_b32",
+       "control": "",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "line": 11,
+     "source": "tl.store(out_ptr + 96 + lane, tl.gather(v, lane ^ 16, 0))  # 另一行（隔 16 个 lane）的同一位置",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 1
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "instructions": 31,
+   "warps": 1
+  },
+  "sums_1": {
+   "name": "1 个 wave",
+   "counts": {
+    "dpp": 16,
+    "permlane": 4,
+    "readlane": 4,
+    "crossbar": 0,
+    "lds": 0,
+    "wait": 0,
+    "barrier": 0
+   },
+   "lines": [
+    {
+     "line": 18,
+     "source": "return a + b",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:8",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:4",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:2",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:1",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "line": 25,
+     "source": "total += tl.reduce(v + r, 0, add)  # 同 tl.sum(v + r)",
+     "ops": [
+      {
+       "class": "permlane",
+       "op": "v_permlanex16_b32",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "readlane",
+       "op": "v_readlane_b32",
+       "control": "",
+       "count": 4
+      }
+     ]
+    }
+   ],
+   "instructions": 121,
+   "warps": 1
+  },
+  "sums_2": {
+   "name": "2 个 wave",
+   "counts": {
+    "dpp": 20,
+    "permlane": 4,
+    "readlane": 4,
+    "crossbar": 0,
+    "lds": 8,
+    "wait": 8,
+    "barrier": 8
+   },
+   "lines": [
+    {
+     "line": 18,
+     "source": "return a + b",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:8",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:4",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:2",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:1",
+       "count": 4
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_xmask:1",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "line": 25,
+     "source": "total += tl.reduce(v + r, 0, add)  # 同 tl.sum(v + r)",
+     "ops": [
+      {
+       "class": "barrier",
+       "op": "s_barrier_wait",
+       "control": "",
+       "count": 8
+      },
+      {
+       "class": "permlane",
+       "op": "v_permlanex16_b32",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "readlane",
+       "op": "v_readlane_b32",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "lds",
+       "op": "ds_store_b32",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "lds",
+       "op": "ds_load_b32",
+       "control": "",
+       "count": 4
+      }
+     ]
+    }
+   ],
+   "instructions": 176,
+   "warps": 2
+  },
+  "sums_4": {
+   "name": "4 个 wave",
+   "counts": {
+    "dpp": 24,
+    "permlane": 4,
+    "readlane": 4,
+    "crossbar": 0,
+    "lds": 8,
+    "wait": 8,
+    "barrier": 8
+   },
+   "lines": [
+    {
+     "line": 18,
+     "source": "return a + b",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:8",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:4",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:2",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:1",
+       "count": 4
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_xmask:2",
+       "count": 4
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_xmask:1",
+       "count": 4
+      }
+     ]
+    },
+    {
+     "line": 25,
+     "source": "total += tl.reduce(v + r, 0, add)  # 同 tl.sum(v + r)",
+     "ops": [
+      {
+       "class": "barrier",
+       "op": "s_barrier_wait",
+       "control": "",
+       "count": 8
+      },
+      {
+       "class": "permlane",
+       "op": "v_permlanex16_b32",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "readlane",
+       "op": "v_readlane_b32",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "lds",
+       "op": "ds_store_b32",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "lds",
+       "op": "ds_load_b32",
+       "control": "",
+       "count": 4
+      }
+     ]
+    }
+   ],
+   "instructions": 167,
+   "warps": 4
+  },
+  "sums_8": {
+   "name": "8 个 wave",
+   "counts": {
+    "dpp": 14,
+    "permlane": 2,
+    "readlane": 2,
+    "crossbar": 0,
+    "lds": 4,
+    "wait": 4,
+    "barrier": 4
+   },
+   "lines": [
+    {
+     "line": 18,
+     "source": "return a + b",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:8",
+       "count": 2
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:4",
+       "count": 2
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:2",
+       "count": 2
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:1",
+       "count": 2
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 2
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_xmask:4",
+       "count": 2
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_xmask:2",
+       "count": 2
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_xmask:1",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "line": 25,
+     "source": "total += tl.reduce(v + r, 0, add)  # 同 tl.sum(v + r)",
+     "ops": [
+      {
+       "class": "barrier",
+       "op": "s_barrier_wait",
+       "control": "",
+       "count": 4
+      },
+      {
+       "class": "permlane",
+       "op": "v_permlanex16_b32",
+       "control": "",
+       "count": 2
+      },
+      {
+       "class": "readlane",
+       "op": "v_readlane_b32",
+       "control": "",
+       "count": 2
+      },
+      {
+       "class": "lds",
+       "op": "ds_store_b32",
+       "control": "",
+       "count": 2
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 2
+      },
+      {
+       "class": "lds",
+       "op": "ds_load_b32",
+       "control": "",
+       "count": 2
+      }
+     ]
+    }
+   ],
+   "instructions": 106,
+   "warps": 8
+  },
+  "scan_1": {
+   "name": "1 个 wave",
+   "counts": {
+    "dpp": 0,
+    "permlane": 0,
+    "readlane": 0,
+    "crossbar": 6,
+    "lds": 0,
+    "wait": 6,
+    "barrier": 0
+   },
+   "lines": [
+    {
+     "line": 18,
+     "source": "return a + b",
+     "ops": [
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 6
+      }
+     ]
+    },
+    {
+     "line": 35,
+     "source": "tl.store(out_ptr + offsets, tl.associative_scan(v, 0, add))  # 同 tl.cumsum(v, 0)",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 6
+      }
+     ]
+    }
+   ],
+   "instructions": 77,
+   "warps": 1
+  },
+  "scan_4": {
+   "name": "4 个 wave",
+   "counts": {
+    "dpp": 0,
+    "permlane": 0,
+    "readlane": 0,
+    "crossbar": 5,
+    "lds": 2,
+    "wait": 7,
+    "barrier": 1
+   },
+   "lines": [
+    {
+     "line": 18,
+     "source": "return a + b",
+     "ops": [
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 6
+      }
+     ]
+    },
+    {
+     "line": 35,
+     "source": "tl.store(out_ptr + offsets, tl.associative_scan(v, 0, add))  # 同 tl.cumsum(v, 0)",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 5
+      },
+      {
+       "class": "lds",
+       "op": "ds_store_b32",
+       "control": "",
+       "count": 1
+      },
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 1
+      },
+      {
+       "class": "barrier",
+       "op": "s_barrier_wait",
+       "control": "",
+       "count": 1
+      },
+      {
+       "class": "lds",
+       "op": "ds_load_b96",
+       "control": "",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "instructions": 97,
+   "warps": 4
+  },
+  "naive": {
+   "name": "naive",
+   "counts": {
+    "dpp": 4,
+    "permlane": 1,
+    "readlane": 1,
+    "crossbar": 5,
+    "lds": 0,
+    "wait": 5,
+    "barrier": 0
+   },
+   "lines": [
+    {
+     "line": 18,
+     "source": "return a + b",
+     "ops": [
+      {
+       "class": "wait",
+       "op": "s_wait_dscnt",
+       "control": "",
+       "count": 5
+      }
+     ]
+    },
+    {
+     "line": 47,
+     "source": "tl.store(out_ptr + row * cols + offsets, carry + tl.associative_scan(v, 0, add), mask=offsets < cols)",
+     "ops": [
+      {
+       "class": "crossbar",
+       "op": "ds_bpermute_b32",
+       "control": "",
+       "count": 5
+      }
+     ]
+    },
+    {
+     "line": 48,
+     "source": "carry += tl.sum(v, 0)",
+     "ops": [
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:8",
+       "count": 1
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:4",
+       "count": 1
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:2",
+       "count": 1
+      },
+      {
+       "class": "dpp",
+       "op": "v_add_f32_dpp",
+       "control": "row_shr:1",
+       "count": 1
+      },
+      {
+       "class": "permlane",
+       "op": "v_permlanex16_b32",
+       "control": "",
+       "count": 1
+      },
+      {
+       "class": "readlane",
+       "op": "v_readlane_b32",
+       "control": "",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "instructions": 90,
+   "warps": 1
+  }
+ }
+}

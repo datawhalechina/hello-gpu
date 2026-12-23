@@ -49,6 +49,16 @@ export interface SandboxStep {
   index: number
   count: number
   group: StepGroup
+  /** 并行拍下同时执行的全部 StepGroup（开启并行齐步时给出） */
+  groups?: readonly StepGroup[]
+  /** 并行拍下已完成的事件掩码（长度 = result.events.length） */
+  doneEvents?: Uint8Array
+  /** 并行拍下当前拍正在执行的事件掩码 */
+  nowEvents?: Uint8Array
+  /** 并行拍下同时高亮的代码行 */
+  lines?: readonly number[]
+  /** 并行拍下的一句话说明 */
+  summary?: string
   result: RunResult
 }
 

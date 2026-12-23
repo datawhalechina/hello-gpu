@@ -1,0 +1,262 @@
+{
+  "$schema": "../../schema.json",
+  "version": 1,
+  "collector": "Weihong-Liu",
+  "date": "2026-12-23",
+  "note": "R-01 的参考运行：Notebook 里标了 TODO 的地方换成参考解，按读者的顺序（2-1 → 2-2 HIP → 2-2 Triton → 2-3 → 2-4）从空的 artifact 目录开始各跑一遍，末尾另接几个练习单元。计时的代码是仓库提交 5f06d32，代码单元按这一关原来的参考运行逐个重放。环境：本地 pip 装的 ROCm 10.0.0（uv 建的环境），Ubuntu 主机上直接跑，没有用容器；机器上只有这一块 RX 9070 XT，它同时接着桌面。每次计时之前先让同一段代码连着跑 1.2 秒（HELLO_GPU_SPINUP_S=1.2）：这张卡空闲以后频率很低，要跑大半秒才升到稳定值，不先跑会量到偏慢的耗时。",
+  "credential": {
+    "v": 1,
+    "stage": "forge-first-real-kernel",
+    "route": "hip",
+    "at": "2026-12-23T05:45:52Z",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64
+    },
+    "env": {
+      "rocm": "10.0.0",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0"
+    },
+    "checks": {
+      "passed": 7,
+      "total": 7
+    },
+    "metrics": {
+      "median_ms": 1.316354513168335,
+      "p10_ms": 1.3157948493957519,
+      "p90_ms": 1.317142915725708,
+      "gbps": 611.7701272294097,
+      "torch_ms": 1.326174020767212
+    }
+  },
+  "environment": {
+    "platform": "local",
+    "device": {
+      "name": "AMD Radeon RX 9070 XT",
+      "gfx": "gfx1201",
+      "cus": 64,
+      "wave": 32,
+      "memory_bytes": 17095983104
+    },
+    "peak": null,
+    "software": {
+      "rocm": "10.0.0",
+      "hip": "7.15.26333",
+      "torch": "2.13.0+rocm10.0.0",
+      "triton": "3.8.0+git4cff872c.rocm10.0.0",
+      "python": "3.12.3"
+    },
+    "system": {
+      "os": "Ubuntu 24.04.5 LTS",
+      "kernel": "7.0.0-44-generic",
+      "cpu": "12th Gen Intel(R) Core(TM) i5-12600K"
+    },
+    "commit": "5f06d32"
+  },
+  "samples": [
+    {
+      "label": "torch",
+      "note": "n = 2²⁶ 的 FP32 加法，每次读写 12 × 2²⁶ 字节",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.3258750438690186,
+        1.326954960823059,
+        1.326274037361145,
+        1.32635498046875,
+        1.3240740299224854,
+        1.3273550271987915,
+        1.325353980064392,
+        1.326794981956482,
+        1.325834035873413,
+        1.3222750425338745,
+        1.323233962059021,
+        1.3295949697494507,
+        1.3260740041732788,
+        1.3270750045776367,
+        1.3253140449523926,
+        1.3251550197601318,
+        1.3279939889907837,
+        1.3256349563598633,
+        1.3258739709854126,
+        1.3256349563598633,
+        1.331354022026062,
+        1.32579505443573,
+        1.3280739784240723,
+        1.3281550407409668,
+        1.326393961906433,
+        1.3235950469970703,
+        1.3274739980697632,
+        1.3266350030899048,
+        1.3225139379501343,
+        1.3274749517440796
+      ]
+    },
+    {
+      "label": "mine",
+      "note": "n = 2²⁶ 的 FP32 加法，每次读写 12 × 2²⁶ 字节",
+      "method": "GPU current-stream events",
+      "warmup": 5,
+      "repeat": 30,
+      "ms": [
+        1.3158349990844727,
+        1.3160350322723389,
+        1.316514015197754,
+        1.3163549900054932,
+        1.3153949975967407,
+        1.316195011138916,
+        1.3159550428390503,
+        1.3163939714431763,
+        1.3162349462509155,
+        1.31563401222229,
+        1.3159949779510498,
+        1.31619393825531,
+        1.3159949779510498,
+        1.3168740272521973,
+        1.3163549900054932,
+        1.3177540302276611,
+        1.3161150217056274,
+        1.3163950443267822,
+        1.3158349990844727,
+        1.3177950382232666,
+        1.322795033454895,
+        1.3166749477386475,
+        1.3163939714431763,
+        1.3170750141143799,
+        1.3163540363311768,
+        1.3169150352478027,
+        1.3157939910888672,
+        1.316635012626648,
+        1.3164340257644653,
+        1.3157949447631836
+      ]
+    }
+  ],
+  "cells": [
+    {
+      "section": "准备",
+      "title": "一键检查：HIP 路线看「ROCm 和 PyTorch 版本一致」「HIP 编译工具」两行",
+      "code": "import torch\nimport hello_gpu as hg\n\ntorch.manual_seed(0)\nenv = hg.check_env()",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "环境检查\n  ✓ PyTorch 是 ROCm 版：PyTorch 2.13.0+rocm10.0.0，HIP 7.15.26333\n  ✓ 看得到 GPU：AMD Radeon RX 9070 XT（gfx1201）\n  ✓ GPU 算得对：在 GPU 上算了 1024 个数，和 CPU 算的一样\n  ✓ ROCm 和 PyTorch 版本一致：PyTorch 为 ROCm 10.0.0 编译，装的 ROCm 是 10.0.0\n  ✓ HIP 编译工具（HIP 路线用）：hipcc 在 /work/repo/notebooks/part0-intro/.venv/lib/python3.12/site-packages/_rocm_sdk_devel/bin/hipcc，ninja、C++ 编译器和 Python.h 也有\n  ✓ Triton（Triton 路线用）：Triton 3.8.0+git4cff872c.rocm10.0.0，C 编译器和 Python.h 也有\n全部通过，可以做实验。"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "编译：第一版 kernel 一个线程算一个元素，先不写边界检查",
+      "lang": "hip",
+      "code": "%%hip vector_add --entry vector_add\n__global__ void vector_add(const float* a, const float* b, float* out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;  // 全局下标：第几组 × 每组几个 + 组里第几个\n    out[i] = a[i] + b[i];                           // 先不写 if (i < n)\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "vector_add · 编译完成 · 23.01 s · 现在可以用 vector_add(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "先跑一次小的：4096 个 1 加 4096 个 1",
+      "code": "x = torch.ones(4096, device=\"cuda\")\nvector_add(x, x, out=torch.empty_like(x))",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "tensor([2., 2., 2.,  ..., 2., 2., 2.], device='cuda:0')"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "运行：主机端五步，结果和 CPU 上的 h_a + h_b 一模一样",
+      "code": "n = 1 << 20\nh_a, h_b = torch.randn(n), torch.randn(n)  # 主机内存里的两个输入\nd_a = torch.empty(n, device=\"cuda\")        # ① 申请显存，相当于 hipMalloc\nd_b = torch.empty(n, device=\"cuda\")\nd_out = torch.empty(n, device=\"cuda\")\nd_a.copy_(h_a)                             # ② 拷进显存，相当于 hipMemcpy（主机 → 设备）\nd_b.copy_(h_b)\nvector_add(d_a, d_b, out=d_out)            # ③ 启动，相当于 vector_add<<<n / 256, 256>>>，马上返回\ntorch.cuda.synchronize()                   # ④ 等 GPU 算完，相当于 hipDeviceSynchronize\nh_out = d_out.cpu()                        # ⑤ 拷回主机，相当于 hipMemcpy（设备 → 主机）\ntorch.equal(h_out, h_a + h_b)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "True"
+        }
+      ]
+    },
+    {
+      "section": "动手",
+      "title": "校验：7 个长度加护栏，第一版只有组大小整数倍的长度能过",
+      "code": "lengths = [1, 255, 256, 1000, 1024, 1 << 20, (1 << 20) + 1]\nfirst = hg.check(vector_add, torch.add, lengths, inputs=2, guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✗ 1：越界写：输出后面 255 个位置被改写了，kernel 写到了输出外面\n  ✗ 255：越界写：输出后面 1 个位置被改写了，kernel 写到了输出外面\n  ✓ 256（最大绝对误差 0）\n  ✗ 1000：越界写：输出后面 24 个位置被改写了，kernel 写到了输出外面\n  ✓ 1024（最大绝对误差 0）\n  ✓ 1048576（最大绝对误差 0）\n  ✗ 1048577：越界写：输出后面 255 个位置被改写了，kernel 写到了输出外面\n通过 3/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "补上边界检查：让 i >= n 的线程什么也不做",
+      "lang": "hip",
+      "code": "%%hip vector_add --entry vector_add\n__global__ void vector_add(const float* a, const float* b, float* out, int n) {\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) out[i] = a[i] + b[i];  // TODO：只让 i < n 的线程读写\n}",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "vector_add · 编译完成 · 22.77 s · 现在可以用 vector_add(a, b) 调用"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "再校验 7 个长度，全部 ✓ 才拿得到 ★1",
+      "code": "checks = hg.check(vector_add, torch.add, lengths, inputs=2, guard=True)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "校验 7 个形状（float32，rtol=1.3e-06，atol=1e-05；输出前后各留 65536 个元素的护栏）\n  ✓ 1（最大绝对误差 0）\n  ✓ 255（最大绝对误差 0）\n  ✓ 256（最大绝对误差 0）\n  ✓ 1000（最大绝对误差 0）\n  ✓ 1024（最大绝对误差 0）\n  ✓ 1048576（最大绝对误差 0）\n  ✓ 1048577（最大绝对误差 0）\n通过 7/7"
+        }
+      ]
+    },
+    {
+      "section": "挑战",
+      "title": "和 torch 比有效带宽：n = 2²⁶",
+      "code": "n = 1 << 26\nx = torch.randn(n, device=\"cuda\")\ny = torch.randn_like(x)\nout = torch.empty_like(x)\nresult = hg.compare(\n    {\"torch\": lambda: torch.add(x, y, out=out), \"mine\": lambda: vector_add(x, y, out=out)},\n    bytes_moved=12 * n,  # 每个元素读 4 + 4 字节，写 4 字节\n)\nmetrics = result.metrics(\"mine\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "      中位数 ms p10 ms p90 ms 带宽 GB/s 相对 torch\ntorch     1.326  1.324  1.328     607.2      1.00×\nmine      1.316  1.316  1.317     611.8      1.01×\n（还没有这张卡的实测峰值，所以没有占峰值的比例：2-4 关运行 hg.peak() 之后就有了）"
+        }
+      ]
+    },
+    {
+      "section": "交成绩",
+      "code": "hg.submit(\"forge-first-real-kernel\", \"hip\", checks=checks, metrics=metrics)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "通关凭证：2-2 第一个真 kernel（HIP 路线）\n  校验：7/7 通过\n  测量：median_ms 1.316 · p10_ms 1.316 · p90_ms 1.317 · gbps 611.8 · torch_ms 1.326\n通关链接（在浏览器里打开，成绩会导入关卡页）：\nhttps://datawhalechina.github.io/hello-gpu/forge/first-real-kernel/#lab=HGPU1.TY9Na8MwDIb_SvB1ibFkO45zG-y6S-mh7DI8x0lDmw8ctwxK__vksa3DYEs8j16jG7uyFkq2JTcE1rJ-iUOo-jFuqYrBnatTiHM4s5LF5ZKycRxX6lyiEgXWFWCFci90q3Sr8Y1YF66jJ_XGZjflkefXl2LnurDMxe5QWGFEcdiTOPSfROkGFEC9v2ysrdW9ZGG-5vm4-IkMEJwOCWmJ_pg_5iC5eMr4weKYlpmg5A2xYUzK931j0PN_HmX7Y_CnLcevbttCx1qTk5M7U0V8ChTlv4UpdKOb3ydqgEuopVYa6G2k1CVbQfwhbaxqlJVWGw2WmH0wAwotGaiNaGjrjzWvCcCNEYAG0Sphzc92v1NYg1EChakNAt7vXw\n通关码（也可以粘贴到关卡页的「导入成绩」里）：\nHGPU1.TY9Na8MwDIb_SvB1ibFkO45zG-y6S-mh7DI8x0lDmw8ctwxK__vksa3DYEs8j16jG7uyFkq2JTcE1rJ-iUOo-jFuqYrBnatTiHM4s5LF5ZKycRxX6lyiEgXWFWCFci90q3Sr8Y1YF66jJ_XGZjflkefXl2LnurDMxe5QWGFEcdiTOPSfROkGFEC9v2ysrdW9ZGG-5vm4-IkMEJwOCWmJ_pg_5iC5eMr4weKYlpmg5A2xYUzK931j0PN_HmX7Y_CnLcevbttCx1qTk5M7U0V8ChTlv4UpdKOb3ydqgEuopVYa6G2k1CVbQfwhbaxqlJVWGw2WmH0wAwotGaiNaGjrjzWvCcCNEYAG0Sphzc92v1NYg1EChakNAt7vXw\n凭证 JSON 已保存：/work/repo/notebooks/.artifacts/lab/forge-first-real-kernel/20261223T054552Z-c6c1c4af.json\n星级由关卡页按本关规则计算。\nSubmission('forge-first-real-kernel'，HIP 路线)"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 2：组大小换成 64、256、1024",
+      "code": "blocks = {f\"block{b}\": (lambda b=b: vector_add(x, y, out=out, block=b)) for b in (64, 256, 1024)}\nsizes = hg.compare({\"torch\": lambda: torch.add(x, y, out=out), **blocks}, bytes_moved=12 * n)",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "          中位数 ms p10 ms p90 ms 带宽 GB/s 相对 torch\ntorch         1.326  1.324  1.327     607.4      1.00×\nblock64       1.317  1.316  1.317     611.7      1.01×\nblock256      1.317  1.316  1.318     611.6      1.01×\nblock1024     1.316  1.315  1.317     612.0      1.01×\n（还没有这张卡的实测峰值，所以没有占峰值的比例：2-4 关运行 hg.peak() 之后就有了）"
+        }
+      ]
+    },
+    {
+      "section": "练习",
+      "title": "练习 3：拷进一个数组和整个 kernel 各要多久",
+      "code": "copy_in = hg.bench(lambda: d_a.copy_(h_a), label=\"② 拷进一个数组\")\nkernel = hg.bench(lambda: vector_add(d_a, d_b, out=d_out), label=\"③ 整个 kernel\")\nprint(f\"拷进一个数组是整个 kernel 的 {copy_in.median_ms / kernel.median_ms:.1f} 倍\")",
+      "outputs": [
+        {
+          "kind": "text",
+          "text": "② 拷进一个数组：中位数 0.1189 ms（p10 0.1183，p90 0.1196；预热 5 次，计时 30 次）\n③ 整个 kernel：中位数 0.01552 ms（p10 0.01544，p90 0.0156；预热 5 次，计时 30 次）\n拷进一个数组是整个 kernel 的 7.7 倍"
+        }
+      ]
+    }
+  ]
+}

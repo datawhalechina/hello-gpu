@@ -9,6 +9,7 @@ description: 调参时你一直在做三件事：想一想、动手试、看结�
 <script setup>
 import { describeConfig } from '@course/agent/tasks.ts'
 import { neighborsOf, stageById } from '@course/outline.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import { SIM_PARAMS } from '@sim/params.ts'
 import AgentSeat from './scenes/AgentSeat.vue'
 import PathLab from './scenes/PathLab.vue'
@@ -227,7 +228,7 @@ Agent 手里有四样工具，都是你用过的操作：
 - 回到基础：[旧版第 14 章 14.1 从一次手动优化说起](/part3-agent/chapter14/#_14-1-从一次手动优化说起)，手动调一次向量加法要做哪几件事，哪些交给模型去选，哪些交给工具去测。
 - 深入一层：[旧版第 14 章 14.3 理解 ReAct 与反思](/part3-agent/chapter14/#_14-3-理解-react-与反思)，一次改动要写清看到了什么、只改什么、怎样判断，结果回来以后怎样反思。
 
-<EvidenceCard kind="simulated">这一关的周期数、车次和 lane 利用率，都是浏览器里的模拟器算出来的，不是实测：周期数用的是第 {{ TIMING.code }} 关的示意计时，车次按一车 {{ SIM_PARAMS.lineBytes }} 字节的示意值数，同一组参数每次都一样。一轮最多 {{ STEP_LIMIT }} 步是模拟器的约定，不是 GPU 的限制。真卡上这两个参数调出来是什么样[待实测]，实验档案馆里还没有这一关的记录。</EvidenceCard>
+<EvidenceCard kind="simulated">这一关的周期数、车次和 lane 利用率，都是浏览器里的模拟器算出来的，不是实测：周期数用的是第 {{ TIMING.code }} 关的示意计时，车次按一车 {{ SIM_PARAMS.lineBytes }} 字节的示意值数，同一组参数每次都一样。一轮最多 {{ STEP_LIMIT }} 步是模拟器的约定，不是 GPU 的限制。在 RX 9070 XT 上，这个任务调不出差别：1000 个数太少，28 组参数都要 {{ REAL.agent.smallUs.min }}～{{ REAL.agent.smallUs.max }} µs，几乎全是启动的开销。换成 2²⁴ 个数，步长 1、2、4 的 21 组都在 {{ REAL.agent.big.min }}～{{ REAL.agent.big.max }} ms，时间花在读写显存上；步长 8 的 7 组 {{ REAL.agent.big8.min }}～{{ REAL.agent.big8.max }} ms，最慢的慢一成多（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>）。</EvidenceCard>
 
 <style scoped>
 /* 探索一的控制台：上下和正文隔开（同 1-8 支线外面那一层 .as 的 20px）。 */

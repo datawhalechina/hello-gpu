@@ -1,0 +1,687 @@
+{
+ "note": "由 scripts/course/memory-samples.py 生成，不要手改。源码取自 notebooks/src/trial/memory-advanced.md；每条指令几个字节、几条、LDS 字节、在路上的读都由 hello_gpu 的 hg.widths 算出（同 Notebook）。Triton 版按真启动时的特化编译：对齐时指针和 n 带 tt.divisibility = 16。",
+ "arch": "gfx1201",
+ "date": "2026-12-01",
+ "tools": {
+  "hip": "hipcc（HIP 7.15.26333-0000000，AMD clang 23.0.0git）",
+  "triton": "Triton 3.8.0"
+ },
+ "sources": {
+  "hip": {
+   "naive": [
+    "__global__ void naive(const float* x, float* out, int rows, int cols) {  // out = x 的转置：cols 行、rows 列",
+    "    int tiles_c = (cols + 31) / 32, tiles = tiles_c * ((rows + 31) / 32);",
+    "    for (int t = blockIdx.x; t < tiles; t += gridDim.x) {  // 一组 256 个线程搬一块 32 × 32",
+    "        int r0 = t / tiles_c * 32, c0 = t % tiles_c * 32;  // 这一块从 x 的第 r0 行、第 c0 列开始",
+    "        int tx = threadIdx.x % 32, ty = threadIdx.x / 32;  // 8 行 × 32 列的线程，每个线程搬 4 个数",
+    "        for (int k = ty; k < 32; k += 8)",
+    "            if (r0 + k < rows && c0 + tx < cols)  // 读 x 的一行是挨着的，写 out 却隔着 rows 个数",
+    "                out[(c0 + tx) * rows + r0 + k] = x[(r0 + k) * cols + c0 + tx];",
+    "    }",
+    "}"
+   ],
+   "add_loop": [
+    "__global__ void add_loop(const float* a, const float* b, float* out, int n) {",
+    "    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += gridDim.x * blockDim.x)",
+    "        out[i] = a[i] + b[i];  // 一圈一个 float",
+    "}"
+   ],
+   "add4": [
+    "__global__ void add4(const float* a, const float* b, float* out, int n) {",
+    "    for (int i = blockIdx.x * blockDim.x + threadIdx.x; 4 * i < n; i += gridDim.x * blockDim.x) {",
+    "        if (4 * i + 3 < n) {  // 第 i 个 float4：元素 4i 到 4i + 3",
+    "            float4 x = reinterpret_cast<const float4*>(a)[i], y = reinterpret_cast<const float4*>(b)[i];",
+    "            reinterpret_cast<float4*>(out)[i] = make_float4(x.x + y.x, x.y + y.y, x.z + y.z, x.w + y.w);",
+    "        } else {",
+    "            for (int k = 4 * i; k < n; ++k) out[k] = a[k] + b[k];  // 最后凑不满 4 个的，一个一个算",
+    "        }",
+    "    }",
+    "}"
+   ],
+   "columns": [
+    "constexpr int SWIZZLE = 0;  // 1：第 r 行第 col 列改到 col ^ r 去读（下一段用）",
+    "__global__ void columns(const float* x, float* out, int rows, int cols) {  // x：32 行的一块，一行 cols 个数",
+    "    __shared__ float tile[4][32 * 64];  // 一组 4 个 wave，各放一份（cols 不超过 64）",
+    "    int w = threadIdx.x / 32, lane = threadIdx.x % 32;",
+    "    for (int k = lane; k < rows * cols; k += 32) tile[w][k] = x[k];  // 原样放：第 r 行从 r * cols 开始",
+    "    __syncthreads();",
+    "    float sum = 0.0f;",
+    "    for (int j = 0; j < 8; ++j)",
+    "        for (int c = 0; c < 32; ++c) {  // 同一步：32 个 lane 读同一列的 32 个不同的行",
+    "            int r = (lane + j) % 32, col = (c + blockIdx.x) % 32;  // 起点跟着组号转，见下文",
+    "            sum += tile[w][r * cols + (SWIZZLE ? col ^ r : col)];",
+    "        }",
+    "    out[blockIdx.x * blockDim.x + threadIdx.x] = sum;",
+    "}"
+   ]
+  },
+  "triton": {
+   "add_loop_kernel": [
+    "@triton.jit",
+    "def add_loop_kernel(a_ptr, b_ptr, out_ptr, n, BLOCK: tl.constexpr):",
+    "    for start in tl.range(tl.program_id(0) * BLOCK, n, tl.num_programs(0) * BLOCK):  # 一圈算一块",
+    "        offsets = start + tl.arange(0, BLOCK)",
+    "        mask = offsets < n",
+    "        x = tl.load(a_ptr + offsets, mask=mask)",
+    "        y = tl.load(b_ptr + offsets, mask=mask)",
+    "        tl.store(out_ptr + offsets, x + y, mask=mask)",
+    "",
+    "def add_loop(a, b, out, programs, BLOCK=128):  # 一个 program 一个 wave；返回编好的 kernel",
+    "    return add_loop_kernel[(programs,)](a, b, out, a.numel(), BLOCK=BLOCK, num_warps=1)"
+   ],
+   "transpose_kernel": [
+    "@triton.jit",
+    "def transpose_kernel(x_ptr, out_ptr, rows, cols, BM: tl.constexpr, BN: tl.constexpr):",
+    "    r = tl.program_id(0) * BM + tl.arange(0, BM)  # 这一块的 BM 行",
+    "    c = tl.program_id(1) * BN + tl.arange(0, BN)  # 这一块的 BN 列",
+    "    mask = (r[:, None] < rows) & (c[None, :] < cols)",
+    "    tile = tl.load(x_ptr + r[:, None] * cols + c[None, :], mask=mask)  # x 的一行在显存里挨着",
+    "    tl.store(out_ptr + c[None, :] * rows + r[:, None], tile, mask=mask)  # out 的一行是 x 的一列",
+    "",
+    "def transpose(x, out, BM=32, BN=32, num_warps=4):  # out = x 的转置；返回编好的 kernel",
+    "    rows, cols = x.shape",
+    "    grid = (triton.cdiv(rows, BM), triton.cdiv(cols, BN))",
+    "    return transpose_kernel[grid](x, out, rows, cols, BM=BM, BN=BN, num_warps=num_warps)"
+   ]
+  }
+ },
+ "hip": {
+  "add_loop": {
+   "cells": {
+    "读显存": "4 字节 ×2",
+    "写显存": "4 字节 ×1",
+    "读 LDS": "–",
+    "写 LDS": "–"
+   },
+   "instructions": [
+    {
+     "op": "global_load_b32",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 4,
+     "count": 2
+    },
+    {
+     "op": "global_store_b32",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 4,
+     "count": 1
+    }
+   ],
+   "ldsBytes": 0,
+   "inflight": 8
+  },
+  "add4": {
+   "cells": {
+    "读显存": "16 字节 ×2 · 4 字节 ×2",
+    "写显存": "16 字节 ×1 · 4 字节 ×1",
+    "读 LDS": "–",
+    "写 LDS": "–"
+   },
+   "instructions": [
+    {
+     "op": "global_load_b32",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 4,
+     "count": 2
+    },
+    {
+     "op": "global_store_b32",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 4,
+     "count": 1
+    },
+    {
+     "op": "global_load_b128",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 16,
+     "count": 2
+    },
+    {
+     "op": "global_store_b128",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 16,
+     "count": 1
+    }
+   ],
+   "ldsBytes": 0,
+   "inflight": 32
+  },
+  "columns": {
+   "cells": {
+    "读显存": "4 字节 ×1",
+    "写显存": "4 字节 ×1",
+    "读 LDS": "4 字节 ×32",
+    "写 LDS": "4 字节 ×1"
+   },
+   "instructions": [
+    {
+     "op": "global_load_b32",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 4,
+     "count": 1
+    },
+    {
+     "op": "ds_store_b32",
+     "space": "LDS",
+     "direction": "写",
+     "bytes": 4,
+     "count": 1
+    },
+    {
+     "op": "ds_load_b32",
+     "space": "LDS",
+     "direction": "读",
+     "bytes": 4,
+     "count": 32
+    },
+    {
+     "op": "global_store_b32",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 4,
+     "count": 1
+    }
+   ],
+   "ldsBytes": 32768,
+   "inflight": 4
+  },
+  "columns_swizzle": {
+   "cells": {
+    "读显存": "4 字节 ×1",
+    "写显存": "4 字节 ×1",
+    "读 LDS": "4 字节 ×32",
+    "写 LDS": "4 字节 ×1"
+   },
+   "instructions": [
+    {
+     "op": "global_load_b32",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 4,
+     "count": 1
+    },
+    {
+     "op": "ds_store_b32",
+     "space": "LDS",
+     "direction": "写",
+     "bytes": 4,
+     "count": 1
+    },
+    {
+     "op": "ds_load_b32",
+     "space": "LDS",
+     "direction": "读",
+     "bytes": 4,
+     "count": 32
+    },
+    {
+     "op": "global_store_b32",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 4,
+     "count": 1
+    }
+   ],
+   "ldsBytes": 32768,
+   "inflight": 4
+  },
+  "naive": {
+   "cells": {
+    "读显存": "4 字节 ×1",
+    "写显存": "4 字节 ×1",
+    "读 LDS": "–",
+    "写 LDS": "–"
+   },
+   "instructions": [
+    {
+     "op": "global_load_b32",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 4,
+     "count": 1
+    },
+    {
+     "op": "global_store_b32",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 4,
+     "count": 1
+    }
+   ],
+   "ldsBytes": 0,
+   "inflight": 4
+  }
+ },
+ "triton": {
+  "aligned": {
+   "cells": {
+    "读显存": "16 字节 ×2",
+    "写显存": "16 字节 ×1",
+    "读 LDS": "–",
+    "写 LDS": "–"
+   },
+   "instructions": [
+    {
+     "op": "buffer_load_b128",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 16,
+     "count": 2
+    },
+    {
+     "op": "buffer_store_b128",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 16,
+     "count": 1
+    }
+   ],
+   "ldsBytes": 0,
+   "inflight": 32,
+   "label": "对齐",
+   "warps": 1,
+   "constexprs": {
+    "BLOCK": 128
+   }
+  },
+  "shifted": {
+   "cells": {
+    "读显存": "4 字节 ×8",
+    "写显存": "4 字节 ×4",
+    "读 LDS": "–",
+    "写 LDS": "–"
+   },
+   "instructions": [
+    {
+     "op": "buffer_load_b32",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 4,
+     "count": 8
+    },
+    {
+     "op": "buffer_store_b32",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 4,
+     "count": 4
+    }
+   ],
+   "ldsBytes": 0,
+   "inflight": 32,
+   "label": "地址错开 4 字节",
+   "warps": 1,
+   "constexprs": {
+    "BLOCK": 128
+   }
+  },
+  "ragged": {
+   "cells": {
+    "读显存": "4 字节 ×8",
+    "写显存": "4 字节 ×4",
+    "读 LDS": "–",
+    "写 LDS": "–"
+   },
+   "instructions": [
+    {
+     "op": "buffer_load_b32",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 4,
+     "count": 8
+    },
+    {
+     "op": "buffer_store_b32",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 4,
+     "count": 4
+    }
+   ],
+   "ldsBytes": 0,
+   "inflight": 32,
+   "label": "长度不是 16 的倍数",
+   "warps": 1,
+   "constexprs": {
+    "BLOCK": 128
+   }
+  },
+  "four_warps": {
+   "cells": {
+    "读显存": "4 字节 ×2",
+    "写显存": "4 字节 ×1",
+    "读 LDS": "–",
+    "写 LDS": "–"
+   },
+   "instructions": [
+    {
+     "op": "buffer_load_b32",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 4,
+     "count": 2
+    },
+    {
+     "op": "buffer_store_b32",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 4,
+     "count": 1
+    }
+   ],
+   "ldsBytes": 0,
+   "inflight": 8,
+   "label": "num_warps = 4",
+   "warps": 4,
+   "constexprs": {
+    "BLOCK": 128
+   }
+  },
+  "naive": {
+   "cells": {
+    "读显存": "16 字节 ×2",
+    "写显存": "4 字节 ×8",
+    "读 LDS": "16 字节 ×2",
+    "写 LDS": "8 字节 ×4"
+   },
+   "instructions": [
+    {
+     "op": "buffer_load_b128",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 16,
+     "count": 2
+    },
+    {
+     "op": "ds_store_b64",
+     "space": "LDS",
+     "direction": "写",
+     "bytes": 8,
+     "count": 4
+    },
+    {
+     "op": "ds_load_2addr_b64",
+     "space": "LDS",
+     "direction": "读",
+     "bytes": 16,
+     "count": 2
+    },
+    {
+     "op": "buffer_store_b32",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 4,
+     "count": 8
+    }
+   ],
+   "ldsBytes": 4096,
+   "inflight": 32,
+   "label": "naive：块 1 × 1024",
+   "warps": 4,
+   "constexprs": {
+    "BM": 1,
+    "BN": 1024
+   }
+  },
+  "tile32": {
+   "cells": {
+    "读显存": "16 字节 ×2",
+    "写显存": "16 字节 ×2",
+    "读 LDS": "4 字节 ×8",
+    "写 LDS": "4 字节 ×8"
+   },
+   "instructions": [
+    {
+     "op": "buffer_load_b128",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 16,
+     "count": 2
+    },
+    {
+     "op": "ds_store_b32",
+     "space": "LDS",
+     "direction": "写",
+     "bytes": 4,
+     "count": 8
+    },
+    {
+     "op": "ds_load_b32",
+     "space": "LDS",
+     "direction": "读",
+     "bytes": 4,
+     "count": 8
+    },
+    {
+     "op": "buffer_store_b128",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 16,
+     "count": 2
+    }
+   ],
+   "ldsBytes": 4096,
+   "inflight": 32,
+   "label": "块 32 × 32",
+   "warps": 4,
+   "constexprs": {
+    "BM": 32,
+    "BN": 32
+   }
+  },
+  "tile64": {
+   "cells": {
+    "读显存": "16 字节 ×4",
+    "写显存": "16 字节 ×4",
+    "读 LDS": "8 字节 ×8",
+    "写 LDS": "8 字节 ×8"
+   },
+   "instructions": [
+    {
+     "op": "buffer_load_b128",
+     "space": "显存",
+     "direction": "读",
+     "bytes": 16,
+     "count": 4
+    },
+    {
+     "op": "ds_store_2addr_stride64_b32",
+     "space": "LDS",
+     "direction": "写",
+     "bytes": 8,
+     "count": 8
+    },
+    {
+     "op": "ds_load_2addr_b32",
+     "space": "LDS",
+     "direction": "读",
+     "bytes": 8,
+     "count": 8
+    },
+    {
+     "op": "buffer_store_b128",
+     "space": "显存",
+     "direction": "写",
+     "bytes": 16,
+     "count": 4
+    }
+   ],
+   "ldsBytes": 16384,
+   "inflight": 64,
+   "label": "块 64 × 64，num_warps = 8",
+   "warps": 8,
+   "constexprs": {
+    "BM": 64,
+    "BN": 64
+   }
+  }
+ },
+ "store": {
+  "line": "tl.store(out_ptr + c[None, :] * rows + r[:, None], tile, mask=mask)  # out 的一行是 x 的一列",
+  "ops": [
+   "s_bfe_u32",
+   "v_lshlrev_b32_e32",
+   "v_lshlrev_b32_e32",
+   "v_and_b32_e32",
+   "v_and_b32_e32",
+   "v_and_b32_e32",
+   "v_lshlrev_b32_e32",
+   "v_lshlrev_b32_e32",
+   "s_and_b32",
+   "v_and_b32_e32",
+   "s_wait_alu",
+   "s_lshr_b32",
+   "v_bfe_i32",
+   "s_wait_alu",
+   "v_xor_b32_e32",
+   "s_delay_alu",
+   "v_or3_b32",
+   "v_and_or_b32",
+   "v_add_nc_u32_e32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "v_xor_b32_e32",
+   "s_mul_i32",
+   "s_wait_loadcnt",
+   "ds_store_b32",
+   "ds_store_b32",
+   "ds_store_b32",
+   "ds_store_b32",
+   "s_wait_loadcnt",
+   "ds_store_b32",
+   "ds_store_b32",
+   "ds_store_b32",
+   "ds_store_b32",
+   "v_and_or_b32",
+   "v_mul_lo_u32",
+   "s_wait_alu",
+   "s_add_co_i32",
+   "v_add_nc_u32_e32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "v_xad_u32",
+   "s_wait_alu",
+   "v_or_b32_e32",
+   "v_add_lshl_u32",
+   "s_wait_alu",
+   "v_cndmask_b32_e64",
+   "s_mov_b32",
+   "s_wait_dscnt",
+   "s_barrier_signal",
+   "s_barrier_wait",
+   "ds_load_b32",
+   "ds_load_b32",
+   "ds_load_b32",
+   "ds_load_b32",
+   "ds_load_b32",
+   "ds_load_b32",
+   "ds_load_b32",
+   "ds_load_b32",
+   "v_mul_lo_u32",
+   "v_add_lshl_u32",
+   "s_and_b32",
+   "s_wait_alu",
+   "s_delay_alu",
+   "v_cndmask_b32_e32",
+   "s_wait_dscnt",
+   "buffer_store_b128",
+   "s_wait_dscnt",
+   "buffer_store_b128"
+  ],
+  "text": [
+   "s_bfe_u32 s2, ttmp8, 0x50019",
+   "v_lshlrev_b32_e32 v12, 5, v0",
+   "v_lshlrev_b32_e32 v13, 4, v0",
+   "v_and_b32_e32 v14, 28, v0",
+   "v_and_b32_e32 v12, 0x60, v12",
+   "v_and_b32_e32 v13, 0x180, v13",
+   "v_lshlrev_b32_e32 v15, 3, v0",
+   "v_lshlrev_b32_e32 v16, 7, v0",
+   "s_and_b32 s0, s10, 0x60",
+   "v_and_b32_e32 v15, 0x78, v15",
+   "s_wait_alu depctr_sa_sdst(0)",
+   "s_lshr_b32 s1, s0, 2",
+   "v_bfe_i32 v0, v0, 4, 1",
+   "s_wait_alu depctr_sa_sdst(0)",
+   "v_xor_b32_e32 v14, s1, v14",
+   "s_delay_alu instid0(VALU_DEP_1) | instskip(SKIP_1) | instid1(VALU_DEP_2)",
+   "v_or3_b32 v12, v12, v13, v14",
+   "v_and_or_b32 v13, 0x600, v16, v15",
+   "v_add_nc_u32_e32 v14, 0, v12",
+   "v_xad_u32 v15, 0x440, v12, 0",
+   "v_xad_u32 v16, 0x804, v12, 0",
+   "v_xad_u32 v17, 0xc44, v12, 0",
+   "v_xad_u32 v18, 0x220, v12, 0",
+   "v_xad_u32 v19, 0x660, v12, 0",
+   "v_xad_u32 v20, 0xa24, v12, 0",
+   "v_xad_u32 v12, 0xe64, v12, 0",
+   "v_xor_b32_e32 v13, s0, v13",
+   "s_mul_i32 s0, s8, s12",
+   "s_wait_loadcnt 0x1",
+   "ds_store_b32 v14, v1",
+   "ds_store_b32 v15, v2",
+   "ds_store_b32 v16, v3",
+   "ds_store_b32 v17, v4",
+   "s_wait_loadcnt 0x0",
+   "ds_store_b32 v18, v5",
+   "ds_store_b32 v19, v6",
+   "ds_store_b32 v20, v7",
+   "ds_store_b32 v12, v8",
+   "v_and_or_b32 v0, 0x804, v0, v13",
+   "v_mul_lo_u32 v9, v9, s8",
+   "s_wait_alu depctr_sa_sdst(0)",
+   "s_add_co_i32 s0, s0, s11",
+   "v_add_nc_u32_e32 v1, 0, v0",
+   "v_xad_u32 v2, 0x88, v0, 0",
+   "v_xad_u32 v3, 0x110, v0, 0",
+   "v_xad_u32 v4, 0x198, v0, 0",
+   "v_xad_u32 v5, v0, 4, 0",
+   "v_xad_u32 v6, 0x8c, v0, 0",
+   "v_xad_u32 v7, 0x114, v0, 0",
+   "v_xad_u32 v13, 0x19c, v0, 0",
+   "s_wait_alu depctr_sa_sdst(0)",
+   "v_or_b32_e32 v10, s0, v10",
+   "v_add_lshl_u32 v8, v10, v9, 2",
+   "s_wait_alu depctr_sa_sdst(0)",
+   "v_cndmask_b32_e64 v8, 0x80000000, v8, s0",
+   "s_mov_b32 s0, s6",
+   "s_wait_dscnt 0x0",
+   "s_barrier_signal -1",
+   "s_barrier_wait -1",
+   "ds_load_b32 v0, v1",
+   "ds_load_b32 v1, v2",
+   "ds_load_b32 v2, v3",
+   "ds_load_b32 v3, v4",
+   "ds_load_b32 v4, v5",
+   "ds_load_b32 v5, v6",
+   "ds_load_b32 v6, v7",
+   "ds_load_b32 v7, v13",
+   "v_mul_lo_u32 v13, v11, s8",
+   "v_add_lshl_u32 v9, v10, v13, 2",
+   "s_and_b32 s1, s7, 0xffff",
+   "s_wait_alu depctr_sa_sdst(0)",
+   "s_delay_alu instid0(VALU_DEP_1)",
+   "v_cndmask_b32_e32 v9, 0x80000000, v9, vcc_lo",
+   "s_wait_dscnt 0x4",
+   "buffer_store_b128 v[0:3], v8, s[0:3], null offen",
+   "s_wait_dscnt 0x0",
+   "buffer_store_b128 v[4:7], v9, s[0:3], null offen"
+  ]
+ }
+}

@@ -33,7 +33,7 @@ const GFX = HW.params.gfx.value
 const LANES = HW.params.streamProcessors.value
 const TORCH_CUS = cuReading(BOOK_GPU, 'torch').value
 // 实验档案馆的参考记录在这张卡上测（R-01），硬件参数同样从 hardware.json 读。
-const REF = HARDWARE_DEVICES['ai-pro-r9700']
+const REF = HARDWARE_DEVICES['rx-9070-xt']
 
 // 实验平台的 GPU 和版本从 lab-platforms.json 读（L-06），查不到的是「[待实测]」。
 const fact = (id, key) => platformFact(platformById(id), key).text
@@ -169,7 +169,7 @@ HIP 运行时、ROCr 运行时、`rocminfo`、`amd-smi` 都是 ROCm 的组件。
 - PyTorch 的 `multi_processor_count` 就是 HIP 设备属性里的 `multiProcessorCount`。ROCm 的 HIP 运行时（clr）在 gfx10、gfx11 和 gfx12.0–12.4 上默认进 WGP 模式（[rocsettings.cpp](https://github.com/ROCm/rocm-systems/blob/3e6495e3a33a6d2bf4855e69f17f42b6185c0b71/projects/clr/rocclr/device/rocm/rocsettings.cpp#L174-L181)），这时把计算单元数取一半（[rocdevice.cpp](https://github.com/ROCm/rocm-systems/blob/3e6495e3a33a6d2bf4855e69f17f42b6185c0b71/projects/clr/rocclr/device/rocm/rocdevice.cpp#L1148-L1149)），再填进 `multiProcessorCount`（[hip_device.cpp](https://github.com/ROCm/rocm-systems/blob/3e6495e3a33a6d2bf4855e69f17f42b6185c0b71/projects/clr/hipamd/src/hip_device.cpp#L685)）。
 - 环境变量 `GPU_ENABLE_WGP_MODE=0` 能关掉 WGP 模式，PyTorch 就报计算单元数。`hg.device_card()` 会看这个变量，卡片上写的总是计算单元。
 - wave 大小：RDNA 架构 32 个线程，CDNA 架构 64 个（[HIP 文档：Warp (or Wavefront)](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/programming_model.html#wavefront)）。
-- 实验档案馆的参考记录在 {{ REF.name }} 上测，它和 {{ HW.name }} 同为 `{{ REF.params.gfx.value }}`、{{ REF.params.cuCount.value }} 个计算单元：PyTorch 的 `multi_processor_count` 打印 32，rocminfo 的 `Compute Unit` 打印 64；`warp_size` 和 `Wavefront Size` 都是 32。
+- 实验档案馆的参考记录在 {{ REF.name }} 上测（`{{ REF.params.gfx.value }}`、{{ REF.params.cuCount.value }} 个计算单元）：PyTorch 的 `multi_processor_count` 打印 32，rocminfo 的 `Compute Unit` 打印 64；`warp_size` 和 `Wavefront Size` 都是 32。
 
 </DeepDive>
 
@@ -188,7 +188,7 @@ HIP 运行时、ROCr 运行时、`rocminfo`、`amd-smi` 都是 ROCm 的组件。
 - ★1：把读出的三个数填进 `mine`，交给 `hg.check_card` 核对。CU 数要数计算单元（不是 WGP），显存要换成 GiB。
 - ★2、★3：`hg.race(n)` 让 CPU 和 GPU 算同一个 n×n 的 FP32 矩阵乘。★2 只比计算，数据事先放进显存；★3 把拷进、拷回也算上，就是 {{ PANORAMA.code }} 关那段旅程的头尾两步。
 
-n 从 32 开始往大改。矩阵乘要算 2·n³ 次浮点运算，只搬 3·n² 个数：n 越大，每搬一个数要算的次数越多，拷贝的时间就越摊得开。从多大的 n 起 GPU 更快，看你的卡和 CPU。参考记录里 {{ REF.name }} 对上 32 个线程的 Threadripper PRO 9975WX：数据已在显存里，n = 512 起 GPU 更快（CPU ÷ GPU = 2.02）；算上拷进拷回，要到 n = 1024（6.47）。
+n 从 32 开始往大改。矩阵乘要算 2·n³ 次浮点运算，只搬 3·n² 个数：n 越大，每搬一个数要算的次数越多，拷贝的时间就越摊得开。从多大的 n 起 GPU 更快，看你的卡和 CPU。参考记录里 {{ REF.name }} 对上 10 个线程的 i5-12600K：n = 128 时 CPU 还快得多，n = 256 起 GPU 更快。数据已在显存里，CPU ÷ GPU = 23.7；算上拷进拷回，17.3。
 
 计时由 `hg.race` 负责，GPU 计时的门道在 {{ TIMING.code }} 关。
 
@@ -234,7 +234,7 @@ card = hg.device_card()
 - 回到基础：[{{ PANORAMA.code }}「{{ PANORAMA.title }}」](/novice/gpu-panorama/)：这一关读出的三个数，就是全景图里计算单元、wave 和显存的大小。
 - 深入一层：[旧版附录 B · 换一张卡](/appendix/appendix-b-switch-gpu/#b-1-第一步-从自己的型号查到-gfx-代号)：从产品型号查到 gfx 代号，再按它装 ROCm 版 PyTorch。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon AI PRO R9700" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-11-11" entry="forge-your-gpu/shared-ai-pro-r9700-2026-11-11">PyTorch 和 rocminfo 打印的数、挑战里 CPU 和 GPU 的快慢，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，完整输出和原始样本见档案条目。{{ HW.name }} 的计算单元数和显存容量出自 AMD 产品页，gfx 代号出自 ROCm 的 GPU 规格表；wave 大小按架构固定出自 HIP 文档，PyTorch 在 RDNA 卡上按 WGP 计数出自 ROCm 运行时的源码。探索里的方格和条形图是示意；导入卡片以后，探索画的是你的 Notebook 读出的数，只存在你的浏览器里。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-your-gpu/shared-rx-9070-xt-2026-12-23">PyTorch 和 rocminfo 打印的数、挑战里 CPU 和 GPU 的快慢，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，完整输出和原始样本见档案条目。{{ HW.name }} 的计算单元数和显存容量出自 AMD 产品页，gfx 代号出自 ROCm 的 GPU 规格表；wave 大小按架构固定出自 HIP 文档，PyTorch 在 RDNA 卡上按 WGP 计数出自 ROCm 运行时的源码。探索里的方格和条形图是示意；导入卡片以后，探索画的是你的 Notebook 读出的数，只存在你的浏览器里。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同新手村各关的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */
