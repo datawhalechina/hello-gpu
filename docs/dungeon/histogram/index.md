@@ -7,6 +7,7 @@ description: 一张 16 × 16 的小图，数每一档亮度各有几个像素。
 
 <script setup>
 import { stageById } from '@course/outline.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import HistSandbox from './scenes/HistSandbox.vue'
 import PixelImage from './scenes/PixelImage.vue'
 import { BLOCK_LEVELS, EXERCISE_ID, EXPECTED, FEWEST, LAUNCH, LEVELS, MERGE_CAP, PIXELS, SIDE, STAR_LABELS } from './challenge.ts'
@@ -102,7 +103,7 @@ def histogram(a, hist, n):
 - HIP 文档：原子函数是「读出、修改、写回」一次做完的操作；好几个线程对同一个位置做原子操作时，按不确定的先后一个一个来。原子操作既能用在共享内存（LDS）上，也能用在显存上（[Atomic functions](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#atomic-functions)）。
 - HIP 文档：`__shared__` 声明的变量，只有同一个线程块的线程能访问，寿命和这个线程块一样长（[`__shared__`](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#shared)）。所以每组数好的数，要在这一组做完之前合进显存。
 - rocPRIM 的 block_histogram 也把一组的直方图放在共享内存里：例子先用 init_histogram 把计数清零，同步，再往上加。它的 using_atomic 做法用原子加更新计数；文档的性能说明写着，很多线程同时更新同一个计数时，性能会下降（[rocPRIM Histogram](https://rocm.docs.amd.com/projects/rocPRIM/en/latest/block_ops/ops_classes/histogram.html)）。
-- 「排队」只数原子加的次数，不算时间：排一次队要等多久，模拟器没有算。三种写法在 RX 9070 XT 上各用多久[待实测]。
+- 「排队」只数原子加的次数，不算时间：排一次队要等多久，模拟器没有算。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），2²⁴ 个像素、每组 64 个线程，亮度随机时，每个像素直接加要 {{ REAL.hist.random.direct }} ms；先在货架上数，合并 8 档 {{ REAL.hist.random.all }} ms，只合并数到的 {{ REAL.hist.random.some }} ms，快十倍上下。每组只有两档亮度、更多线程挤同一格时，直接加慢到 {{ REAL.hist.two_levels.direct }} ms，另外两种都是 {{ REAL.hist.two_levels.some }} ms 上下。少合并几档，在这里量不出差别：时间主要花在读像素和往货架上加。
 
 </DeepDive>
 

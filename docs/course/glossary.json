@@ -176,7 +176,7 @@
     "zone": "novice",
     "short": "显存搬运的最小整块，哪怕只要一个数，也要整块搬。",
     "analogy": "一车：装满装不满都算一趟。",
-    "analogyLimit": "模拟器里一车装多少是示意值，真卡上的大小以实测为准[待实测]。",
+    "analogyLimit": "模拟器里一车装多少是示意值；真卡上每一级缓存的一车不一样大。",
     "links": ["novice-coalescing", "novice-boss"]
   },
   "stride": {

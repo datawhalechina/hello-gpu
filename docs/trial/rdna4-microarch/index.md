@@ -12,6 +12,7 @@ import { data as archive } from '@course/labArchive.data.ts'
 import { archiveHref } from '@course/labArchive.ts'
 import { neighborsOf, stageById } from '@course/outline.ts'
 import { HARDWARE_DEVICES, HARDWARE_SOURCES, PENDING, formatParam } from '@course/hardware.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import MicroarchCutaway from './scenes/MicroarchCutaway.vue'
 import IssueTimeline from './scenes/IssueTimeline.vue'
 import IssueChallenge from './scenes/IssueChallenge.vue'
@@ -143,7 +144,7 @@ const checkpoint = [
 | 整个 WGP 一份 | 指令缓存、标量缓存、LDS | {{ p('instructionCache') }}、{{ p('scalarCache') }}、{{ p('ldsPerWgp') }} |
 | 整个芯片一份 | L2、Infinity Cache | {{ p('l2Cache') }}、{{ p('infinityCache') }} |
 
-一次向量读先找这个 CU 的 L0，没命中依次找 L2、Infinity Cache，最后才去显存（ISA 1.2.2 节图 2，HC2025 第 16 页）。每一级要多少个周期，官方资料没有给：[待实测]。
+一次向量读先找这个 CU 的 L0，没命中依次找 L2、Infinity Cache，最后才去显存（ISA 1.2.2 节图 2，HC2025 第 16 页）。每一级要多少个周期，官方资料没有给。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），一个线程顺着随机的链一步一步读：寄存器里的数接着算一步约 {{ REAL.ns.fma }} ns；读一个数，LDS 约 {{ REAL.ns.lds }} ns，L0 约 {{ REAL.ns.l0 }} ns，L2 约 {{ REAL.ns.l2 }}～{{ REAL.ns.l2Far }} ns，Infinity Cache 约 {{ REAL.ns.infinity }} ns，显存约 {{ REAL.ns.vram }} ns。这些数都包含算地址的几条指令；数据多到 6 MB 时还在 L2 里，却慢到了 {{ REAL.ns.l2Far }} ns，多半是地址翻译的开销，没有单独量。
 
 寄存器是 WGP 里最大的一块存储：四条 SIMD 的 VGPR 加起来 {{ N.vgprPerWgp }} KB，是 LDS 的 {{ VGPR_TIMES }} 倍。把数据留在寄存器里，是后面几关反复用的手段。可 VGPR 是一条 SIMD 上所有 wave 合用的，够几个 wave 分，{{ OCCUPANCY.code }} 关细算。
 
@@ -244,7 +245,7 @@ const checkpoint = [
 
 <DeepDive title="模拟里简化了什么">
 
-- 延迟是示意值：标量读 {{ LATENCY.km }} 个周期，向量读 {{ LATENCY.load }} 个周期，次次一样，不管命中哪一级缓存。真卡上的延迟：[待实测]。
+- 延迟是示意值：标量读 {{ LATENCY.km }} 个周期，向量读 {{ LATENCY.load }} 个周期，次次一样，不管命中哪一级缓存。真卡上命中哪一级差得很远：L0 约 {{ REAL.ns.l0 }} ns，显存约 {{ REAL.ns.vram }} ns（{{ REAL.where }}）。
 - 每个周期最多发一条。真卡一个周期能发几条、哪几类能同时发，ISA 没有写；3.4.9 节的性能快照寄存器（PERF_SNAPSHOT_DATA1）按指令类型各记一位，一个周期能记下好几类。
 - wave64 的两遍连着发；等待指令本身不占发射周期；向量运算的结果下一个周期就能用；不模拟带宽，几个 wave 同时读也不排队。
 - 所有 wave 一开始就住在 SIMD 上，优先级都一样，按年龄挑。
@@ -285,7 +286,7 @@ const checkpoint = [
 - 回到基础：[{{ PANORAMA.code }}「{{ PANORAMA.title }}」](/novice/gpu-panorama/)从芯片一层层放大到 lane；[{{ HIDING.code }}「{{ HIDING.title }}」](/novice/latency-hiding/)用模拟器讲多住几个 wave 怎样盖住等待。
 - 深入一层：<a :href="ISA">RDNA4 指令集手册</a>第 1、2 章（硬件和 wave）、5.7 节（计数器和等待）、7.8 节（VOPD）；<a :href="HC">HC2025</a> 第 5 页的 WGP 框图。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-roofline/shared-rx-9070-xt-2026-12-23">硬件参数出自 AMD 的官方资料：{{ BOOK.name }} 的产品页、ROCm 文档的 GPU 规格表、RDNA4 指令集手册和 AMD 在 Hot Chips 2025 的报告。每个数的出处写在剖面图里，标「推算」的是用这些参数乘出来的。实测的数只有一个：探索一里 FMA 测试的 {{ FMA_TFLOPS }} TFLOPS，出自实验档案馆 {{ ROOF.code }} 关的参考记录，在 {{ REF.name }} 上测（和 {{ BOOK.name }} 同为 {{ REF.params.gfx.value }}）。发射时间线和挑战里的周期数是示意模型算的。标量读 {{ LATENCY.km }} 个周期、向量读 {{ LATENCY.load }} 个周期都是示意值，每个周期最多发一条也是简化，不代表真卡上的周期数。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-roofline/shared-rx-9070-xt-2026-12-23">硬件参数出自 AMD 的官方资料：{{ BOOK.name }} 的产品页、ROCm 文档的 GPU 规格表、RDNA4 指令集手册和 AMD 在 Hot Chips 2025 的报告。每个数的出处写在剖面图里，标「推算」的是用这些参数乘出来的。实测的数有两处：各级缓存的延迟，来自一次单独的测量，正文里链接了原始数据；探索一里 FMA 测试的 {{ FMA_TFLOPS }} TFLOPS，出自实验档案馆 {{ ROOF.code }} 关的参考记录，在 {{ REF.name }} 上测（和 {{ BOOK.name }} 同为 {{ REF.params.gfx.value }}）。发射时间线和挑战里的周期数是示意模型算的。标量读 {{ LATENCY.km }} 个周期、向量读 {{ LATENCY.load }} 个周期都是示意值，每个周期最多发一条也是简化，不代表真卡上的周期数。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同新手村、铸造城各关的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

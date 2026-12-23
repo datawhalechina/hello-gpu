@@ -8,6 +8,7 @@ description: 改完了，真的变快了吗？用 CPU 的时钟量 GPU 干活，
 
 <script setup>
 import { neighborsOf, stageById } from '@course/outline.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import AgentTimer from './scenes/AgentTimer.vue'
 import BandwidthLab from './scenes/BandwidthLab.vue'
 import ClockLab from './scenes/ClockLab.vue'
@@ -204,7 +205,7 @@ t1 = time.perf_counter()
 <DeepDive title="模拟器简化了什么？">
 
 - 时间都按模拟器的周期数算，CPU 和 GPU 共用一个时钟。真程序里，CPU 的时钟读出来是秒。
-- 交出工作单 {{ LAUNCH_CYCLES }} 个周期、第一次的准备 {{ FIRST_LAUNCH_CYCLES }} 个周期都是设定值，只为让几种量法的差别一眼看得出来。真卡上启动一次要多久、第一次多花多少、花在 CPU 还是 GPU 上，[待实测]。
+- 交出工作单 {{ LAUNCH_CYCLES }} 个周期、第一次的准备 {{ FIRST_LAUNCH_CYCLES }} 个周期都是设定值，只为让几种量法的差别一眼看得出来。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），交出一张 1024 个数的加法，启动那一行 {{ REAL.launch.callUs }} µs 就返回，加上同步一共 {{ REAL.launch.roundTripUs }} µs。新程序里的第一次要 {{ REAL.launch.firstMs }} ms，其中 {{ REAL.launch.firstCallMs }} ms 是 CPU 停在启动那一行上：准备都在这一行里做。
 - GPU 上算多少个周期，是 L4 示意计时照工作单估的：所有 wave 的活加起来，一条 SIMD 一刻不停地算。真卡上很多条 SIMD 一起算（第 {{ PANORAMA.code }} 关数过），用时、带宽都不是这个数。
 - 同样的代码，模拟器每次量到的数都一样。真卡上每次都有点不同，要多量几次再报；怎么报，铸造城第 {{ TRUSTED.code }} 关「{{ TRUSTED.title }}」在真卡上讲。
 - 上限 {{ BANDWIDTH_CAP }} 字节/周期只在模拟器里成立：模拟器没有缓存，每次读写都去显存搬车。真卡上数据装得进缓存时，算出来的有效带宽可能超过显存的标称带宽（旧版第 5 章 5.5.3 量到过）。
@@ -247,7 +248,7 @@ Agent 调参，靠的是工具交回来的数（第 {{ COALESCING.code }} 关的
 - 回到基础：[旧版第 4 章 4.4.2 从时间算出有效带宽](/part0-intro/chapter4/#_4-4-2-从时间算出有效带宽)，同样是向量加法，从「读两次、写一次」推出 12N 字节，再除以量到的时间。
 - 深入一层：[旧版第 5 章 5.3 从准备数据到记录一个样本](/part1-profiling/chapter5/#_5-3-从准备数据到记录一个样本)，固定输入、先预热，再用一对 GPU 事件记下多次时间。
 
-<EvidenceCard kind="simulated">这一关的用时都是模拟器的周期数，不是实测。kernel 在 GPU 上算多少个周期，是 L4 示意计时照工作单的事件流估的；交出工作单 {{ LAUNCH_CYCLES }} 个周期、第一次启动的准备 {{ FIRST_LAUNCH_CYCLES }} 个周期是设定值，只为让几种量法的差别一眼看得出来。有效带宽的上限 {{ BANDWIDTH_CAP }} 字节/周期，由一车 {{ LINE_BYTES }} 字节、{{ LINE_CYCLES }} 个周期这两个示意值算出。真卡上启动一次要多久、第一次多花多少、向量加法的有效带宽 [待实测]，实验档案馆里还没有这一关的记录。</EvidenceCard>
+<EvidenceCard kind="simulated">这一关的用时都是模拟器的周期数，不是实测。kernel 在 GPU 上算多少个周期，是 L4 示意计时照工作单的事件流估的；交出工作单 {{ LAUNCH_CYCLES }} 个周期、第一次启动的准备 {{ FIRST_LAUNCH_CYCLES }} 个周期是设定值，只为让几种量法的差别一眼看得出来。有效带宽的上限 {{ BANDWIDTH_CAP }} 字节/周期，由一车 {{ LINE_BYTES }} 字节、{{ LINE_CYCLES }} 个周期这两个示意值算出。真卡上启动一次要多久、第一次多花多少，写在「模拟器简化了什么？」里。同一次测量里，2²⁴ 个数的向量加法用 {{ REAL.launch.addMs }} ms，有效带宽 {{ REAL.launch.gbps }} GB/s（{{ REAL.where }}）。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同 1-1～1-10 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

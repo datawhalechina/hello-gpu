@@ -164,7 +164,7 @@ def conv_kernel(x_ptr, w_ptr, y_ptr, N, H, W, C, K, BM: tl.constexpr, BN: tl.con
 - **下标只拆一次。** 一个线程在整个循环里搬的都是同一个输出像素：m 拆成 n、p、q 放在循环外面。9 格放外层、通道放内层，循环里就没有除法和取余。TODO 原样每读一个数都要算 k / 3C、k / C % 3、k % C；RDNA4 没有整数除法指令，hipcc 为 gfx1201 编一次除以变量的除法，是一条浮点倒数再加十几条整数指令。cuDNN 论文专门写了这件事：除以启动时就定下的数，换成乘法和移位。
 - **一格里的通道在 x 里挨着。** NHWC 下一个像素的 C 个通道连在一起：同一格的 8 个通道一次读 16 字节，同 {{ MATRIX.code }} 读 A 的一行。只有 C 是 8 的倍数时才这样读，地址要是 16 字节的倍数；CUTLASS 的文档也推荐 NHWC、通道数是 32 的倍数，为的就是这种 128 位的读。
 - **补的 0 不读。** 出了图像的格子直接放 0，不碰 x。WMMA 要整个 wave 一起做（ISA 16.10 节先把 EXEC 设成全 1），出界的 lane 不能提前 `return`，同 {{ MATRIX.code }} 的挑战。
-- **每份数进好几条 WMMA。** 同 {{ MATRIX.code }}：读进 LDS 的一份 A、一份 B 各给 2 个 wave 用，每个 wave 读 2 份 A、2 份 B 做 4 条 WMMA。卷积还多一层复用：一个像素落在 9 个输出像素的窗口里，相邻的窗口重叠，这些重复的读多半落在缓存里，不用再从显存搬；落了多少 [待实测]，可以拿 {{ COUNTERS.code }} 的计数器去量。
+- **每份数进好几条 WMMA。** 同 {{ MATRIX.code }}：读进 LDS 的一份 A、一份 B 各给 2 个 wave 用，每个 wave 读 2 份 A、2 份 B 做 4 条 WMMA。卷积还多一层复用：一个像素落在 9 个输出像素的窗口里，相邻的窗口重叠，这些重复的读多半落在缓存里，不用再从显存搬；落了多少还没有量到：参考机器在 auto 功耗模式下，L2 命中、未命中的计数器（`GL2C_HIT`、`GL2C_MISS`）读出来都是 0（2026-12-23 试过），要有管理员权限切到 profile_standard 才行，做法见 {{ COUNTERS.code }}。
 
 先展开再乘慢在哪：按算法数，im2col 要把 A（{{ MIB(BYTES.a) }} MiB）写一遍、矩阵乘再读一遍，x、w、y 加起来才 {{ MIB(BYTES.x + BYTES.w + BYTES.y) }} MiB。`F.conv2d` 交给 MIOpen 挑算法。
 

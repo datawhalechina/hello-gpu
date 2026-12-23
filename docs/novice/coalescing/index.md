@@ -8,6 +8,7 @@ description: 仓库发货按车算：一车装 32 个挨着的数。小队要的
 
 <script setup>
 import { neighborsOf, stageById } from '@course/outline.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import AgentSide from './scenes/AgentSide.vue'
 import CarLab from './scenes/CarLab.vue'
 import PartSandbox from './scenes/PartSandbox.vue'
@@ -172,7 +173,7 @@ a 在仓库里从一车的开头放起：a[0]～a[{{ PER_LINE - 1 }}] 是第 0 �
 
 <DeepDive title="模拟器简化了什么？">
 
-- 一车 {{ LINE_BYTES }} 字节是示意值：第一代 RDNA 的 RX 5700 XT，L0、L1、L2 缓存每行都是 128 字节（[AMD GPUOpen《RDNA Architecture》](https://gpuopen.com/download/RDNA_Architecture_public.pdf) 的「Caches – Some numbers」一页）；RX 9070 XT 上一车多大没有查到公开的数，[待实测]。
+- 一车 {{ LINE_BYTES }} 字节是示意值：第一代 RDNA 的 RX 5700 XT，L0、L1、L2 缓存每行都是 128 字节（[AMD GPUOpen《RDNA Architecture》](https://gpuopen.com/download/RDNA_Architecture_public.pdf) 的「Caches – Some numbers」一页）；RX 9070 XT 的显卡驱动报的也是 L0 每行 {{ REAL.line.l0 }} 字节；再往外，L2 每行 {{ REAL.line.l2 }} 字节，Infinity Cache 每行 {{ REAL.line.infinity }} 字节。不过在真卡上让一个线程隔着读（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），隔 32 字节平均 {{ REAL.step.s32 }} ns，隔 64 字节 {{ REAL.step.s64 }} ns，隔 128 字节 {{ REAL.step.s128 }} ns：隔到 64 字节就不再变慢，看起来 L0 一次只搬来半行。
 - 模拟器每次读写单独数车，不模拟缓存：上一轮搬来的车，不会留给下一轮用。真卡上，刚搬来的车可能还在缓存里（第 {{ PREV.code }} 关讲过），甲下一轮要的数也许就在那里。可小队一次要的数散在几车里，就要分几车处理；HIP 文档说，这样有效带宽照样会下降。
 - 模拟器只数车，不算时间：几车能不能一起在路上、一车要等多久，这一关都没算。
 - 数组都从一车的开头放起。起点不在车头时，挨着读也可能多搬一车，检查点里有一道。
@@ -218,7 +219,7 @@ Agent 看不到上面的车厢图。它只会调用工具：运行一次、计�
 - 回到基础：[旧版第 3 章 3.2 Wavefront 的访存组织](/part0-intro/chapter3/#_3-2-wavefront-的访存组织)，四个 lane 读相邻的下标、隔 5 个的下标，对照要涉及几块数据。
 - 深入一层：[旧版第 8 章 8.4.2 地址对照](/part2-kernels/chapter8/#_8-4-2-地址对照-只改变同轮访问顺序)，在 RX 9070 XT 上只换同一轮的地址排列，量两种写法各用多久。
 
-<EvidenceCard kind="simulated">这一关的车次来自浏览器里的模拟器：一车 {{ LINE_BYTES }} 字节、一个 float 4 字节都是示意值，车次是模拟器照着工作单一次一次数出来的，不计时，也不是实测。RX 9070 XT 上一车多大[待实测]。同一轮相邻、跨步两种排法在真卡上各用多久，旧版第 8 章 8.4.2 量过，还没收进实验档案馆。支线里的周期数是模拟器估的示意时间，也不是实测。</EvidenceCard>
+<EvidenceCard kind="simulated">这一关的车次来自浏览器里的模拟器：一车 {{ LINE_BYTES }} 字节、一个 float 4 字节都是示意值，车次是模拟器照着工作单一次一次数出来的，不计时，也不是实测。RX 9070 XT 上一车多大，写在「模拟器简化了什么？」里。同一轮相邻、跨步两种排法在真卡上各用多久，旧版第 8 章 8.4.2 量过，还没收进实验档案馆。支线里的周期数是模拟器估的示意时间，也不是实测。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同 1-1～1-7 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

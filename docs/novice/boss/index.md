@@ -9,6 +9,7 @@ description: 新手村的毕业考：给三张坏工作单体检，识破一份�
 <script setup>
 import { describeConfig } from '@course/agent/tasks.ts'
 import { neighborsOf, stageById } from '@course/outline.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import { percent } from '@kit/wave-view/model.ts'
 import { SIM_PARAMS } from '@sim/params.ts'
 import AgentExam from './scenes/AgentExam.vue'
@@ -178,7 +179,7 @@ if i < n: c[i] = a[i] + b[i]
 
 <DeepDive title="出处：越界和计时">
 
-- ROCm 的文档《[Using the AddressSanitizer on a GPU](https://rocm.docs.amd.com/projects/llvm-project/en/latest/conceptual/using-gpu-sanitizer.html#using-asan-with-a-short-hip-application)》举了一个没有边界检查的 kernel：申请的元素比派出的线程少，多出来的线程就会访问没申请的显存。不加检测工具编译，程序照样跑完，这个错一点都查不出来；用 AddressSanitizer 编译，才报出越界写在哪一组。文档写明出了这种错，程序的行为就没有定义了。文档的例子用的是 Instinct 系列的 gfx90a，RX 9070 XT 上能不能这样查 [待实测]。
+- ROCm 的文档《[Using the AddressSanitizer on a GPU](https://rocm.docs.amd.com/projects/llvm-project/en/latest/conceptual/using-gpu-sanitizer.html#using-asan-with-a-short-hip-application)》举了一个没有边界检查的 kernel：申请的元素比派出的线程少，多出来的线程就会访问没申请的显存。不加检测工具编译，程序照样跑完，这个错一点都查不出来；用 AddressSanitizer 编译，才报出越界写在哪一组。文档写明出了这种错，程序的行为就没有定义了。文档的例子用的是 Instinct 系列的 gfx90a，RX 9070 XT 上不能这样查：2026-12-23 用 ROCm 10.0.0 的 hipcc 编译，编译器提示 gfx1201 不支持这个选项，直接忽略了它。
 - HIP 文档：kernel 是异步启动的，GPU 算的时候 CPU 接着往下走（[Concurrent execution between host and device](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_runtime_api/asynchronous.html#concurrent-execution-between-host-and-device)）；`hipDeviceSynchronize()` 让 CPU 等到设备上的活都做完（[Device management](https://rocm.docs.amd.com/projects/HIP/en/latest/reference/hip_runtime_api/modules/device_management.html#_CPPv420hipDeviceSynchronizev)）。PyTorch 文档也提醒，GPU 上的操作默认是异步的，计时前要先同步（[Asynchronous execution](https://docs.pytorch.org/docs/stable/notes/cuda.html#asynchronous-execution)）。
 
 </DeepDive>
@@ -186,9 +187,26 @@ if i < n: c[i] = a[i] + b[i]
 <DeepDive title="模拟器简化了什么？">
 
 - 越界写在模拟器里不落进数组，单独放进越界区；越界读一律读到 0。这是模拟器为了让错误每次都一样定的约定（第 {{ GROUPS.code }} 关）。真卡上写到外面会改掉什么、读到什么，说不准。
-- lane 利用率、车次、示意时间都是模拟器按事件流数出来的，一车 {{ SIM_PARAMS.lineBytes }} 字节、交出一张工作单 {{ LAUNCH_CYCLES }} 个周期都是示意值，同一份代码每次都一样。真卡上这几张工作单修前修后各要多久 [待实测]。
+- lane 利用率、车次、示意时间都是模拟器按事件流数出来的，一车 {{ SIM_PARAMS.lineBytes }} 字节、交出一张工作单 {{ LAUNCH_CYCLES }} 个周期都是示意值，同一份代码每次都一样。真卡上修前修后各要多久，见下面「真卡上修前修后」。
 - 第二张的 if、else 两段，模拟器里各走一遍，两段的读写也各记一次，所以体检单上读写了 {{ CHECKUPS.fork.accesses }} 次，修好以后是 {{ FIXED.fork.accesses }} 次。
 - 时间线上 CPU 和 GPU 共用一个时钟，按周期数画（同第 {{ TIMING.code }} 关）。真程序里，CPU 的时钟读出来是秒。
+
+</DeepDive>
+
+<DeepDive title="真卡上修前修后">
+
+照题目的大小（63～128 个数），六种都是 {{ REAL.boss.smallUs }} µs 上下，看不出差别：时间几乎全是启动的开销。换成 2²⁴ 个数（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>）：
+
+| 工作单 | 修前 | 修后 |
+| --- | --- | --- |
+| 第一张：越界 | {{ REAL.boss.oob.before }} ms | {{ REAL.boss.oob.after }} ms |
+| 第二张：分支发散 | {{ REAL.boss.fork.before }} ms | {{ REAL.boss.fork.after }} ms |
+| 第二张，每个数多算 2000 步（2²⁰ 个数） | {{ REAL.boss.heavy.before }} ms | {{ REAL.boss.heavy.after }} ms |
+| 第三张：非合并访存 | {{ REAL.boss.stride.before }} ms | {{ REAL.boss.stride.after }} ms |
+
+- 第一张一样快：越界是对错的问题，用时看不出来。
+- 第二张只算一次加减时，修好反而慢。修前，同一支小队的两半线程读的是同一批 a、b，很可能只从显存搬了一次；修后算和、算差的小队离得很远，a、b 要各搬两次。每个数要算很多步、几乎不碰显存时，修好快近一倍：发散浪费的是计算，时间花在计算上才看得出来。
+- 第三张修好快 {{ (REAL.boss.stride.before / REAL.boss.stride.after).toFixed(1) }} 倍。
 
 </DeepDive>
 
@@ -245,7 +263,7 @@ c 只有 {{ OOB.n }} 格，最后一格是 c[{{ OOB.n - 1 }}]。改写入前的�
 - 回到基础：[新手村地图](/novice/)，哪一张没修好，就回到那一关再走一遍：越界看第 {{ GROUPS.code }} 关，分岔看第 {{ DIVERGENCE.code }} 关，多搬车看第 {{ COALESCING.code }} 关，量时间看第 {{ TIMING.code }} 关。
 - 深入一层：[铸造城](/forge/)，同样是写对、写快、量准，换到真卡上做，再用自己的算子去比 PyTorch。
 
-<EvidenceCard kind="simulated">这一关的数，都是浏览器里的模拟器算出来的，不是实测：越界的次数、lane 利用率、车次按事件流数，示意时间用的是第 {{ TIMING.code }} 关的示意计时；一车 {{ SIM_PARAMS.lineBytes }} 字节、交出一张工作单 {{ LAUNCH_CYCLES }} 个周期都是示意值，同一份代码每次都一样。越界写放进越界区、越界读读到 0，是模拟器的约定。你的 Agent 在浏览器里用 Pyodide 运行，调用的工具跑在同一个模拟器上。真卡上这三张工作单修前修后差多少 [待实测]，实验档案馆里还没有这一关的记录。</EvidenceCard>
+<EvidenceCard kind="simulated">这一关的数，都是浏览器里的模拟器算出来的，不是实测：越界的次数、lane 利用率、车次按事件流数，示意时间用的是第 {{ TIMING.code }} 关的示意计时；一车 {{ SIM_PARAMS.lineBytes }} 字节、交出一张工作单 {{ LAUNCH_CYCLES }} 个周期都是示意值，同一份代码每次都一样。越界写放进越界区、越界读读到 0，是模拟器的约定。你的 Agent 在浏览器里用 Pyodide 运行，调用的工具跑在同一个模拟器上。真卡上这三张工作单修前修后差多少，写在「真卡上修前修后」里，标了硬件和日期。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同 1-1～1-14 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

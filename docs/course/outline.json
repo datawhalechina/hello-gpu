@@ -370,7 +370,7 @@
         { "text": "停在屋顶附近：最终版本的有效带宽达到同一张卡上拷贝一遍 x 的 80%（拷贝的耗时 ÷ 最终版本的耗时不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
       ] } },
     { "id": "trial-geak", "zone": "trial", "code": "3-12", "slug": "geak", "kind": "stage", "arc": "D 多 Agent 系统",
-      "title": "GEAK 剖析与复现", "subtitle": "工业级算子优化 Agent", "lv": 29, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "shared",
+      "title": "GEAK 剖析与复现", "subtitle": "工业级算子优化 Agent", "lv": 29, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "shared",
       "question": "一个工业级的算子优化 Agent 是怎么设计的？",
       "hardware": "GEAK 的单 kernel 优化流程（kernel_workflow）；面向推理服务的端到端流程不在本书范围",
       "interaction": "在容器里用小预算跑官方示例任务，和自己的多 Agent 对比",

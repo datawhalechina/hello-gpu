@@ -9,6 +9,7 @@ description: 稀疏矩阵向量乘：A 按 CSR 只存不是 0 的数，y 的一�
 import { exerciseById, stageById } from '@course/outline.ts'
 import { HARDWARE_DEVICES, formatParam } from '@course/hardware.ts'
 import { githubUrl } from '@course/lab.ts'
+import { data as REAL } from '@course/realCard.data.ts'
 import CsrLanes from './scenes/CsrLanes.vue'
 import { EXERCISE_ID, HERE, NOTEBOOK, bytesOf, skewExpect, speedText, stencilSize } from './csr.ts'
 
@@ -170,7 +171,7 @@ def spmv_kernel(row_ptr, col, val, x, y, rows, BM: tl.constexpr, G: tl.constexpr
 
 - **几个 lane 一行，按行长挑。** 一组 g 个 lane 隔着 g 个读一行，同一步读的 `val`、`col` 挨在一起，并成很少几次访存（{{ MEM.code }}）；g 个部分和用 `__shfl_xor` 蝶形合，距离从 g / 2 减半到 1，异或的距离小于 g，出不了这一小队（{{ WAVE.code }}）。Triton 的 `tl.sum(acc, axis=1)` 合 G 格，编出来也是 DPP 的 `row_xmask`。g 太小，长一点的行要走很多步；g 太大，短行用不满。rocSPARSE 6.4 的源码里有一种算法也按平均每行几个数挑：不到 4 个，一行派 2 个 lane；不到 8 个派 4 个；不到 16 个派 8 个；不到 32 个派 16 个；再多派 32 个（出处在下面）。
 - **长行另算。** 行长悬殊时，最长的几行有上万个数。派给它的 g 个 lane 要走上千步，这一组别的行早就算完了，还得陪着：这是负载不均。比一组的线程还长的行，整组一起读，每一步读 256 个，最后合一次。AMD 的 CSR-Adaptive 也是这个思路：短行几行一块，长行单独交给一个工作组。Triton 版先看这一块有没有长行，有才一行一行地找：规整的矩阵没有长行，每个 program 少走 BM 圈。
-- **x 的读由数据决定。** 列号随机时，同一步 32 个 lane 读的 x 多半落在不同的缓存行里，读一个数要搬一整行。x 放得进 L2，搬的是 L2 到计算单元的那一段；这一段要多少时间 [待实测]，Notebook 的练习 3 把列号换成挨着对角线的比一比。
+- **x 的读由数据决定。** 列号随机时，同一步 32 个 lane 读的 x 多半落在不同的缓存行里，读一个数要搬一整行。x 放得进 L2，搬的是 L2 到计算单元的那一段；真卡上，一个线程从 L2 读一个数约 {{ REAL.ns.l2 }}～{{ REAL.ns.l2Far }} ns，从 L0 读约 {{ REAL.ns.l0 }} ns（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>）。同一份代码，2²⁰ 行、每行 8 个数，列号挨着对角线要 {{ REAL.spmv.alu.near }}～{{ REAL.spmv.memory.near }} ms，随机要 {{ REAL.spmv.alu.random }}～{{ REAL.spmv.memory.random }} ms。Notebook 的练习 3 把列号换成挨着对角线的比一比。
 - **空行也要写。** 空行一步也不用走，y 照样要写 0。`guard=True` 查的就是有没有漏写。
 
 <RouteBlock route="hip">
@@ -208,6 +209,6 @@ def spmv_kernel(row_ptr, col, val, x, y, rows, BM: tl.constexpr, G: tl.constexpr
 
 <ExternalProblem id="leetgpu-sparse-matrix-vector-multiplication" />
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="dungeon-spmv/hip-rx-9070-xt-2026-12-23">小矩阵是示意；两个大矩阵的行数、「最少要搬约 {{ MB(STENCIL_BYTES) }} MB、{{ MB(SKEW_BYTES) }} MB」按 Notebook 的造法算，行长悬殊的那个按幂律的期望算，Notebook 里印出的是这一次抽到的。题解后面 copy、torch 和参考解在两个矩阵上的耗时，torch 的 <code>hg.trace</code>，来自这道题 HIP 路线的参考记录：在参考机器上照 Notebook 从头跑了一遍，挑战填的是参考解。照第三级提示改对 TODO 拿几颗星，是验证星级时在参考机器上另跑的一遍，没有存进档案馆，页面上只写星级。x 的读在 L2 那一段要多少时间，要跑 Notebook 的练习 3，参考记录里没有。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="dungeon-spmv/hip-rx-9070-xt-2026-12-23">小矩阵是示意；两个大矩阵的行数、「最少要搬约 {{ MB(STENCIL_BYTES) }} MB、{{ MB(SKEW_BYTES) }} MB」按 Notebook 的造法算，行长悬殊的那个按幂律的期望算，Notebook 里印出的是这一次抽到的。题解后面 copy、torch 和参考解在两个矩阵上的耗时，torch 的 <code>hg.trace</code>，来自这道题 HIP 路线的参考记录：在参考机器上照 Notebook 从头跑了一遍，挑战填的是参考解。照第三级提示改对 TODO 拿几颗星，是验证星级时在参考机器上另跑的一遍，没有存进档案馆，页面上只写星级。x 的读在 L2 那一段要多少时间，参考记录里没有：正文里写的来自一次单独的测量，链接了原始数据。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="dungeon-spmv/triton-rx-9070-xt-2026-12-23">这道题 Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍，挑战填的是参考解。</EvidenceCard>
