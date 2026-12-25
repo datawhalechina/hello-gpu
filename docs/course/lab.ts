@@ -11,6 +11,7 @@
  * 星级只按规则重新计算，从不读凭证里自带的结论（07 第 8 节）。
  */
 import { exerciseById, exerciseHref, isPublished, routesOf, stageById, stageHref, zoneById } from './outline.ts'
+import { placeDir, placeFile, stagePlace, type NotebookPlace } from './notebookPath.ts'
 import { MAX_STARS } from './progress.ts'
 
 // ── 格式 ──────────────────────────────────────────────────────────────────
@@ -459,7 +460,7 @@ export const LAB_BRANCH = 'dev'
 
 /**
  * 有实验室的一关（gpu: true 的关卡）或一道真卡副本（env: gpu），字段和 nb-build.mjs 的 resolveTarget 对应：
- * Notebook 在 notebooks/<dir>/<slug>/，通关链接指向 page。
+ * Notebook 放在 place 说的地方（notebookPath.ts），通关链接指向 page。
  */
 export interface LabTarget {
   id: string
@@ -468,6 +469,8 @@ export interface LabTarget {
   name: string
   dir: string
   slug: string
+  /** Notebook 的目录名和文件名，例如 2-forge、2-09-softmax。 */
+  place: NotebookPlace
   /** 页面地址（不带站点 base），例如 /forge/softmax/。 */
   page: string
   routes: 'split' | 'shared'
@@ -480,16 +483,19 @@ export interface LabTarget {
 export function labTarget(id: string): LabTarget | null {
   const stage = stageById(id)
   if (stage) {
-    if (!stage.gpu) return null
+    const zone = zoneById(stage.zone)
+    if (!stage.gpu || !zone) return null
     return {
-      id, kind: 'stage', name: `${stage.code} ${stage.title}`, dir: stage.zone, slug: stage.slug, page: stageHref(stage),
+      id, kind: 'stage', name: `${stage.code} ${stage.title}`, dir: stage.zone, slug: stage.slug,
+      place: stagePlace(zone, stage), page: stageHref(stage),
       routes: routesOf(stage) === 'split' ? 'split' : 'shared', status: stage.status, stars: stage.lab?.stars ?? null,
     }
   }
   const exercise = exerciseById(id)
   if (!exercise || exercise.env !== 'gpu') return null
   return {
-    id, kind: 'dungeon', name: `副本 ${exercise.title}`, dir: 'dungeon', slug: exercise.slug, page: exerciseHref(exercise),
+    id, kind: 'dungeon', name: `副本 ${exercise.title}`, dir: 'dungeon', slug: exercise.slug,
+    place: { folder: 'dungeon', base: exercise.slug }, page: exerciseHref(exercise),
     routes: zoneById(exercise.zone)?.routes === 'split' ? 'split' : 'shared', status: exercise.status, stars: exercise.lab?.stars ?? null,
   }
 }
@@ -499,13 +505,13 @@ export function notebookRoutes(target: Pick<LabTarget, 'routes'>): LabRoute[] {
   return target.routes === 'split' ? ['hip', 'triton'] : ['shared']
 }
 
-export function notebookFile(target: Pick<LabTarget, 'slug'>, route: LabRoute): string {
-  return `${target.slug}${route === 'shared' ? '' : `-${route}`}.ipynb`
+export function notebookFile(target: Pick<LabTarget, 'place'>, route: LabRoute): string {
+  return placeFile(target.place, route)
 }
 
 /** Notebook 在仓库里的路径（07 第 3 节）；站点上也放在同一个路径下（docs/.vitepress/lab-notebooks.mjs）。 */
-export function notebookPath(target: Pick<LabTarget, 'dir' | 'slug'>, route: LabRoute): string {
-  return `notebooks/${target.dir}/${target.slug}/${notebookFile(target, route)}`
+export function notebookPath(target: Pick<LabTarget, 'place'>, route: LabRoute): string {
+  return `${placeDir(target.place)}/${notebookFile(target, route)}`
 }
 
 /** 在 GitHub 上查看仓库里的一个文件。 */

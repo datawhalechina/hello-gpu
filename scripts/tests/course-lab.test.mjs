@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { deflateRawSync } from 'node:zlib'
 import fixtures from '../../docs/course/lab-rules.fixtures.json' with { type: 'json' }
@@ -6,9 +7,10 @@ import outline from '../../docs/course/outline.json' with { type: 'json' }
 import {
   CARD_PREFIX, CREDENTIAL_PREFIX, LabCodeError, checkStageStars, codeFromHash, decodeCode, decodeCredential, encodeCode,
   evaluateStars, explainLabError, hideCredentialCodes, judgeStars, labTarget, metricLabel, metricUnit, notebookPath,
+  notebookRoutes,
 } from '../../docs/course/lab.ts'
 import { CLOUD_PLATFORMS, platformLink, stepParts } from '../../docs/course/labPlatforms.ts'
-import { exerciseById } from '../../docs/course/outline.ts'
+import { EXERCISE_LIST, STAGES, exerciseById, isPublished } from '../../docs/course/outline.ts'
 import { memoryStorage } from '../../docs/course/storage.ts'
 import { missingErrorParts } from '../../docs/course/useChallenge.ts'
 
@@ -494,4 +496,23 @@ test('带着通关链接打开页面：挂载后才读回上一次的成绩，�
     store.unload()
     delete globalThis.window
   }
+})
+
+test('Notebook 的路径带关卡编号：补成两位、Boss 排最后、副本不编号；README 的对照表和生成的文件一致', () => {
+  const at = (id, route) => notebookPath(labTarget(id), route)
+  assert.equal(at('forge-your-gpu', 'shared'), 'notebooks/2-forge/2-01-your-gpu/2-01-your-gpu.ipynb')
+  assert.equal(at('forge-norm', 'triton'), 'notebooks/2-forge/2-10-norm/2-10-norm-triton.ipynb')
+  assert.equal(at('trial-boss', 'hip'), 'notebooks/3-trial/3-boss/3-boss-hip.ipynb')
+  assert.equal(at('dungeon-sort', 'hip'), 'notebooks/dungeon/sort/sort-hip.ipynb')
+
+  const published = [...STAGES, ...EXERCISE_LIST].filter(isPublished).map((s) => labTarget(s.id)).filter(Boolean)
+  const paths = published.flatMap((t) => notebookRoutes(t).map((route) => notebookPath(t, route)))
+  for (const path of paths) assert.ok(existsSync(new URL(`../../${path}`, import.meta.url)), path)
+  for (const zone of ['2-forge', '3-trial']) {
+    const folders = paths.filter((p) => p.startsWith(`notebooks/${zone}/`)).map((p) => p.split('/')[2])
+    assert.deepEqual(folders, [...folders].sort(), `${zone} 按名字排就是关卡顺序`)
+  }
+  const readme = readFileSync(new URL('../../notebooks/README.md', import.meta.url), 'utf8')
+  const linked = [...readme.matchAll(/\]\(((?:\d-[a-z]+|dungeon)\/[^)]+\.ipynb)\)/g)].map((m) => `notebooks/${m[1]}`)
+  assert.deepEqual(linked, paths)
 })

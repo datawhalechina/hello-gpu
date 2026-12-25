@@ -12,9 +12,52 @@
 
 修改代码后，可以用 **Restart Kernel and Run All Cells** 检查结果是否依赖此前留下的变量。首次运行 HIP 单元会编译，后续相同源码可以复用缓存。第 0 章的基础单元不要求 GPU，后续 GPU 实验要求当前 Python 内核能够访问 ROCm GPU。
 
-## 新版实验室（铸造城、试炼场）
+## 新版实验室：关卡对应哪本 Notebook
 
-新版教程里需要真卡的关卡各有一本实验室 Notebook：源文件在 `src/<区域>/<slug>.md`，`npm run nb:build` 生成到 `forge/`、`trial/` 下面；真卡副本（铸造城、试炼场的练习题）的源文件在 `src/dungeon/<slug>.md`，生成到 `dungeon/` 下面。格式见 [07 实验室规范](../docs/lab/index.md)。在哪个平台跑、怎样从零准备到跑通第一个环境检查，见[实验环境指南](../docs/handbook/setup/index.md)。
+目录和文件名带关卡编号，按关卡顺序排：`2-forge/` 是铸造城，`3-trial/` 是试炼场，`dungeon/` 是真卡副本。新手村（1-1 到 1-14 和 Boss）在浏览器里做，没有 Notebook，所以没有 `1-` 开头的目录；试炼场的 3-1、3-10 也没有，3-12 还没上线。
+
+| 铸造城 | Notebook |
+| --- | --- |
+| 2-1 开工准备 | [两条路线共用](2-forge/2-01-your-gpu/2-01-your-gpu.ipynb) |
+| 2-2 第一个真 kernel | [HIP](2-forge/2-02-first-real-kernel/2-02-first-real-kernel-hip.ipynb) · [Triton](2-forge/2-02-first-real-kernel/2-02-first-real-kernel-triton.ipynb) |
+| 2-3 测得准 | [两条路线共用](2-forge/2-03-trusted-timing/2-03-trusted-timing.ipynb) |
+| 2-4 性能的天花板 | [两条路线共用](2-forge/2-04-roofline/2-04-roofline.ipynb) |
+| 2-5 一行 PyTorch 背后 | [两条路线共用](2-forge/2-05-behind-pytorch/2-05-behind-pytorch.ipynb) |
+| 2-6 路线进阶 | [HIP](2-forge/2-06-route-advanced/2-06-route-advanced-hip.ipynb) · [Triton](2-forge/2-06-route-advanced/2-06-route-advanced-triton.ipynb) |
+| 2-7 少搬一次数据 | [HIP](2-forge/2-07-fusion/2-07-fusion-hip.ipynb) · [Triton](2-forge/2-07-fusion/2-07-fusion-triton.ipynb) |
+| 2-8 归约实战 | [HIP](2-forge/2-08-reduction-practice/2-08-reduction-practice-hip.ipynb) · [Triton](2-forge/2-08-reduction-practice/2-08-reduction-practice-triton.ipynb) |
+| 2-9 Softmax | [HIP](2-forge/2-09-softmax/2-09-softmax-hip.ipynb) · [Triton](2-forge/2-09-softmax/2-09-softmax-triton.ipynb) |
+| 2-10 Norm 与融合 | [HIP](2-forge/2-10-norm/2-10-norm-hip.ipynb) · [Triton](2-forge/2-10-norm/2-10-norm-triton.ipynb) |
+| 2-11 把算子接回 PyTorch | [HIP](2-forge/2-11-torch-integration/2-11-torch-integration-hip.ipynb) · [Triton](2-forge/2-11-torch-integration/2-11-torch-integration-triton.ipynb) |
+| 2-12 Agent 的工具箱 | [两条路线共用](2-forge/2-12-agent-tools/2-12-agent-tools.ipynb) |
+| 2-13 可靠的优化闭环 | [两条路线共用](2-forge/2-13-reliable-loop/2-13-reliable-loop.ipynb) |
+| Boss 铸造城毕业考 | [HIP](2-forge/2-boss/2-boss-hip.ipynb) · [Triton](2-forge/2-boss/2-boss-triton.ipynb) |
+
+| 试炼场 | Notebook |
+| --- | --- |
+| 3-2 读懂 ISA | [HIP](3-trial/3-02-read-isa/3-02-read-isa-hip.ipynb) · [Triton](3-trial/3-02-read-isa/3-02-read-isa-triton.ipynb) |
+| 3-3 硬件计数器与指令追踪 | [两条路线共用](3-trial/3-03-counters-trace/3-03-counters-trace.ipynb) |
+| 3-4 占用率与寄存器压力 | [HIP](3-trial/3-04-occupancy/3-04-occupancy-hip.ipynb) · [Triton](3-trial/3-04-occupancy/3-04-occupancy-triton.ipynb) |
+| 3-5 访存进阶 | [HIP](3-trial/3-05-memory-advanced/3-05-memory-advanced-hip.ipynb) · [Triton](3-trial/3-05-memory-advanced/3-05-memory-advanced-triton.ipynb) |
+| 3-6 wave 内协作 | [HIP](3-trial/3-06-wave-cooperation/3-06-wave-cooperation-hip.ipynb) · [Triton](3-trial/3-06-wave-cooperation/3-06-wave-cooperation-triton.ipynb) |
+| 3-7 GEMM 一 | [HIP](3-trial/3-07-gemm-tiling/3-07-gemm-tiling-hip.ipynb) · [Triton](3-trial/3-07-gemm-tiling/3-07-gemm-tiling-triton.ipynb) |
+| 3-8 GEMM 二 | [HIP](3-trial/3-08-gemm-matrix-cores/3-08-gemm-matrix-cores-hip.ipynb) · [Triton](3-trial/3-08-gemm-matrix-cores/3-08-gemm-matrix-cores-triton.ipynb) |
+| 3-9 Attention | [HIP](3-trial/3-09-attention/3-09-attention-hip.ipynb) · [Triton](3-trial/3-09-attention/3-09-attention-triton.ipynb) |
+| 3-11 多 Agent | [两条路线共用](3-trial/3-11-multi-agent/3-11-multi-agent.ipynb) |
+| Boss 试炼场毕业考 | [HIP](3-trial/3-boss/3-boss-hip.ipynb) · [Triton](3-trial/3-boss/3-boss-triton.ipynb) |
+
+| 真卡副本 | Notebook |
+| --- | --- |
+| 行求和与列求和 | [HIP](dungeon/row-col-sum/row-col-sum-hip.ipynb) · [Triton](dungeon/row-col-sum/row-col-sum-triton.ipynb) |
+| Top-K | [HIP](dungeon/top-k/top-k-hip.ipynb) · [Triton](dungeon/top-k/top-k-triton.ipynb) |
+| GELU / SiLU 融合 | [HIP](dungeon/gelu-silu-fusion/gelu-silu-fusion-hip.ipynb) · [Triton](dungeon/gelu-silu-fusion/gelu-silu-fusion-triton.ipynb) |
+| LayerNorm 变体 | [HIP](dungeon/layernorm-variants/layernorm-variants-hip.ipynb) · [Triton](dungeon/layernorm-variants/layernorm-variants-triton.ipynb) |
+| 卷积（implicit GEMM） | [HIP](dungeon/implicit-gemm-conv/implicit-gemm-conv-hip.ipynb) · [Triton](dungeon/implicit-gemm-conv/implicit-gemm-conv-triton.ipynb) |
+| 量化矩阵乘 | [HIP](dungeon/quantized-matmul/quantized-matmul-hip.ipynb) · [Triton](dungeon/quantized-matmul/quantized-matmul-triton.ipynb) |
+| 稀疏矩阵向量乘 | [HIP](dungeon/spmv/spmv-hip.ipynb) · [Triton](dungeon/spmv/spmv-triton.ipynb) |
+| 排序 | [HIP](dungeon/sort/sort-hip.ipynb) · [Triton](dungeon/sort/sort-triton.ipynb) |
+
+这些 Notebook 由 `src/<区域>/<slug>.md` 生成（`npm run nb:build`），要改就改源文件；格式见 [07 实验室规范](../docs/lab/index.md)。在哪个平台跑、怎样从零准备到跑通第一个环境检查，见[实验环境指南](../docs/handbook/setup/index.md)。
 
 ## 章节入口
 

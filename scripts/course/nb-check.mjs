@@ -3,7 +3,7 @@
 //
 //   1. gpu: true 的关卡和 env: gpu 的副本上线（status 是 draft 或 ready）时要有源文件；每份源文件生成的 Notebook
 //      都在仓库里，而且和现在重新生成的结果逐字节相同。
-//   2. notebooks/<区域>/、notebooks/dungeon/ 下的 Notebook：metadata.hello_gpu 的关卡 id 存在于 outline.json，路线对得上；
+//   2. notebooks/<编号>-<区域>/、notebooks/dungeon/ 下的 Notebook：metadata.hello_gpu 的关卡 id 存在于 outline.json，路线对得上；
 //      没有哪一本是现有源文件生成不出来的（源文件改名、删除或者路线改了以后留下的旧文件）。
 //   3. 必备小节：## 准备、## 动手、## 挑战、## 交成绩 都有，按这个顺序；<!-- lab:header --> 写在第一个二级标题前面，
 //      <!-- lab:submit --> 写在「交成绩」里。
@@ -17,6 +17,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { zoneFolder } from '../../docs/course/notebookPath.ts'
 import { isPublished } from '../../docs/course/outline.ts'
 import {
   DUNGEON_DIR, SOURCE_DIR, atxHeading, buildSource, fenceCloses, fenceOpen, formatError, labTargets, listSources,
@@ -35,7 +36,7 @@ export function loadNotebookData() {
   return { outline, sources: listSources(), notebooks: listNotebooks(outline) }
 }
 
-/** notebooks/<区域>/ 和 notebooks/dungeon/ 下所有的 .ipynb：[{ file, text }]。点开头的目录（.ipynb_checkpoints）不算。 */
+/** notebooks/<编号>-<区域>/ 和 notebooks/dungeon/ 下所有的 .ipynb：[{ file, text }]；不带编号的旧目录也看，免得留下旧文件。点开头的目录（.ipynb_checkpoints）不算。 */
 export function listNotebooks(outline, base = root) {
   const found = []
   const walk = (dir) => {
@@ -49,7 +50,7 @@ export function listNotebooks(outline, base = root) {
       else if (entry.name.endsWith('.ipynb')) found.push({ file: child, text: readFileSync(resolve(base, child), 'utf8') })
     }
   }
-  for (const dir of new Set([...(outline?.zones ?? []).map((z) => z.id), DUNGEON_DIR])) walk(`notebooks/${dir}`)
+  for (const dir of new Set([...(outline?.zones ?? []).flatMap((z) => [z.id, zoneFolder(z)]), DUNGEON_DIR])) walk(`notebooks/${dir}`)
   return found
 }
 

@@ -8,8 +8,8 @@ import { MAX_CELL_LINES, checkNotebooks, pythonSyntaxErrors } from '../course/nb
 // 大纲用小样例（免得单测跟着课程内容变）：分路线和共用的真卡关卡各一关、一关模拟器关，真卡副本和模拟器副本各一道。
 const outline = {
   zones: [
-    { id: 'novice', name: '新手村', env: '浏览器即可（模拟器）', routes: 'syntax' },
-    { id: 'forge', name: '铸造城', env: '云 GPU', routes: 'split' },
+    { id: 'novice', prefix: '1', name: '新手村', env: '浏览器即可（模拟器）', routes: 'syntax' },
+    { id: 'forge', prefix: '2', name: '铸造城', env: '云 GPU', routes: 'split' },
   ],
   stages: [
     { id: 'novice-demo', zone: 'novice', slug: 'demo', code: '1-1', title: '模拟器关', gpu: false, minutes: 10, status: 'draft' },
@@ -131,8 +131,8 @@ test('同一份源多次生成结果逐字节相同，CRLF 换行的源也一样
 
 test('分路线的关卡生成两本：不写 route 的单元两本都有，route=hip / route=triton 只进对应的一本', () => {
   const { hip, triton } = build(GOOD)
-  assert.equal(hip.file, 'notebooks/forge/split/split-hip.ipynb')
-  assert.equal(triton.file, 'notebooks/forge/split/split-triton.ipynb')
+  assert.equal(hip.file, 'notebooks/2-forge/2-02-split/2-02-split-hip.ipynb')
+  assert.equal(triton.file, 'notebooks/2-forge/2-02-split/2-02-split-triton.ipynb')
   assert.deepEqual(hip.notebook.metadata.hello_gpu, { route: 'hip', stage: 'forge-split' })
   assert.deepEqual(triton.notebook.metadata.hello_gpu, { route: 'triton', stage: 'forge-split' })
   const hipCode = codeCells(hip)
@@ -144,9 +144,9 @@ test('分路线的关卡生成两本：不写 route 的单元两本都有，rout
   assert.ok(!tritonCode.some((c) => c.includes('%%hip')))
 })
 
-test('共用的关卡只生成一本 <slug>.ipynb；写了 route 的单元报错', () => {
+test('共用的关卡只生成一本，文件名不带路线；写了 route 的单元报错', () => {
   const { shared } = build(SHARED, 'forge', 'shared')
-  assert.equal(shared.file, 'notebooks/forge/shared/shared.ipynb')
+  assert.equal(shared.file, 'notebooks/2-forge/2-01-shared/2-01-shared.ipynb')
   assert.deepEqual(shared.notebook.metadata.hello_gpu, { route: 'shared', stage: 'forge-shared' })
 
   const wrong = buildNotebooks(GOOD, target('forge', 'shared'))
@@ -160,8 +160,8 @@ test('lab:header 展开成标题（关卡、路线、配套网页、时长、硬
   const head = cells(hip)[0].text
   assert.match(head, /^# 2-2 分路线（实验室）\n/)
   assert.ok(head.includes(`[2-2 分路线](${SITE}/forge/split/)`))
-  for (const part of ['HIP 路线', '约 30 分钟', '需要真卡：云 GPU', '(split-triton.ipynb)']) assert.ok(head.includes(part), part)
-  assert.ok(cells(triton)[0].text.includes('(split-hip.ipynb)'))
+  for (const part of ['HIP 路线', '约 30 分钟', '需要真卡：云 GPU', '(2-02-split-triton.ipynb)']) assert.ok(head.includes(part), part)
+  assert.ok(cells(triton)[0].text.includes('(2-02-split-hip.ipynb)'))
   assert.equal(codeCells(hip)[0], `${BOOTSTRAP}\n${LOAD_HIP}`)
   assert.equal(codeCells(triton)[0], BOOTSTRAP)
   assert.equal(codeCells(build(SHARED, 'forge', 'shared').shared)[0], BOOTSTRAP)
@@ -268,7 +268,7 @@ test('生成结果和源文件一致时检查通过；没生成、不是最新�
   assert.deepEqual(stale.errors.map((e) => [e.file, /不是最新的/.test(e.message)]), [[triton.file, true]])
 
   // 路线从 split 改成 shared 以后留下的旧文件：metadata 指向的关卡在，但没有源文件生成它。
-  const leftover = { file: 'notebooks/forge/split/split.ipynb', text: triton.text }
+  const leftover = { file: 'notebooks/2-forge/2-02-split/2-02-split.ipynb', text: triton.text }
   const extra = checkNotebooks({ outline, sources: [SPLIT_SOURCE], notebooks: [...notebooks, leftover] })
   assert.deepEqual(extra.errors.map((e) => [e.file, /没有源文件/.test(e.message)]), [[leftover.file, true]])
 })
