@@ -4,7 +4,7 @@ import { parse } from '../../docs/sim/syntax/index.ts'
 import { formatError } from '../../docs/sim/syntax/errors.ts'
 import {
   BEST_PICKS, BEST_TOTAL, CREW_BEATS, CREW_SIZE, DEFAULT_PICKS, JOBS, PROF_BEATS, RACE_COUNTS, STAR_LABELS, TARGET_BEATS,
-  crewAt, crewLap, describeRace, judge, normalizePicks, profAt, profLap, raceEnd, runDay, runJob,
+  crewAt, crewLap, describeRace, judge, normalizePicks, paceAt, profAt, profLap, raceEnd, racePace, runDay, runJob,
 } from '../../docs/novice/thousand-additions/challenge.ts'
 
 /** 1-1 一千道加法：比赛规则、某一拍的画面、五张单子的代码和星级判定（06 第 7 节）。 */
@@ -254,4 +254,30 @@ test('草稿里的派法坏了：长度不对、值不认识的地方用默认�
   assert.deepEqual(normalizePicks(['crew']), ['crew', 'prof', 'prof', 'prof', 'prof'])
   assert.deepEqual(normalizePicks(['crew', 'boss', 7, 'crew', 'prof', 'crew']), ['crew', 'prof', 'prof', 'crew', 'prof'])
   assert.deepEqual(judge(['crew']).earned, judge(normalizePicks(['crew'])).earned)
+})
+
+test('动画的快慢：学徒几拍就交卷时先慢放、停一下、再快进，看得清又不改拍数', () => {
+  for (const n of [1, 10]) assert.equal(racePace({ n, kind: 'add' }).slow, 0, `${n} 道匀速`)
+  assert.equal(racePace({ n: 1000, kind: 'sum' }).slow, 0)
+  for (const n of [100, 1000, 10000]) {
+    const race = { n, kind: 'add' }
+    const pace = racePace(race)
+    assert.equal(pace.first, crewLap(race).beats)
+    assert.ok(pace.slow >= 2400 && pace.total <= 8000, `${n} 道`)
+    assert.deepEqual(paceAt(pace, pace.slow), { beat: pace.first, phase: 'hold' })
+    assert.equal(crewAt(race, paceAt(pace, pace.slow - 1).beat).finished, false)
+    assert.equal(crewAt(race, paceAt(pace, pace.slow).beat).finished, true)
+    assert.equal(paceAt(pace, pace.slow + pace.hold).phase, 'fast')
+  }
+  for (const kind of ['add', 'sum']) for (const n of [0, 1, 10, 100, 1000, 10000]) {
+    const pace = racePace({ n, kind })
+    assert.equal(paceAt(pace, 0).beat, 0)
+    assert.equal(paceAt(pace, pace.total + 5).beat, raceEnd({ n, kind }))
+    let before = 0
+    for (let ms = 0; ms <= pace.total; ms += 50) {
+      const { beat } = paceAt(pace, ms)
+      assert.ok(beat >= before, '时间不倒退')
+      before = beat
+    }
+  }
 })

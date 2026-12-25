@@ -101,7 +101,7 @@ const checkpoint = [
 
 ## 探索一：题目的多少
 
-动手改一改题目数量，点「开赛」看过程。特别看看只有 1 道题的时候。
+动手改一改题目数量，点「开赛」看过程。题目多的时候，学徒几拍就交卷，动画会先慢放到学徒交卷，再快进看教授做完。特别看看只有 1 道题的时候。
 
 <AdditionRace :n="raceCount" kind="add">
   <Knob label="题目数量" :options="RACE_COUNTS" unit=" 道" v-model="raceCount" />

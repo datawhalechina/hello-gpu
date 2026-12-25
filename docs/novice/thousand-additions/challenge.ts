@@ -70,6 +70,51 @@ export function raceEnd(race: Race): number {
   return Math.max(profLap(race.n).beats, crewLap(race).beats)
 }
 
+// ── 动画的快慢（只为了看得清，和真实耗时无关）────────────────────────────
+
+/** 整场匀速放完要多久；慢放时，先交卷的一方交卷以后的那段也放这么久（毫秒）。 */
+const EVEN_MS = 3000
+/** 匀速放时，先交卷的一方不到这么久就交卷，就看不清：改成先慢放、再快进（毫秒）。 */
+const TOO_FAST_MS = 600
+/** 慢放一拍 100 毫秒，整段最少 2.4 秒、最多 4 秒。 */
+const SLOW_BEAT_MS = 100
+const SLOW_MIN_MS = 2400
+const SLOW_MAX_MS = 4000
+/** 先交卷的一方交卷后停一下，看清谁先交卷、对方做到哪了（毫秒）。 */
+const HOLD_MS = 1000
+
+/** even：匀速；slow：慢放到先交卷的一方交卷；hold：停一下；fast：快进到另一方交卷。 */
+export type Phase = 'even' | 'slow' | 'hold' | 'fast'
+
+/** 一场比赛怎么放：先交卷的在第 first 拍，全场 end 拍；慢放 slow 毫秒、停 hold 毫秒，一共 total 毫秒。 */
+export interface Pace {
+  first: number
+  end: number
+  slow: number
+  hold: number
+  total: number
+}
+
+/** 匀速看得清就匀速；1000 道时学徒 4 拍只占全场的 0.4%，匀速放不到一帧，要先慢放。 */
+export function racePace(race: Race): Pace {
+  const end = raceEnd(race)
+  const first = Math.min(profLap(race.n).beats, crewLap(race).beats)
+  if (end === 0) return { first, end, slow: 0, hold: 0, total: 0 }
+  if ((first / end) * EVEN_MS >= TOO_FAST_MS) return { first, end, slow: 0, hold: 0, total: EVEN_MS }
+  const slow = Math.min(SLOW_MAX_MS, Math.max(SLOW_MIN_MS, first * SLOW_BEAT_MS))
+  return { first, end, slow, hold: HOLD_MS, total: slow + HOLD_MS + EVEN_MS }
+}
+
+/** 放到第 ms 毫秒时，比赛到了第几拍、是哪一段。 */
+export function paceAt(pace: Pace, ms: number): { beat: number; phase: Phase } {
+  const { first, end, slow, hold, total } = pace
+  const at = Math.min(total, Math.max(0, ms))
+  if (slow === 0) return { beat: total > 0 ? (at / total) * end : 0, phase: 'even' }
+  if (at < slow) return { beat: (at / slow) * first, phase: 'slow' }
+  if (at < slow + hold) return { beat: first, phase: 'hold' }
+  return { beat: first + ((at - slow - hold) / (total - slow - hold)) * (end - first), phase: 'fast' }
+}
+
 /** 某一拍时一方的样子：做完了几道，这一拍有几个人在算（交卷以后是 0）。 */
 export interface Snapshot {
   done: number

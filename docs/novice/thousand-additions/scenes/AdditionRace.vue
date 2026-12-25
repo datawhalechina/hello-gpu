@@ -7,13 +7,14 @@
  * 能暂停、拖动（02 第 3 节：超过 1 秒的动画要能控制；离开视口就暂停）；减弱动效时「开赛」直接跳到结果。
  *
  * 画面全部是 challenge.ts 里纯函数的结果：某一拍时两边各做完几道、几个人在算（02 第 5 节）。
+ * 题目多时学徒几拍就交卷，匀速放看不见：先慢放到学徒交卷，停一下，再快进（challenge.ts 的 racePace）。
  * 拍数是比赛规则（模拟），动画速度和真实耗时无关，画面上都写明了。
  * 1000 个学徒画成一张点阵：点阵用 SVG 图案铺满，在算的那些用另一个图案盖上去，整张图只有几个元素。
  */
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useProgress } from '@course/useProgress.ts'
 import {
-  CREW_BEATS, CREW_SIZE, PROF_BEATS, crewAt, crewLap, describeRace, profAt, profLap, raceEnd, type Kind,
+  CREW_BEATS, CREW_SIZE, PROF_BEATS, crewAt, crewLap, describeRace, paceAt, profAt, profLap, racePace, type Kind,
 } from '../challenge.ts'
 
 const props = defineProps<{
@@ -22,19 +23,22 @@ const props = defineProps<{
   kind: Kind
 }>()
 
-/** 整场比赛画多久（毫秒）：只为了看得清，和真实耗时无关。 */
-const DURATION = 3000
 /** 点阵：40 列 × 25 行 = 1000 个学徒，每格 10 个单位。 */
 const COLS = 40
 const ROWS = CREW_SIZE / COLS
 const CELL = 10
 
 const race = computed(() => ({ n: props.n, kind: props.kind }))
-const end = computed(() => raceEnd(race.value))
+const pace = computed(() => racePace(race.value))
+const end = computed(() => pace.value.end)
 const prof = computed(() => profLap(props.n))
 const crew = computed(() => crewLap(race.value))
 
-const t = ref(0)
+/** 放到第几毫秒；比赛到了第几拍由它算出来。 */
+const ms = ref(0)
+const now = computed(() => paceAt(pace.value, ms.value))
+const t = computed(() => now.value.beat)
+const over = computed(() => ms.value >= pace.value.total)
 const playing = ref(false)
 
 const profNow = computed(() => profAt(props.n, t.value))
@@ -50,10 +54,13 @@ const profStatus = computed(() => {
   if (profNow.value.finished) return `交卷：${prof.value.beats} 拍`
   return `在算第 ${profNow.value.done + 1} ${props.kind === 'sum' ? '步' : '道'}`
 })
+/** 逐个相加时学徒分几轮做完。 */
+const rounds = computed(() => (props.kind === 'sum' ? 1 : crew.value.beats / CREW_BEATS))
 const crewStatus = computed(() => {
   const now = crewNow.value
   if (now.finished) return `交卷：${crew.value.beats} 拍`
-  return `${now.busy} 人在算，${CREW_SIZE - now.busy} 人${restWord.value}`
+  const working = `${now.busy} 人在算，${CREW_SIZE - now.busy} 人${restWord.value}`
+  return rounds.value > 1 ? `第 ${Math.floor(t.value / CREW_BEATS) + 1} / ${rounds.value} 轮：${working}` : working
 })
 const crowdLabel = computed(() => {
   const now = crewNow.value
@@ -92,11 +99,19 @@ const first = computed(() => {
 const reading = computed(() => describeRace(race.value))
 const playLabel = computed(() => {
   if (playing.value) return '暂停'
-  if (t.value >= end.value && end.value > 0) return '再比一场'
-  return t.value > 0 ? '继续' : '开赛'
+  if (over.value && end.value > 0) return '再比一场'
+  return ms.value > 0 ? '继续' : '开赛'
 })
-/** 拖动的步长：一场最多分 100 格，拍数少的时候一拍一格。 */
-const scrubStep = computed(() => Math.max(1, Math.round(end.value / 100)))
+/** 现在是慢放还是快进；匀速的比赛不用说。两段式只出现在学徒先交卷的时候。 */
+const paceNote = computed(() => {
+  if (pace.value.slow === 0) return ''
+  if (ms.value <= 0 || over.value) return `学徒 ${crew.value.beats} 拍就交卷，太快了看不清：先慢放到学徒交卷，再快进到教授交卷。`
+  if (now.value.phase === 'slow') return '慢放中：看学徒同时动笔。'
+  if (now.value.phase === 'hold') return `学徒交卷了！这时教授才做完 ${profNow.value.done} 道。`
+  return `快进中：教授还有 ${props.n - profNow.value.done} 道，一道接一道做。`
+})
+/** 拖动条按播放进度走，慢放的那段也拖得到；一场分 100 格。 */
+const scrubStep = computed(() => Math.max(1, Math.round(pace.value.total / 100)))
 
 // ── 播放 ────────────────────────────────────────────────────────────────
 
@@ -104,11 +119,11 @@ const progress = useProgress()
 let raf = 0
 let last = 0
 
-function frame(now: number) {
+function frame(time: number) {
   if (!playing.value) return
-  t.value = Math.min(end.value, t.value + ((now - last) * end.value) / DURATION)
-  last = now
-  if (t.value >= end.value) {
+  ms.value = Math.min(pace.value.total, ms.value + Math.max(0, time - last))
+  last = time
+  if (over.value) {
     playing.value = false
     return
   }
@@ -122,11 +137,11 @@ function pause() {
 
 function play() {
   if (end.value <= 0) return
-  if (t.value >= end.value) t.value = 0
+  if (over.value) ms.value = 0
   // 02 第 4 节：系统的减弱动效、读者在设置里关掉动效或打开简洁模式，都不播放过程，直接给结果。
   const prefs = progress.state.prefs
   if (prefs.reducedMotion || prefs.plain || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    t.value = end.value
+    ms.value = pace.value.total
     return
   }
   playing.value = true
@@ -136,18 +151,20 @@ function play() {
 
 function showResult() {
   pause()
-  t.value = end.value
+  ms.value = pace.value.total
 }
 
 function scrub(event: Event) {
   pause()
-  t.value = Math.min(end.value, Math.max(0, Number((event.target as HTMLInputElement).value)))
+  // 最后一格可能不满一步：差不到一步就算拖到了头
+  const value = Math.max(0, Number((event.target as HTMLInputElement).value))
+  ms.value = value + scrubStep.value > pace.value.total ? pace.value.total : value
 }
 
 // 换了题目：回到开赛那一刻，数字和画面马上换（03 第 1 节第 4 条、02 第 3 节「交互优先」）。
 watch(race, () => {
   pause()
-  t.value = 0
+  ms.value = 0
 })
 
 const root = ref<HTMLElement | null>(null)
@@ -259,20 +276,21 @@ onBeforeUnmount(() => {
 
       <div class="ta-clock__transport">
         <button type="button" class="ta-button is-primary" @click="playing ? pause() : play()">{{ playLabel }}</button>
-        <button type="button" class="ta-button" :disabled="t >= end" @click="showResult">直接看结果</button>
+        <button type="button" class="ta-button" :disabled="over" @click="showResult">直接看结果</button>
         <input
           class="ta-clock__range"
           type="range"
           min="0"
-          :max="end"
+          :max="pace.total"
           :step="scrubStep"
-          :value="t"
-          aria-label="拖动比赛时间"
+          :value="ms"
+          aria-label="拖动比赛进度"
           :aria-valuetext="`第 ${beat} 拍`"
           @input="scrub"
         >
         <span class="ta-clock__now">第 {{ beat }} 拍</span>
       </div>
+      <p v-if="paceNote" class="ta-clock__pace">{{ paceNote }}</p>
       <p class="ta-clock__note">拍数是比赛规则（模拟），动画速度不代表真实耗时。</p>
     </div>
 
@@ -594,6 +612,13 @@ onBeforeUnmount(() => {
 .ta-clock__range:focus-visible {
   outline: 2px solid var(--hg-accent-ink);
   outline-offset: 2px;
+}
+
+.ta-clock__pace {
+  margin: 0;
+  color: var(--hg-accent-ink);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .ta-clock__note {

@@ -37,6 +37,7 @@ import { useLab } from '@course/useLab.ts'
 import { useProgress } from '@course/useProgress.ts'
 import type { Hints } from '@course/useChallenge.ts'
 import { contentError } from './contentError.ts'
+import { placeDir } from '@course/notebookPath.ts'
 import HintLadder from './HintLadder.vue'
 import LabReplay from './LabReplay.vue'
 
@@ -106,7 +107,7 @@ const notebooks = computed(() => {
   return notebookRoutes(t).map((route) => {
     const path = notebookPath(t, route)
     return {
-      route, path, file: notebookFile(t, route), dir: `notebooks/${t.dir}/${t.slug}/`,
+      route, path, file: notebookFile(t, route), dir: `${placeDir(t.place)}/`,
       href: withBase(`/${path}`), github: githubUrl(path),
     }
   })

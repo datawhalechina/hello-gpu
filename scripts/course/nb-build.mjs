@@ -11,14 +11,15 @@
 // Markdown 单元在二级标题、代码围栏和这两个标记处切开；别的语言的围栏（```text 等）和 HTML 注释原样留在 Markdown 里，
 // 里面的内容不算标题、标记或代码单元。代码单元的首尾空行会去掉。
 //
-// 分路线（routes: split）的关卡生成 notebooks/<区域>/<slug>/<slug>-hip.ipynb 和 <slug>-triton.ipynb，共用（shared）的
-// 生成 <slug>.ipynb。真卡副本的源放 notebooks/src/dungeon/<slug>.md，生成到 notebooks/dungeon/<slug>/，路线跟副本所在的区域。
+// 分路线（routes: split）的关卡生成 notebooks/2-forge/2-09-softmax/2-09-softmax-hip.ipynb 和 …-triton.ipynb，共用（shared）的
+// 生成不带路线的一本；目录名和文件名见 docs/course/notebookPath.ts。真卡副本的源放 notebooks/src/dungeon/<slug>.md，生成到 notebooks/dungeon/<slug>/，路线跟副本所在的区域。
 // 下划线开头的源（_example.md）是格式示例，不对应关卡，不生成文件（nb-check 在内存里按分路线生成，只查格式）。
 // 生成的 Notebook 不带输出；同一份源每次生成的结果逐字节相同：单元 id 按顺序编号，JSON 的键按字母排序、缩进 1 格，
 // 和 Jupyter 自己保存的格式一样。
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { placeDir, placeFile, stagePlace } from '../../docs/course/notebookPath.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -32,7 +33,7 @@ export const SITE = 'https://datawhalechina.github.io/hello-gpu'
 export const ROUTE_NAMES = { hip: 'HIP 路线', triton: 'Triton 路线', shared: '两条路线共用' }
 /** 分路线的关卡生成这两个版本。 */
 export const SPLIT_ROUTES = ['hip', 'triton']
-/** 标题后面的代码单元：生成的 Notebook 在 notebooks/<区域>/<slug>/，往上两级是 notebooks/。 */
+/** 标题后面的代码单元：生成的 Notebook 在 notebooks/<区域>/<关卡>/，往上两级是 notebooks/。 */
 export const BOOTSTRAP = '%run ../../common/bootstrap.py'
 /** 有 %%hip 单元的版本还要注册 %%hip 魔法。 */
 export const LOAD_HIP = '%load_ext hello_gpu'
@@ -211,7 +212,7 @@ function codeBlock(no, [lang, ...rest], body, error) {
 
 /**
  * 源文件 notebooks/src/<dir>/<slug>.md 对应的真卡关卡或副本，返回 { target } 或 { error }。target 的字段：
- * id；kind（stage / dungeon）；label（关卡 / 副本）；name（标题里显示的名字）；dir、slug；page（站内地址）；
+ * id；kind（stage / dungeon）；label（关卡 / 副本）；name（标题里显示的名字）；dir、slug；place（Notebook 放在哪）；page（站内地址）；
  * routes（split / shared）；minutes（副本没有，是 null）；env（所在区域的运行环境）；status。
  */
 export function resolveTarget(outline, dir, slug) {
@@ -224,7 +225,7 @@ export function resolveTarget(outline, dir, slug) {
       const zone = zones.find((z) => z.id === group.zone)
       return {
         target: {
-          id: item.id, kind: 'dungeon', label: '副本', name: item.title, dir, slug, page: `/${DUNGEON_DIR}/${slug}/`,
+          id: item.id, kind: 'dungeon', label: '副本', name: item.title, dir, slug, place: { folder: dir, base: slug }, page: `/${DUNGEON_DIR}/${slug}/`,
           routes: zone?.routes === 'split' ? 'split' : 'shared', minutes: null, env: zone?.env ?? '', status: item.status,
         },
       }
@@ -238,7 +239,8 @@ export function resolveTarget(outline, dir, slug) {
   if (!stage.gpu) return { error: `${stage.id} 不需要真卡（gpu: false），没有实验室 Notebook` }
   return {
     target: {
-      id: stage.id, kind: 'stage', label: '关卡', name: `${stage.code} ${stage.title}`, dir, slug, page: `/${dir}/${slug}/`,
+      id: stage.id, kind: 'stage', label: '关卡', name: `${stage.code} ${stage.title}`, dir, slug,
+      place: stagePlace(zone, stage), page: `/${dir}/${slug}/`,
       routes: (stage.routes ?? zone.routes) === 'split' ? 'split' : 'shared', minutes: stage.minutes ?? null,
       env: zone.env ?? '', status: stage.status,
     },
@@ -248,7 +250,7 @@ export function resolveTarget(outline, dir, slug) {
 /** 下划线开头的源是格式示例：不对应关卡，按一个分路线的假关卡生成，两条路线都走一遍。 */
 export function exampleTarget(dir, slug) {
   return {
-    id: `${dir}-${slug}`, kind: 'stage', label: '关卡', name: '格式示例', dir, slug, page: `/${dir}/`,
+    id: `${dir}-${slug}`, kind: 'stage', label: '关卡', name: '格式示例', dir, slug, place: { folder: dir, base: slug }, page: `/${dir}/`,
     routes: 'split', minutes: null, env: '', status: null,
   }
 }
@@ -272,12 +274,12 @@ export function notebookRoutes(target) {
 }
 
 export function notebookName(target, route) {
-  return `${target.slug}${route === 'shared' ? '' : `-${route}`}.ipynb`
+  return placeFile(target.place, route)
 }
 
 /** 生成的 Notebook 在仓库里的路径（07 第 3 节）。 */
 export function notebookPath(target, route) {
-  return `notebooks/${target.dir}/${target.slug}/${notebookName(target, route)}`
+  return `${placeDir(target.place)}/${notebookName(target, route)}`
 }
 
 // ── 两个标记展开成的单元 ───────────────────────────────────────────────────

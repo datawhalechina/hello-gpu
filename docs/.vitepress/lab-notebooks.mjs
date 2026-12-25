@@ -1,6 +1,6 @@
 // 实验室 Notebook 的站内下载（L-02；07 第 10 节「下载 .ipynb」）：
 // - 构建：把仓库里已经生成的实验室 Notebook（scripts/course/nb-build.mjs 的 labTargets：gpu: true 的关卡、
-//   env: gpu 的副本）原样写进站点，路径和仓库里一样（notebooks/<区域>/<slug>/<slug>-hip.ipynb 等），
+//   env: gpu 的副本）原样写进站点，路径和仓库里一样（notebooks/2-forge/2-09-softmax/2-09-softmax-hip.ipynb 等），
 //   LabCard 的「下载 .ipynb」链到这里：和页面同源，浏览器才会按 download 属性直接下载，而不是打开一页 JSON；
 // - 开发（docs:dev，以及截图巡检自己起的 vitepress dev）：直接从仓库的 notebooks/ 提供这些文件。
 // 只发大纲里登记了的实验室 Notebook，旧版的 notebooks/part*/ 不进站点。
