@@ -207,7 +207,7 @@ HIP 风格里，方向写在 `hipMemcpy` 的最后一个参数：`HostToDevice` 
 
 工坊城今天的单子：把 a、b、c 三排数逐个加起来，结果叫 out。工作单 add 一次只加两排，所以要启动两次。替每一排数选好怎么搬，再点「出发」。
 
-这是星级挑战：CPU 拿到正确的 out 拿第一颗星，拷贝次数达到目标拿第二颗，拷贝最少拿第三颗，和任务卡上写的一样。
+<StarGoals :stage="S" :stars="STAR_LABELS" :heads="['结果对', '少搬几次', '搬得最少']" />
 
 <JourneyPlan />
 

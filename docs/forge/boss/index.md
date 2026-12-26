@@ -237,7 +237,9 @@ softmax、rms_norm 的起点多读了 x：后几遍从显存读，按字节就�
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，三件事：写你的版本，让 Agent 复现，交一份可复核的报告。三颗星都看最后那份报告，标准在任务卡上。
+挑战在实验室 Notebook 里做，三件事：写你的版本，让 Agent 复现，交一份可复核的报告。三颗星都看最后那份报告。
+
+<StarGoals :stage="S" :stars="STARS" :heads="['两版都算对', '打败 torch', 'Agent 也打败 torch']" unordered note="" />
 
 ### 写你的版本
 

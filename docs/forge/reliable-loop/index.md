@@ -202,7 +202,9 @@ Notebook 里 `loop.step(plan)` 交一个录好的候选，`loop.run(plan)` 一�
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，两件事，三颗星和任务卡上写的一样。
+挑战在实验室 Notebook 里做，两件事：写裁决函数，再用它跑一遍闭环。
+
+<StarGoals :stage="S" :stars="STARS" :heads="['裁决写对', '收下真加速', '停在屋顶附近']" unordered note="" />
 
 **写裁决**：闭环把一个候选的证据 e 交给裁决函数。`e["pairs"]` 是 {{ PAIRS }} 对 (当前版本 ms, 候选 ms)，`e["noise"]` 是同一轮的噪声带。改标了 TODO 的两处：
 

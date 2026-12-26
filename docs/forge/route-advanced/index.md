@@ -263,10 +263,27 @@ configs 里写几组候选（BLOCK、num_warps 等），key 里写哪些参数�
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，两件事，三颗星和任务卡上写的一样：
+挑战在实验室 Notebook 里做：先让组数定死也算得对，再看派多少组才够快。
 
-- ★1：补上循环，让组数定死的 `add_loop` 算完任意长度。组数等于 CU 数，`hg.check` 带着护栏校验七个长度：有比一轮还短的，有比一轮少一个、多一个的，也有要算很多轮的。
-- ★2、★3：`hg.compare` 把四个版本各测一遍：torch、full（派满组的 vector add）、four（每个 CU 4 组的 `add_loop`）、one（组数只等于 CU 数、调好配置的 `add_loop`）。「相对 full」是 full 的耗时除以这一版的耗时，four 不小于 0.9 拿 ★2，one 不小于 0.9 拿 ★3。
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '每个 CU 4 组', '组数等于 CU 数']" unordered note="">
+<template #star1>
+
+- **做什么**：补上循环，让组数定死的 `add_loop` 算完任意长度。组数等于 CU 数。
+- **怎么查**：`hg.check` 带着护栏校验七个长度：有比一轮还短的，有比一轮少一个、多一个的，也有要算很多轮的。
+
+</template>
+<template #star2>
+
+- **怎么比**：`hg.compare` 把四个版本各测一遍：torch、full（派满组的 vector add）、four（每个 CU 4 组的 `add_loop`）、one（组数只等于 CU 数、调好配置的 `add_loop`）。
+- **看哪里**：「相对 full」是 full 的耗时除以这一版的耗时，four 那一行不小于 0.9 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：同一张表，one 那一行的「相对 full」不小于 0.9 就拿到。
+
+</template>
+</StarGoals>
 
 比的是同一张卡、同一份数据上的耗时之比，和你的卡多快无关。组少了，每组就得大一些，CU 才住得满。
 

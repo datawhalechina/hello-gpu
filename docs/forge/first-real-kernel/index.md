@@ -244,10 +244,27 @@ HIP 路线没有新词：线程块、网格、全局下标都是 {{ GROUPS.code 
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，两件事，三颗星和任务卡上写的一样：
+挑战在实验室 Notebook 里做：先把边界补对，再和 `torch.add` 比速度。
 
-- ★1：补上边界检查，`hg.check` 带着护栏校验 7 个长度，全部 ✓。
-- ★2、★3：`hg.compare` 让你的 vector add 和 `torch.add` 在同一张卡上各测一遍，比有效带宽。「相对 torch」不小于 0.8 拿 ★2，不小于 0.95 拿 ★3。
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '达到 torch 的八成', '追上 torch']" note="">
+<template #star1>
+
+- **做什么**：补上边界检查。
+- **怎么查**：`hg.check` 带着护栏校验 7 个长度，全部 ✓。
+
+</template>
+<template #star2>
+
+- **怎么比**：`hg.compare` 让你的 vector add 和 `torch.add` 在同一张卡上各测一遍，比有效带宽。
+- **看哪里**：「相对 torch」那一列，不小于 0.8 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：还是「相对 torch」那一列，不小于 0.95 就拿到。
+
+</template>
+</StarGoals>
 
 [有效带宽](/handbook/#bandwidth)是一次调用搬的字节数除以耗时。vector add 每个元素读 a、b 各 4 字节、写 out 4 字节，一共 12 字节；挑战取 n = 2²⁶，一次搬 12 × 2²⁶ 字节，约 805 MB。torch 的加法搬的一样多，所以带宽之比就是耗时之比倒过来：相对 torch = torch 的耗时 ÷ 你的耗时。
 

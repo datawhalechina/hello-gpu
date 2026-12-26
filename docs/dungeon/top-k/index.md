@@ -52,12 +52,27 @@ K = 1 就是求最大值，再带上它的位置。这还是 {{ REDUCTION.code }
 
 挑战在实验室 Notebook 里做。先在「动手」里写一轮：每行的最大值带上位置，和 `torch.argmax` 对一对，再和 `torch.max`、`torch.topk` 比一比快慢。然后补全找 {{ NOTEBOOK_K }} 轮的 `topk`：
 
-- ★1：七种形状各校验一遍。查两样：交上来的 {{ NOTEBOOK_K }} 个数有没有从大到小排好、是不是最大的那 {{ NOTEBOOK_K }} 个；按交上来的位置去 x 里取，取到的是不是同样的数。一行里两个数一样大时，交哪一个的位置都算对。
-- ★2、★3：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }}、K = {{ NOTEBOOK_K }} 上，用 `hg.compare` 和 `torch.topk` 比。「相对 torch」不小于 0.8 拿 ★2，不小于 3 拿 ★3，也就是比 torch.topk 快 3 倍以上。
+<StarGoals :stage="ID" :stars="STARS" :heads="['找对', '达到 torch 的八成', '快 3 倍以上']" note="没过不扣分：导入的成绩没拿到第 1 颗星算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。">
+<template #star1>
+
+- **怎么查**：七种形状各校验一遍，查两样。一是交上来的 {{ NOTEBOOK_K }} 个数有没有从大到小排好、是不是最大的那 {{ NOTEBOOK_K }} 个；二是按交上来的位置去 x 里取，取到的是不是同样的数。
+- **数一样大时**：一行里两个数一样大，交哪一个的位置都算对。
+
+</template>
+<template #star2>
+
+- **怎么比**：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }}、K = {{ NOTEBOOK_K }} 上，用 `hg.compare` 和 `torch.topk` 比。
+- **看哪里**：「相对 torch」不小于 0.8 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：还是「相对 torch」那一列，不小于 3 就拿到。
+
+</template>
+</StarGoals>
 
 ★3 要快 3 倍，是因为 `torch.topk` 慢：只要求「比它快」，一行读上好几遍也拿得到。实验档案馆的参考记录（{{ REF.name }}）里，HIP 那次 `torch.topk(x, 8)` 要 3.06 ms，是 `torch.max` 只读一遍 x（0.4478 ms）的 7 倍上下。一行只读一遍、{{ NOTEBOOK_K }} 轮都在寄存器里找，参考解的「相对 torch」HIP 版是 5.26，Triton 版是 6.90。
-
-没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
 
 <LabCard :hints="HINTS" />
 

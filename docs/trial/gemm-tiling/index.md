@@ -376,7 +376,25 @@ LDS 里放两份，读下一块和算这一块交替用：等读回来的时间�
 
 ## 挑战：任意形状都对、又够快
 
-挑战在实验室 Notebook 里做：`mine` 算 C = A @ B，同 `torch.mm`。★1 七种形状都算对（一行乘一列、K 只有 1、M、N、K 都不是块的整数倍、K 有 4097……），`guard=True` 还查有没有写到输出外面；★2 {{ BIG }}³ 至少有 torch.mm 一半的速度；★3 {{ SMALL }}³ 也至少一半。
+挑战在实验室 Notebook 里做：`mine` 算 C = A @ B，同 `torch.mm`。
+
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '大矩阵够快', '小矩阵也够快']" unordered note="">
+<template #star1>
+
+- **怎么查**：七种形状都校验，`guard=True` 还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **看哪里**：大矩阵那张 `hg.compare` 表，mine 的「相对 torch」不小于 0.5 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：小矩阵那张表，mine 的「相对 torch」不小于 0.5 就拿到。
+
+</template>
+</StarGoals>
 
 大矩阵一次 2·{{ BIG }}³，约 {{ BIG_FLOPS_YI }} 亿次浮点运算；参考机器上 torch.mm 要 {{ ROOF.mm.ms }} ms，★2 就是 mine 不超过 {{ STAR2_MS }} ms（你的卡以同一张表里的 torch 为准）。小矩阵块大了组数就少：64 × 64 的块 256 组，128 × 128 的只有 64 组。
 

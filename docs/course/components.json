@@ -13,6 +13,11 @@
       "behavior": "显示已获得的星"
     },
     {
+      "name": "StarGoals",
+      "use": "挑战开头「三颗星怎么拿」",
+      "behavior": "一颗星一张卡，标准和 `Mission` 用同一份；标出已拿到的和下一颗；真卡关卡可以在卡里写做法"
+    },
+    {
       "name": "Predict",
       "use": "先猜",
       "behavior": "锁定后才揭晓；只记第一次"

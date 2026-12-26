@@ -204,7 +204,9 @@ Notebook「预热与波动」一段在真卡上看同样两件事：还没用过
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，两件事，三颗星和任务卡上写的一样。
+挑战在实验室 Notebook 里做，两件事：写一个计时函数，再把冷热分开测。
+
+<StarGoals :stage="S" :stars="STARS" :heads="['量得准', '测得稳', '冷热分得开']" unordered note="" />
 
 **写计时函数**：`my_timer(fn)` 调用 `fn` 一次，返回这一次用了多少毫秒。begin、end 两个事件 Notebook 已经建好，你补上标了 TODO 的两行：
 

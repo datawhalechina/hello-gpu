@@ -40,7 +40,9 @@ const GOAL = `派 ${LAUNCH.grid} 组、每组 ${LAUNCH.block} 个线程，把 ${
 
 补三个空：r、c 和写入前的条件。搬的那一行已经写好：`b[c * R + r] = a[r * C + c]`。
 
-运行以后，访存视图写着小队每次读 a、写 b 搬了几车（模拟），车就是第 {{ COALESCING.code }} 关的车。没过不扣分：没过 2 次给方向，4 次给位置，6 次可以看答案。
+运行以后，访存视图写着小队每次读 a、写 b 搬了几车（模拟），车就是第 {{ COALESCING.code }} 关的车。
+
+<StarGoals :stage="EXERCISE_ID" :stars="STAR_LABELS" :heads="['转置对了', '不越界', '换个形状也行']" note="没过不扣分：没过 2 次给方向，4 次给位置，6 次可以看答案。" />
 
 <TransposeSandbox />
 

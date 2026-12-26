@@ -183,10 +183,26 @@ HIP 运行时、ROCr 运行时、`rocminfo`、`amd-smi` 都是 ROCm 的组件。
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，三颗星和任务卡上写的一样：
+挑战在实验室 Notebook 里做：先读准你的卡，再让 CPU 和 GPU 比一场。
 
-- ★1：把读出的三个数填进 `mine`，交给 `hg.check_card` 核对。CU 数要数计算单元（不是 WGP），显存要换成 GiB。
-- ★2、★3：`hg.race(n)` 让 CPU 和 GPU 算同一个 n×n 的 FP32 矩阵乘。★2 只比计算，数据事先放进显存；★3 把拷进、拷回也算上，就是 {{ PANORAMA.code }} 关那段旅程的头尾两步。
+<StarGoals :stage="S" :stars="STARS" :heads="['读对三个数', '只比计算', '算上拷贝']" note="">
+<template #star1>
+
+- **做什么**：把读出的三个数填进 `mine`，交给 `hg.check_card` 核对。
+- **注意**：CU 数要数计算单元（不是 WGP），显存要换成 GiB。
+
+</template>
+<template #star2>
+
+- **怎么比**：`hg.race(n)` 让 CPU 和 GPU 算同一个 n×n 的 FP32 矩阵乘。这一颗只比计算，数据事先放进显存。
+
+</template>
+<template #star3>
+
+- **怎么比**：还是 `hg.race(n)`，把拷进、拷回也算上，就是 {{ PANORAMA.code }} 关那段旅程的头尾两步。
+
+</template>
+</StarGoals>
 
 n 从 32 开始往大改。矩阵乘要算 2·n³ 次浮点运算，只搬 3·n² 个数：n 越大，每搬一个数要算的次数越多，拷贝的时间就越摊得开。从多大的 n 起 GPU 更快，看你的卡和 CPU。参考记录里 {{ REF.name }} 对上 10 个线程的 i5-12600K：n = 128 时 CPU 还快得多，n = 256 起 GPU 更快。数据已在显存里，CPU ÷ GPU = 23.7；算上拷进拷回，17.3。
 

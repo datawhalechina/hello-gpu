@@ -200,7 +200,7 @@ thread 是线程，Idx 是 index（编号）的缩写：threadIdx 就是线程�
 
 工坊城今天的单子：{{ CHALLENGE_N }} 对数，逐个相加。这次派几个线程、每个线程算哪一格，都由你来定：下面选人数，沙盒里补 i。
 
-这是星级挑战：{{ CHALLENGE_N }} 个数都算对拿第一颗星；派的线程刚好够用、没有线程写到数组外面，拿第二颗；换成 {{ VARIANT_N }} 个数，工作单和派法都不改照样全对，拿第三颗。没过不扣分，没过两次以后会出现提示。
+<StarGoals :stage="S" :stars="STAR_LABELS" :heads="['算对', '派得刚好', '换一批数也对']" />
 
 <AssignChallenge />
 

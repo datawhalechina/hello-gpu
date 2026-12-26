@@ -38,7 +38,9 @@ const BUSIEST = EXPECTED.indexOf(Math.max(...EXPECTED))
 
 补三个空：数之前货架清不清零，数一个像素时加在哪、怎么加，数完以后怎么合进 hist。两次同步已经写好了。
 
-运行以后，下面画出 hist 的 {{ LEVELS }} 档，还有每组往 hist 的每一格原子加了几次（模拟）。没过不扣分：没过 2 次给方向，4 次给位置，6 次可以看答案。
+运行以后，下面画出 hist 的 {{ LEVELS }} 档，还有每组往 hist 的每一格原子加了几次（模拟）。
+
+<StarGoals :stage="EXERCISE_ID" :stars="STAR_LABELS" :heads="['数对', '先在货架上数', '只合并数到的档']" note="没过不扣分：没过 2 次给方向，4 次给位置，6 次可以看答案。" />
 
 <HistSandbox />
 

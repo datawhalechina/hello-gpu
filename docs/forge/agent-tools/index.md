@@ -213,7 +213,9 @@ bench、analyze 先跑校验，没过校验时交回的就是上面 check 那几
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，两件事，三颗星和任务卡上写的一样。
+挑战在实验室 Notebook 里做，两件事：写分析工具，再用它量一量 Agent 交的 kernel。
+
+<StarGoals :stage="S" :stars="STARS" :heads="['工具写对', '比分步写法快', '贴近屋顶']" unordered note="" />
 
 **写分析工具**：bench 只给耗时，Agent 不知道这个数算快还是慢。`tools.measure(source)` 先过校验，再在同一个进程里量三个数：这一版的 median_ms、torch 分步写法 `F.gelu(x + bias)` 的 torch_ms、拷贝一遍 x 的 copy_ms。
 

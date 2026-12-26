@@ -309,7 +309,25 @@ r、c 都小于 32 时，c 不变，c ^ r 对 32 个不同的 r 给出 32 个不
 
 ## 挑战：矩阵转置
 
-挑战在实验室 Notebook 里做：`out` 的第 j 行第 i 列等于 `x` 的第 i 行第 j 列。读一遍、写一遍，搬的字节和拷贝一样多；难在读和写只有一边挨着（[合并访存](/handbook/#coalescing)，{{ COALESCING.code }} 关）。三颗星和任务卡上写的一样：★1 七种形状加护栏校验；★2 大矩阵至少有 `copy_` 八成的速度；★3 小矩阵至少七成。
+挑战在实验室 Notebook 里做：`out` 的第 j 行第 i 列等于 `x` 的第 i 行第 j 列。读一遍、写一遍，搬的字节和拷贝一样多；难在读和写只有一边挨着（[合并访存](/handbook/#coalescing)，{{ COALESCING.code }} 关）。
+
+<StarGoals :stage="S" :stars="STARS" :heads="['转置对了', '大矩阵够快', '小矩阵也够快']" unordered note="">
+<template #star1>
+
+- **怎么查**：七种形状加护栏校验。
+
+</template>
+<template #star2>
+
+- **看哪里**：大矩阵那张 `hg.compare` 表，mine 的「相对 copy」不小于 0.8 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：小矩阵那张表，mine 的「相对 copy」不小于 0.7 就拿到。
+
+</template>
+</StarGoals>
 
 大矩阵 8192 × 8192，读写一共 512 MiB，放不进缓存。小矩阵 2048 × 2048，读写一共 32 MiB，比 {{ BOOK.name }} 的 Infinity Cache（{{ INFINITY_CACHE_MB }} MB）小：反复计时时，数据可能一直留在缓存里，显存不再是瓶颈，LDS 冲突的那几轮可能就藏不住了。
 
