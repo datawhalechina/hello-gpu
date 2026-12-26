@@ -59,7 +59,7 @@ const stripLabel = computed(() => `第 ${step.value} 步做完以后：`
       <strong :id="titleId" class="bs__title">双调排序一步一步比</strong>
       <span class="bs__tag">示意</span>
     </header>
-    <p class="bs__rules">{{ VALUES.length }} 个数放在一个示意的 wave 里：{{ LANES }} 个 lane，每个 lane {{ PER_LANE }} 个。每一步，第 e 个数和第 e ^ j 个比，比完一个留小的、一个留大的。格里写这一步做完以后的数，下面是它是第几个、在哪个 lane；虚线框是这一步要跨 lane 换数。</p>
+    <p class="bs__rules">{{ VALUES.length }} 个数放在一个示意的 wave 里：{{ LANES }} 个 lane，每个 lane {{ PER_LANE }} 个。每一步，第 e 个数和第 e ^ j 个比，比完一个留小的、一个留大的。格子里写这一步做完以后的数，下面是它是第几个、在哪个 lane；虚线框表示这一步要跨 lane 换数。</p>
 
     <div class="bs__knobs">
       <Knob label="怎么放" :options="LAYOUTS" v-model="layout" />

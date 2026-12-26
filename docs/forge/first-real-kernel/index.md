@@ -142,7 +142,7 @@ HIP 的组大小就是线程数，一组最多 {{ HIP_MAX_THREADS }} 个；Trito
 
 ## 探索二：运行
 
-主机端（CPU）走五步：申请显存、拷进去、启动、等 GPU 算完、拷回来。只有第三步在 GPU 上算，而且它一交出去就返回。
+主机端（CPU）走五步：申请显存、拷进去、启动、等 GPU 算完、拷回来。只有第三步交给 GPU 算，而且一交出去就返回。
 
 <HostSteps />
 
@@ -218,7 +218,7 @@ Triton 路线把「一个线程」换成了「一块」，多了两个词：
 
 <ConceptCard term="tile" code="tl.arange(0, BLOCK)">
 
-vector add 的 tile 是 BLOCK 个相邻的元素：`offsets` 是它们的下标，`x + y` 一次算完整块。BLOCK 决定一块有几个元素，不决定有几个线程；它是 `tl.constexpr`，要是 2 的幂。
+vector add 的 tile 是 BLOCK 个相邻的元素：`offsets` 是它们的下标，`x + y` 一次算完整块。BLOCK 决定一块有几个元素，不决定有几个线程；它是 `tl.constexpr`，必须是 2 的幂。
 
 </ConceptCard>
 
@@ -229,7 +229,7 @@ HIP 路线没有新词：线程块、网格、全局下标都是 {{ GROUPS.code 
 - HIP 版的 `%%hip`：hello_gpu 把单元里的源码交给 PyTorch 的 `torch.utils.cpp_extension.load`，用 ROCm 的 `hipcc` 编译，目标架构取 PyTorch 报的 `gcnArchName`；启动用 `hipLaunchKernelGGL`，组数是长度除以组大小、向上取整（<a :href="HIP_PY">hello_gpu 的 hip.py</a> 和同目录的 `templates/binary_f32.hip`）。
 - HIP 文档：kernel 用 `hipLaunchKernelGGL` 或三尖括号启动，都是异步的，CPU 接着往下走；`hipMemcpy` 等拷完才返回；同一个队列（stream）里的活按排队的顺序做（[Asynchronous concurrent execution](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_runtime_api/asynchronous.html)）。主机端的典型流程是：选 GPU，申请显存并拷进，配置并启动 kernel，同步，拷回结果，释放（[HIP 编程模型：Host programming](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/programming_model.html#host-programming)）。一组的线程数「通常最多 1024」（同一篇的 [Hierarchical thread model](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/programming_model.html#hierarchical-thread-model)）。
 - PyTorch 文档：GPU 上的操作默认是异步的；每个设备按排队的顺序执行，CPU 和 GPU 之间拷数据时 PyTorch 自动同步（[Asynchronous execution](https://docs.pytorch.org/docs/2.13/notes/cuda.html#asynchronous-execution)）。ROCm 版沿用 `torch.cuda` 这套接口，显存由缓存分配器管理（[HIP semantics](https://docs.pytorch.org/docs/2.13/notes/hip.html#memory-management)）。
-- Triton：`@triton.jit` 是即时编译，`tl.constexpr` 参数的值不同就各编一份（[triton.jit](https://triton-lang.org/main/python-api/generated/triton.jit.html)）；启动网格是同时运行的 kernel 实例个数，没调用 `torch.cuda.synchronize()` 时，kernel 还在异步地跑（[向量加法教程](https://triton-lang.org/main/getting-started/tutorials/01-vector-add.html)）；`tl.arange` 的区间端点要是 2 的幂（[tl.arange](https://triton-lang.org/main/python-api/generated/triton.language.arange.html)）。AMD 后端默认 `num_warps=4`，gfx10 及以后按 wave 32 编译，更早的按 64（[Triton 3.8.0 的 compiler.py](https://github.com/triton-lang/triton/blob/v3.8.0/third_party/amd/backend/compiler.py#L77-L115)）。
+- Triton：`@triton.jit` 是即时编译，`tl.constexpr` 参数的值不同就各编一份（[triton.jit](https://triton-lang.org/main/python-api/generated/triton.jit.html)）；启动网格是同时运行的 kernel 实例个数，没调用 `torch.cuda.synchronize()` 时，kernel 还在异步地跑（[向量加法教程](https://triton-lang.org/main/getting-started/tutorials/01-vector-add.html)）；`tl.arange` 的区间端点必须是 2 的幂（[tl.arange](https://triton-lang.org/main/python-api/generated/triton.language.arange.html)）。AMD 后端默认 `num_warps=4`，gfx10 及以后按 wave 32 编译，更早的按 64（[Triton 3.8.0 的 compiler.py](https://github.com/triton-lang/triton/blob/v3.8.0/third_party/amd/backend/compiler.py#L77-L115)）。
 
 </DeepDive>
 
@@ -287,7 +287,7 @@ HIP 路线没有新词：线程块、网格、全局下标都是 {{ GROUPS.code 
 - 回到基础：[{{ GROUPS.code }}「{{ GROUPS.title }}」](/novice/thread-groups/)：组数向上取整、多出来的线程和 `if (i < n)`，就是这一关校验要查的事。
 - 深入一层：[旧版第 8 章 8.4 实现向量加法](/part2-kernels/chapter8/#_8-4-实现向量加法)：同一个 vector add 的 HIP、Triton 基线，再一轮轮试 grid-stride、`float4` 和不同的 tile 大小。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-first-real-kernel/hip-rx-9070-xt-2026-12-23">探索一的线程数按 Triton 3.8.0 AMD 后端默认的 num_warps（4）和 wave 大小算出来；探索二的时间线只看先后，长短是示意；探索三越界写的个数按代码算，等于派出去的位置减去长度。正文里的「相对 torch」和真卡上越界写的样子，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解。两条路线 hg.check 报的越界个数和探索三算的一样。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-first-real-kernel/hip-rx-9070-xt-2026-12-23">探索一的线程数按 Triton 3.8.0 AMD 后端默认的 num_warps（4）和 wave 大小算出来；探索二的时间线只看先后，长短是示意；探索三越界写的个数按代码算，等于派出去的位置减去长度。正文里的「相对 torch」和真卡上越界写的样子，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解。两条路线 hg.check 报的越界个数和探索三算的一样。这张卡片记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-first-real-kernel/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍。</EvidenceCard>
 

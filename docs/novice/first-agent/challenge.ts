@@ -271,7 +271,7 @@ function limitError(run: BenchRun): ChallengeError {
     return {
       symptom: `走满了 ${run.log.length} 步，你的 Agent 还没交卷：最后几圈一直停在 ${describeConfig(last)}。`,
       cause: `有一个判断一直成立，可改完的参数和原来一样，下一圈看到的还是同样的观察，原地打转。${where}`,
-      fix: '让每次改动真的换一组参数；看不出问题的时候，判断要是 False，Agent 才会走到 else 去交卷。',
+      fix: '让每次改动真的换一组参数；看不出问题的时候，判断得是 False，Agent 才会走到 else 去交卷。',
     }
   }
   return {
@@ -362,7 +362,7 @@ export const STAR_LABELS = [
 /** 提示只在 ★1 没过时解锁（useChallenge）：先让 Agent 跑完一轮、交上卷，再指向三个空各写什么。 */
 export const HINTS: Hints = {
   direction: '先让 Agent 跑完一轮、交上卷：看「这次的问题」写的是哪一行、哪个空。第 1、3 个空是判断，算出来是 True 或 False；第 2 个空是一个数。',
-  location: `第 1 个空比的是看访存交回来的两个数：memory["transactions"] 是搬了几车，memory["ideal"] 是理想几车。第 2 个空写新的步长：相邻线程拿相邻的数。第 3 个空用 % 求余数，看 block 是不是 ${WAVE} 的倍数。`,
+  location: `第 1 个空比的是看访存返回的两个数：memory["transactions"] 是搬了几车，memory["ideal"] 是理想情况下要搬几车。第 2 个空写新的步长：相邻线程拿相邻的数。第 3 个空用 % 求余数，看 block 是不是 ${WAVE} 的倍数。`,
   answer: `第 1 个空：搬的车比理想多；第 2 个空：步长改成 1；第 3 个空：block 除以 ${WAVE} 有余数。`,
   answerCode: [
     `# 第 1 个空\n${STARTER.answers.extra}`,

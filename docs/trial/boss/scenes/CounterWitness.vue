@@ -57,7 +57,7 @@ const STATUS_TEXT: Readonly<Record<CounterStatus, string>> = {
 const CELL_TEXT = (cell: CounterCell) => (cell.status === 'read' ? cell.text : cell.status === 'zero' ? '0（没测到）' : '没读出来')
 /** 参考记录里这一版的读数：Notebook 动手只给模型的写法和 torch 的融合版读计数器。 */
 const measured = computed(() => {
-  if (impl.value === 'start') return 'Notebook 动手没给起点读计数器：它是一个 kernel，字节按算法数。'
+  if (impl.value === 'start') return 'Notebook 的动手部分没给起点读计数器：它是一个 kernel，字节按算法数。'
   const r = REF.counters[impl.value]
   return `参考记录里读到：每次调用 ${r.kernels} 个 kernel，SQ_WAVES_sum ${r.waves}；FETCH_SIZE ${CELL_TEXT(r.fetch)}，WRITE_SIZE ${CELL_TEXT(r.write)}。`
 })

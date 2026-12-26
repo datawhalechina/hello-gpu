@@ -302,7 +302,7 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? ADD_TOTAL) !== AD
       <strong :id="titleId" class="al__title">大家往同一格加：同时撞车 vs 一个一个排队</strong>
       <span class="al__tag">模拟</span>
     </header>
-    <p class="al__rules">派 {{ ADD_LAUNCH.grid }} 组、每组 {{ ADD_LAUNCH.block }} 个线程，a 里一共 {{ ADD_LAUNCH.grid * ADD_LAUNCH.block }} 个数，a[j] = j + 1。切换旋钮对比「不排队一窝蜂写回」与「原子闸口一个接一个加」。</p>
+    <p class="al__rules">派 {{ ADD_LAUNCH.grid }} 组、每组 {{ ADD_LAUNCH.block }} 个线程，a 里一共 {{ ADD_LAUNCH.grid * ADD_LAUNCH.block }} 个数，a[j] = j + 1。切换下面的选项对比「不排队一窝蜂写回」与「原子闸口一个接一个加」。</p>
 
     <div class="al__knobs">
       <Knob label="往 out[0] 上加" :options="MODE_OPTIONS" v-model="mode" />
@@ -321,7 +321,7 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? ADD_TOTAL) !== AD
               v-for="(seg, k) in row.segs"
               :key="k"
               :class="seg.tone ? `is-${seg.tone}` : undefined"
-            >{{ seg.text }}</span><span v-if="addLine === row.n" class="al__sr">（旋钮换的是这一行）</span></span>
+            >{{ seg.text }}</span><span v-if="addLine === row.n" class="al__sr">（上面的选项换的是这一行）</span></span>
           </div>
         </div>
       </div>
@@ -334,10 +334,10 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? ADD_TOTAL) !== AD
       <div class="al__stepper" role="group" aria-label="逐小队与逐线程观察写 out[0]">
         <div class="al__step-btns">
           <button type="button" class="al__btn is-primary" :aria-pressed="tickPlaying && chainAllSquads" @click="tickPlaying && chainAllSquads ? stopTimers() : playSquadAnim(true)">
-            {{ tickPlaying && chainAllSquads ? '暂停' : (mode === 'atomic' ? '连播 128 人一个一个加' : '连播 4 小队同时冲撞') }}
+            {{ tickPlaying && chainAllSquads ? '暂停' : (mode === 'atomic' ? '连播 128 人一个一个加' : '连播 4 小队同时撞车') }}
           </button>
           <button type="button" class="al__btn" @click="playSquadAnim(false)">
-            {{ mode === 'atomic' ? '↻ 重播本队排队' : '↻ 重播本队冲撞' }}
+            {{ mode === 'atomic' ? '↻ 重播本队排队' : '↻ 重播本队撞车' }}
           </button>
           <button v-if="mode === 'atomic'" type="button" class="al__btn" @click="stepOneThread">+1 人单步加</button>
           <button type="button" class="al__btn" :disabled="focusIdx <= 0" @click="stepSquad(-1)">← 上一小队</button>

@@ -67,11 +67,11 @@ const readout = computed(() => {
   const head = `只把${SITE_INFO[row.site].short}做到屋顶：省 ${TEXTS[row.site].saved}，前向最多快 ${TEXTS[row.site].bound} 倍。`
   switch (row.site) {
     case 'matmul':
-      return `${head}可它是库的 kernel（参考记录里是 ${NAMES.matmul}），FP32 的矩阵乘只到屋顶的 ${percentText(row.ofRoof)}：RDNA4 的矩阵指令不收 FP32（${MATRIX.code} 关），${TILING.code} 关自己写的 GEMM 门槛是追上 torch.mm 的一半。在它身上省时间要换精度，不在本关。`
+      return `${head}可它是库的 kernel（参考记录里是 ${NAMES.matmul}），FP32 的矩阵乘只到屋顶的 ${percentText(row.ofRoof)}：RDNA4 的矩阵指令不支持 FP32（${MATRIX.code} 关），${TILING.code} 关自己写的 GEMM 门槛是追上 torch.mm 的一半。在它身上省时间要换精度，不在本关。`
     case 'attention':
       return `${head}注意力也是库的：SDPA 按输入挑后端（${ATTN.code} 关）。参考记录里每层是一个 attn_fwd，再加一个换布局的 kernel（${NAMES.attention}）；同样形状的 FP32 输入，hg.sdpa 说默认挑 ${REF.profile.sdpaDefault}。它只到屋顶的 ${percentText(row.ofRoof)}，和矩阵乘一样，要省得换精度、换后端，不在本关。`
     case 'rms_norm':
-      return `${head}照公式写的 6 个算子每次调用把 x 那么大的数读写 7 遍，最少只要 2 遍：实测只到屋顶的 ${percentText(row.ofRoof)}。照公式写的三处里它省得最多，挑战就做它。`
+      return `${head}照公式写的 6 个算子每次调用把和 x 一样大的数据读写 7 遍，最少只要 2 遍：实测只到屋顶的 ${percentText(row.ofRoof)}。照公式写的三处里它省得最多，挑战就做它。`
     case 'silu_mul':
       return `${head}silu 写出的中间结果再被相乘读回来：5 遍里能省 2 遍。省下的只有 RMSNorm 的 ${percentText(row.savedMs / norm.savedMs)}，Notebook 的练习 2 做它。`
     default:

@@ -59,7 +59,7 @@ const summary = computed(() => {
 
 const readout = computed(() => {
   if (!frame.value) {
-    return `开始：${LANES} 个 lane 各有一个数（示意，-8 到 8 的整数），加起来是 ${signed(TOTAL)}。一共 ${method.value.steps.length} 步，往后拨着看。`
+    return `开始：${LANES} 个 lane 各有一个数（示意，-8 到 8 的整数），加起来是 ${signed(TOTAL)}。一共 ${method.value.steps.length} 步，一步一步往后看。`
   }
   const head = `第 ${step.value} 步：${frame.value.title}。`
   if (step.value < method.value.steps.length) return head

@@ -47,7 +47,7 @@ const readout = computed(() => {
   const fit = both > VRAM_GB
     ? `除以 √d 那一步，旧的 S 和新算出的那份同时在显存里：两份 ${both.toFixed(1)} GB，比 RX 9070 XT 的 ${VRAM_GB} GB 显存还多，照公式算在这张卡上跑不了。`
     : `一个中间矩阵占 RX 9070 XT 显存（${VRAM_GB} GB）的 ${(a.ofVram * 100).toFixed(1)}%。`
-  return `N = L = ${s.N}、${s.heads} 个 head：naive 一共搬 ${trafficBytes(a.naiveBytes)}，其中中间结果 ${trafficBytes(a.tempBytes)}，是融合的 ${ratio}。${fit}N 翻一倍，中间矩阵大 4 倍，最少要搬的只大 2 倍。`
+  return `N = L = ${s.N}、${s.heads} 个 head：naive 一共搬 ${trafficBytes(a.naiveBytes)}，其中中间结果 ${trafficBytes(a.tempBytes)}，是融合的 ${ratio}。${fit}N 翻一倍，中间矩阵变成 4 倍，最少要搬的只变成 2 倍。`
 })
 </script>
 

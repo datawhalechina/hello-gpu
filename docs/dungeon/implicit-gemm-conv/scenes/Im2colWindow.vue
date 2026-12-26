@@ -67,13 +67,13 @@ const readout = computed(() => {
   const head = `第 ${pick.value} 个输出像素在 (${p}, ${q})，它的窗口是输入的第 ${signed(p - 1)}～${p + 1} 行、第 ${signed(q - 1)}～${q + 1} 列。`
   if (mode.value === 'im2col') {
     return `${head}先展开：整个 A 写进显存，${matrix.length} 行 × ${TAPS} 列 = ${counts.cells} 个数，其中 ${counts.zeros} 个是补的 0；这一行${zeros.value ? `有 ${zeros.value} 个` : '一个也没有'}。`
-      + `图里面的像素被抄 ${TAPS} 遍（例如 ${IMAGE[busiest]}），A 写一遍，矩阵乘再读一遍。`
+      + `图内部的像素被抄 ${TAPS} 遍（例如 ${IMAGE[busiest]}），A 写一遍，矩阵乘再读一遍。`
   }
   return `${head}现算地址：A 不进显存。搬 A 的这一行时，第 (r, s) 格算出输入里的 (p + r − 1, q + s − 1)：`
     + (zeros.value
       ? `${TAPS - zeros.value} 格在图里，按地址读 x；${zeros.value} 格出了图像，直接放 0。`
       : `${TAPS} 格都在图里，按地址读 x。`)
-    + '多花的是每个数几次整数运算。'
+    + '多出来的是每个数几次整数运算。'
 })
 
 const imageLabel = computed(() => {

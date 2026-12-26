@@ -44,7 +44,7 @@ const finish = computed(() => formatAction({ tool: 'finish', args: { block: ADD_
       <span class="at__tag">模拟</span>
     </header>
     <p class="at__rules">
-      Agent 从步长 4 出发，把步长 4、1、2、8 各量一次，交量出来最快的那组：比手上最快的还快才换。
+      Agent 从步长 4 出发，把步长 4、1、2、8 各量一次，提交量出来最快的那组：比手上最快的还快才换。
       它只读得到计时工具交回来的数。给它换一种计时工具，看它交哪一组。换成量得准的那种，支线就完成了，加 {{ XP_AGENT_SIDE }} 经验值。
     </p>
 

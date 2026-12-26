@@ -99,12 +99,12 @@ const stepGateBanner = computed<{ tone: 'wait' | 'ok' | 'info'; text: string } |
     if (gs.length < wavesInBlock.value) {
       return {
         tone: 'wait',
-        text: `‖ 第 ${gs[0].line} 行 __syncthreads() 拦截等待 (${gs.length}/${wavesInBlock.value})：小队 ${gs[0].wave} 已停在闸门前，等本组另一支小队放完货架才放行！`,
+        text: `‖ 第 ${gs[0].line} 行 __syncthreads() 拦截等待 (${gs.length}/${wavesInBlock.value})：小队 ${gs[0].wave} 已停在闸门前，等本组另一支小队把数放上货架才放行！`,
       }
     }
     return {
       tone: 'ok',
-      text: `✓ 第 ${gs[0].line} 行 __syncthreads() 同步放行 (${wavesInBlock.value}/${wavesInBlock.value})：本组所有小队都已放好货架，允许交叉取数！`,
+      text: `✓ 第 ${gs[0].line} 行 __syncthreads() 同步放行 (${wavesInBlock.value}/${wavesInBlock.value})：本组所有小队都已把数放上货架，允许交叉取数！`,
     }
   }
   return null

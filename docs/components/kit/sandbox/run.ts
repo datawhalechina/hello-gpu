@@ -119,15 +119,15 @@ export function stepMask(events: readonly SimEvent[], group: Pick<StepGroup, 'fr
   return bits.join('')
 }
 
-/** 跑完以后的一句话：多少线程、多少步，有没有越界和数据竞争。 */
-export function describeRun(result: RunResult, launch: Launch): string {
+/** 跑完以后的一句话：多少线程、多少步，有没有越界和数据竞争。basics：还没讲到数据竞争的关卡不提这个词。 */
+export function describeRun(result: RunResult, launch: Launch, basics = false): string {
   const parts = [`${launch.grid * launch.block} 个线程，一共 ${result.steps} 步`]
   const writes = result.outside.reduce((n, o) => n + o.writes.length, 0)
   const reads = result.diagnostics.filter((d) => d.kind === 'oob-read').length
   const races = result.diagnostics.length - reads
   if (writes) parts.push(`${writes} 次写到数组外面`)
   if (reads) parts.push(`${reads} 次读到数组外面`)
-  if (races) parts.push(`${races} 处数据竞争`)
+  if (races && !basics) parts.push(`${races} 处数据竞争`)
   if (result.dropped) parts.push(`另有 ${result.dropped} 条超过记录上限没有记下`)
   return `${parts.join('，')}。`
 }

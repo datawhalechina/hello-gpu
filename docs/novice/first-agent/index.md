@@ -60,10 +60,10 @@ const checkpoint = [
     ],
   },
   {
-    q: '想让 Agent 在「lane 利用率不到一半」时换 block。计时交回来的字典存在 timing 里，这个判断怎么写？',
+    q: '想让 Agent 在「lane 利用率不到一半」时换 block。计时返回的字典存在 timing 里，这个判断怎么写？',
     options: [
       { label: 'timing < 0.5', why: 'timing 是一整个字典，要先按键名取出里面的数，才能和 0.5 比大小。' },
-      { label: 'timing.lane_utilization < 0.5', why: 'Python 的字典用方括号加键名取值，写成点取不到。' },
+      { label: 'timing.lane_utilization < 0.5', why: 'Python 的字典用方括号加键名取值，用点号取不到。' },
       { label: 'timing["lane_utilization"] < 0.5', correct: true, why: '按键名取出 lane 利用率，再和 0.5 比。lane 利用率在计时的观察里。' },
       { label: 'memory["lane_utilization"] < 0.5', why: '看访存的观察里只有 accesses、transactions、ideal、efficiency 四个键，lane 利用率在计时的观察里。' },
     ],
@@ -186,12 +186,12 @@ def add(a, b, c, n, stride):
 
 </ConceptCard>
 
-两种做法各有代价。全试一遍不用懂原理，可组数一多就试不完；Agent 只试几组，可它只会写进规则里的那几条，规则没想到的问题，它看不出来。
+两种做法各有代价。全试一遍不用懂原理，可组数一多就试不完；Agent 只试几组，可它只会用写进规则里的那几条，规则没想到的问题，它看不出来。
 
 <DeepDive title="出处：自动调参">
 
-- Triton 的 [`triton.autotune`](https://triton-lang.org/main/python-api/generated/triton.autotune.html)：给一张配置清单 `configs`，`key` 里的参数一变，就把清单里的配置都跑一遍，挑最快的。文档提醒，配置都跑一遍时 kernel 会被跑很多次；`prune_configs_by` 可以先用性能模型或自己写的函数把清单剪短，只跑一部分。
-- MIOpen 的文档《[Using the find APIs and immediate mode](https://rocm.docs.amd.com/projects/MIOpen/en/latest/how-to/find-and-immediate.html)》：一种卷积有好几种算法，find 调用量出它们的快慢，按快慢排好，最快的排第一。文档写明 find 很费时间、要的工作空间也大，建议一个程序只调一次，把选好的算法留着用。
+- Triton 的 [`triton.autotune`](https://triton-lang.org/main/python-api/generated/triton.autotune.html)：给一张配置清单 `configs`，`key` 里的参数一变，就把清单里的配置都跑一遍，挑最快的。文档提醒，配置都跑一遍时 kernel 会跑很多次；`prune_configs_by` 可以先用性能模型或自己写的函数把清单剪短，只跑一部分。
+- MIOpen 的文档《[Using the find APIs and immediate mode](https://rocm.docs.amd.com/projects/MIOpen/en/latest/how-to/find-and-immediate.html)》：一种卷积有好几种算法，调用 find 会量出它们的快慢，按快慢排好，最快的排第一。文档写明 find 很费时间、要的工作空间也大，建议一个程序只调一次，把选好的算法留着用。
 - 这一关的 Agent 走的是另一条路：不全试，照着观察挑着试。它的两条规则，都是前面关卡学过的。
 
 </DeepDive>
@@ -209,7 +209,7 @@ def add(a, b, c, n, stride):
 
 现在把两条规则写进代码。Agent 的代码只有 Python 一种写法：浏览器用 Pyodide 运行它。代码分两段看。
 
-第一段是行动和观察。每一圈先跑一次、计时、看访存；工具交回来的字典，就是观察：
+第一段是行动和观察。每一圈先跑一次、计时、看访存；工具返回的字典，就是观察：
 
 ```python
 block, stride = START          # 起点：block 48、步长 4

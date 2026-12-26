@@ -101,7 +101,7 @@ const readout = computed(() => {
       <li v-for="r in rows" :key="r.format.id" class="fl__row" :class="{ 'is-vector': !r.format.wmma }">
         <div class="fl__name">
           <strong>{{ r.format.name }}</strong>
-          <small>{{ r.format.wmma ? 'WMMA 收' : 'WMMA 不收，只有向量运算' }}</small>
+          <small>{{ r.format.wmma ? 'WMMA 支持' : 'WMMA 不支持，只有向量运算' }}</small>
         </div>
         <div v-if="r.bits" class="fl__bits" :aria-label="`1 位符号、${r.bits.exp} 位指数、${r.bits.man} 位尾数`">
           <span class="fl__seg is-sign" :style="{ flexGrow: 1 }" aria-hidden="true">1</span>

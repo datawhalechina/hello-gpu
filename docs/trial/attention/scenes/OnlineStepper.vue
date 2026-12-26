@@ -164,7 +164,7 @@ function back() {
     <p :id="readoutId" class="ol__readout" aria-live="polite">{{ readout }}</p>
 
     <table v-if="tableRows.length" class="ol__table">
-      <caption>hg.online 打印的表，到现在为止</caption>
+      <caption>到目前为止 hg.online 打印的表</caption>
       <thead>
         <tr><th scope="col">块</th><th scope="col">key</th><th scope="col">这块最大</th><th scope="col">m</th><th scope="col">α</th><th scope="col">l</th><th scope="col"><span class="ol__sr">对不对</span></th></tr>
       </thead>

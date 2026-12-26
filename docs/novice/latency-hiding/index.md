@@ -57,7 +57,7 @@ const pSeats = [
   { label: `${SLOTS} 支：名额有 ${SLOTS} 个`, why: `名额够，工具台不够：每个工位只有 ${LANE_VGPRS} 个寄存器，住下的每支小队都要占 ${SEATS.vgprs} 个。` },
   { label: `${SEATS.resident} 支`, correct: true, why: `${LANE_VGPRS} ÷ ${SEATS.vgprs} = ${SEATS.byRegisters}：工具台只够分给 ${SEATS.resident} 支，名额还空着 ${SLOTS - SEATS.resident} 个。` },
   { label: `1 支：一个线程就占 ${SEATS.vgprs} 个`, why: `${SEATS.vgprs} 个是一个线程在自己工位上占的。一个工位有 ${LANE_VGPRS} 个，分得出好几份。` },
-  { label: '我不确定', why: '不确定也没关系，下面拨一拨每个线程用的寄存器。' },
+  { label: '我不确定', why: '不确定也没关系，下面换着选每个线程用几个寄存器试试。' },
 ]
 
 const [BIG_LDS, SMALL_LDS] = LDS_EXAMPLES
@@ -179,7 +179,7 @@ def part_sum(a, part, m):
 
 <Predict :stage="S" id="lh-p-seats" :question="Q_SEATS" :options="pSeats">
 
-下面拨一拨每个线程用的寄存器。
+下面换着选每个线程用几个寄存器试试。
 
 </Predict>
 
@@ -216,7 +216,7 @@ def part_sum(a, part, m):
 <DeepDive title="出处：延迟隐藏和占用率">
 
 - AMD GPUOpen《[Occupancy explained](https://gpuopen.com/learn/occupancy-explained/)》：一条 SIMD 上可以住好几个 wave，同一时刻只执行其中一个，可以一个周期一个周期地换；一个 wave 等显存时，GPU 换另一个来算。没有命中缓存的显存访问要几百个周期。占用率是住下的 wave 数除以名额，RDNA 2、RDNA 3 每条 SIMD 有 16 个名额（第一代 RDNA 是 20 个）。住得下几个，要看每个 wave 要多少寄存器和 LDS，这在编译时就定了。
-- 同一篇还写了：住下的 wave 数乘上每个 wave 两次取数之间的计算，比取数的时间还短，多住几个才有用；占用率最高，也只是藏等待的本事最大，不保证全藏住；住得多有时反而更慢，因为大家一起取数，缓存装不下。寄存器不够时，编译器会把一些数挪到显存（寄存器溢出），代价很大。
+- 同一篇还写了：如果住下的 wave 数乘上每个 wave 两次取数之间的计算时间，比取数的时间还短，多住几个才有用；占用率最高，也只是藏等待的本事最大，不保证全藏住；住得多有时反而更慢，因为大家一起取数，缓存装不下。寄存器不够时，编译器会把一些数挪到显存（寄存器溢出），代价很大。
 - AMD GPUOpen《[RDNA Architecture](https://gpuopen.com/download/RDNA_Architecture_public.pdf)》演示文稿的 Vector register file 一页：第一代 RDNA 每条 SIMD32 有 1024 个寄存器，分给住下的 wave，每个最多 256 个；每个 wave32 用 256 个时住得下 4 个，用 64 个时住得下 16 个。
 - HIP 文档《Hardware implementation》：[Latency hiding through multithreading](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/hardware_implementation.html#latency-hiding-through-multithreading) 一节说，wave 够多时，一个在等就执行别的，所有 wave 的状态一直留在硬件上，换起来没有开销；[Register pressure and occupancy](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/hardware_implementation.html#register-pressure-and-occupancy) 一节说，每个线程用的寄存器越多，能同时跑的 wave 越少。HIP 文档管 wave 叫 warp。
 
@@ -254,12 +254,12 @@ def part_sum(a, part, m):
 
 ## 下一关
 
-{{ NEXT.code }}「{{ NEXT.title }}」：这一关的派法，是你拨着旋钮一次次试出来的。下一关认识 Agent：一个会自己动手试、看结果、再决定下一步的程序。
+{{ NEXT.code }}「{{ NEXT.title }}」：这一关的派法，是你换着选项一次次试出来的。下一关认识 Agent：一个会自己动手试、看结果、再决定下一步的程序。
 
 - 回到基础：[旧版第 3 章 3.4 访存等待与指令调度](/part0-intro/chapter3/#_3-4-访存等待与指令调度)，wavefront A 等数据时，调度器先安排已经就绪的 B。
 - 深入一层：[旧版第 3 章补充：执行资源与占用率](/part0-intro/chapter3/experiments#执行资源与占用率)，驻留、就绪、执行三种状态，以及占用率高为什么不一定更快。
 
-<EvidenceCard kind="simulated">这一关的周期数、占用率和藏住的比例，都是模拟器算出来的，不是实测：小队做的每一步来自模拟器跑工作单的事件流，再按示意值排到一条流水线上。算一步 {{ STEP_CYCLES }} 个周期、仓库一趟 {{ MEM_LATENCY }} 个周期、搬一车 {{ LINE_CYCLES }} 个周期、每条流水线 {{ SLOTS }} 个名额、每个工位 {{ LANE_VGPRS }} 个寄存器，都是为了好算、好比定的示意值。{{ HW.name }} 一条 SIMD 的名额和寄存器数、等一趟显存要多久，写在「模拟器简化了什么？」里，标了出处。工位 {{ LANES_ALL }} 个、流水线 {{ SIMDS_ALL }} 条，是用 AMD 产品页和 RDNA 4 指令集手册上的数算出来的。</EvidenceCard>
+<EvidenceCard kind="simulated">这一关的周期数、占用率和藏住的比例，都是模拟器算出来的，不是实测：小队做的每一步来自模拟器跑工作单的事件流，再按示意值排到一条流水线上。算一步 {{ STEP_CYCLES }} 个周期、仓库一趟 {{ MEM_LATENCY }} 个周期、搬一车 {{ LINE_CYCLES }} 个周期、每条流水线 {{ SLOTS }} 个名额、每个工位 {{ LANE_VGPRS }} 个寄存器，都是为了好算、好对比才定的示意值。{{ HW.name }} 一条 SIMD 的名额和寄存器数、等一趟显存要多久，写在「模拟器简化了什么？」里，标了出处。工位 {{ LANES_ALL }} 个、流水线 {{ SIMDS_ALL }} 条，是用 AMD 产品页和 RDNA 4 指令集手册上的数算出来的。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同 1-1～1-11 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

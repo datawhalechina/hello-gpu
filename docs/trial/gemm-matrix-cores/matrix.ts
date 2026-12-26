@@ -182,7 +182,7 @@ const fmt = (id: FormatId, name: string, exp: number, man: number, bias: number,
 
 /** 按位数从长到短排（同 hg.formats 打印的顺序）。 */
 export const FORMATS: readonly Format[] = [
-  fmt('FP32', 'FP32', 8, 23, 127, true, false, RX.peakFp32, '向量运算；WMMA 不收 FP32'),
+  fmt('FP32', 'FP32', 8, 23, 127, true, false, RX.peakFp32, '向量运算；WMMA 不支持 FP32'),
   fmt('FP16', 'FP16', 5, 10, 15, true, true, RX.peakFp16Matrix, '矩阵'),
   fmt('BF16', 'BF16', 8, 7, 127, true, true, null, '产品页没写；GPUOpen 的表里每个时钟和 FP16 一样多'),
   fmt('FP8', 'FP8（E4M3）', 4, 3, 7, false, true, RX.peakFp8Matrix, '矩阵，产品页写 E5M2、E4M3 一样'),

@@ -198,7 +198,7 @@ const outStat = computed(() => {
     return `正在一个接一个排队累加：当前 out[0] = ${ts.liveValue}（已加 ${ts.cursor}/${ts.total} 人，门外还有 ${ts.total - ts.cursor} 人干等）。`
   }
   const verdict = o.state === 'right' ? '对了' : `目标是 ${o.expected}`
-  const queue = o.queue ? `，累计排了 ${o.queue} 次原子加队` : ''
+  const queue = o.queue ? `，原子加累计排了 ${o.queue} 次队` : ''
   const change = o.now && insp ? `（本拍从 ${insp.outBefore} 更新为 ${insp.outAfter}）` : ''
   return `out[0] = ${o.value}${change}，${verdict}${queue}。`
 })

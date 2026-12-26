@@ -53,7 +53,7 @@ const partial = computed(() => Boolean(props.step && props.step.index < props.st
         <span class="tb__squad-note">每跑 1 趟 = 32 个线程同时读写</span>
       </div>
       <table class="tb__table">
-        <caption>{{ partial ? `跑到第 ${step!.index + 1} 拍为止` : '这一次整支小队一共' }}跑了几趟（周期数是模拟的）</caption>
+        <caption>{{ partial ? `到第 ${step!.index + 1} 拍为止` : '这一次整支小队一共' }}跑了几趟（周期数是模拟的）</caption>
         <thead>
           <tr>
             <th scope="col">地方</th>

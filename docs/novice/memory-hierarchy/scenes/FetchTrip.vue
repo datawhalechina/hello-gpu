@@ -48,7 +48,7 @@ function barStyle(place: Place) {
       <strong :id="titleId" class="ft__title">取数据地图</strong>
       <span class="ft__tag">模拟</span>
     </header>
-    <p class="ft__rules">点一个地方，线程去那里取一个数。条有多长，就等了多久：按模拟的周期数画，动画速度不代表 GPU 耗时。能装多少来自 AMD 的官方资料。</p>
+    <p class="ft__rules">点一个地方，线程去那里取一个数。横条有多长，就等了多久：按模拟的周期数画，动画速度不代表 GPU 耗时。能装多少来自 AMD 的官方资料。</p>
 
     <StorageMap pickable :selected="selected" label="取数据地图：点一个地方，去那里取一个数" @pick="pick">
       <template #place="{ place }">

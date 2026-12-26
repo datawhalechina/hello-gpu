@@ -19,7 +19,7 @@ const OPTIONS = CHECK_LENGTHS.map((value) => ({ value, label: LENGTH_LABELS[valu
 const nLabel = computed(() => LENGTH_LABELS[n.value] ?? String(n.value))
 
 function caseText(c: CheckCase, unit: string): string {
-  const sent = `派出 ${c.groups} ${unit}共 ${c.launched} 个位置`
+  const sent = `派出 ${c.groups} ${unit}，共 ${c.launched} 个位置`
   if (c.extra === 0) return `${sent}，正好盖住输出，没有多出来的：✓`
   if (c.oob === 0) return `${sent}，多出 ${c.extra} 个；边界检查拦住了它们，护栏没变：✓`
   return `${sent}，多出的 ${c.extra} 个写进了输出后面的护栏：✗ 越界写 ${c.oob} 个`

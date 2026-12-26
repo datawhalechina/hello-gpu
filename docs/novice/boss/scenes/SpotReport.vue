@@ -44,7 +44,7 @@ const verdict = computed(() => {
   if (skipped.value) return `你没有选，直接看了答案：${right}。`
   const mine = SPOT_OPTIONS[chosen.value ?? 0]?.label ?? ''
   if (spotted.value) return `你选的是「${mine}」：识破了。「识破假加速」徽章到手。`
-  return `你选的是「${mine}」。答案是「${right}」。没识破也不扣分，下面拨开关看看量法差在哪。`
+  return `你选的是「${mine}」。答案是「${right}」。没识破也不扣分，在下面换个选项看看量法差在哪。`
 })
 
 /** 揭晓时解释两件事：你选的那个为什么不对，答案为什么对。 */

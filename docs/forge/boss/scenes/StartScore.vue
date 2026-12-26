@@ -52,11 +52,11 @@ const readout = computed(() => {
       return cached.value
         ? `后两遍读的是这一组刚读过的那一行（16 KB），要是还在缓存里，起点只从显存搬 ${trafficBytes(start.bytes)}，和 torch 一样多：`
           + '差距落在从缓存再读两遍上，要在真卡上量。'
-        : `three_pass 读三遍 x：最大值、指数和、写输出各一遍。三遍都回显存，一共 ${trafficBytes(start.bytes)}，按字节估只有 torch 的 ${vs}。`
+        : `three_pass 读三遍 x：最大值、指数和、写输出各一遍。三遍都从显存读，一共 ${trafficBytes(start.bytes)}，按字节估只有 torch 的 ${vs}。`
     case 'rms_norm':
       return cached.value
         ? `第二遍读的是这一组刚读过的那一行，要是还在缓存里，起点只从显存搬 ${trafficBytes(start.bytes)}，和 torch 差不多：差距落在从缓存再读一遍上。`
-        : `rms_two 读两遍 x：平方和一遍、写输出一遍。都回显存，一共 ${trafficBytes(start.bytes)}，按字节估是 torch 的 ${vs}。`
+        : `rms_two 读两遍 x：平方和一遍、写输出一遍。两遍都从显存读，一共 ${trafficBytes(start.bytes)}，按字节估是 torch 的 ${vs}。`
   }
   return ''
 })
@@ -75,7 +75,7 @@ const readout = computed(() => {
 
     <div class="fb__knobs">
       <Knob label="算子" code="OP" :options="OP_OPTIONS" v-model="op" />
-      <Knob label="起点后几遍读 x" mode="switch" on="在缓存里" off="回显存" :disabled="!rereads" v-model="cached" />
+      <Knob label="起点后几遍读 x" mode="switch" on="在缓存里" off="从显存读" :disabled="!rereads" v-model="cached" />
     </div>
 
     <ol class="ss__steps">
@@ -108,7 +108,7 @@ const readout = computed(() => {
     </ol>
 
     <p class="fb__readout" aria-live="polite">{{ readout }}</p>
-    <p class="fb__verdict">起点对，所以计时；它也是挑战里 Agent 的起点。你的版本「相对 torch」不小于 1 只是起码，报告还要看快出的幅度够不够大。</p>
+    <p class="fb__verdict">起点对，所以计时；它也是挑战里 Agent 的起点。你的版本「相对 torch」不小于 1 只是最起码的，报告还要看快出的幅度够不够大。</p>
     <p class="fb__note">
       按 {{ sig(peak.gbps) }} GB/s 的峰值带宽算，只算搬数据，没算启动和计算。{{ !rereads ? '这个算子的起点只读一遍 x，开关不起作用。' : '' }}真卡上量的在 Notebook 的对比表里：参考记录（RX 9070 XT）里 torch {{ START_MS[op].torch }} ms，起点 {{ START_MS[op].start }} ms（Triton 路线的起点 {{ START_MS[op].tritonStart }} ms），拷贝 {{ START_MS[op].copy }} ms。
     </p>

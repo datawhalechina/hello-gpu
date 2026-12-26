@@ -75,7 +75,7 @@ const STEPS_TIMES = sig(byteRatio('steps', 'copy'))
       <span class="bt__tag">{{ peak.source === 'spec' ? '示意' : '按峰值算' }}</span>
     </header>
     <p class="bt__rules">
-      搬数据按峰值带宽算，运算按峰值算力算，慢的那件说了算。torch 的四行每个数只算几次到几十次，按搬数据的时间画；mine 是你要写的融合 kernel，旋钮改它每个数一共算几次。
+      搬数据按峰值带宽算，运算按峰值算力算，慢的那件说了算。torch 的四行每个数只算几次到几十次，按搬数据的时间画；mine 是你要写的融合 kernel，用下面的选项改它每个数一共算几次。
     </p>
 
     <div class="bt__knobs">
@@ -112,8 +112,8 @@ const STEPS_TIMES = sig(byteRatio('steps', 'copy'))
     </ul>
 
     <p class="bt__readout" aria-live="polite">{{ readout }}</p>
-    <p class="bt__verdict">归带宽管时，耗时之比就是字节之比：bias_gelu 搬的是 copy 的 {{ GELU_TIMES }} 倍，steps 是 {{ STEPS_TIMES }} 倍，最快多久也差这么多。</p>
-    <p class="bt__note">实色是搬数据的时间，斜线是运算比搬数据多出来的时间。这些是最快多久，不是实测：Notebook 里量到的都会慢一些，看四个点是不是还排在一条过原点的直线上。</p>
+    <p class="bt__verdict">归带宽管时，耗时之比就是字节之比：bias_gelu 搬的是 copy 的 {{ GELU_TIMES }} 倍，steps 是 {{ STEPS_TIMES }} 倍，最快耗时也差这么多。</p>
+    <p class="bt__note">实色是搬数据的时间，斜线是运算比搬数据多出来的时间。这些是最快耗时，不是实测：Notebook 里量到的都会慢一些，看四个点是不是还排在一条过原点的直线上。</p>
   </section>
 </template>
 

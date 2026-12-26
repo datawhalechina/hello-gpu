@@ -91,11 +91,11 @@ const pZero = [
 ]
 
 const pWhere = [
-  { label: 'global_load_b32：发读', why: `两条读每个 wave 平均只花 ${cyclesText(LOADS[0].cycles)} 和 ${cyclesText(LOADS[1].cycles)} 个周期：发出去就往下走，不等数据回来。` },
+  { label: 'global_load_b32：发起读', why: `两条读每个 wave 平均只花 ${cyclesText(LOADS[0].cycles)} 和 ${cyclesText(LOADS[1].cycles)} 个周期：发出去就往下走，不等数据回来。` },
   { label: 's_wait_loadcnt：等读回来', correct: true, why: `每个 wave 平均 ${cyclesText(WAIT.cycles)} 个周期，占 ${percent(WAIT.share)}：两条读发出去以后，wave 停在这里等数据。` },
   { label: 'v_add_f32：加', why: `加法每个 wave 平均只花 ${cyclesText(ADD.cycles)} 个周期。` },
   { label: 'global_store_b32：写', why: `写也是发出去就走，这一条只记 ${cyclesText(STORE.cycles)} 个周期；写什么时候做完，记在最后的 s_endpgm 上（占 ${percent(END.share)}）。` },
-  { label: '我不确定', why: '不确定也没关系，下面的浏览器把每条指令的周期画成了一根条。' },
+  { label: '我不确定', why: '不确定也没关系，下面的查看器把每条指令的周期画成了一根横条。' },
 ]
 
 const pValu = [
@@ -116,7 +116,7 @@ const checkpoint = [
     q: '一个 kernel 每组 64 个线程，启动 1000 组。rocprofv3 读到 SQ_WAVES_sum = 1000，你原以为是 wave32。怎么解读？',
     options: [
       { label: '有一半的组没跑：少了 1000 个 wave', why: '真有组没跑，输出就有一半没写，校验过不了。读数正好等于组数，更像每组只有一个 wave。' },
-      { label: '这个 kernel 是按 wave64 编的：对照要按实际的 wave 大小算', correct: true, why: 'RDNA4 支持 wave32 和 wave64，用哪种由编译定。按 wave64 算，1000 组 × 64 ÷ 64 = 1000，对得上。对不上时，先查自己算对照用的配置。' },
+      { label: '这个 kernel 是按 wave64 编的：对照要按实际的 wave 大小算', correct: true, why: 'RDNA4 支持 wave32 和 wave64，用哪种在编译时决定。按 wave64 算，1000 组 × 64 ÷ 64 = 1000，对得上。对不上时，先查自己算对照用的配置。' },
       { label: '这台机器的计数器坏了，一个也不能用', why: '读数正好是组数的整数倍，说明它在认真数。对不上的是你的对照，不是计数器。' },
     ],
   },
@@ -172,7 +172,7 @@ const checkpoint = [
 
 计数器的读数，要先和一个能算出来的数对上，才能拿来下结论。
 
-`rocprofv3 --pmc` 让程序照常跑，每次启动时开始计数，跑完读出：读到的是这一次启动从头加到尾的总数。计数器名字的开头多半是它在哪个模块：`SQ_` 是派发 wave、发指令的调度器（AMD 的定义里叫 sequencer），`GL2C_` 是 L2。名字和意思以 ROCm 的<a :href="COUNTER_DEFS">计数器定义</a>为准。
+`rocprofv3 --pmc` 让程序照常跑，每次启动时开始计数，跑完读出：读到的是这一次启动从头加到尾的总数。计数器名字的开头多半表示它属于哪个模块：`SQ_` 是派发 wave、发指令的调度器（AMD 的定义里叫 sequencer），`GL2C_` 是 L2。名字和意思以 ROCm 的<a :href="COUNTER_DEFS">计数器定义</a>为准。
 
 读计数器时，rocprofv3 让 kernel 一个接一个地跑（AMD 的<a :href="COMPARE_DOC">对照表</a>），这时测出的时间不能当成绩：计时还是交给 `hg.compare`。
 
@@ -188,15 +188,15 @@ Notebook 里的 `hg.counters` 默认读的就是这四个计数器，每个都�
 
 ## 探索二：指令追踪：一个 wave 的周期花在哪
 
-计数器加的是一整次启动；指令追踪看得到一个 wave 的周期花在哪一条指令上。
+计数器算的是一整次启动的总数；指令追踪看得到一个 wave 的周期花在哪一条指令上。
 
 指令追踪（thread trace，AMD 也叫 ATT）记下一部分 wave 执行的每一条指令。`rocprofv3 --att` 在每个被追踪的着色器引擎（SE）里只记一个 WGP 上的 wave（<a :href="`${ATT_DOC}#rocprofv3-parameters-for-thread-tracing`">AMD 文档</a>）；`hg.thread_trace` 只追踪 SE 0，再只看其中一条 SIMD。RDNA 的卡只能追踪指令，<a :href="`${ATT_DOC}#supported-devices`">支持表</a>里写作 trace-only。
 
-解出来的 stats 表每条指令一行。Hitcount 是追踪到的 wave 一共执行了几次；Latency 是这条指令从开始到做完的周期，其中 Stall 是硬件发不出去、卡住的周期；Idle 是上一条做完到这一条开始之间空着的周期（<a :href="`${ATT_DOC}#stats-csv`">AMD 的定义</a>）。这一关把 Latency + Idle 记作这一条花的周期，再除以追踪到的 wave 数：一个 wave 的全部加起来，近似它从开始到结束。
+解出来的 stats 表每条指令一行。Hitcount 是追踪到的 wave 一共执行了几次；Latency 是这条指令从开始到做完的周期，其中 Stall 是硬件发不出去、卡住的周期；Idle 是上一条做完到这一条开始之间空着的周期（<a :href="`${ATT_DOC}#stats-csv`">AMD 的定义</a>）。这一关把 Latency + Idle 记作这一条花的周期，再除以追踪到的 wave 数：把所有指令的周期加起来，近似一个 wave 从开始到结束的总周期。
 
 <Predict :stage="S" id="tr3-p-where" question="vector add 的一个 wave 从开始到结束，周期最多花在哪一条指令上？" :options="pWhere">
 
-下面的浏览器打开的就是这一关参考运行里 `hg.thread_trace(vector_add, n=n)` 的那次追踪（{{ RUN.device }}）。
+下面的查看器打开的就是这一关参考运行里 `hg.thread_trace(vector_add, n=n)` 的那次追踪（{{ RUN.device }}）。
 
 </Predict>
 
@@ -204,11 +204,11 @@ Notebook 里的 `hg.counters` 默认读的就是这四个计数器，每个都�
 
 `s_wait_loadcnt 0x0` 一条就占了每个 wave {{ percent(WAIT.share) }} 的周期：两条读发出去以后，wave 大部分时间停在这里等数据。这就是「慢在访存」在指令追踪里的样子。
 
-第二多的是最后的 `s_endpgm`（{{ percent(END.share) }}）：结束前它先隐含一条 `s_wait_idle`，等这个 wave 的读写全部做完（<a :href="ISA">RDNA4 指令集手册</a> 16.5 节），最后那条写什么时候做完，就记在它头上。发读写、等数据、等写完加起来，是 `hg.thread_trace` 说的「访存」：这一次占 {{ percent(trace.memory / trace.cycles) }}。
+第二多的是最后的 `s_endpgm`（{{ percent(END.share) }}）：结束前它先隐含执行一条 `s_wait_idle`，等这个 wave 的读写全部做完（<a :href="ISA">RDNA4 指令集手册</a> 16.5 节），最后那条写什么时候做完，就记在它头上。发起读写、等数据、等写完加起来，是 `hg.thread_trace` 说的「访存」：这一次占 {{ percent(trace.memory / trace.cycles) }}。
 
 用这些数时记住两点。追踪到的 {{ trace.waves }} 个 wave，只是这次启动 {{ N / WAVE }} 个里的一小部分，都在同一条 SIMD 上。一个 wave 的 {{ cyclesText(trace.cycles) }} 个周期也不是 kernel 的耗时：同一条 SIMD 上同时住着好几个 wave，它们的周期是叠在一起的。
 
-Notebook 里 `hg.thread_trace` 打印的就是这几样：每个 wave 平均多少周期、按类别各占多少、周期最多的几条。把你的 stats 表贴进浏览器下面的「换成你自己卡上的数据」，看到的数和 Notebook 打印的一样。
+Notebook 里 `hg.thread_trace` 打印的就是这几样：每个 wave 平均多少周期、按类别各占多少、周期最多的几条。把你的 stats 表贴进查看器下面的「换成你自己卡上的数据」，看到的数和 Notebook 打印的一样。
 
 ## 探索三：算得多的 kernel
 
@@ -232,7 +232,7 @@ for (int k = 0; k < 1024; ++k) y = y * x + 0.5f;  // 1024 次乘加，后一次�
 
 **计数器**：poly 每个 wave 执行 {{ POLY_VALU.executed }} 条 v_，是 vector add 的 {{ VALU_TIMES }} 倍（都按汇编算：参考运行在 {{ RUN.perfLevel }} 功耗模式下读 `SQ_INSTS_VALU`，poly 和 vector add 都读到 0，没测到）。读写的字节一点没多。
 
-**指令追踪**：周期从 `s_wait_loadcnt` 挪到了运算上。参考运行追踪 poly（n = 2²⁰）：追踪到 {{ H.poly.waves }} 个 wave，每个 wave 平均 {{ H.poly.cycles }} 个周期，按类别向量运算占 {{ H.poly.valu }}，等访存只剩 {{ H.poly.wait }}（vector add 是 {{ ADD_WAITING }}）。每条乘加都要等上一条的结果，AMD 列的 Idle 原因里就有「等寄存器」；发射的机会还要和同一条 SIMD 上别的 wave 轮着用（{{ MICRO.code }} 关的发射）。周期最多的一条反而是开头算下标的 `{{ H.poly.top.op }}`：每个 wave {{ H.poly.top.cycles }} 个周期、占 {{ H.poly.top.share }}，全记在 Idle 里；AMD 列的三种原因是哪一种，stats 表分不出来。在你的卡上，把 Notebook 里 poly 的追踪贴进上面的浏览器看。
+**指令追踪**：周期从 `s_wait_loadcnt` 挪到了运算上。参考运行追踪 poly（n = 2²⁰）：追踪到 {{ H.poly.waves }} 个 wave，每个 wave 平均 {{ H.poly.cycles }} 个周期，按类别看，向量运算占 {{ H.poly.valu }}，等访存只剩 {{ H.poly.wait }}（vector add 是 {{ ADD_WAITING }}）。每条乘加都要等上一条的结果，AMD 列的 Idle 原因里就有「等寄存器」；发射的机会还要和同一条 SIMD 上别的 wave 轮着用（{{ MICRO.code }} 关的发射）。周期最多的一条反而是开头算下标的 `{{ H.poly.top.op }}`：每个 wave {{ H.poly.top.cycles }} 个周期、占 {{ H.poly.top.share }}，全记在 Idle 里；AMD 列的三种原因是哪一种，stats 表分不出来。在你的卡上，把 Notebook 里 poly 的追踪贴进上面的查看器看。
 
 **计时**：{{ ROOF.code }} 关的<a :href="ROOF_HREF">参考记录</a>里，同样 2²⁴ 个数的加法（`torch.add`）在 {{ REF.name }} 上要 {{ ADD_MS }} ms。poly 每读写一个字节要做 {{ POLY_INTENSITY }} 次浮点运算，在这张卡的拐点（{{ RIDGE }} FLOP/字节）右边。按同一条记录里的 FMA 峰值 {{ PEAK_TFLOPS }} TFLOPS 算，它最快也要 {{ POLY_MIN_MS }} ms，是加法的 {{ POLY_TIMES }} 倍。这还是下限：poly 的汇编里全是单发的 `v_fma_f32`，没有 {{ MICRO.code }} 关讲的 VOPD（`v_dual_` 开头的指令）。这一关的<a :href="RUN_HREF">参考运行</a>实测：vector_add {{ H.heavy.vector_add }} ms，poly {{ H.heavy.poly }} ms，慢了 {{ POLY_SLOWER }} 倍。
 
@@ -262,18 +262,18 @@ Linux 上在 `/sys/class/drm/card<N>/device/power_dpm_force_performance_level` �
 
 <DeepDive title="Latency、Stall、Idle 和这一关的「周期」">
 
-- Latency：gfx10 以后是「Stall time + Execute time」，卡住的加上执行的（<a :href="`${ATT_DOC}#stats-csv`">AMD 的 Stats CSV 说明</a>）。浏览器里的「在做」就是 Latency 减去 Stall。
+- Latency：gfx10 以后是「Stall time + Execute time」，卡住的加上执行的（<a :href="`${ATT_DOC}#stats-csv`">AMD 的 Stats CSV 说明</a>）。查看器里的「在做」就是 Latency 减去 Stall。
 - Stall：硬件发不出这条指令的周期，常见原因是执行单元忙，例如向量缓存（TCP）或 LDS 堵住了。`s_wait_loadcnt` 等数据的周期也记在这里。
 - Idle：上一条做完到这一条开始的空档。AMD 列了三种原因：轮到别的 wave 发射（arbiter loss）、等寄存器（上一条的结果还没好）、指令缓存没命中。
-- 这一关的「周期」是 Latency + Idle，一个 wave 的全部加起来，近似它从开始到结束。这是本教程的口径：AMD 只定义了这几列，没说怎样加。Notebook 里的 `hg.thread_trace` 也这样算；拿别的工具的数来比时，先看它是怎么加的。
-- 「访存」的周期是标量访存、向量访存、LDS、等访存四类，加上 `s_endpgm`（它隐含等读写做完）。所以它比「按类别」里的等访存多出发读写的几条和 `s_endpgm`：{{ PREV.code }} 关的八类里，`s_endpgm` 归程序控制。
+- 这一关的「周期」是 Latency + Idle，把所有指令的周期加起来，近似一个 wave 从开始到结束的总周期。这是本教程的口径：AMD 只定义了这几列，没说怎样加。Notebook 里的 `hg.thread_trace` 也这样算；拿别的工具的数来比时，先看它是怎么加的。
+- 「访存」的周期是标量访存、向量访存、LDS、等访存四类，加上 `s_endpgm`（它隐含等读写做完）。所以它比「按类别」里的等访存多出发起读写的几条指令和 `s_endpgm`：{{ PREV.code }} 关的八类里，`s_endpgm` 归程序控制。
 - `s_delay_alu` 在追踪里执行 0 次：它可以和前一条一起执行、不占周期（<a :href="ISA">ISA</a> 5.8 节），追踪里没有单独记。
 
 </DeepDive>
 
 <DeepDive title="两样工具开着时，计时为什么不算数">
 
-- AMD 的<a :href="COMPARE_DOC">对照表</a>写着：按启动读计数器，要让 kernel 一个接一个地跑；指令追踪只让被追踪的 kernel 这样跑，解出来的数据也大得多。
+- AMD 的<a :href="COMPARE_DOC">对照表</a>写着：按每次启动读计数器，要让 kernel 一个接一个地跑；指令追踪只让被追踪的 kernel 这样跑，解出来的数据也大得多。
 - `hg.counters`、`hg.thread_trace` 每次另起一个进程，让 rocprofv3 带着 kernel 跑（它要在程序启动时装进自己的库）；计时留给不开工具的 `hg.compare`。
 - 一组计数器能不能在同一遍里读，`rocprofv3-avail pmc-check` 会说；`hg.counters` 一组读不出来，就拆开一个一个读。
 
@@ -281,7 +281,7 @@ Linux 上在 `/sys/class/drm/card<N>/device/power_dpm_force_performance_level` �
 
 <DeepDive title="页面上的数据从哪来">
 
-- 计数器核对表和指令追踪浏览器：这一关的<a :href="RUN_HREF">参考运行</a>（{{ RUN.device }}、{{ RUN.software }}，{{ RUN.date }}，功耗模式 {{ RUN.perfLevel }}），就是 Notebook 动手第一、二段那两个单元。计数器是 `hg.counters` 那次 rocprofv3 的原始读数，每组热身 {{ RUN.calls.warmup }} 次不算，读 {{ RUN.calls.repeat }} 次；追踪的是第 {{ RUN.trace.call }} 次启动、SE 掩码 {{ RUN.trace.seMask }}、SIMD {{ RUN.trace.simd }}。`%%hip` 编的 kernel 不带行号，stats 表的 Source 一列是空的；浏览器里的「源码」是照 `hg.thread_trace` 的做法、和 `hg.isa` 的汇编对齐出来的。
+- 计数器核对表和指令追踪查看器：这一关的<a :href="RUN_HREF">参考运行</a>（{{ RUN.device }}、{{ RUN.software }}，{{ RUN.date }}，功耗模式 {{ RUN.perfLevel }}），就是 Notebook 动手第一、二段那两个单元。计数器是 `hg.counters` 那次 rocprofv3 的原始读数，每组热身 {{ RUN.calls.warmup }} 次不算，读 {{ RUN.calls.repeat }} 次；追踪的是第 {{ RUN.trace.call }} 次启动、SE 掩码 {{ RUN.trace.seMask }}、SIMD {{ RUN.trace.simd }}。`%%hip` 编的 kernel 不带行号，stats 表的 Source 一列是空的；查看器里的「源码」是照 `hg.thread_trace` 的做法、和 `hg.isa` 的汇编对齐出来的。
 - 「写了几条，执行了几条」：Notebook 里的源码在参考机器上照 `hg.isa` 的做法编成 {{ ASM_ARCH }} 的汇编，用的是 {{ ASM_TOOL }}（`scripts/course/trace-samples.py`，{{ SAMPLE_DATE }}），和参考运行里的是同一个编译器。执行几条按汇编里的循环算，假定 32 个 lane 都满足 if。
 - [旧版第 8 章 8.5.3 节](/part2-kernels/chapter8/#_8-5-3-进阶诊断-计数器与指令跟踪)在本书的 RX 9070 XT 上也盘点过这两样工具（kernel 是旧版的 vector_add_v0），同样是 auto 功耗模式下只有 `SQ_WAVES_sum` 对得上。
 
@@ -299,7 +299,7 @@ int i = wave * 1024 + lane * 32 + r;  // 第 r 圈：lane 0 管第 0–31 个，
 
 它比 vector_add 慢得多，读写的字节却一样多。追踪它，先看「执行」那一列：循环里的指令每个 wave 执行 {{ chunks.trips }} 次（上面「写了几条，执行了几条」里换成 chunks，就是这个循环）。再看「按类别」，周期的大头落在哪一类。同一圈里 lane 0 读第 1024w + r 个数，lane 1 读第 1024w + 32 + r 个：一条读指令的 32 个 lane 散在 32 处（{{ COALESCING.code }} 关讲过这样为什么慢）。
 
-**改一行，再拿证据**：改 `mine` 里标了 TODO 的那一行。每个 wave 还管那 1024 个数，每个线程还转 32 圈，只换第 r 圈谁读哪个数。七个长度全对是 ★1。再拿 chunks 和 mine 比三样证据：计数器说活一样多（`SQ_WAVES_sum`、`SQ_INSTS_VALU` 几乎一样）；指令追踪说每个 wave 花在访存上的周期少了多少，★2 要不到 chunks 的三分之一；计时说和 vector_add 差多少，★3 要不超过它的 1.25 倍。
+**改一行，再拿证据**：改 `mine` 里标了 TODO 的那一行。每个 wave 还管那 1024 个数，每个线程还转 32 圈，只换第 r 圈谁读哪个数。七个长度全对是 ★1。再拿 chunks 和 mine 比三样证据：计数器说活一样多（`SQ_WAVES_sum`、`SQ_INSTS_VALU` 几乎一样）；指令追踪说每个 wave 花在访存上的周期少了多少，★2 要求不到 chunks 的三分之一；计时说和 vector_add 差多少，★3 要求不超过它的 1.25 倍。
 
 三颗星都是相对的：比的是同一张卡上、同一次运行里的几个 kernel，和你的卡多快无关。卡做不了指令追踪就拿不到 ★2，凭证照样能交。
 
@@ -338,7 +338,7 @@ Agent 看不到上面的表，只读得到工具交回的数。下面是一个 A
 - 回到基础：[{{ BEHIND.code }}「{{ BEHIND.title }}」](/forge/behind-pytorch/)用 kernel 级的 trace 先找出哪个 kernel 慢；[{{ COALESCING.code }}「{{ COALESCING.title }}」](/novice/coalescing/)讲同一条读的 32 个 lane 读挨着的数，为什么搬得少。
 - 深入一层：AMD 的 <a :href="PERF_DOC">rocprofv3 文档</a>（读计数器、功耗模式）和<a :href="ATT_DOC">指令追踪文档</a>（参数、stats 表、排错）；[旧版第 8 章 8.5.3 节](/part2-kernels/chapter8/#_8-5-3-进阶诊断-计数器与指令跟踪)（RX 9070 XT 上同样的工具盘点，有原始 CSV 和命令）；ROCm 10.0 的<a :href="COUNTER_DEFS">计数器定义</a>。
 
-<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-counters-trace/shared-rx-9070-xt-2026-12-23">这一关的参考记录：计数器核对表、指令追踪浏览器的数据，探索三 poly 的追踪和计时，rocprofv3-avail 列出的计数器。「写了几条，执行了几条」的汇编在参考机器上用 {{ ASM_TOOL }} 编，执行几条按汇编里的循环算。</EvidenceCard>
+<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-counters-trace/shared-rx-9070-xt-2026-12-23">这一关的参考记录：计数器核对表、指令追踪查看器的数据，探索三 poly 的追踪和计时，rocprofv3-avail 列出的计数器。「写了几条，执行了几条」的汇编在参考机器上用 {{ ASM_TOOL }} 编，执行几条按汇编里的循环算。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-roofline/shared-rx-9070-xt-2026-12-23">探索三的计时那一段：{{ ROOF.code }} 关参考记录里加法的耗时和这张卡的峰值，在 {{ REF.name }} 上测；poly 最快要多久是拿它推算的。</EvidenceCard>
 

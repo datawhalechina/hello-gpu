@@ -162,7 +162,7 @@ export interface LaunchShape {
 
 function positiveInt(value: unknown, what: string): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
-    throw new Error(`${what}要是正整数，现在是 ${String(value)}`)
+    throw new Error(`${what}必须是正整数，现在是 ${String(value)}`)
   }
   return value
 }
@@ -337,7 +337,7 @@ export const LAUNCH_CASES: Readonly<Record<Route, readonly LaunchCase[]>> = {
       code: 'vector_add(x, y, out, BLOCK=1000)',
       steps: ['ok', 'error', 'skip', 'skip', 'skip'],
       seen: '编译报错，指着 kernel 里 tl.arange 那一行。',
-      why: 'BLOCK 是 tl.constexpr，编译时就要定下来；tl.arange 的长度要是 2 的幂。',
+      why: 'BLOCK 是 tl.constexpr，编译时就要定下来；tl.arange 的长度必须是 2 的幂。',
       fix: 'BLOCK 取 2 的幂，例如 1024。',
     },
     {
@@ -346,7 +346,7 @@ export const LAUNCH_CASES: Readonly<Record<Route, readonly LaunchCase[]>> = {
       code: 'vector_add(x, y, out, num_warps=3)',
       steps: ['error', 'skip', 'skip', 'skip', 'skip'],
       seen: '报错 num_warps must be a power of 2，还没开始编译。',
-      why: 'Triton 的 AMD 后端编译前先查选项：num_warps 要是 2 的幂。',
+      why: 'Triton 的 AMD 后端编译前先查选项：num_warps 必须是 2 的幂。',
       fix: 'num_warps 取 1、2、4、8、16 这样的 2 的幂。',
     },
     {

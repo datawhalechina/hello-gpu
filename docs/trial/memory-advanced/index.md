@@ -72,7 +72,7 @@ const pColumn = [
 ]
 
 const pWide = [
-  { label: 'A 快：wave 多 4 倍', why: `2-6 参考记录里（Triton 版，program 数 64），A 是 ${NARROW.gbps} GB/s，B 是 ${WIDE.gbps} GB/s，只差 ${WIDE_GAP}%。` },
+  { label: 'A 快：wave 是 4 倍', why: `2-6 参考记录里（Triton 版，program 数 64），A 是 ${NARROW.gbps} GB/s，B 是 ${WIDE.gbps} GB/s，只差 ${WIDE_GAP}%。` },
   { label: 'B 快：一条读 16 字节', why: `B 每个 lane 读得多，可 wave 只有四分之一：A 是 ${NARROW.gbps} GB/s，B 是 ${WIDE.gbps} GB/s。` },
   { label: '差不多', correct: true, why: `A 是 ${NARROW.gbps} GB/s，B 是 ${WIDE.gbps} GB/s（2-6 参考记录，Triton 版）。一条 SIMD 同时在路上的读一样多：A 平均 ${NARROW.waves} 个 wave × 32 × 8 字节，B 平均半个 wave × 32 × 32 字节，都是 512 字节（${OCC.code} 探索三）。四分之一的 wave，跑出了差不多的带宽。` },
   { label: '我不确定', why: '不确定也没关系，下面先看一条读指令到底读几个字节。' },
@@ -98,14 +98,14 @@ const checkpoint = [
     q: '一个张量从 torch.empty(n + 2)[2:] 切出来，地址除以 16 余 8。HIP 版把它当 float4* 读；Triton 版每个 lane 拿 4 个挨着的数。各会怎样？',
     options: [
       { label: '两个都自动退回 4 字节一条', why: 'Triton 会退回；HIP 不会：float4 按 16 字节对齐，编译器照对齐来编，把不对齐的地址当 float4 读是未定义行为。' },
-      { label: 'HIP 版是未定义行为，要先查地址；Triton 版拆成 4 字节一条', correct: true, why: 'HIP 里对齐是你对编译器的保证；Triton 启动时自己查地址是不是 16 的倍数，查不过就照不对齐来编，一个 lane 的 4 个数用 4 条读。' },
+      { label: 'HIP 版是未定义行为，要先查地址；Triton 版拆成 4 字节一条', correct: true, why: 'HIP 里对齐是你对编译器的保证；Triton 启动时自己查地址是不是 16 的倍数，查不过就照不对齐来编，一个 lane 的 4 个数用 4 条读指令。' },
       { label: '两个都照样 16 字节一条，只是慢一点', why: 'Triton 查过地址，不会这样编；HIP 版编出的是 16 字节一条，可行为没有保证，算对算错都说不准。' },
     ],
   },
   {
     q: '一块 64 × 64 的 float tile 不留空，一行 64 个字。32 个 lane 按列读（lane r 读第 r 行）。按 32 个 bank 算排几轮？每行多留一个字（一行 65 个字）以后呢？',
     options: [
-      { label: '32 轮；多留一个以后 1 轮', correct: true, why: '同一列相邻两行隔 64 个字，64 % 32 = 0，32 个数全在一个 bank：32 轮。一行 65 个字时，第 r 行在第 65r 个字起，65r % 32 = r % 32：32 行落在 32 个不同的 bank，一轮。' },
+      { label: '32 轮；多留一个以后 1 轮', correct: true, why: '同一列相邻两行隔 64 个字，64 % 32 = 0，32 个数全在一个 bank：32 轮。一行 65 个字时，第 r 行从第 65r 个字起，65r % 32 = r % 32：32 行落在 32 个不同的 bank，一轮。' },
       { label: '16 轮；多留一个以后 1 轮', why: '16 轮是隔 32 个字、按 64 个 bank 算的结果。这里隔 64 个字，按 32 个 bank 算是 32 轮（按 64 个也是 32 轮）。' },
       { label: '32 轮；多留一个以后还是 32 轮：tile 太宽了', why: '要紧的不是一行多宽，是同一列相邻两个数隔几个字：隔 65 个字时，每往下一行就错开一个 bank。' },
     ],
@@ -171,7 +171,7 @@ const checkpoint = [
 
 <LoadWidth route="triton" />
 
-**地址要对齐**：Triton 启动 kernel 时先看实参：张量的地址是 16 的倍数、整数是 16 的倍数，就把这一点记下来再编（<a :href="TRITON_SPEC">triton/backends/compiler.py</a> 的 `get_tensor_specialization`、`get_int_specialization`）。记下了，编译器才敢一次读 16 字节。地址错开 4 字节，或者 n 不是 16 的倍数，同一份源码编出来都是 4 字节一条，条数是 4 倍；每个 lane 一圈还是读 16 字节，在路上的读一样多。
+**地址要对齐**：Triton 启动 kernel 时先看实参：张量的地址是 16 的倍数、整数实参是 16 的倍数，就把这一点记下来再编（<a :href="TRITON_SPEC">triton/backends/compiler.py</a> 的 `get_tensor_specialization`、`get_int_specialization`）。记下了，编译器才敢一次读 16 字节。地址错开 4 字节，或者 n 不是 16 的倍数，同一份源码编出来都是 4 字节一条，条数是 4 倍；每个 lane 一圈还是读 16 字节，在路上的读一样多。
 
 </RouteBlock>
 
@@ -196,7 +196,7 @@ LDS 按 bank 组织：RDNA4 一个 WGP 的 LDS 有 {{ WGP_BANKS }} 个 bank，�
 
 一个 wave 的一条指令一次能用几个 bank，手册没写。AMD 的 <a :href="RDNA_GUIDE">RDNA 性能指南</a>按 32 个讲；AMD 的性能分析工具 rocprof-compute 给 gfx1201 写的也是每个 CU 32 个（<a :href="SOC_GFX1201">soc_gfx1201.py</a> 里的 `lds_banks_per_cu`）。这一关两种都算，用实测分辨。
 
-下面的图里，第 lane 个 lane 要第 lane × 步长 个字（[访问步长](/handbook/#stride)，这里按 4 字节的字数）。同一个字几个 lane 一起要只算一次：这是模型的假设，手册没写（同 Notebook 的 `hg.banks` 和新手村的模拟器）。
+下面的图里，lane i 要第 i × 步长 个字（[访问步长](/handbook/#stride)，这里按 4 字节的字数）。同一个字几个 lane 一起要只算一次：这是模型的假设，手册没写（同 Notebook 的 `hg.banks` 和新手村的模拟器）。
 
 <BankMap />
 
@@ -301,7 +301,7 @@ r、c 都小于 32 时，c 不变，c ^ r 对 32 个不同的 r 给出 32 个不
 
 <DeepDive title="编译样例从哪来">
 
-- 读写宽度、指令条数、LDS 字节、在路上的读：Notebook 里的源码在参考机器上编成 {{ ARCH }} 的汇编，用 `hg.widths` 的同一份代码数出来（`scripts/course/memory-samples.py`，{{ SAMPLE_DATE }}）。HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，按真启动时的特化编，和这一关参考记录里 `hg.widths` 用的是同一个编译器。
+- 读写宽度、指令条数、LDS 字节、在路上的读：Notebook 里的源码在参考机器上编成 {{ ARCH }} 的汇编，用 `hg.widths` 的同一份代码数出来（`scripts/course/memory-samples.py`，{{ SAMPLE_DATE }}）。HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，按实际启动时的特化编，和这一关参考记录里 `hg.widths` 用的是同一个编译器。
 - 编译这一步不要 GPU，数的是汇编里写了几条，不是测的。换个 ROCm、Triton 版本，指令可能不一样；在你的卡上，以 Notebook 里 `hg.widths` 打印的为准。
 - 探索一先猜里的两个带宽是实测，出自 2-6 关的参考记录；那张表里的 kernel 和这一关的 Triton 版 add_loop 是同一份源码，只差注释。
 

@@ -12,7 +12,7 @@
  * - 代码出错写成「现象 + 原因 + 怎么改」，标出哪一行、哪个空（03 第 4 节）；Python 的原文收在折叠块里。
  * - Python 加载不出来（断网、浏览器太旧）时退化为看规则 Agent 的回放（AgentConsole），这一关照样能学完；
  *   不想下载的读者也可以直接点「看规则 Agent 的回放」。
- * - 编辑：桌面宽度、快进入视口时才加载编辑器（sandbox/editor.ts，CodeMirror，和代码沙盒同一个），只有空能改，
+ * - 编辑：电脑上默认从选项里选，点「自己写」才加载编辑器（sandbox/editor.ts，CodeMirror，和代码沙盒同一个），只有空能改，
  *   Tab / Shift + Tab 在空之间跳，Ctrl / ⌘ + Enter 运行；手机宽度不加载编辑器，空换成选项（03 第 7 节）。
  *
  * 用法（全局注册，Markdown 里直接写）：
@@ -40,6 +40,7 @@ import { describeConfig, tuneTask, type TuneConfig, type TuneTask } from '@cours
 import AgentConsole from './AgentConsole.vue'
 import { contentError } from './contentError.ts'
 import type { EditorHandle } from './sandbox/editor.ts'
+import { fillBy } from './sandbox/fill.ts'
 import { codeLines, fillTemplate, parseTemplate } from './sandbox/template.ts'
 
 /** 一步：行动和观察 */
@@ -156,7 +157,10 @@ const blanksByLine = computed(() => {
   return map
 })
 
-/** 手机上的选项：读者在桌面上写的内容不在选项里时，也放进去当第一项 */
+/** 从选项里选：手机上，或者电脑上没换成「自己写」 */
+const choosing = computed(() => mounted.value && (narrow.value || fillBy.value === 'pick'))
+
+/** 可以选的内容：读者自己写的内容不在选项里时，也放进去当第一项 */
 function choicesFor(name: string, current: string): readonly string[] {
   const list = starter.value?.blanks[name]?.choices ?? []
   return list.includes(current) ? list : [current, ...list]
@@ -215,7 +219,7 @@ const editorLabel = computed(() => {
 })
 
 async function syncEditor() {
-  const want = mounted.value && nearView.value && !narrow.value && !editorFailed.value && Boolean(template.value)
+  const want = mounted.value && nearView.value && !choosing.value && !editorFailed.value && Boolean(template.value)
   if (want === editorWanted) return
   editorWanted = want
   const ticket = ++editorTicket
@@ -547,7 +551,7 @@ function onMedia() {
   narrow.value = Boolean(media?.matches)
 }
 
-watch([mounted, nearView, narrow, editorFailed, template], () => void syncEditor())
+watch([mounted, nearView, choosing, editorFailed, template], () => void syncEditor())
 
 onMounted(() => {
   media = window.matchMedia('(max-width: 767px)')
@@ -604,11 +608,15 @@ onBeforeUnmount(() => {
         <div class="hg-agentcode__code" data-hg-theme="dark">
           <p class="hg-agentcode__bar">
             <span class="hg-agentcode__file">{{ starter.file }}.py</span>
+            <span v-if="mounted && !narrow" class="hg-agentcode__fill" role="group" aria-label="怎么填空">
+              <button type="button" :aria-pressed="fillBy === 'pick'" @click="fillBy = 'pick'">选着填</button>
+              <button type="button" :aria-pressed="fillBy === 'type'" @click="fillBy = 'type'">自己写</button>
+            </span>
             <span class="hg-agentcode__count">{{ template?.blanks.length ?? 0 }} 个空</span>
           </p>
           <div class="hg-agentcode__body">
             <div ref="host" class="hg-agentcode__editor" />
-            <div v-if="!editorReady" class="hg-agentcode__static" role="group" aria-label="Agent 的 Python 代码" translate="no">
+            <div v-if="!editorReady" class="hg-agentcode__static" role="group" aria-label="Agent 的 Python 代码" translate="no" @keydown.ctrl.enter.prevent="runMine" @keydown.meta.enter.prevent="runMine">
               <div
                 v-for="(line, n) in lines"
                 :key="n"
@@ -621,7 +629,7 @@ onBeforeUnmount(() => {
                   v-for="(seg, k) in line"
                   :key="seg.kind === 'blank' ? `b-${seg.name}` : `t-${k}`"
                 ><span v-if="seg.kind === 'text'" :class="seg.tone ? `is-${seg.tone}` : undefined">{{ seg.text }}</span><span
-                  v-else-if="narrow"
+                  v-else-if="choosing"
                   class="hg-agentcode__choice"
                 ><select
                   class="hg-agentcode__blank"
@@ -883,6 +891,37 @@ onBeforeUnmount(() => {
   border-radius: 14px;
   background: var(--hg-code-bg);
   color: var(--hg-code-ink);
+}
+
+.hg-agentcode__fill {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: var(--hg-border-width) solid var(--hg-code-dot);
+  border-radius: var(--hg-radius-tag);
+}
+
+.hg-agentcode__fill button {
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--hg-code-file);
+  font: inherit;
+  font-family: var(--hg-font-body);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.hg-agentcode__fill button[aria-pressed='true'] {
+  background: var(--hg-code-highlight);
+  color: var(--hg-code-bg);
+  font-weight: 700;
+}
+
+.hg-agentcode__fill button:focus-visible {
+  outline: 2px solid var(--hg-accent-ink);
+  outline-offset: 1px;
 }
 
 .hg-agentcode__bar {

@@ -170,7 +170,7 @@ function gateState(ep: TimelineEpoch, epIdx: number): { cls: string; text: strin
     const slowPct = Math.min(99, Math.round((animProgress.value / 0.85) * 100))
     return {
       cls: 'is-waiting',
-      text: `‖ 第 ${line} 行闸门拦人等待（1/${total}）：小队 0 做得快已先到干等，小队 1 做的慢正在追赶（${slowPct}%）……`,
+      text: `‖ 第 ${line} 行闸门拦人等待（1/${total}）：小队 0 做得快已先到干等，小队 1 做得慢正在追赶（${slowPct}%）……`,
     }
   }
   return {
@@ -344,7 +344,7 @@ onBeforeUnmount(() => {
           <p v-if="ep.raceNote && (isWhole || idx <= curIdx)" class="psl__race-alert">! {{ ep.raceNote }}</p>
 
           <div v-if="ep.barrier" class="psl__gate" :class="gateState(ep, idx).cls">
-            <span class="psl__gate-tag">组内栅栏</span>
+            <span class="psl__gate-tag">同步闸门</span>
             <div class="psl__gate-bar">{{ gateState(ep, idx).text }}</div>
           </div>
         </div>

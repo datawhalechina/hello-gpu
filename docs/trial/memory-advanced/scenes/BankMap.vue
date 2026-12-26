@@ -52,7 +52,7 @@ const readout = computed(() => {
       <strong :id="titleId" class="bm__title">32 个 lane 落在哪些 bank</strong>
       <span class="bm__tag">按模型算</span>
     </header>
-    <p class="bm__rules">一个 wave 的一条 LDS 指令：第 lane 个 lane 要第 lane × 步长 个 4 字节的字，第 w 个字在第 w % bank 数 个 bank。一轮里每个 bank 送一个字，同一个字几个 lane 一起要只算一次。</p>
+    <p class="bm__rules">一个 wave 的一条 LDS 指令：lane i 要第 i × 步长 个 4 字节的字，第 w 个字在第 w % bank 数 个 bank。一轮里每个 bank 送一个字，同一个字几个 lane 一起要只算一次。</p>
 
     <div class="bm__knobs">
       <Knob label="步长：相邻两个 lane 隔几个字" :min="0" :max="64" unit="个" v-model="stride" />
@@ -81,7 +81,7 @@ const readout = computed(() => {
       <div class="bm__ticks" aria-hidden="true">
         <span v-for="t in bankTicks" :key="t" :style="{ left: `${(t / banks) * 100}%` }">{{ t }}</span>
       </div>
-      <figcaption class="bm__caption">上：{{ LANES }} 个 lane；下：{{ banks }} 个 bank，柱子是这一步要送几个字（满格 {{ LANES }} 个）。绿的一个，越多越红。</figcaption>
+      <figcaption class="bm__caption">上：{{ LANES }} 个 lane；下：{{ banks }} 个 bank，柱子是这一步要送几个字（满格 {{ LANES }} 个）。绿色表示 1 个，越多越红。</figcaption>
     </figure>
 
     <p class="bm__readout" aria-live="polite">{{ readout }}</p>

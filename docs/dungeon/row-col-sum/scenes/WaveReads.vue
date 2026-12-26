@@ -71,7 +71,7 @@ const gridLabel = computed(() => `${ROWS} 行 ${COLS} 列的表，按行存。${
       <strong :id="titleId" class="wr__title">一队线程同时读的 4 个数</strong>
       <span class="wr__tag">示意</span>
     </header>
-    <p class="wr__rules">表按行存：第 r 行第 c 列是第 r × {{ COLS }} + c 格，格里写的就是它。换求什么、换谁管一个和，看一队 {{ LANES }} 个线程同一步读的格子挨不挨着。</p>
+    <p class="wr__rules">表按行存：第 r 行第 c 列是第 r × {{ COLS }} + c 格，格里写的就是这个编号。切换「求什么」和「谁管一个和」，看一队 {{ LANES }} 个线程同一步读的格子挨不挨着。</p>
 
     <div class="wr__knobs">
       <Knob label="求什么" :options="DIRECTIONS" v-model="direction" />

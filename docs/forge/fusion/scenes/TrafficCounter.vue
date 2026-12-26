@@ -99,7 +99,7 @@ const readout = computed(() => {
       <span class="tc__tag">按算法数</span>
     </header>
     <p class="tc__rules">
-      x 是 {{ SHAPE }} 的 FP32（{{ trafficBytes(X_BYTES) }}），偏置 b 每列一个数（{{ trafficBytes(B_BYTES) }}）。每个算子把它读的 Tensor 读一遍、把结果写一遍，同 <code translate="no">hg.traffic</code> 分四类记账。
+      x 是 {{ SHAPE }} 的 FP32（{{ trafficBytes(X_BYTES) }}），偏置 b 每列一个数（{{ trafficBytes(B_BYTES) }}）。每个算子把它读的 Tensor 读一遍、把结果写一遍，和 <code translate="no">hg.traffic</code> 一样，分四类记账。
     </p>
 
     <div class="tc__knobs">

@@ -330,7 +330,7 @@ const caption = computed(() => {
     if (!all.length) return quietStep(s.events, g.from, g.to, props.array)
     if (beatSquads.value.length > 1) {
       const totalCars = beatSquads.value.reduce((n, sq) => n + sq.cars, 0)
-      return `这一并行拍有 ${beatSquads.value.length} 支小队同时读写显存（共搬 ${totalCars} 车）；下方正详看 ${activeBeatSquad.value.replace(':', ' 组 wave ')}。`
+      return `这一并行拍有 ${beatSquads.value.length} 支小队同时读写显存（共搬 ${totalCars} 车）；下面细看的是 ${activeBeatSquad.value.replace(':', ' 组 wave ')}。`
     }
     return `这一拍（block ${g.block} 的 wave ${g.wave}，第 ${g.line} 行）有 ${all.length} 次访存：${all.map(accessTitle).join('、')}。`
   }
@@ -462,7 +462,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-else-if="concurrentPeers.length > 1" class="hg-mem__peers" role="group" aria-label="同一行代码并发访存的各支小队">
-      <span class="hg-mem__peers-label">同行 {{ concurrentPeers.length }} 支小队并发（共 {{ concurrentPeers.reduce((n, p) => n + p.transactions, 0) }} 车）：</span>
+      <span class="hg-mem__peers-label">同一行 {{ concurrentPeers.length }} 支小队并发（共 {{ concurrentPeers.reduce((n, p) => n + p.transactions, 0) }} 车）：</span>
       <button
         v-for="peer in concurrentPeers"
         :key="peer.index"

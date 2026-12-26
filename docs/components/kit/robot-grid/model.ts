@@ -482,13 +482,23 @@ function at(array: string, indices: number[]): string {
   return indices.length > 4 ? `${shown} 等 ${indices.length} 格` : shown
 }
 
-/** 机器人脚下的短标签：写了哪一格（多写的格子数）、越界、跳过、计算中、待命。 */
+/** 每个线程第一次写的下标，不管轮到没有：单步到「算下标」那一拍时，写在机器人脚下（没写过的是 undefined）。 */
+export function firstIndexes(src: GridSource): (number | undefined)[] {
+  const out: (number | undefined)[] = new Array(src.grid * src.block).fill(undefined)
+  for (const w of src.writes) out[w.id] ??= w.index
+  return out
+}
+
+/**
+ * 机器人脚下的短标签：写了哪一格（多写的格子数）、越界、跳过、计算中、待命。
+ * 一格被几个线程写了只标在那一格上，不写在机器人脚下：写在这里会被读成「这个线程算了 8 遍」。
+ */
 export function botTag(bot: BotView, array: string, cells: readonly CellView[]): string {
   const more = (list: number[]) => (list.length > 1 ? ` +${list.length - 1}` : '')
   if (bot.state === 'oob') return `${array}[${bot.outside[0]}] !`
   if (bot.state === 'dup') {
     const index = bot.writes.find((i) => cells[i]?.state === 'dup') ?? bot.writes[0]
-    return `${array}[${index}] ×${cells[index]?.stores ?? 2}`
+    return `${array}[${index}]${more(bot.writes)}`
   }
   if (bot.state === 'write') return `${array}[${bot.writes[0]}]${more(bot.writes)}`
   if (bot.state === 'skip') return '跳过'

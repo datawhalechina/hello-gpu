@@ -232,13 +232,13 @@ test('导入：字段不对时说清是哪一项，序号要指得到，行名�
     [(t) => { t.lines[0].gpu[0].op = 9 }, /^lines\[0\]\.gpu\[0\]\.op 是 9，ops 只有 4 个/],
     [(t) => { t.lines[0].gpu[0].launch = -1 }, /^lines\[0\]\.gpu\[0\]\.launch 是 -1/],
     [(t) => { t.lines[0].ops[1].parent = 1 }, /^lines\[0\]\.ops\[1\]\.parent 是 1，上层算子要排在它前面/],
-    [(t) => { t.lines[0].gpu[0].kind = 'marker' }, /^lines\[0\]\.gpu\[0\]\.kind 要是 kernel、memcpy 或 memset/],
-    [(t) => { t.lines[0].gpu[0].dur = -1 }, /^lines\[0\]\.gpu\[0\]\.dur 要是不小于 0 的数/],
-    [(t) => { t.lines[0].span_us = 'long' }, /^lines\[0\]\.span_us 要是不小于 0 的数/],
-    [(t) => { t.lines[0].runs = 0 }, /^lines\[0\]\.runs 要是不小于 1 的整数/],
-    [(t) => { t.device.cus = 0 }, /^device\.cus 要是不小于 1 的整数/],
-    [(t) => { t.env.torch = 2 }, /^env\.torch 要是版本号或 null/],
-    [(t) => { delete t.at }, /^at 要是一段文字/],
+    [(t) => { t.lines[0].gpu[0].kind = 'marker' }, /^lines\[0\]\.gpu\[0\]\.kind 应该是 kernel、memcpy 或 memset/],
+    [(t) => { t.lines[0].gpu[0].dur = -1 }, /^lines\[0\]\.gpu\[0\]\.dur 应该是不小于 0 的数/],
+    [(t) => { t.lines[0].span_us = 'long' }, /^lines\[0\]\.span_us 应该是不小于 0 的数/],
+    [(t) => { t.lines[0].runs = 0 }, /^lines\[0\]\.runs 应该是不小于 1 的整数/],
+    [(t) => { t.device.cus = 0 }, /^device\.cus 应该是不小于 1 的整数/],
+    [(t) => { t.env.torch = 2 }, /^env\.torch 应该是版本号或 null/],
+    [(t) => { delete t.at }, /^at 应该是一段文字/],
     [(t) => { t.lines.push(structuredClone(t.lines[0])) }, /有两行都叫 "mlp"/],
   ]
   for (const [edit, message] of cases) {
@@ -247,7 +247,7 @@ test('导入：字段不对时说清是哪一项，序号要指得到，行名�
     assert.match(error.message, message)
   }
   const nested = parseError({ ...structuredClone(fixture), traces: [fixture.traces[0], traceVariant((t) => { t.lines[0].ops[0].name = '' })] })
-  assert.match(nested.message, /^traces\[1\]\.lines\[0\]\.ops\[0\]\.name 要是一段文字/, '档案条目里的 trace 带上它在 traces 里的位置')
+  assert.match(nested.message, /^traces\[1\]\.lines\[0\]\.ops\[0\]\.name 应该是一段文字/, '档案条目里的 trace 带上它在 traces 里的位置')
 })
 
 test('存进草稿槽的 trace 刷新后再查一遍：好的原样读回，坏了就不要', () => {

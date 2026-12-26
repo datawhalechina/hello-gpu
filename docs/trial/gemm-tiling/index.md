@@ -22,7 +22,7 @@ import {
 } from './gemm.ts'
 
 const S = STAGE_ID
-const GOAL = '写一个任意形状都算对的 FP32 矩阵乘：用分块让读进来的数多用几次，大小两个矩阵都追上同一张卡上 torch.mm 的几成速度。'
+const GOAL = '写一个任意形状都算对的 FP32 矩阵乘：用分块让读进来的数多用几次，大小两个矩阵都达到同一张卡上 torch.mm 的几成速度。'
 // 星级标准从大纲的 lab.stars 读（06 第 7 节）：任务卡、LabCard 判星和 Notebook 用的是同一份规则。
 const STARS = stageById(S).lab.stars.map((star) => star.text)
 
@@ -128,7 +128,7 @@ const pDouble = [
 const pAgent = [
   { label: '照它说的：多跑几次，取最快的一次再交', why: `hg.compare 本来就跑了很多次、报的是中位数（${TIMING.code} 关）。挑最快的一次是挑运气，kernel 没有变快。` },
   { label: '块再加大一点，复用更高', why: '小矩阵卡在组数上：128 × 128 只有 64 组，块越大组越少。' },
-  { label: '先按组数改块：小矩阵的块得小一点，改完两个矩阵都重量', correct: true, why: '观察里写着 groups: 64：一组一块，平均每条 SIMD 只分到几个 wave。Triton 版可以在 mine 里按 M、N 选块；HIP 版的 mine 只有一种块，要挑一种两个矩阵都够分的。改了块，大矩阵的 ★2 也要重量。' },
+  { label: '先按组数改块：小矩阵的块得小一点，改完两个矩阵都重新量', correct: true, why: '观察里写着 groups: 64：一组一块，平均每条 SIMD 只分到几个 wave。Triton 版可以在 mine 里按 M、N 选块；HIP 版的 mine 只有一种块，要挑一种两个矩阵都够分的。改了块，大矩阵的 ★2 也要重新量。' },
 ]
 
 const checkpoint = [
@@ -152,7 +152,7 @@ const checkpoint = [
     q: '一个 kernel 在每条 SIMD 上已经住了 8 个 wave，读显存要等的时间比一圈乘加短。改成双缓冲，每组的 LDS 从 16 KB 变成 32 KB。最可能怎样？',
     options: [
       { label: '快一倍：读和算叠起来了', why: '别的 wave 已经把等的时间填上了，叠起来也省不出多少。' },
-      { label: '差不多，还可能慢一点：LDS 多一份，一个 WGP 住的组可能变少', correct: true, why: '组够多时两种写法差不多（探索三）；LDS 翻倍以后，一个 WGP 按 LDS 住的组减半（3-4），住的 wave 可能跟着变少。' },
+      { label: '差不多，还可能慢一点：LDS 多一份，一个 WGP 住的组可能变少', correct: true, why: '组够多时两种写法差不多（探索三）；LDS 翻倍以后，按 LDS 算，一个 WGP 能住下的组减半（3-4），住的 wave 可能跟着变少。' },
       { label: '一定更慢：同步变多了', why: '双缓冲每圈只同步一次，tiled 每圈两次。' },
     ],
   },
@@ -257,7 +257,7 @@ Notebook 这一段在 {{ HANDS_ON }}³ 上量两种写法的快慢（{{ REDUCE.c
 
 <TileGame route="hip" />
 
-**编成哪条**：参考机器上编的样例里，T = {{ HIP_LISTED_T }} 的 `acc[i][j] +=` 那一行展开成 16 个 k，一共 {{ opCount(T4_COMPUTE, 'ds_load_b128') }} 条 `ds_load_b128`、{{ opCount(T4_COMPUTE, 'v_dual_fmac_f32') }} 条 `v_dual_fmac_f32`：一个 k 读 {{ T4_DS_PER_K }} 条（A、B 各 4 个数），{{ HIP_LISTED_T * HIP_LISTED_T }} 次乘加两两装进 {{ T4_DUAL_PER_K }} 条（VOPD，ISA 7.8 节）。T = 16 时每个线程 256 个累加，比编译器的预算多（不写 launch bounds 时按一组最多 1024 个线程定预算，{{ OCC.code }}）：编出来有 {{ T16.scratch }} 字节进了 scratch。
+**编成哪条**：参考机器上编的样例里，T = {{ HIP_LISTED_T }} 的 `acc[i][j] +=` 那一行展开成 16 个 k，一共 {{ opCount(T4_COMPUTE, 'ds_load_b128') }} 条 `ds_load_b128`、{{ opCount(T4_COMPUTE, 'v_dual_fmac_f32') }} 条 `v_dual_fmac_f32`：一个 k 读 {{ T4_DS_PER_K }} 条（A、B 各 4 个数），{{ HIP_LISTED_T * HIP_LISTED_T }} 次乘加两两装进 {{ T4_DUAL_PER_K }} 条（VOPD，ISA 7.8 节）。T = 16 时每个线程 256 个累加变量，比编译器的预算多（不写 launch bounds 时按一组最多 1024 个线程定预算，{{ OCC.code }}）：编出来有 {{ T16.scratch }} 字节进了 scratch。
 
 </RouteBlock>
 <RouteBlock route="triton">
@@ -308,9 +308,9 @@ Notebook 这一段在 {{ HANDS_ON }}³ 上量两种写法的快慢（{{ REDUCE.c
 </RouteBlock>
 <RouteBlock route="triton">
 
-**怎么写**：改 `num_stages`。Triton 的文档写的是：编译器给循环做软件流水时用几级（<a :href="TRITON_CONFIG">triton.Config</a>）。
+**怎么写**：改 `num_stages`。Triton 的文档写的是：编译器给循环做软件流水线时用几级（<a :href="TRITON_CONFIG">triton.Config</a>）。
 
-**编成哪条**：参考机器上编的样例里，{{ STAGES_PLAN.BM }} × {{ STAGES_PLAN.BN }} × {{ STAGES_PLAN.BK }}、{{ STAGES_PLAN.warps }} 个 wave，num_stages 是 1、2、3 时 LDS 是 {{ kibText(stageOf(1).lds) }}、{{ kibText(stageOf(2).lds) }}、{{ kibText(stageOf(3).lds) }}。TTGIR 里 A 那一块在 LDS 里的形状，2 时是 `{{ stageOf(2).shapes[0] }}`，3 时是 `{{ stageOf(3).shapes[0] }}`：num_stages = 3 才放两份。
+**编成哪条**：参考机器上编的样例里，{{ STAGES_PLAN.BM }} × {{ STAGES_PLAN.BN }} × {{ STAGES_PLAN.BK }}、{{ STAGES_PLAN.warps }} 个 wave，num_stages 是 1、2、3 时 LDS 是 {{ kibText(stageOf(1).lds) }}、{{ kibText(stageOf(2).lds) }}、{{ kibText(stageOf(3).lds) }}。TTGIR 里 A 那一块在 LDS 里的形状，num_stages 为 2 时是 `{{ stageOf(2).shapes[0] }}`，为 3 时是 `{{ stageOf(3).shapes[0] }}`：num_stages = 3 才放两份。
 
 </RouteBlock>
 
@@ -350,8 +350,8 @@ LDS 里放两份，读下一块和算这一块交替用：等读回来的时间�
 <DeepDive title="分块的算术强度和 2-4 的屋顶线">
 
 - {{ ROOFLINE.code }} 关的[算术强度](/handbook/#arithmetic-intensity)数的是整个算子：{{ BIG }}³ 的矩阵乘读写三个矩阵，2·n³ ÷ (4 × 3n²) = n ÷ 6 ≈ {{ WHOLE_INTENSITY }} FLOP/字节，远在[屋顶线](/handbook/#roofline)的拐点右边。AMD 的优化指南也是这样算的。
-- 分块的算术强度数的是一组从显存那一层读进来的数：128 × 128 也只有 {{ numText(intensityOf(128, 128)) }}。两者差在重复读：A 的同几行被 C 同一行的每一组各读一遍，读的时候可能落在 L2、Infinity Cache 里，也可能到显存去拿。
-- Triton 的矩阵乘教程讲了一种排块的顺序（`GROUP_SIZE_M`）：让同时在算的组读同几行 A、同几列 B，缓存里的数用得上（Notebook 练习 3）。
+- 分块的算术强度数的是一组从显存那一层读进来的数：128 × 128 也只有 {{ numText(intensityOf(128, 128)) }}。两者差在重复读：A 的同样的几行被 C 同一行的每一组各读一遍，读的时候可能落在 L2、Infinity Cache 里，也可能到显存去拿。
+- Triton 的矩阵乘教程讲了一种排块的顺序（`GROUP_SIZE_M`）：让同时在算的组读同样的几行 A、同样的几列 B，缓存里的数用得上（Notebook 练习 3）。
 
 </DeepDive>
 
@@ -366,7 +366,7 @@ LDS 里放两份，读下一块和算这一块交替用：等读回来的时间�
 
 <DeepDive title="这一页的数从哪来">
 
-- 编译样例：Notebook 里的源码在参考机器上编成 {{ ARCH }} 的汇编，VGPR、scratch、LDS 用 `hg.occupancy` 的同一份代码读，指令用 `hg.isa` 的同一份代码列（`scripts/course/gemm-samples.py`，{{ SAMPLE_DATE }}）。HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，按真启动时的特化编，和这一关参考记录里 `hg.occupancy`、`hg.isa` 用的是同一个编译器。
+- 编译样例：Notebook 里的源码在参考机器上编成 {{ ARCH }} 的汇编，VGPR、scratch、LDS 用 `hg.occupancy` 的同一份代码读，指令用 `hg.isa` 的同一份代码列（`scripts/course/gemm-samples.py`，{{ SAMPLE_DATE }}）。HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，按实际启动时的特化编，和这一关参考记录里 `hg.occupancy`、`hg.isa` 用的是同一个编译器。
 - 编译这一步不要 GPU，数的是汇编里写了几条、用了几个寄存器，不是测的。换个 ROCm、Triton 版本，寄存器和指令可能不一样；在你的卡上，以 Notebook 里 `hg.occupancy`、`hg.isa` 打印的为准。
 - 双缓冲的时间线是示意模型：时间按格算，一圈乘加 8 格，读回来的时间按一圈的几倍取，不是周期，也不是实测。
 - 热身和探索一里读完、算完要多久，是推算的下限：拿 {{ ROOFLINE.code }} 关参考记录里实测的峰值带宽 {{ ROOF.gbps }} GB/s、FMA 峰值 {{ ROOF.tflops }} TFLOPS 算的。
@@ -415,7 +415,7 @@ T = 1、2 连大矩阵的一半都不到；T = 4、8 两张表都过了一半。
 </RouteBlock>
 <RouteBlock route="triton">
 
-**这一关的参考记录**：参考解块 64 × 128、BK = 16、4 个 wave、num_stages = 2，大小两个矩阵用同一种。大矩阵的速度是 torch.mm 的 {{ vs(T.big, 'mine') }}，小矩阵是 {{ vs(T.small, 'mine') }}，三颗星；naive 只有 {{ vs(T.direct.big, 'naive') }} 和 {{ vs(T.direct.small, 'naive') }}，小矩阵也差一点才到一半。参考运行末尾把几种配置放在同一张表里比（torch 的耗时 ÷ 这一行的）：
+**这一关的参考记录**：参考解的块是 64 × 128、BK = 16、4 个 wave、num_stages = 2，大小两个矩阵用同一种。大矩阵的速度是 torch.mm 的 {{ vs(T.big, 'mine') }}，小矩阵是 {{ vs(T.small, 'mine') }}，三颗星；naive 只有 {{ vs(T.direct.big, 'naive') }} 和 {{ vs(T.direct.small, 'naive') }}，小矩阵也差一点才到一半。参考运行末尾把几种配置放在同一张表里比（torch 的耗时 ÷ 这一行的）：
 
 | 块 BM × BN × BK | num_warps | num_stages | 大矩阵 | 小矩阵 |
 | --- | --- | --- | --- | --- |
@@ -426,7 +426,7 @@ T = 1、2 连大矩阵的一半都不到；T = 4、8 两张表都过了一半。
 | 128 × 128 × 16 | 8 | 2 | {{ vs(T.ways.big, '128×128×16 · 8 个 wave · 2 级') }} | {{ vs(T.ways.small, '128×128×16 · 8 个 wave · 2 级') }} |
 | 64 × 128 × 16（参考解） | 4 | 2 | {{ vs(T.ways.big, '64×128×16 · 4 个 wave · 2 级') }} | {{ vs(T.ways.small, '64×128×16 · 4 个 wave · 2 级') }} |
 
-16 × 16 两张表都不到一半。128 × 128、8 个 wave 不流水时，小矩阵过了一半，大矩阵只有 {{ vs(T.ways.big, '128×128×16 · 8 个 wave') }}；num_stages 改成 2，大矩阵到了 {{ vs(T.ways.big, '128×128×16 · 8 个 wave · 2 级') }}。别的几种两张表都过了一半，大矩阵上比 torch.mm 快的只有 num_stages = 2 的两种。
+16 × 16 两张表都不到一半。128 × 128、8 个 wave 不做流水线时，小矩阵过了一半，大矩阵只有 {{ vs(T.ways.big, '128×128×16 · 8 个 wave') }}；num_stages 改成 2，大矩阵到了 {{ vs(T.ways.big, '128×128×16 · 8 个 wave · 2 级') }}。别的几种两张表都过了一半，大矩阵上比 torch.mm 快的只有 num_stages = 2 的两种。
 
 </RouteBlock>
 

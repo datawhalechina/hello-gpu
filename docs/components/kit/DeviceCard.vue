@@ -69,7 +69,7 @@ async function submit() {
       added: `已导入「${record.name}」，现在用的就是这张卡。`,
       updated: `已更新「${record.name}」，现在用的就是这张卡。`,
       same: `「${record.name}」导入过同一串导入码，没有变化；现在用的就是这张卡。`,
-      older: `「${record.name}」存着更新的导入码（${before ? formatAt(before.at) : ''} 生成），这一串更早，没有覆盖；现在用的就是这张卡。`,
+      older: `「${record.name}」存着一份较新的导入码（${before ? formatAt(before.at) : ''} 生成），这一串更早，没有覆盖；现在用的就是这张卡。`,
     }[saved]
   } catch (caught) {
     error.value = caught instanceof LabCodeError ? caught : new LabCodeError('format', '码不完整或被改动过，解不开')

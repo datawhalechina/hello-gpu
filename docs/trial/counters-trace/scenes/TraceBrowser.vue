@@ -71,8 +71,8 @@ const pickedNote = computed(() => {
   if (r.runs === 0) return '追踪里这条执行 0 次、0 个周期。s_delay_alu 可以和前一条一起执行、不占周期（ISA 5.8 节），这类调度提示没有单独记。'
   if (r.op.startsWith('s_endpgm')) return 'wave 结束前，硬件先隐含执行一条 s_wait_idle，等这个 wave 的读写全部做完（ISA 16.5 节）：最后那几条写什么时候做完，记在它头上。'
   if (r.kind === '等访存') return 'wave 停在这里，等前面发出去的访存回来（3-2 的访存计数器）。等的周期记在「卡住」（Stall）里。'
-  if (/_store/.test(r.op)) return '发写：发出去就往下走。写什么时候做完，记在等写的 s_wait_storecnt 或最后的 s_endpgm 上。'
-  if (r.kind === '向量访存' || r.kind === '标量访存') return '发读：发出去就往下走，不等数据回来。这里只记发出去花的周期，等数据的周期记在后面的 s_wait_*cnt 上。'
+  if (/_store/.test(r.op)) return '发起写：发出去就往下走。写什么时候做完，记在等写的 s_wait_storecnt 或最后的 s_endpgm 上。'
+  if (r.kind === '向量访存' || r.kind === '标量访存') return '发起读：发出去就往下走，不等数据回来。这里只记发出去花的周期，等数据的周期记在后面的 s_wait_*cnt 上。'
   return ''
 })
 
@@ -139,7 +139,7 @@ function reset() {
   <section class="tb" :aria-labelledby="titleId">
     <header class="tb__head">
       <span class="tb__eyebrow" aria-hidden="true">LAB</span>
-      <strong :id="titleId" class="tb__title">指令追踪浏览器</strong>
+      <strong :id="titleId" class="tb__title">指令追踪查看器</strong>
       <span class="tb__tag">{{ mine ? '你的数据' : '参考记录（RX 9070 XT）' }}</span>
     </header>
     <p class="tb__meta" aria-live="polite">{{ head }}</p>
@@ -155,7 +155,7 @@ function reset() {
         <span><i class="tb__swatch is-run" />在做（Latency 减去 Stall）</span>
         <span><i class="tb__swatch is-idle" />空着（Idle）</span>
       </p>
-      <p class="tb__hint">条的长度按周期最多的那一条算。往下滚，或者把排序换成「周期从多到少」，就看得见最长的那一条。</p>
+      <p class="tb__hint">横条的长度按周期最多的那一条算。往下滚，或者把排序换成「周期从多到少」，就看得见最长的那一条。</p>
       <ol ref="listRef" class="tb__list" aria-label="每条指令每个 wave 平均的周期" @keydown="onKey">
         <li v-for="r in items" :key="r.index" :class="{ 'is-on': r.index === cursor }">
           <button
@@ -197,7 +197,7 @@ function reset() {
         <span class="tb__knum">{{ cyclesText(cycles) }} 周期 · {{ percent(cycles / summary.cycles) }}</span>
       </li>
       <li class="tb__memory">
-        <span>访存（发读写、等数据、等写完）</span>
+        <span>访存（发起读写、等数据、等写完）</span>
         <span class="tb__knum">{{ cyclesText(summary.memory) }} 周期 · {{ percent(summary.memory / summary.cycles) }}</span>
       </li>
     </ul>

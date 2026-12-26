@@ -194,7 +194,7 @@ const baseHint = computed(() => (settings.provider === 'anthropic'
 const status = computed(() => {
   const n = steps.value.length
   if (running.value) {
-    if (steps.value.at(-1)?.observation.verdict || n >= limit.value) return { tone: '', text: `大模型这一轮走完了（${n} 步）。规则 Agent 正在从同一个起点走一轮，好比一比……` }
+    if (steps.value.at(-1)?.observation.verdict || n >= limit.value) return { tone: '', text: `大模型这一轮走完了（${n} 步）。规则 Agent 正在从同一个起点走一轮，方便比一比……` }
     return { tone: '', text: `第 ${n + 1} 步：等大模型回答……（已经走了 ${n} 步，一步请求一次）` }
   }
   const r = result.value

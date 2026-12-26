@@ -247,7 +247,7 @@ export function judgeFork(runs: readonly SandboxRun[]): AttemptResult {
     const error: ChallengeError = {
       symptom: splitSummary(rows, rate),
       cause: `同一支小队里，有的线程条件成立、有的不成立（${split.map((r) => `${squadNames([r], rows)} ${r.adds} 个成立、${r.subs} 个不成立`).join('，')}）。口令只有一个，两边只能先后各走一遍。`,
-      fix: '让条件按小队的边界变：同一支小队的 32 个 t，要么都成立，要么都不成立。',
+      fix: '让条件按小队的边界来分：同一支小队的 32 个 t，要么都成立，要么都不成立。',
     }
     return { earned: [false, false, false], next: error.fix, error }
   }
@@ -289,7 +289,7 @@ export const STAR_LABELS = [
 
 export const HINTS: Hints = {
   direction: '回想探索二：岔路口落在两支小队的交界上，就没有小队分岔。这里的交界在哪？',
-  location: '两个空都要改。条件定谁做加法：前一半线程。k 定算第几格：后一半线程的 t 从 n 开始，差却要从 d[0] 算起。',
+  location: '两个空都要改。条件决定谁做加法：前一半线程。k 决定算第几格：后一半线程的 t 从 n 开始，差却要从 d[0] 算起。',
   answer: '条件写成 t < n，k 写成 t % n：前 n 个线程做加法，k 就是 t；后 n 个做减法，k 是 t − n。',
 }
 

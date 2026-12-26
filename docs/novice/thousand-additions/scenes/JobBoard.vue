@@ -63,7 +63,7 @@ watch(picks, (value) => {
   challenge.draft.value = [...value]
   if (lastRun.value) {
     lastRun.value = null
-    message.value = '派法改了，点「开工」看新的结果。'
+    message.value = '分配改了，点「开工」看新的结果。'
   }
 }, { deep: true })
 
@@ -128,7 +128,7 @@ const WHO_TEXT = Object.fromEntries(WHO_OPTIONS.map((o) => [o.value, o.label])) 
 
     <div class="ta-board__actions">
       <button type="button" class="ta-button is-primary" @click="run">开工</button>
-      <button type="button" class="ta-button" @click="reset">重置派法</button>
+      <button type="button" class="ta-button" @click="reset">重置分配</button>
     </div>
     <p class="ta-board__status" role="status">{{ status }}</p>
 
@@ -142,7 +142,7 @@ const WHO_TEXT = Object.fromEntries(WHO_OPTIONS.map((o) => [o.value, o.label])) 
           <th scope="row">{{ cards[o.index].label }}</th>
           <td>
             <span>{{ WHO_TEXT[o.who] }}</span>
-            <span class="ta-result__mode" :class="o.who === 'crew' && o.correct ? 'is-par' : ''">{{ o.who === 'crew' ? (o.correct ? '并发齐算' : '并发撞车') : '单人串行' }}</span>
+            <span class="ta-result__mode" :class="o.who === 'crew' && o.correct ? 'is-par' : ''">{{ o.who === 'crew' ? (o.correct ? '多人并行' : '并行撞车') : '单人串行' }}</span>
           </td>
           <td class="is-num">
             <div class="ta-result__beats">

@@ -116,7 +116,7 @@ def add(a, b, c, n):
 
 `__global__`（HIP 风格）和 `@kernel`（Python 风格）标出这是交给 GPU 的工作单。a、b、c 是三排数，`float*` 表示一排小数，n 是一排有几个数。
 
-现在派 8 个线程小机器人，每个都拿一份这张工作单，c 有 8 格。
+现在派 8 个线程小机器人，每个都拿到这张工作单，c 有 8 格。
 
 <Predict :stage="S" id="at-p-loop" question="8 个机器人都照着做完，c 的每一格被算了几遍？" :options="pLoop">
 
@@ -126,17 +126,17 @@ def add(a, b, c, n):
 
 ## 探索一：人人都做一整张
 
-工作单发下去了，下面是机器人干活的样子。每一步，所有机器人一起往同一格里写。
+工作单发下去了，下面是机器人干活的样子。一行是一个机器人，一列是 c 的一格。每走一步，i 加 1，所有机器人一起算同一格。
 
 <SameSheet />
 
-工作单上的每一行，每个机器人都从头做一遍。派 8 个，每格就被算 8 遍：结果没错，活却白干了 7 份。派 2 个、4 个也一样，派几个就算几遍。
+横着看，每个机器人都从 c[0] 做到了 c[7]；竖着看，每一格都被所有机器人算过。派 8 个，每格就被算 8 遍：结果没错，活却白干了 7 份。派 2 个、4 个也一样，派几个就算几遍。
 
 ## 探索二：认领自己的一格
 
 要让每个机器人只算一格，它得知道自己是谁。每个机器人屏幕上都有一个编号，叫 `threadIdx.x`：第一个是 0，接着是 1、2……一直到 7。同一张工作单，每个机器人读到的 `threadIdx.x` 都不一样。
 
-下面是你的第一个代码沙盒。虚线框里是能改的空：把 `i = 0` 改掉，让 8 个机器人各算一格。改好点「运行」；想一步一步看，点「单步」；改乱了点「重置」。
+下面是你的第一个代码沙盒。虚线框里是能改的空：把 `i = 0` 改掉，让 8 个机器人各算一格。改好点「运行」；想一步一步看，点「单步」：先看每个机器人算出的 i，再看它写到哪一格。改乱了点「重置」。
 
 <Sandbox
   title="8 个机器人：各算自己那一格"
@@ -146,10 +146,11 @@ def add(a, b, c, n):
   :args="EXPLORE_ARGS"
   :judge="judgeOwnCell"
   :challenge="ownCell"
+  basics
   file="add"
 >
   <template #result="{ result, step, runs }">
-    <RobotGrid :result="result" :step="step" :launch="runs[0]?.launch ?? EXPLORE_LAUNCH" array="c" :controls="false" />
+    <RobotGrid :result="result" :step="step" :launch="runs[0]?.launch ?? EXPLORE_LAUNCH" array="c" index-name="i" basics :controls="false" />
   </template>
 </Sandbox>
 
@@ -197,7 +198,7 @@ thread 是线程，Idx 是 index（编号）的缩写：threadIdx 就是线程�
 
 ## 挑战：给 12 对数派活
 
-工坊城今天的单子：{{ CHALLENGE_N }} 对数，逐个相加。这次派几个线程、每个线程算哪一格，都由你来定：旋钮选人数，沙盒里补 i。
+工坊城今天的单子：{{ CHALLENGE_N }} 对数，逐个相加。这次派几个线程、每个线程算哪一格，都由你来定：下面选人数，沙盒里补 i。
 
 这是星级挑战：{{ CHALLENGE_N }} 个数都算对拿第一颗星；派的线程刚好够用、没有线程写到数组外面，拿第二颗；换成 {{ VARIANT_N }} 个数，工作单和派法都不改照样全对，拿第三颗。没过不扣分，没过两次以后会出现提示。
 

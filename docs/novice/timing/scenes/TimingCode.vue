@@ -49,7 +49,7 @@ const panes = computed(() => ({ hip: lines('hip'), python: lines('python') }))
         <div class="language-python"><span class="lang">python</span><pre><code><template v-for="(line, i) in panes.python" :key="i"><span class="tc__line" :class="{ 'is-knob': line.knob }"><span v-for="(p, k) in line.parts" :key="k" :class="p.tone ? `is-${p.tone}` : undefined">{{ p.text }}</span></span>{{ i < panes.python.length - 1 ? '\n' : '' }}</template></code></pre></div>
       </template>
     </LangCode>
-    <p class="tc__note">标了竖线的行由上面的旋钮管。<code>now()</code> 看一眼时钟，读出现在是第几个周期（模拟）。</p>
+    <p class="tc__note">标了竖线的行由上面的选项控制。<code>now()</code> 看一眼时钟，读出现在是第几个周期（模拟）。</p>
   </div>
 </template>
 

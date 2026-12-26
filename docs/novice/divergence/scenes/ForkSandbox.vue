@@ -40,7 +40,7 @@ const SETUP = isChallenge
       variants: VARIANTS,
       judge,
       note: `派 1 组 ${CHALLENGE_LAUNCH.block} 个线程，排成 2 支小队。c 放 ${CHALLENGE_N} 个和，d 放 ${CHALLENGE_N} 个差，一个线程算一格。`
-        + `点「运行」以后，同一份代码还会换成 ${WIDE_N} 个和、${WIDE_N} 个差（派 ${2 * WIDE_N} 个线程）再跑一次，看第三颗星。`,
+        + `点「运行」以后，同一份代码还会换成 ${WIDE_N} 个和、${WIDE_N} 个差（派 ${2 * WIDE_N} 个线程）再跑一次，看能不能拿第三颗星。`,
       empty: '还没运行：补好 k 和条件，点「运行」。这里先显示每支小队在岔路口怎样走，下面一步一步看 lane。',
     }
   : {

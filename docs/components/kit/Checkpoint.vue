@@ -136,7 +136,7 @@ const rightOf = (qi: number) => props.questions[qi]?.options.find((o) => o.corre
             @click="answer(qi, oi)"
           >
             <span class="hg-check__label">{{ option.label }}</span>
-            <span v-if="answers[qi] !== null && option.correct" class="hg-check__mark is-right">答案</span>
+            <span v-if="answers[qi] !== null && option.correct" class="hg-check__mark is-right">✓ 正确答案</span>
             <span v-else-if="answers[qi] === oi" class="hg-check__mark is-wrong">你的选择</span>
           </button>
         </div>
@@ -144,10 +144,11 @@ const rightOf = (qi: number) => props.questions[qi]?.options.find((o) => o.corre
         <div class="hg-check__why" aria-live="polite">
           <template v-if="answers[qi] !== null">
             <p class="hg-check__verdict" :class="item.options[answers[qi] as number]?.correct ? 'is-right' : 'is-wrong'">
-              {{ item.options[answers[qi] as number]?.correct ? '答对了。' : '不对。' }}{{ item.options[answers[qi] as number]?.why }}
+              {{ item.options[answers[qi] as number]?.correct ? '✓ 答对了。' : '✗ 不对。' }}{{ item.options[answers[qi] as number]?.why }}
             </p>
-            <p v-if="!item.options[answers[qi] as number]?.correct && rightOf(qi)" class="hg-check__verdict">
-              正确答案是「{{ rightOf(qi)?.label }}」：{{ rightOf(qi)?.why }}
+            <p v-if="!item.options[answers[qi] as number]?.correct && rightOf(qi)" class="hg-check__verdict is-right">
+              <span class="hg-check__answer"><span class="hg-check__mark is-right">✓ 正确答案</span>{{ rightOf(qi)?.label }}</span>
+              {{ rightOf(qi)?.why }}
             </p>
             <details class="hg-check__others">
               <summary>看看每个选项的解释</summary>
@@ -298,10 +299,16 @@ const rightOf = (qi: number) => props.questions[qi]?.options.find((o) => o.corre
   outline-offset: 2px;
 }
 
-/* 答案用强调色、选错的用错误色，另外都有文字标记（01 第 7 节）。 */
+/* 答案用绿色、选错的用错误色，另外都有文字标记（01 第 7 节）。 */
 .hg-check__option.is-right {
-  border-color: var(--hg-accent);
-  background: var(--hg-accent-soft);
+  border-color: var(--hg-right);
+  background: var(--hg-right-soft);
+  box-shadow: inset 0 0 0 1px var(--hg-right);
+  font-weight: 700;
+}
+
+.hg-check__option[aria-disabled='true']:not(.is-right, .is-wrong) {
+  color: var(--hg-ink-3);
 }
 
 .hg-check__option.is-wrong {
@@ -323,8 +330,8 @@ const rightOf = (qi: number) => props.questions[qi]?.options.find((o) => o.corre
 }
 
 .hg-check__mark.is-right {
-  background: var(--hg-surface);
-  color: var(--hg-accent-ink);
+  background: var(--hg-right);
+  color: var(--hg-on-right);
 }
 
 .hg-check__mark.is-wrong {
@@ -339,8 +346,30 @@ const rightOf = (qi: number) => props.questions[qi]?.options.find((o) => o.corre
   line-height: 1.6;
 }
 
-.hg-check__verdict.is-right {
+/* 答案单独一块：绿色左边条、绿底；答错时上面先有一块红的说为什么不对 */
+.hg-check__verdict.is-right,
+.hg-check__verdict.is-wrong {
+  padding: 10px 14px;
+  border: var(--hg-border-width) solid var(--hg-right);
+  border-left-width: 6px;
+  border-radius: var(--hg-radius-control);
+  background: var(--hg-right-soft);
   color: var(--hg-ink);
+}
+
+.hg-check__verdict.is-wrong {
+  border-color: var(--hg-error);
+  background: var(--hg-error-soft);
+}
+
+.hg-check__answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 2px;
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .hg-check__others {

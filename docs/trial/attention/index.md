@@ -94,7 +94,7 @@ const TR64 = '64×64 · 4 个 wave'
 const TR64_LINES = TRITON_LINES[TR64]
 
 const pSize = [
-  { label: `${Q_BYTES}：和 Q 一样大`, why: `Q 每个 head 是 N × d，S 是 N × L：L = ${HANDS_ON.L} 比 d = ${HANDS_ON.d} 大 ${S_TIMES} 倍。` },
+  { label: `${Q_BYTES}：和 Q 一样大`, why: `Q 每个 head 是 N × d，S 是 N × L：L = ${HANDS_ON.L} 是 d = ${HANDS_ON.d} 的 ${S_TIMES} 倍。` },
   { label: `${trafficBytes(HANDS.fusedBytes)}：Q、K、V、O 加起来`, why: '那是融合以后最少要搬的：Q、K、V 读一遍，O 写一遍。' },
   { label: `${S_BYTES}：Q 的 ${S_TIMES} 倍`, correct: true, why: `${HANDS_ON.heads} × ${HANDS_ON.N} × ${HANDS_ON.L} × 2 字节。照公式算还有一个 P = softmax(S)，一样大，都要写进显存再读回来。` },
   { label: '我不确定', why: '下面探索二的计数器停在这组尺寸上，换 N 看看它怎么涨。' },
@@ -110,7 +110,7 @@ const pAlpha = [
 const pLanes = [
   { label: '1 个 lane：一个 lane 拿一整行 16 个', why: '一个 lane 只拿 D 的 8 个数（8 个 VGPR），一行 16 个放不下。' },
   { label: '2 个 lane：lane i 拿前 8 个 key，lane i + 16 拿后 8 个', correct: true, why: `Sᵀ = K·Qᵀ 的第 i 列就是第 i 个 query 的 16 个分数，D 的一列在 lane i 和 lane i + 16（${MATRIX.code} 关的排法）。` },
-  { label: '16 个 lane，一个 lane 拿一个', why: '那是照写 S = Q·Kᵀ 时一行的样子：D 按列分，第 i 行散在 16 个 lane 上，合一行的最大值要换 4 次。' },
+  { label: '16 个 lane，一个 lane 拿一个', why: '那是照写 S = Q·Kᵀ 时一行的样子：D 按列分，第 i 行散在 16 个 lane 上，求一行的最大值要换 4 次。' },
   { label: '我不确定', why: '下面的图里选一个 query 就看到了。' },
 ]
 
@@ -167,7 +167,7 @@ Notebook 动手的数据是 {{ HANDS_ON.heads }} 个 head，N = L = {{ HANDS_ON.
 
 <Predict :stage="S" id="tr9-p-size" question="照公式算的第一步 S = Q·Kᵀ/√d，一共有多大？" :options="pSize">
 
-N × L 和 N × d 差的是 L ÷ d 倍。下面探索二的计数器里，旋钮换一换 N，看它涨得多快。
+N × L 和 N × d 差的是 L ÷ d 倍。下面探索二的计数器里，换一换 N，看它涨得多快。
 
 </Predict>
 
@@ -179,7 +179,7 @@ K、V 一块一块地读。新读进一块，m 变成 m′ = max(m, 这一块的
 
 <Predict :stage="S" id="tr9-p-alpha" question="读进第 2 块，最大分数从 m 变成了 m′。旧的 acc 该怎么办？" :options="pAlpha">
 
-下面的推进器里，把「step 的最后一行」换成「acc 不乘 α」，看哪一块开始不对。
+下面的单步演示里，把「step 的最后一行」换成「acc 不乘 α」，看哪一块开始不对。
 
 </Predict>
 
@@ -245,7 +245,7 @@ K、V 不是只读一遍：每一组都把整个 K、V 读一遍，一个 head �
 
 <RouteBlock route="hip">
 
-**怎么写**：`tile16` 一组一个 wave，管 16 个 query，一圈读 16 个 key，d = 64 分成 4 份，每份 16 维；它不查越界，N、L 要是 16 的倍数。分数算 Sᵀ = K·Qᵀ：A 是 K 的 16 行，B 是 Qᵀ，4 份各一条 WMMA 累加。乘 V 算 Oᵀ = Vᵀ·Pᵀ：B 是刚换成 FP16 的权重，A 是 Vᵀ 的 16 行（V 的一列上 8 个 key 隔 d 个一个，读 8 次）。
+**怎么写**：`tile16` 一组一个 wave，管 16 个 query，一圈读 16 个 key，d = 64 分成 4 份，每份 16 维；它不查越界，N、L 必须是 16 的倍数。分数算 Sᵀ = K·Qᵀ：A 是 K 的 16 行，B 是 Qᵀ，4 份各一条 WMMA 累加。乘 V 算 Oᵀ = Vᵀ·Pᵀ：B 是刚换成 FP16 的权重，A 是 Vᵀ 的 16 行（V 的一列上 8 个 key 每隔 d 个数取一个，读 8 次）。
 
 <TileLayout route="hip" />
 
@@ -276,7 +276,7 @@ VGPR {{ HIP_ROWS.tile16.vgpr }} 个，比 row 少 {{ HIP_ROWS.row.vgpr - HIP_ROW
 
 </RouteBlock>
 
-两条路线拿到的是同一种排法：第 i 个 query 的分数在 lane i 和 i + 16，合一行的最大值和指数和只在这两个 lane 之间换一次（{{ WAVE.code }} 关的[跨 lane 操作](/handbook/#cross-lane)），权重原地就是乘 V 的输入。Notebook 这一段再用 `hg.occupancy`、`hg.isa` 看寄存器和汇编，在你的卡上以它们打印的为准。
+两条路线拿到的是同一种排法：第 i 个 query 的分数在 lane i 和 i + 16，求一行的最大值和指数和只在这两个 lane 之间换一次（{{ WAVE.code }} 关的[跨 lane 操作](/handbook/#cross-lane)），权重原地就是乘 V 的输入。Notebook 这一段再用 `hg.occupancy`、`hg.isa` 看寄存器和汇编，在你的卡上以它们打印的为准。
 
 ## 原理：attention、FlashAttention 和 SDPA 的后端
 
@@ -318,7 +318,7 @@ SDPA 不指定后端时，PyTorch 按输入的形状、类型和这张卡支不�
 
 <DeepDive title="编译样例和推算的数从哪来">
 
-- 编译样例：Notebook 里的源码在参考机器上编成 {{ ARCH }} 的汇编，VGPR、scratch、LDS 用 `hg.occupancy` 的同一份代码读，指令用 `hg.isa` 的同一份代码列（`scripts/course/attention-samples.py`，{{ SAMPLE_DATE }}）。HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，按真启动时的特化编，和这一关参考记录里 `hg.occupancy`、`hg.isa` 用的是同一个编译器。
+- 编译样例：Notebook 里的源码在参考机器上编成 {{ ARCH }} 的汇编，VGPR、scratch、LDS 用 `hg.occupancy` 的同一份代码读，指令用 `hg.isa` 的同一份代码列（`scripts/course/attention-samples.py`，{{ SAMPLE_DATE }}）。HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，按实际启动时的特化编，和这一关参考记录里 `hg.occupancy`、`hg.isa` 用的是同一个编译器。
 - 编译这一步不要 GPU，数的是汇编里写了几条，不是测的。换个 ROCm、Triton 版本，寄存器和指令可能不一样；在你的卡上，以 Notebook 里 `hg.occupancy`、`hg.isa` 打印的为准。
 - 探索一的数：Notebook 动手第一段的 q、k、v（CPU 上 `torch.manual_seed(0)` 以后生成），页面在浏览器里按 FP64 算一遍，单测拿 `hg.online` 在 {{ TOOLS.torch }} 上打印的表逐块核对。
 - 探索二、三的下限：字节和浮点运算是按算法数的，除以 {{ ROOFLINE.code }} 关参考记录的峰值带宽（{{ ROOF.gbps }} GB/s）和 FP16 torch.mm 的算力（{{ MM16.tflops }} TFLOPS），是推算的下限，不是量出来的。
@@ -390,7 +390,7 @@ SDPA 默认挑的是融合的后端还是 MATH，★3 的难度差很多。参�
 ## 你现在能……
 
 - 一块一块地推一个 query 的 m、l、acc，说出换基准为什么乘 e^(m − m′)、读完为什么除以 l
-- 用 hg.traffic 的数法算照公式算的中间矩阵读写多少，说出融合以后瓶颈换成了什么
+- 用 hg.traffic 的数法算出照公式算时，中间矩阵读写多少，说出融合以后瓶颈换成了什么
 - 把分数和权重留在寄存器里连着做两次 WMMA（HIP 自己排 Sᵀ = K·Qᵀ，Triton 看 isTranspose），再和 naive、SDPA 比
 
 ## 检查点
@@ -404,7 +404,7 @@ SDPA 默认挑的是融合的后端还是 MATH，★3 的难度差很多。参�
 - 回到基础：[{{ SOFTMAX.code }}「{{ SOFTMAX.title }}」](/forge/softmax/)讲在线 softmax 的 m、l；[{{ FUSION.code }}「{{ FUSION.title }}」](/forge/fusion/)讲融合和 `hg.traffic`；[{{ MATRIX.code }}「{{ MATRIX.title }}」](/trial/gemm-matrix-cores/)讲 WMMA 的排法；{{ WAVE.code }} 关讲 lane 之间换数，{{ OCC.code }} 关讲寄存器和占用率。
 - 深入一层：<a :href="FA">FlashAttention</a> 的 3.1 节和算法 1；<a :href="FA2">FlashAttention-2</a> 的 3.1–3.3 节；<a :href="TRITON_FA">Triton 的 fused attention 教程</a>；ROCm 上 SDPA 用的 <a :href="AOTRITON">AOTriton</a>。
 
-<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-attention/hip-rx-9070-xt-2026-12-23">这一关的参考记录，HIP 路线：探索二 hg.sdpa 挑的后端和误差、hg.traffic 量的读写，动手 hg.rounds 的耗时（「naive、库和自己写的，并排」默认画的就是它），挑战里 SDPA、naive、row、tile16、参考解的耗时，和末尾 tile16 加上查越界的那一版。编译样例是在参考机器上用同一个编译器（{{ TOOLS.hip }}）编的。探索一的数是 Notebook 第一段的数据在浏览器里按 FP64 算的，不是测的。</EvidenceCard>
+<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-attention/hip-rx-9070-xt-2026-12-23">这一关的参考记录，HIP 路线：探索二 hg.sdpa 挑的后端和误差、hg.traffic 量的读写，动手 hg.rounds 的耗时（「naive、库和自己写的，并排对比」默认画的就是它），挑战里 SDPA、naive、row、tile16、参考解的耗时，和末尾 tile16 加上查越界的那一版。编译样例是在参考机器上用同一个编译器（{{ TOOLS.hip }}）编的。探索一的数是 Notebook 第一段的数据在浏览器里按 FP64 算的，不是测的。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-attention/triton-rx-9070-xt-2026-12-23">这一关的参考记录，Triton 路线：探索二 hg.sdpa、hg.traffic 打印的，动手 hg.rounds 的耗时，挑战里 SDPA、naive、row、tile、参考解的耗时和末尾几种块的比较；编译样例用 {{ TOOLS.triton }}。</EvidenceCard>
 

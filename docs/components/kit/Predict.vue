@@ -74,26 +74,22 @@ const verdict = computed(() => {
   if (!locked.value) return ''
   const right = answer.value >= 0 ? props.options[answer.value].label : ''
   if (skipped.value) {
-    return right ? `你跳过了这次预测。答案是「${right}」。` : '你跳过了这次预测，下面直接看结果。'
+    return right ? '你跳过了这次预测。' : '你跳过了这次预测，下面直接看结果。'
   }
   const mine = props.options[chosen.value ?? 0]?.label ?? ''
   if (answer.value < 0) return `你刚才猜的是「${mine}」。`
   if (record.value?.correct) return `你刚才猜的是「${mine}」，猜对了。`
-  return `你刚才猜的是「${mine}」，答案是「${right}」。没猜中也不扣分，接下来正好看看为什么。`
+  return `你刚才猜的是「${mine}」，没猜中也不扣分，正好看看为什么。`
 })
 
-/** 揭晓时解释两件事：你选的那个为什么不对，正确的那个为什么对。 */
-const notes = computed(() => {
-  if (!locked.value) return []
-  const out: { key: number; badge: string; text: string }[] = []
+/** 正确的那个：单独一块，最显眼。没标正确答案的题没有这一块。 */
+const right = computed(() => (locked.value && answer.value >= 0 ? props.options[answer.value] : null))
+
+/** 你选的那个为什么不对（选对了、跳过了就不用说）；没标正确答案的题照样解释读者选的那个。 */
+const mineWhy = computed(() => {
   const mine = chosen.value
-  if (mine !== null && mine !== SKIPPED && props.options[mine]?.why) {
-    out.push({ key: mine, badge: '你的选择', text: props.options[mine].why as string })
-  }
-  if (answer.value >= 0 && answer.value !== mine && props.options[answer.value].why) {
-    out.push({ key: answer.value, badge: '答案', text: props.options[answer.value].why as string })
-  }
-  return out
+  if (!locked.value || mine === null || mine === SKIPPED || mine === answer.value) return ''
+  return props.options[mine]?.why ?? ''
 })
 
 /** 选项都很短时按设计稿排成一行（「2 组 / 3 组 / 4 组 / 我不确定」），长句子仍然竖排。 */
@@ -130,7 +126,7 @@ const compact = computed(() => props.options.every((o) => o.label.length <= 10))
         <!-- 两枚徽章作为一组整体换行：窄格子里先把徽章挤到第二行，不把「3 组」拆成两行。 -->
         <span v-if="locked && (chosen === index || option.correct)" class="hg-predict__badges">
           <span v-if="chosen === index" class="hg-predict__badge is-you">你的选择</span>
-          <span v-if="option.correct" class="hg-predict__badge is-right">答案</span>
+          <span v-if="option.correct" class="hg-predict__badge is-right">✓ 正确答案</span>
         </span>
       </label>
     </div>
@@ -146,10 +142,11 @@ const compact = computed(() => props.options.every((o) => o.label.length <= 10))
     <div v-show="locked" class="hg-predict__reveal" aria-live="polite">
       <template v-if="locked">
         <p class="hg-predict__verdict">{{ verdict }}</p>
-        <p v-for="note in notes" :key="note.key" class="hg-predict__note">
-          <span class="hg-predict__badge" :class="note.badge === '答案' ? 'is-right' : 'is-you'">{{ note.badge }}</span>
-          {{ note.text }}
-        </p>
+        <p v-if="mineWhy" class="hg-predict__note">{{ mineWhy }}</p>
+        <div v-if="right" class="hg-predict__answer">
+          <p class="hg-predict__answer-text"><span class="hg-predict__badge is-right">✓ 正确答案</span>{{ right.label }}</p>
+          <p v-if="right.why" class="hg-predict__answer-why">{{ right.why }}</p>
+        </div>
         <div v-if="$slots.default" class="hg-predict__more"><slot /></div>
       </template>
     </div>
@@ -226,7 +223,7 @@ const compact = computed(() => props.options.every((o) => o.label.length <= 10))
   background: var(--hg-accent-soft);
 }
 
-/* 锁定后：答案描边用强调色，选错的那个用错误色，两种都另有文字徽章（01 第 7 节）。 */
+/* 锁定后：答案描边用绿色，选错的那个用错误色，两种都另有文字徽章（01 第 7 节）。 */
 .is-locked .hg-predict__option {
   cursor: default;
 }
@@ -237,8 +234,16 @@ const compact = computed(() => props.options.every((o) => o.label.length <= 10))
 
 .hg-predict__option.is-answer,
 .is-locked .hg-predict__option.is-answer:hover {
-  border-color: var(--hg-accent);
-  background: var(--hg-accent-soft);
+  border-color: var(--hg-right);
+  background: var(--hg-right-soft);
+  box-shadow: inset 0 0 0 1px var(--hg-right);
+  font-weight: 700;
+}
+
+/* 揭晓以后，既不是答案、也不是你选的，退到后面 */
+.is-locked .hg-predict__option:not(.is-answer, .is-wrong, .is-picked) {
+  background: transparent;
+  color: var(--hg-ink-3);
 }
 
 .hg-predict__option.is-wrong,
@@ -296,8 +301,8 @@ const compact = computed(() => props.options.every((o) => o.label.length <= 10))
 }
 
 .hg-predict__badge.is-right {
-  background: var(--hg-accent-soft);
-  color: var(--hg-accent-ink);
+  background: var(--hg-right);
+  color: var(--hg-on-right);
 }
 
 .hg-predict__actions {
@@ -373,8 +378,35 @@ const compact = computed(() => props.options.every((o) => o.label.length <= 10))
   line-height: 1.6;
 }
 
+/* 答案单独一块：绿色左边条、绿底、加大的字，和「你的选择」一眼分得开 */
+.hg-predict__answer {
+  margin: 10px 0 0;
+  padding: 12px 16px;
+  border: var(--hg-border-width) solid var(--hg-right);
+  border-left-width: 6px;
+  border-radius: var(--hg-radius-control);
+  background: var(--hg-right-soft);
+  color: var(--hg-ink);
+}
+
+.hg-predict__answer-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.hg-predict__answer-why {
+  margin: 4px 0 0;
+  line-height: 1.7;
+}
+
 .hg-predict__more {
-  margin-top: 8px;
+  margin-top: 10px;
   color: var(--hg-ink-2);
   font-size: 15px;
   line-height: var(--hg-leading-body);

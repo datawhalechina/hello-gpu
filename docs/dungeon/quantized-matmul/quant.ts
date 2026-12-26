@@ -41,7 +41,7 @@ export function scalesOf(x: readonly (readonly number[])[] = X, mode: Mode = 'ro
 
 /** 量化一行：四舍五入到最近的整数，裁到 −127～127。 */
 export function quantize(row: readonly number[], scale: number): number[] {
-  if (!(scale > 0)) throw new Error(`scale 要是正数，现在是 ${scale}`)
+  if (!(scale > 0)) throw new Error(`scale 必须是正数，现在是 ${scale}`)
   return row.map((v) => Math.max(-QMAX, Math.min(QMAX, Math.round(v / scale))))
 }
 

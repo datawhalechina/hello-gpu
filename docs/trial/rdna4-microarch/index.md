@@ -148,7 +148,7 @@ const checkpoint = [
 
 寄存器是 WGP 里最大的一块存储：四条 SIMD 的 VGPR 加起来 {{ N.vgprPerWgp }} KB，是 LDS 的 {{ VGPR_TIMES }} 倍。把数据留在寄存器里，是后面几关反复用的手段。可 VGPR 是一条 SIMD 上所有 wave 合用的，够几个 wave 分，{{ OCCUPANCY.code }} 关细算。
 
-一个 work-group 的 wave 全都派到同一个 WGP 上（ISA 2.3 节）。WGP 模式下，这些 wave 可以分到 {{ N.simdsPerWgp }} 条 SIMD 上，LDS 是一整块；CU 模式下只用一个 CU 的 {{ N.simdsPerCu }} 条 SIMD，LDS 也只用这一半。两种模式可以按每次启动选。
+一个 work-group 的 wave 全都派到同一个 WGP 上（ISA 2.3 节）。WGP 模式下，这些 wave 可以分到 {{ N.simdsPerWgp }} 条 SIMD 上，LDS 是一整块；CU 模式下只用一个 CU 的 {{ N.simdsPerCu }} 条 SIMD，LDS 也只用这一半。两种模式可以在每次启动时选。
 
 每条 SIMD 的向量 ALU 有两排，各 {{ p('valuFma') }}（HC2025 第 5 页）。产品页的 FP32 峰值就是按两排都忙算的：{{ N.cus }} 个 CU × {{ N.simdsPerCu }} 条 SIMD × {{ N.fmaPerSimd }} 次 FMA × {{ FLOPS_PER_FMA }} 次浮点运算 × {{ p('boostClock') }} ≈ {{ PEAK }} TFLOPS，和产品页的 {{ p('peakFp32') }} 对得上。
 
@@ -179,7 +179,7 @@ const checkpoint = [
 
 时间几乎全花在等数据上。模拟里 1 个 wave 要 {{ one.cycles }} 个周期，只有 {{ one.busy }} 个周期在发指令；4 个 wave 一共 {{ four.cycles }} 个周期。一个 wave 睡着的时候，调度器正好去发别的 wave。
 
-一个 wave 某个周期没发出指令，ISA 3.4.9 节的性能快照寄存器（PERF_SNAPSHOT_DATA）列了几种原因：没有可发的指令、等运算的依赖、等 `s_wait_*cnt`、仲裁输给了别的 wave、在 `s_sleep`、等同步屏障。时间线里的「睡着」是等计数器，「没轮到」是仲裁输了。{{ TRACE.code }} 关用计数器和指令追踪，在真卡上量这些原因。
+一个 wave 某个周期没发出指令，ISA 3.4.9 节的性能快照寄存器（PERF_SNAPSHOT_DATA）列了几种原因：没有可发的指令、等运算的依赖、等 `s_wait_*cnt`、仲裁输给了别的 wave、正在执行 `s_sleep`、等同步屏障。时间线里的「睡着」是等计数器，「没轮到」是仲裁输了。{{ TRACE.code }} 关用计数器和指令追踪，在真卡上量这些原因。
 
 切到 wave64，`v_` 和 `global_` 指令都发两遍：低 32 个 lane 一遍，高 32 个一遍；`s_` 指令只发一遍（ISA 2.1 节）。1 个 wave64 要 {{ one64.cycles }} 个周期。
 
@@ -272,7 +272,7 @@ const checkpoint = [
 ## 你现在能……
 
 - 说出 WGP、CU、SIMD 各装着什么：哪些部件每条 SIMD 一份、每个 CU 一份、整个 WGP 一份，各有多大，出处在哪
-- 看指令的前缀，说出它去哪个单元、读写哪种寄存器、记在哪个计数器上、wave64 下发几遍
+- 看指令的前缀，说出它去哪个单元、读写哪种寄存器、记在哪个计数器上、wave64 时发几遍
 - 解释一个 wave 为什么会睡着，以及多住几个 wave、重排指令顺序各自怎样减少 SIMD 闲着的周期
 
 ## 检查点

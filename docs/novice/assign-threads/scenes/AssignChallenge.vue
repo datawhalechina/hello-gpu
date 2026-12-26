@@ -57,6 +57,7 @@ onMounted(() => {
     :variants="variants"
     :judge="judge"
     :challenge="challenge"
+    basics
     file="add"
   >
     <template #controls>
@@ -77,8 +78,10 @@ onMounted(() => {
         :step="step"
         :launch="runs[0]?.launch ?? launch"
         array="c"
+        index-name="i"
+        basics
         :controls="false"
-        empty-text="还没运行：机器人按旋钮排好了，补好 i 再点「运行」。"
+        empty-text="还没运行：机器人按上面选的人数排好了，补好 i 再点「运行」。"
       />
     </template>
   </Sandbox>

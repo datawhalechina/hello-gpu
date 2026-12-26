@@ -300,7 +300,7 @@ fake 说错了，不一定当场报错：少一维的那一种，错的形状一
 - ★1：先补上假 Tensor 那一块，`hg.check_op` 用五种形状校验：一行一列的、列数不是 2 的幂的、和模型一样宽的，最后一个是三维的。再校验换好的模型：三种输入，参考答案是原模型按 FP64 算，误差放宽到 10⁻⁴。一共 8 项，全 ✓ 才有 ★1。
 - ★2、★3：`hg.compare` 测一次前向，数据大（{{ BIG }}）、数据小各一张表。「相对 torch」是原模型的耗时 ÷ 你的耗时：数据大那张不小于 1 拿 ★2，数据小那张不小于 1 拿 ★3。
 
-TODO 原样时 3/8：五种形状都卡在 test_faketensor，模型的三种输入都对。不用 torch.compile 时，算子照常能用。
+TODO 保持原样时通过 3/8：五种形状都卡在 test_faketensor，模型的三种输入都对。不用 torch.compile 时，算子照常能用。
 
 <RouteBlock route="hip">
 
@@ -353,11 +353,11 @@ metrics = big.metrics("mine") | small.metrics("mine", prefix="small_")  # 小的
 
 <ForwardBill />
 
-按 {{ HW.name }} 的标称峰值估，数据大时 mine 是 torch 的 {{ BIG_MINE }} 倍，none 是 {{ BIG_NONE }} 倍（示意）。none 是换掉 Norm 的上限：kernel 再快，前向也快不过它。
+按 {{ HW.name }} 的标称峰值估，数据大时 mine 的速度是 torch 的 {{ BIG_MINE }} 倍，none 是 {{ BIG_NONE }} 倍（示意）。none 是换掉 Norm 的上限：kernel 再快，前向也快不过它。
 
-参考记录（RX 9070 XT）里，数据大时原模型一次前向 41.3 ms（HIP 那次）、37.19 ms（Triton 那次），mine 是它的 1.06 倍、1.07 倍，none 是 1.09 倍、1.09 倍：Norm 换快了，矩阵乘一点没变，mine 比 none 只慢 2%–3%。
+参考记录（RX 9070 XT）里，数据大时原模型一次前向 41.3 ms（HIP 那次）、37.19 ms（Triton 那次），mine 的速度是它的 1.06 倍、1.07 倍，none 是 1.09 倍、1.09 倍：Norm 换快了，矩阵乘一点没变，mine 比 none 只慢 2%–3%。
 
-数据小时比的是 CPU 交活，两边都在 1 ms 上下：mine 是原模型的 1.12 倍（HIP）、1.09 倍（Triton）。注册的算子每次调用多走一段 Python，省下的 25 次启动比它多一点。这一比对 CPU 忙不忙很敏感：同一台机器上有别人的程序抢 CPU、抢卡的时候，这张表可能反过来。
+数据小时比的是 CPU 交活，两边都在 1 ms 上下：mine 的速度是原模型的 1.12 倍（HIP）、1.09 倍（Triton）。注册的算子每次调用多走一段 Python，省下的 25 次启动比它多一点。这次比较对 CPU 忙不忙很敏感：同一台机器上有别人的程序抢 CPU、抢卡的时候，这张表可能反过来。
 
 <LabCard />
 

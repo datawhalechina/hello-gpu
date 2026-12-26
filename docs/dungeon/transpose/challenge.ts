@@ -321,7 +321,7 @@ function wrongText(run: SandboxRun, c: TransposeCheck): ChallengeError {
     return {
       symptom,
       cause: `每个线程算出的行、列都在 a 里，可有的数被好几个线程搬、有的没人搬：比如 b[${c.doubled[0]}] 被搬了不止一次，b[${c.uncovered[0]}] 没人搬。`
-        + '算出来的 r、c 配不满 a 的每一行、每一列。',
+        + '算出来的 r、c 覆盖不到 a 的每一行、每一列。',
       fix: '第 g 个数的行和列，拿同一个除数去除（一行有几个数）：商是第几行，余数是这一行的第几个。',
       raw,
     }
@@ -388,7 +388,7 @@ export function sideCars(events: readonly SimEvent[]): SideCars {
 
 /** 一句话：读 a、写 b 各搬了几车，哪一侧挨着、哪一侧跨行（模拟）。 */
 export function carsText(cars: SideCars): string {
-  const head = `读 a 一共搬了 ${cars.read} 车，写 b 搬了 ${cars.write} 车，理想各 ${cars.readIdeal} 车（模拟）`
+  const head = `读 a 一共搬了 ${cars.read} 车，写 b 搬了 ${cars.write} 车，理想情况下各 ${cars.readIdeal} 车（模拟）`
   if (cars.read === cars.readIdeal && cars.write > cars.writeIdeal) {
     return `${head}：小队读 a 挨着读，每次 ${cars.firstRead} 车；写 b 要跨行，每次 ${cars.firstWrite} 车。`
   }

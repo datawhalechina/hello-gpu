@@ -3,7 +3,7 @@ layout: stage
 stage: trial-wave-cooperation
 newTerms: [cross-lane, dpp, scan]
 evidence: mixed
-description: 一个 wave 的 lane 不经过 LDS 也能换数：ds_bpermute 借 LDS 的硬件按下标取，DPP 在一行 16 个 lane 里取、取数和运算是一条指令，permlanex16 到另一行，readlane 读进 SGPR。归约和前缀和都能在一个 wave 里做完；挑战是一行很长的前缀和。
+description: 一个 wave 的 lane 不经过 LDS 也能换数：ds_bpermute 借 LDS 的硬件按下标取，DPP 在一行 16 个 lane 里取、取数和运算是一条指令，permlanex16 到另一行取，readlane 读进 SGPR。归约和前缀和都能在一个 wave 里做完；挑战是很长一行的前缀和。
 ---
 
 <script setup>
@@ -21,7 +21,7 @@ import {
 } from './waves.ts'
 
 const S = STAGE_ID
-const GOAL = '让一个 wave 里的 lane 不经过 LDS 换数：看清每种换法编成哪条指令，再写一行很长的前缀和，大小两个矩阵都接近拷贝的速度。'
+const GOAL = '让一个 wave 里的 lane 不经过 LDS 换数：看清每种换法编成哪条指令，再写很长一行的前缀和，大小两个矩阵都接近拷贝的速度。'
 // 星级标准从大纲的 lab.stars 读（06 第 7 节）：任务卡、LabCard 判星和 Notebook 用的是同一份规则。
 const STARS = stageById(S).lab.stars.map((star) => star.text)
 
@@ -83,15 +83,15 @@ const pRow = [
 const pBarrier = [
   { label: '1 次：写完 LDS 等一次就够', why: '每一轮都要等上一轮写完，才能去读后一半的格子。' },
   { label: '5 次：一轮一次', why: '5 轮各一次；最后线程 0 读第 0 格之前还要一次。' },
-  { label: '6 次', correct: true, why: `每轮开头一次，5 轮；读第 0 格之前再一次。参考机器上编的样例里，汇编有 ${HIP_SAMPLES.lds_tree.counts.barrier} 条 s_barrier_wait、${TREE.lds} 条读写 LDS 的指令。wave 内的两种一次 barrier 也不用。` },
-  { label: '我不确定', why: '下面的步进器一步一步数。' },
+  { label: '6 次', correct: true, why: `每轮开头一次，5 轮；读第 0 格之前再一次。参考机器上编的样例里，汇编有 ${HIP_SAMPLES.lds_tree.counts.barrier} 条 s_barrier_wait、${TREE.lds} 条读写 LDS 的指令。wave 内的两种写法，一次 barrier 也不用。` },
+  { label: '我不确定', why: '下面的分步演示可以一步一步数。' },
 ]
 
 const pScan = [
   { label: '7 次：128 是 2 的 7 次方', why: '每个 lane 先在寄存器里扫自己的 4 个数，lane 之间扫的还是 32 个和。' },
   { label: '20 次：每个数都要换 5 次', why: '同一个 lane 的 4 个数在寄存器里扫，不用换。' },
   { label: '6 次：扫 5 步，再取一次前一个 lane 的', correct: true, why: `lane 之间扫 32 个和：5 步。扫完，每个 lane 再取前一个 lane 扫到的（前面几个 lane 的和），加回自己的 4 个数。Triton 派 1 个 wave 时就是这样：样例里 ${TRITON_SAMPLES.scan_1.counts.crossbar} 条 ds_bpermute_b32。` },
-  { label: '我不确定', why: '下面的步进器可以换成每个 lane 4 个数。' },
+  { label: '我不确定', why: '下面的分步演示可以换成每个 lane 4 个数。' },
 ]
 
 const checkpoint = [
@@ -131,7 +131,7 @@ const checkpoint = [
 
 一个 wave 的 {{ LANES }} 个 lane 各有各的[向量寄存器](/handbook/#vgpr)。要拿别的 lane 的数，{{ MEM.code }} 走的是 [LDS](/handbook/#lds)：先写进去，用[同步屏障](/handbook/#barrier)等整组写好，再读出来。
 
-同一个 wave 里还有更近的路：[跨 lane 操作](/handbook/#cross-lane)直接拿别的 lane 寄存器里的数，不经过 LDS 的读写。这一关先看有哪几种、各编成哪条指令，再量 LDS 归约和 wave 内归约差多少，最后写[前缀和](/handbook/#scan)。
+同一个 wave 里还有更近的路：[跨 lane 操作](/handbook/#cross-lane)直接拿别的 lane 寄存器里的数，不经过 LDS 的读写。这一关先看有哪几种、各编成哪条指令，再测 LDS 归约和 wave 内归约差多少，最后写[前缀和](/handbook/#scan)。
 
 道理两条路线一样，写法不一样：HIP 自己调用 `__shfl` 系列和 [DPP](/handbook/#dpp)；Triton 写 `tl.reduce`、`tl.associative_scan`，再到汇编里找编译器用了哪条。下文的「ISA x 节」都指 <a :href="ISA">RDNA4 指令集手册</a>。
 
@@ -139,7 +139,7 @@ const checkpoint = [
 
 <Mission :stage="S" :goal="GOAL" :stars="STARS">
 
-三颗星都在实验室 Notebook 里拿：★1 七种形状都扫对；★2、★3 和同一张卡上用 `copy_` 拷贝同样多的数据比速度，一个放不进缓存的大矩阵，一个放得进的小矩阵。
+三颗星都在实验室 Notebook 里拿：★1 七种形状都算对；★2、★3 和同一张卡上用 `copy_` 拷贝同样多的数据比速度，一个放不进缓存的大矩阵，一个放得进的小矩阵。
 
 </Mission>
 
@@ -149,7 +149,7 @@ const checkpoint = [
 
 <Predict :stage="S" id="tr6-p-tree" question="2-8 的练习 3：组数、读法都不变，只把组内合并从 wave 内交换换成 LDS 半距树。读 2²⁶ 个 FP32，哪个快？" :options="pTree">
 
-数据是 {{ REDUCE.code }} 关的<a :href="ROUND_HREF">参考记录</a>（{{ REF.name }}，HIP 版练习 3，组数是 CU 数的 4 倍）。读显存卡住时，比不出合并本身的快慢；探索二让数留在寄存器里再比。
+数据是 {{ REDUCE.code }} 关的<a :href="ROUND_HREF">参考记录</a>（{{ REF.name }}，HIP 版练习 3，组数是 CU 数的 4 倍）。卡在读显存上时，比不出合并本身的快慢；探索二让数留在寄存器里再比。
 
 </Predict>
 
@@ -159,12 +159,12 @@ const checkpoint = [
 
 - `ds_bpermute_b32`：借 LDS 的硬件按下标取，哪两个 lane 都行（ISA 12.5.2 节）。它不往 LDS 里存，没分配 LDS 的 wave 也能用；可它是 LDS 指令，结果要用 `s_wait_dscnt` 等回来。
 - DPP：加在向量指令上的修饰，第一个源操作数从别的 lane 取，取数和运算是同一条指令（ISA 7.9.1 节）。它只在一行 {{ ROW }} 个 lane 里取：`row_shr:k` 取同一行往前第 k 个，`row_xmask:k` 取同一行的 lane ^ k。
-- `v_permlanex16_b32`：到另一行去取，每个位置取哪一个由两个选择数决定（ISA 16.12 节的伪代码）。
+- `v_permlanex16_b32`：到另一行去取，每个位置取哪一个由两个选择参数决定（ISA 16.12 节的伪代码）。
 - `v_readlane_b32`：把一个 lane 的数读进[标量寄存器](/handbook/#sgpr)，整个 wave 共用这一份（ISA 16.12 节）。
 
 <Predict :stage="S" id="tr6-p-row" question="DPP 的 row_shr:1：每个 lane 取同一行往前第 1 个 lane 的数。lane 16 拿到谁的？" :options="pRow">
 
-下面的图可以换换法、换 k 看。
+下面的图可以切换换法、换 k 看。
 
 </Predict>
 
@@ -179,7 +179,7 @@ const checkpoint = [
 </RouteBlock>
 <RouteBlock route="triton">
 
-**怎么写**：Triton 没有直接的 shuffle。`tl.gather(v, index, 0)` 按下标取（<a :href="TL_GATHER">tl.gather</a>）；一个 program 只有一个 wave 时，编译器在 wave 里换。Notebook 的 `exchange_kernel` 用它换了四种。
+**怎么写**：Triton 没有直接的 shuffle。`tl.gather(v, index, 0)` 按下标取（<a :href="TL_GATHER">tl.gather</a>）；一个 program 只有一个 wave 时，编译器在 wave 里换。Notebook 的 `exchange_kernel` 用它写了四种换法。
 
 <LaneExchange route="triton" />
 
@@ -195,7 +195,7 @@ const checkpoint = [
 
 <Predict :stage="S" id="tr6-p-barrier" question="LDS 半距树合一次 32 个数（Notebook 的 lds_tree），要几次 __syncthreads()？" :options="pBarrier">
 
-步进器里选「LDS 树」，数一数 barrier。
+分步演示里选「LDS 树」，数一数 barrier。
 
 </Predict>
 
@@ -205,7 +205,7 @@ LDS 树每一轮都是 写 LDS → barrier → 读 LDS → 加。蝶形每一步
 
 <RouteBlock route="hip">
 
-**怎么写**：三种写法都是一组一个 wave。`lds_tree`：数放进 LDS，半距树 5 轮。`wave_shfl`：`__shfl_xor` 蝶形 5 步，每个 lane 都拿到 32 个数的和。`wave_dpp`：前 4 步用 DPP 的 `row_xmask:8、4、2、1` 在一行里换，最后一步用 `v_permlanex16_b32` 拿另一行的和（步进器里的「DPP · row_xmask」）。
+**怎么写**：三种写法都是一组一个 wave。`lds_tree`：数放进 LDS，半距树 5 轮。`wave_shfl`：`__shfl_xor` 蝶形 5 步，每个 lane 都拿到 32 个数的和。`wave_dpp`：前 4 步用 DPP 的 `row_xmask:8、4、2、1` 在一行里换，最后一步用 `v_permlanex16_b32` 拿另一行的和（分步演示里的「DPP · row_xmask」）。
 
 **编成哪条**：参考机器上编的样例里，LDS 树的 64 次循环没有展开（里面的 5 轮展开了）：合一次要 {{ HIP_SAMPLES.lds_tree.counts.lds }} 条读写 LDS 的指令、{{ HIP_SAMPLES.lds_tree.counts.barrier }} 条 `s_barrier_wait`。另两种展开成 {{ UNROLL }} 份：`__shfl_xor` 有 {{ HIP_SAMPLES.wave_shfl.counts.crossbar }} 条 `ds_bpermute_b32`，DPP 有 {{ HIP_SAMPLES.wave_dpp.counts.dpp }} 条 `v_add_f32_dpp`、{{ HIP_SAMPLES.wave_dpp.counts.permlane }} 条 `v_permlanex16_b32`，一条读写 LDS 的指令也没有。
 
@@ -216,7 +216,7 @@ LDS 树每一轮都是 写 LDS → barrier → 读 LDS → 加。蝶形每一步
 
 **怎么写**：`tl.reduce(v + r, 0, add)` 配上自己写的 `add`，和 `tl.sum` 一样（<a :href="TL_REDUCE">tl.reduce</a>）。一个 program 合 256 个数，派 1、2、4、8 个 wave：1 个 wave 时每个 lane 先在寄存器里加 8 个数，再在 wave 里合；8 个 wave 时每个 lane 一个数，每个 wave 合完，8 个和经过 LDS 再合。
 
-**编成哪条**：参考机器上编的样例里，1 个 wave 时没有读写 LDS 和 barrier，只有 `v_add_f32_dpp`（`row_shr:8、4、2、1`）、`v_permlanex16_b32` 和 `v_readlane_b32`，就是步进器里的「DPP · row_shr」：Triton 3.8.0 的 <a :href="TRITON_TARGET">TargetInfo.cpp</a>（`warpReduce`），源码注释里引的就是 GPUOpen 讲跨 lane 操作的那篇文章。2 个 wave 以上多了读写 LDS 和 barrier（样例里 2 个 wave 时读写 LDS {{ TRITON_SAMPLES.sums_2.counts.lds }} 条、barrier {{ TRITON_SAMPLES.sums_2.counts.barrier }} 条），读回来的几个 wave 的和再用 DPP 的 `row_xmask` 合。
+**编成哪条**：参考机器上编的样例里，1 个 wave 时没有读写 LDS 和 barrier，只有 `v_add_f32_dpp`（`row_shr:8、4、2、1`）、`v_permlanex16_b32` 和 `v_readlane_b32`，就是分步演示里的「DPP · row_shr」，出自 Triton 3.8.0 的 <a :href="TRITON_TARGET">TargetInfo.cpp</a>（`warpReduce`），源码注释里引的就是 GPUOpen 讲跨 lane 操作的那篇文章。2 个 wave 以上多了读写 LDS 和 barrier（样例里 2 个 wave 时读写 LDS {{ TRITON_SAMPLES.sums_2.counts.lds }} 条、barrier {{ TRITON_SAMPLES.sums_2.counts.barrier }} 条），读回来的几个 wave 的和再用 DPP 的 `row_xmask` 合。
 
 <RoundsBench route="triton" kind="reduce" />
 
@@ -224,7 +224,7 @@ LDS 树每一轮都是 写 LDS → barrier → 读 LDS → 加。蝶形每一步
 
 <RouteBlock route="hip">
 
-**这一关的参考记录**：合 64 次，LDS 树要 {{ H.rounds.reduce['LDS 树'] }} ms，`__shfl_xor` {{ H.rounds.reduce.__shfl_xor }} ms，DPP {{ H.rounds.reduce.DPP }} ms：DPP 的速度是 LDS 树的 {{ vs(H.rounds.reduce, 'DPP', 'LDS 树') }} 倍。快慢的先后和上面数的条数对得上：要等 LDS 的越多，越慢。
+**这一关的参考记录**：合 64 次，LDS 树要 {{ H.rounds.reduce['LDS 树'] }} ms，`__shfl_xor` {{ H.rounds.reduce.__shfl_xor }} ms，DPP {{ H.rounds.reduce.DPP }} ms：DPP 的速度是 LDS 树的 {{ vs(H.rounds.reduce, 'DPP', 'LDS 树') }} 倍。快慢顺序和上面数的条数对得上：要等 LDS 的越多，越慢。
 
 </RouteBlock>
 <RouteBlock route="triton">
@@ -237,11 +237,11 @@ LDS 树每一轮都是 写 LDS → barrier → 读 LDS → 加。蝶形每一步
 
 ## 探索三：前缀和
 
-前缀和：第 i 个位置是前 i + 1 个数的和，`torch.cumsum` 算的就是它。一个 wave 里扫 32 个数，常用 Hillis–Steele 的办法：第 d 步（d = 1、2、4、8、16）每个 lane 加上往前第 d 个 lane 手里的数，往前没有的不加；5 步以后，lane i 手里就是前 i + 1 个数的和。
+前缀和：第 i 个位置是前 i + 1 个数的和，`torch.cumsum` 算的就是它。一个 wave 里扫 32 个数，常用 Hillis–Steele 的办法：按跨度 d = 1、2、4、8、16 走 5 步，每步每个 lane 加上往前第 d 个 lane 手里的数，往前没有的不加；5 步以后，lane i 手里就是前 i + 1 个数的和。
 
 <Predict :stage="S" id="tr6-p-scan" question="一个 wave 扫 32 个数，lane 之间换 5 次数。每个 lane 先拿 4 个挨着的数，一个 wave 扫 128 个数，lane 之间要换几次？" :options="pScan">
 
-步进器里把「每个 lane 几个数」换成 4 个看。
+分步演示里把「每个 lane 几个数」换成 4 个看。
 
 </Predict>
 
@@ -251,16 +251,16 @@ LDS 树每一轮都是 写 LDS → barrier → 读 LDS → 加。蝶形每一步
 
 <RouteBlock route="hip">
 
-**怎么写**：`scan_shfl` 用 `__shfl_up` 取往前第 d 个。`scan_dpp` 前 4 步用 DPP 的 `row_shr:1、2、4、8`，两行各扫各的，一行开头取不到的 `old` 是 0，加 0；第 5 步第二行的 16 个 lane 加上第一行的和，也就是 lane 15 手里的数，用 `v_readlane_b32` 读进 SGPR。一行 {{ SCAN_ROW.hip }} 个数，一组（一个 wave）扫一行。
+**怎么写**：`scan_shfl` 用 `__shfl_up` 取往前第 d 个。`scan_dpp` 前 4 步用 DPP 的 `row_shr:1、2、4、8`，两行各扫各的，一行开头取不到时 `old` 填 0，相当于加 0；第 5 步第二行的 16 个 lane 加上第一行的和，也就是 lane 15 手里的数，用 `v_readlane_b32` 读进 SGPR。一行 {{ SCAN_ROW.hip }} 个数，一组（一个 wave）扫一行。
 
-**编成哪条**：参考机器上编的样例里，`__shfl_up` 编出 {{ HIP_SAMPLES.scan_shfl.counts.crossbar }} 条 `ds_bpermute_b32`，等了 {{ HIP_SAMPLES.scan_shfl.counts.wait }} 次；DPP 编出 {{ HIP_SAMPLES.scan_dpp.counts.dpp }} 条 `v_add_f32_dpp`（`row_shr:1、2、4、8`）和 {{ HIP_SAMPLES.scan_dpp.counts.readlane }} 条 `v_readlane_b32`，不碰 LDS。两个 kernel 一共 {{ HIP_SAMPLES.scan_shfl.instructions }} 条和 {{ HIP_SAMPLES.scan_dpp.instructions }} 条指令。
+**编成哪条**：参考机器上编的样例里，`__shfl_up` 编出 {{ HIP_SAMPLES.scan_shfl.counts.crossbar }} 条 `ds_bpermute_b32`，等了 {{ HIP_SAMPLES.scan_shfl.counts.wait }} 次；DPP 编出 {{ HIP_SAMPLES.scan_dpp.counts.dpp }} 条 `v_add_f32_dpp`（`row_shr:1、2、4、8`）和 {{ HIP_SAMPLES.scan_dpp.counts.readlane }} 条 `v_readlane_b32`，不碰 LDS。两个 kernel 分别有 {{ HIP_SAMPLES.scan_shfl.instructions }} 条和 {{ HIP_SAMPLES.scan_dpp.instructions }} 条指令。
 
 <RoundsBench route="hip" kind="scan" />
 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**怎么写**：`tl.associative_scan(v, 0, add)`，和 `tl.cumsum(v, 0)` 一样（<a :href="TL_SCAN">tl.associative_scan</a>）。一行 {{ SCAN_ROW.triton }} 个数：派 1 个 wave 时每个 lane 拿 4 个挨着的数，就是步进器里的「4 个」；派 4 个 wave 时每个 lane 一个数，4 个 wave 各扫各的，再经过 LDS 加上前面几个 wave 的和。
+**怎么写**：`tl.associative_scan(v, 0, add)`，和 `tl.cumsum(v, 0)` 一样（<a :href="TL_SCAN">tl.associative_scan</a>）。一行 {{ SCAN_ROW.triton }} 个数：派 1 个 wave 时每个 lane 拿 4 个挨着的数，就是分步演示里的「4 个」；派 4 个 wave 时每个 lane 一个数，4 个 wave 各扫各的，再经过 LDS 加上前面几个 wave 的和。
 
 **编成哪条**：参考机器上编的样例里，扫描往前取用的是 `ds_bpermute_b32`，不是归约那样的 DPP：Triton 的 <a :href="TRITON_SCAN">ScanOpToLLVM.cpp</a> 每一步调 `shuffleUp`，AMD 后端把它编成 `ds_bpermute`。1 个 wave 时 {{ TRITON_SAMPLES.scan_1.counts.crossbar }} 条，没有读写 LDS；4 个 wave 时 {{ TRITON_SAMPLES.scan_4.counts.crossbar }} 条，多了 {{ TRITON_SAMPLES.scan_4.counts.lds }} 条读写 LDS 和 {{ TRITON_SAMPLES.scan_4.counts.barrier }} 条 barrier。
 
@@ -287,7 +287,7 @@ LDS 树每一轮都是 写 LDS → barrier → 读 LDS → 加。蝶形每一步
 
 <ConceptCard term="cross-lane" code="ds_bpermute_b32">
 
-四种指令能取的范围和代价不一样（ISA 7.9 节）：`ds_bpermute_b32` 任意 lane，要等 LDS 的硬件送回来；DPP 在一行 16 个 lane 里取，和运算是一条指令；`v_permlanex16_b32` 到另一行；`v_readlane_b32` 把一个 lane 读进 SGPR。它们都只在同一个 wave 里：别的 wave 的数，还是要经过 LDS、等同步屏障。
+四种指令能取的范围和代价不一样（ISA 7.9 节）：`ds_bpermute_b32` 能取任意 lane，要等 LDS 的硬件送回来；DPP 在一行 16 个 lane 里取，取数和运算是一条指令；`v_permlanex16_b32` 到另一行取；`v_readlane_b32` 把一个 lane 读进 SGPR。它们都只在同一个 wave 里：别的 wave 的数，还是要经过 LDS、等同步屏障。
 
 </ConceptCard>
 
@@ -299,7 +299,7 @@ DPP 写在向量指令的第一个源操作数上：取数方式由 `dpp_ctrl` �
 
 <ConceptCard term="scan" code="torch.cumsum">
 
-Hillis–Steele 扫 n 个数要 log₂ n 步，第 d 步有 n − d 个 lane 做加法：{{ LANES }} 个数一共 {{ SCAN_ADDS }} 次，比一个接一个往后加的 {{ LANES - 1 }} 次多；换来的是 {{ LANES }} 个 lane 一起动，5 步扫完。换成求最大值，只要合并的运算满足结合律，同样能扫：`tl.associative_scan` 名字里的 associative 就是这个意思。
+Hillis–Steele 扫 n 个数要 log₂ n 步，跨度为 d 那一步有 n − d 个 lane 做加法：{{ LANES }} 个数一共 {{ SCAN_ADDS }} 次，比一个接一个往后加的 {{ LANES - 1 }} 次多；换来的是 {{ LANES }} 个 lane 一起动，5 步扫完。换成求最大值，只要合并的运算满足结合律，同样能扫：`tl.associative_scan` 名字里的 associative 就是这个意思。
 
 </ConceptCard>
 
@@ -327,16 +327,16 @@ Hillis–Steele 扫 n 个数要 log₂ n 步，第 d 步有 n − d 个 lane 做
 
 </DeepDive>
 
-<DeepDive title="步进器和编译样例从哪来">
+<DeepDive title="分步演示和编译样例从哪来">
 
-- 步进器里的数是 -8 到 8 的整数，按下标算出来，每次一样（举例用的输入，不是测的）；每一步谁取谁、要哪些指令，照 Notebook 的源码、ISA 和 Triton 3.8.0 的源码。
-- 编译样例：Notebook 里的源码在参考机器上编成 {{ ARCH }} 的汇编，用 `hg.exchanges` 的同一份代码数出来（`scripts/course/wave-samples.py`，{{ SAMPLE_DATE }}）。HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，按真启动时的特化编，和这一关参考记录里 `hg.exchanges` 用的是同一个编译器。
-- 编译这一步不要 GPU，数的是汇编里写了几条，不是测的。换个 ROCm、Triton 版本，指令和展开的份数可能不一样；在你的卡上，以 Notebook 里 `hg.exchanges` 打印的为准。
+- 分步演示里的数是 -8 到 8 的整数，按下标算出来，每次一样（举例用的输入，不是测的）；每一步谁取谁、要哪些指令，都是照 Notebook 的源码、ISA 和 Triton 3.8.0 的源码来的。
+- 编译样例：Notebook 里的源码在参考机器上编成 {{ ARCH }} 的汇编，用 `hg.exchanges` 的同一份代码数出来（`scripts/course/wave-samples.py`，{{ SAMPLE_DATE }}）。HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，按实际启动时的特化编，和这一关参考记录里 `hg.exchanges` 用的是同一个编译器。
+- 编译这一步不需要 GPU，数的是汇编里写了几条，不是测的。换个 ROCm、Triton 版本，指令和展开的份数可能不一样；在你的卡上，以 Notebook 里 `hg.exchanges` 打印的为准。
 - 热身里的两个耗时出自 {{ REDUCE.code }} 关的参考记录；探索二、三和挑战的耗时出自这一关的参考记录。
 
 </DeepDive>
 
-## 挑战：一行很长的前缀和
+## 挑战：很长一行的前缀和
 
 挑战在实验室 Notebook 里做：`out` 的每一行是 `x` 那一行的前缀和，同 `torch.cumsum(x, dim=1)`。读一遍、写一遍，搬的数据和拷贝一样多；难在后面的数要等前面的和。三颗星和任务卡上写的一样：★1 七种形状都扫对，`guard=True` 还查有没有写到输出外面；★2 大矩阵至少有 `copy_` 八成的速度；★3 小矩阵至少七成。
 
@@ -373,7 +373,7 @@ Hillis–Steele 扫 n 个数要 log₂ n 步，第 d 步有 n − d 个 lane 做
 | DPP · 8 个 wave | 8 | {{ vs(H.ways.big, 'DPP · 8 个 wave') }} | {{ vs(H.ways.small, 'DPP · 8 个 wave') }} |
 | DPP · 4 个数 · 8 个 wave | 8 | {{ vs(H.ways.big, 'DPP · 4 个数 · 8 个 wave') }} | {{ vs(H.ways.small, 'DPP · 4 个数 · 8 个 wave') }} |
 
-一组一个 wave 的几行，大矩阵都不到八成（参考解拆出来的这两行，经过 LDS 传 wave 和的那几步照样要做）。派 8 个 wave，大矩阵就过了八成；小矩阵要每个 lane 再多拿几个数。
+一组一个 wave 的几行，大矩阵都不到八成（参考解拆出来的这两行，经过 LDS 传各 wave 的和，那几步照样要做）。派 8 个 wave，大矩阵就过了八成；小矩阵要每个 lane 再多拿几个数。
 
 </RouteBlock>
 <RouteBlock route="triton">
@@ -412,7 +412,7 @@ Hillis–Steele 扫 n 个数要 log₂ n 步，第 d 步有 n − d 个 lane 做
 - 回到基础：[{{ NOVICE_REDUCE.code }}「{{ NOVICE_REDUCE.title }}」](/novice/reduction/)讲半距树和同步；[{{ REDUCE.code }}「{{ REDUCE.title }}」](/forge/reduction-practice/)讲 wave 内归约和两阶段归约；{{ READ_ISA.code }} 关讲怎么读汇编。
 - 深入一层：<a :href="ISA">RDNA4 指令集手册</a> 7.9 节（跨 lane 和 DPP）、12.5.2 节（LDS lane-permute）、16.12 节（`v_permlanex16_b32`、`v_readlane_b32` 的伪代码）；GPUOpen 的 <a :href="GPUOPEN_XLANE">AMD GCN Assembly: Cross-Lane Operations</a>；Triton 3.8.0 的 <a :href="TRITON_TARGET">TargetInfo.cpp</a>（`warpReduce`）和 <a :href="TRITON_SCAN">ScanOpToLLVM.cpp</a>。
 
-<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-wave-cooperation/hip-rx-9070-xt-2026-12-23">这一关的参考记录，HIP 路线：探索二、三 hg.rounds 的耗时（「条数和实测并排」默认画的就是它），挑战里 naive、mine、copy、torch.cumsum 和三个方向拆开的耗时。编译样例是在参考机器上用同一个编译器（{{ TOOLS.hip }}）编的。步进器里的数是举例用的输入，每一步谁取谁照 ISA 和 Notebook 的源码。</EvidenceCard>
+<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-wave-cooperation/hip-rx-9070-xt-2026-12-23">这一关的参考记录，HIP 路线：探索二、三 hg.rounds 的耗时（「条数和实测并排」默认画的就是它），挑战里 naive、mine、copy、torch.cumsum 和三个方向拆开的耗时。编译样例是在参考机器上用同一个编译器（{{ TOOLS.hip }}）编的。分步演示里的数是举例用的输入，每一步谁取谁都是照 ISA 和 Notebook 的源码来的。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-wave-cooperation/triton-rx-9070-xt-2026-12-23">这一关的参考记录，Triton 路线：探索二、三 hg.rounds 的耗时，挑战里 naive、mine、copy、torch.cumsum 和几组 BLOCK、num_warps 的耗时；编译样例用 {{ TOOLS.triton }}。</EvidenceCard>
 

@@ -39,7 +39,7 @@ const FAKE = fakeBandwidth()
 const pReports = [
   { label: '甲', why: `改前要搬 ${BEFORE_CARS} 车，光搬车就要 ${BEFORE_CARS * LINE_CYCLES} 个周期。甲量到的 ${A[0]} 个周期，只够搬 ${A[0] / LINE_CYCLES} 车：表停早了。` },
   { label: '乙', why: `车只少到 1/4，算出来却快了 ${decimal(B[0] / B[1])} 倍，比搬车省下的还多：改前那一次多算了一笔只做一次的开销。` },
-  { label: '丙', correct: true, why: '丙先空跑一次，再看表之前等 GPU 算完。搬车的时间少到 1/4，算的那部分省不掉，所以快了不到 4 倍。' },
+  { label: '丙', correct: true, why: '丙先空跑一次，停表前等 GPU 算完。搬车的时间少到 1/4，算的那部分省不掉，所以快了不到 4 倍。' },
   { label: '三份都可信', why: '模拟器算同样两份工作单，每次都一样。三份差这么多，至少有两份量错了。' },
   { label: '我不确定', why: '不确定也没关系，下面三段探索把三份报告一份一份重演。' },
 ]
@@ -48,9 +48,9 @@ const checkpoint = [
   {
     q: '一段计时代码：看表，启动 add，再看表，然后把 c 拷回 CPU。拷回要等 GPU 把 c 算完。两次看表之间量到的是什么？',
     options: [
-      { label: 'add 在 GPU 上算的时间：拷回的时候已经等过 GPU 了', why: '等是等了，可那是在再看表之后。表已经停了，后面等多久都不算。' },
-      { label: '只是交出工作单的那一下', correct: true, why: '两次看表之间只有启动那一行，交出去就往下走。要量 add，同步得写在再看表之前。' },
-      { label: 'add 算的时间，加上拷回的时间', why: '拷回写在再看表之后，不在两次看表中间。' },
+      { label: 'add 在 GPU 上算的时间：拷回的时候已经等过 GPU 了', why: '等是等了，可那是在第二次看表之后。表已经停了，后面等多久都不算。' },
+      { label: '只是交出工作单的那一下', correct: true, why: '两次看表之间只有启动那一行，交出去就往下走。要量 add，同步得写在第二次看表之前。' },
+      { label: 'add 算的时间，加上拷回的时间', why: '拷回写在第二次看表之后，不在两次看表中间。' },
     ],
   },
   {
@@ -91,7 +91,7 @@ const checkpoint = [
 
 ## 热身：哪份报告可信？
 
-第 {{ COALESCING.code }} 关把向量加法从「每人连着算 4 个」改成「挨着拿」，搬的车少到 1/4。三个同学各量了一次两版，交来三份报告（单位是模拟器的周期）：
+第 {{ COALESCING.code }} 关把向量加法从「每人连着算 4 个」改成「挨着拿」，搬的车少到 1/4。三个同学各把两版量了一次，交来三份报告（单位是模拟器的周期）：
 
 | 报告 | 改前 | 改后 | 结论 |
 | --- | --- | --- | --- |
@@ -129,7 +129,7 @@ const checkpoint = [
 
 用时量准了，还要换成能和别的 kernel 比的数：有效带宽 = 这份活该读写的字节数 ÷ 用时。
 
-向量加法每道读 a[i]、b[i]，写 c[i]，一个 float 是 4 字节。字节数怎么数，下面换着数一数。
+向量加法每算一个数，都要读 a[i]、b[i]，写 c[i]，一个 float 是 4 字节。字节数怎么数，下面换着数一数。
 
 <BandwidthLab />
 
@@ -139,7 +139,7 @@ a、b 从显存读进来，c 写回显存，一共 3 × {{ ADD_N }} × 4 = {{ AD
 
 ## 原理：异步启动、预热和有效带宽
 
-可信的计时要做到两件事：先空跑一次，再看表之前同步。三份报告里，只有丙两件都做了。
+可信的计时要做到两件事：先空跑一次，停表前同步。三份报告里，只有丙两件都做了。
 
 <ConceptCard term="async-launch">
 
@@ -197,7 +197,7 @@ t1 = time.perf_counter()
 - HIP 文档：kernel 是异步启动的，GPU 算的时候，CPU 可以接着执行别的代码（[Concurrent execution between host and device](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_runtime_api/asynchronous.html#concurrent-execution-between-host-and-device)）。`hipDeviceSynchronize()` 让 CPU 等着，直到当前设备上所有队列里的活都做完（[Device management](https://rocm.docs.amd.com/projects/HIP/en/latest/reference/hip_runtime_api/modules/device_management.html#_CPPv420hipDeviceSynchronizev)）。
 - PyTorch 文档：GPU 上的操作默认是异步的，不同步就计时，量不准，要先调用 `torch.cuda.synchronize()`（[Asynchronous execution](https://docs.pytorch.org/docs/stable/notes/cuda.html#asynchronous-execution)）。ROCm 版的 PyTorch 也用 `torch.cuda` 这套接口（[HIP (ROCm) semantics](https://docs.pytorch.org/docs/stable/notes/hip.html#hip-interfaces-reuse-the-cuda-interfaces)）。
 - 第一次为什么慢：HIP 运行时在第一次调用 HIP API 时才初始化（[Initialize the HIP runtime](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_runtime_api/initialization.html#initialize-the-hip-runtime)）；HIP 默认等到第一次启动 kernel，才把 GPU 代码装进去（[ROCgdb 手册：AMD GPU Restrictions](https://rocm.docs.amd.com/projects/ROCgdb/en/latest/ROCgdb/gdb/doc/gdb/AMD-GPU.html#AMD-GPU-Restrictions)）。PyTorch 的计时工具 `torch.utils.benchmark.Timer` 会先预热，因为 PyTorch 有些东西用到时才初始化（[Benchmark Utils](https://docs.pytorch.org/docs/stable/benchmark_utils.html#torch.utils.benchmark.Timer)）。
-- 有效带宽：AMD 的 ROCm 博客把它写成「理论上要读的字节 + 要写的字节」÷ kernel 的平均用时，并说明这样数没管访存粒度、当缓存无限大，算出来的字节是真正搬运量的下限（[Laplacian part 1 的 Performance 一节](https://rocm.blogs.amd.com/high-performance-computing/finite-difference/laplacian-part1/README.html#performance)）。
+- 有效带宽：AMD 的 ROCm 博客把它写成「理论上要读的字节 + 要写的字节」÷ kernel 的平均用时，并说明这样数没管访存粒度、假设缓存无限大，算出来的字节是真正搬运量的下限（[Laplacian part 1 的 Performance 一节](https://rocm.blogs.amd.com/high-performance-computing/finite-difference/laplacian-part1/README.html#performance)）。
 - Python 的 `time.perf_counter()` 是量一小段时间用的时钟，只有两次读数的差有意义（[time.perf_counter](https://docs.python.org/3/library/time.html#time.perf_counter)）。
 
 </DeepDive>
@@ -205,7 +205,7 @@ t1 = time.perf_counter()
 <DeepDive title="模拟器简化了什么？">
 
 - 时间都按模拟器的周期数算，CPU 和 GPU 共用一个时钟。真程序里，CPU 的时钟读出来是秒。
-- 交出工作单 {{ LAUNCH_CYCLES }} 个周期、第一次的准备 {{ FIRST_LAUNCH_CYCLES }} 个周期都是设定值，只为让几种量法的差别一眼看得出来。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），交出一张 1024 个数的加法，启动那一行 {{ REAL.launch.callUs }} µs 就返回，加上同步一共 {{ REAL.launch.roundTripUs }} µs。新程序里的第一次要 {{ REAL.launch.firstMs }} ms，其中 {{ REAL.launch.firstCallMs }} ms 是 CPU 停在启动那一行上：准备都在这一行里做。
+- 交出工作单 {{ LAUNCH_CYCLES }} 个周期、第一次的准备 {{ FIRST_LAUNCH_CYCLES }} 个周期都是设定值，只为让几种量法的差别一眼看得出来。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），交出一张 1024 个数的加法工作单，启动那一行 {{ REAL.launch.callUs }} µs 就返回，加上同步一共 {{ REAL.launch.roundTripUs }} µs。新程序里的第一次要 {{ REAL.launch.firstMs }} ms，其中 {{ REAL.launch.firstCallMs }} ms 是 CPU 停在启动那一行上：准备都在这一行里做。
 - GPU 上算多少个周期，是 L4 示意计时照工作单估的：所有 wave 的活加起来，一条 SIMD 一刻不停地算。真卡上很多条 SIMD 一起算（第 {{ PANORAMA.code }} 关数过），用时、带宽都不是这个数。
 - 同样的代码，模拟器每次量到的数都一样。真卡上每次都有点不同，要多量几次再报；怎么报，铸造城第 {{ TRUSTED.code }} 关「{{ TRUSTED.title }}」在真卡上讲。
 - 上限 {{ BANDWIDTH_CAP }} 字节/周期只在模拟器里成立：模拟器没有缓存，每次读写都去显存搬车。真卡上数据装得进缓存时，算出来的有效带宽可能超过显存的标称带宽（旧版第 5 章 5.5.3 量到过）。

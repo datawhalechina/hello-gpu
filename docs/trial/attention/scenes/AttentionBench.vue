@@ -92,7 +92,7 @@ function reset() {
   <section class="ab" :aria-labelledby="titleId">
     <header class="ab__head">
       <span class="ab__eyebrow" aria-hidden="true">LAB</span>
-      <strong :id="titleId" class="ab__title">naive、库和自己写的，并排</strong>
+      <strong :id="titleId" class="ab__title">naive、库和自己写的，并排对比</strong>
       <span class="ab__tag">{{ mine ? '你的实测' : '账是算的 · 参考机器上测的' }}</span>
     </header>
     <p class="ab__rules">

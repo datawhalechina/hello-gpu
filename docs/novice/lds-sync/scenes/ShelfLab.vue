@@ -139,7 +139,7 @@ const examples = computed(() => {
       <span class="sl__tag">模拟</span>
     </header>
     <p class="sl__rules">
-      <template v-if="isMove">还是这张工作单、这 {{ LAB_LAUNCH.block }} 个线程。旋钮把同步挪到放之前，或者删掉，观察同步闸门消失后两支小队怎样脱节出错。</template>
+      <template v-if="isMove">还是这张工作单、这 {{ LAB_LAUNCH.block }} 个线程。用下面的选项把同步挪到放之前，或者删掉，观察同步闸门消失后两支小队怎样脱节出错。</template>
       <template v-else>派 1 组 {{ LAB_LAUNCH.block }} 个线程，排成两支并行小队：线程 0～{{ WAVE - 1 }} 是小队 0（管左半区），{{ WAVE }}～{{ 2 * WAVE - 1 }} 是小队 1（管右半区）。两队同时把数放上货架，在同步闸门等齐后再交叉取对面。</template>
     </p>
 

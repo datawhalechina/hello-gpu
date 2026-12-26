@@ -180,7 +180,7 @@ export interface Schedule {
  * 这一关每组一支小队（blockDim.x = 32）；事件流里有组的第二支小队，说明调用错了，直接抛出。
  */
 export function schedule(events: readonly SimEvent[], resident: number): Schedule {
-  if (!Number.isInteger(resident) || resident < 1) throw new RangeError(`resident 要是正整数，收到的是 ${String(resident)}。`)
+  if (!Number.isInteger(resident) || resident < 1) throw new RangeError(`resident 必须是正整数，收到的是 ${String(resident)}。`)
   const order: number[] = []
   const seen = new Set<number>()
   for (const e of events) {
@@ -450,7 +450,7 @@ export function judge(plan: Plan, result: RunResult): Verdict {
 
   if (s.cycles > BEST_CYCLES) {
     let next: string
-    if (outside > 0) next = `${spent}${crowded}，还有 ${outside} 支在门外等。再少用一些，让 ${p.waves} 支一起住下。`
+    if (outside > 0) next = `${spent}${crowded}，还有 ${outside} 支在门外等。再少用一些寄存器，让 ${p.waves} 支一起住下。`
     else if (seats.resident < SLOTS) next = `${p.waves} 支都住下了，可名额还空着 ${SLOTS - p.waves} 个，${crowded}。${spent}多派几组，再少用一些寄存器。`
     else next = `${p.waves} 支都住下了，可名额还空着 ${SLOTS - p.waves} 个。${spent}多派几组，每人少加几个。`
     return { earned: [true, true, false], next }

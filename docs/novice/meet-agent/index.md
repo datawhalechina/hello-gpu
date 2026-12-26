@@ -40,12 +40,12 @@ const pPath = [
   { label: '先改步长：上一段它就是先改的步长', why: `上一段先改步长，是因为观察里读到多搬了车。这一次搬了 ${PATH.transactions} 车，理想也是 ${PATH.ideal} 车（模拟），一车都没多搬。` },
   { label: '先改 block', correct: true, why: `同一步里，${PATH_START.block} 个线程相邻隔 ${PATH_START.stride} 个，要的数正好落在一车里，一车没多搬。可 lane 利用率只有 ${PATH.laneUse}（模拟）：一组 ${PATH_START.block} 个线程，一支小队 ${WAVE} 个 lane 空着一半。它先把 block 换成 ${PATH_NEXT.block}。` },
   { label: '不改了，直接交卷', why: `车数等于理想，可 lane 利用率只有 ${PATH.laneUse}（模拟），还有能改的地方。` },
-  { label: '我不确定', why: '不确定也没关系，下面拨一拨起点看看。' },
+  { label: '我不确定', why: '不确定也没关系，下面换一换起点看看。' },
 ]
 
 const checkpoint = [
   {
-    q: '假想 Agent 运行了一组参数，读到这份观察：{ "correct": false, "wrong": 24, "out_of_bounds": 0 }。下一步该做什么？',
+    q: '假设 Agent 运行了一组参数，读到这份观察：{ "correct": false, "wrong": 24, "out_of_bounds": 0 }。下一步该做什么？',
     options: [
       { label: '计时：看看这组快不快', why: '有 24 个数算错了。结果不对，快也没用，量了也白量。' },
       { label: '不要这组：换一组参数，或者先查哪里算错了', correct: true, why: '观察说这组有数算错了。先换掉它，或者查出错在哪，别在它身上花步数。' },
@@ -75,10 +75,10 @@ const checkpoint = [
 
 <div class="ma-hello">
   <Mascot class="ma-hello__art" :size="64" />
-  <p class="ma-hello__line">拨旋钮、看读数、再拨：这件事能交给程序吗？</p>
+  <p class="ma-hello__line">换参数、看读数、再换：这件事能交给程序吗？</p>
 </div>
 
-第 {{ PREV.code }} 关的派法，是你拨着旋钮一次次试出来的：拨一下，运行，看读数，再想下一下拨哪儿。
+第 {{ PREV.code }} 关的派法，是你换着参数一次次试出来的：换一下，运行，看读数，再想下一步改什么。
 
 这一关把这件事交给一个程序。它自己挑下一步、自己动手、自己看结果，这样的程序叫 Agent。
 
@@ -160,7 +160,7 @@ Agent 手里有四样工具，都是你用过的操作：
 
 <Predict :stage="S" id="ma-p-path" :question="Q_PATH" :options="pPath">
 
-下面拨一拨起点，看它每次走的路。
+下面换一换起点，看它每次走的路。
 
 </Predict>
 
@@ -188,7 +188,7 @@ Agent 手里有四样工具，都是你用过的操作：
 
 <DeepDive title="出处：ReAct">
 
-- 论文《[ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629)》（Yao 等，2022）：让大模型交替写出推理和行动。行动去外面拿新信息，比如问答任务里调用一个简单的维基百科接口；拿回来的结果接着推理。标题说的就是这两样：推理（Reasoning）和行动（Acting）。
+- 论文《[ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629)》（Yao 等，2022）：让大模型交替写出推理和行动。行动去外面拿新信息，比如问答任务里调用一个简单的维基百科接口；再用拿回来的结果接着推理。标题说的就是这两样：推理（Reasoning）和行动（Acting）。
 - 论文的[项目页](https://react-lm.github.io/)说，一段 ReAct 示例由三样组成：人写的推理、行动，以及环境对行动给出的观察。这一关的「思考、行动、观察」就是这三样。
 - 这一关的规则 Agent 不用大模型：思考由几条写死的规则给出，每条思考都带着观察里的数。
 
@@ -196,7 +196,7 @@ Agent 手里有四样工具，都是你用过的操作：
 
 <DeepDive title="模拟器简化了什么？">
 
-- 工具都在浏览器里的模拟器上跑，同一组参数每次的观察都一样。真卡上计时有噪声，同一组参数量几次都不一样（第 {{ TIMING.code }} 关），铸造城会讲 Agent 怎样在噪声里判断真的变快了。
+- 工具都在浏览器里的模拟器上跑，同一组参数每次的观察都一样。真卡上计时有噪声，同一组参数量几次都不一样（第 {{ TIMING.code }} 关），铸造城会讲 Agent 怎样在噪声里判断是不是真的变快了。
 - 周期数是第 {{ TIMING.code }} 关的示意计时；车次按一车 {{ SIM_PARAMS.lineBytes }} 字节数，同第 {{ COALESCING.code }} 关。lane 利用率是每一步在干活的 lane 占几成。这些都是模拟值。
 - 规则 Agent 只认两条改法：多搬了车，步长改成 1；block 不是 {{ WAVE }} 的倍数，换成比它大的最小的倍数。它不把 {{ TASK.blocks.length * TASK.strides.length }} 组参数挨个试一遍。
 - 一轮最多 {{ STEP_LIMIT }} 步是模拟器的约定，不是 GPU 的限制：防止 Agent 一直不交卷。
@@ -205,7 +205,7 @@ Agent 手里有四样工具，都是你用过的操作：
 
 ## 挑战：你来当 Agent
 
-起点换成 {{ describeConfig(SEAT_START) }}。这一回你来挑每一步：用哪样工具，用哪组参数。每走一步，控制台都写出规则 Agent 换你会怎么选。
+起点换成 {{ describeConfig(SEAT_START) }}。这一回你来挑每一步：用哪样工具，用哪组参数。每走一步，控制台都会写出，换成规则 Agent 会怎么选。
 
 这是星级挑战：交卷，交的那组先运行过、确认算对，拿第一颗星；交的参数又快又省，拿第二颗；每组参数换掉或交卷之前，都运行过、计过时、看过访存，拿第三颗。没过不扣分，没过两次以后会出现提示。
 

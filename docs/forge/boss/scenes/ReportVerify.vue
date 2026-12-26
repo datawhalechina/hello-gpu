@@ -54,7 +54,7 @@ const readout = computed(() => {
     case 'source':
       return '报告里你的版本被改了一处，指纹还是原来的：按报告里的源码重算，对不上。boss.verify 到这里就停，不重跑：这份报告不能当证据。'
     case 'both':
-      return '指纹也换成改过的源码的，第一步就过了：指纹只证明报告里的源码就是算指纹的那一份。重跑才查出来：除数写死成 4096，1×1 上就不对。'
+      return '指纹也按改过的源码重算了，第一步就过了：指纹只证明报告里的源码就是算指纹的那一份。重跑才查出来：除数写死成 4096，1×1 上就不对。'
         + '你的版本没过校验，复测不计时，两版「比 torch」都成了「没计时」。'
     case 'edge':
       return `这一份是 Triton 路线交的 softmax。报告里你的版本 ${pctText(edge.report.mine)}，噪声带 ±${pctText(edge.report.noise!, false)}：没超出去，结论是「在噪声带里」。`

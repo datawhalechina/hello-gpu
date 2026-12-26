@@ -72,7 +72,7 @@ const readout = computed(() => {
       <strong :id="titleId" class="ss__title">一个 wave 里的前缀和</strong>
       <span class="ss__tag">数是示意 · 指令照 Notebook 的源码</span>
     </header>
-    <p class="ss__rules">Hillis–Steele：第 d 步（d = 1、2、4、8、16）每个 lane 加上往前第 d 个 lane 手里的数，往前没有的不加。格子是每个 lane 手里的数，加了数的格子标出加的是谁（「+12」是 lane 12 的）。</p>
+    <p class="ss__rules">Hillis–Steele：按跨度 d = 1、2、4、8、16 走 5 步，每步每个 lane 加上往前第 d 个 lane 手里的数，往前没有的不加。格子是每个 lane 手里的数，加了数的格子标出加的是谁（「+12」是 lane 12 的）。</p>
 
     <div class="ss__knobs">
       <Knob label="换法" :options="METHOD_OPTIONS" v-model="id" />

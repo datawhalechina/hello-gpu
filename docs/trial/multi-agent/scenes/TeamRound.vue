@@ -61,7 +61,7 @@ function consequence(run: Replay): string {
   const fake = run.steps.find((s): s is Extract<Step, { kind: 'commit' }> => s.kind === 'commit' && s.winner !== null && !s.winner.accepted)
   if (!fake?.winner) return '按预期挑，这一份轨迹换上的碰巧都是验证收下的。'
   const w = fake.winner
-  return `假设换不换交给技术负责人：第 ${fake.round} 轮它按预期挑了 ${w.key}（${expectedText(w.expected)}），验证量的是落在噪声带里，没收下。当前版本照样换成了它：一份和上一版分不出快慢的源码。台账里多了一行「换上了」，「连续没换上」也清零了。Notebook 里的 team.commit 不收没过验证的版本，防的就是这一步。`
+  return `假设换不换交给技术负责人：第 ${fake.round} 轮它按预期挑了 ${w.key}（${expectedText(w.expected)}），验证量出来的结果落在噪声带里，没收下。当前版本照样换成了它：一份和上一版分不出快慢的源码。台账里多了一行「换上了」，「连续没换上」也清零了。Notebook 里的 team.commit 不收没过验证的版本，防的就是这一步。`
 }
 
 /** 每条路线这一步要显示的东西：按步骤的种类分开，模板里不用做类型判断。 */

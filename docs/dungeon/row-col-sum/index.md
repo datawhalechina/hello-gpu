@@ -45,7 +45,7 @@ const HINTS = {
 
 两样都常见。全连接层 y = xW + b 反向传播时，b 的梯度就是 y 的梯度按列加起来；{{ SOFTMAX.code }}、{{ NORM.code }} 关里，每一行都要先求和。
 
-两个方向都只把 x 读一遍，读的字节一样多。可 x 在显存里一行接一行排着：同一行左右相邻的数挨着，同一列上下相邻的数隔着一整行。一队线程同一步读的数挨不挨着，决定了这一读能不能并成少数几次搬运，也就是 {{ COALESCING.code }} 关的[合并访存](/handbook/#coalescing)。下面这张小表，换几种排法看看。
+两个方向都只把 x 读一遍，读的字节一样多。可 x 在显存里一行接一行排着：同一行左右相邻的数挨着，同一列上下相邻的数隔着一整行。一队线程同一步读的数挨不挨着，决定了这一次读取能不能并成少数几次搬运，也就是 {{ COALESCING.code }} 关的[合并访存](/handbook/#coalescing)。下面这张小表，换几种排法看看。
 
 <WaveReads />
 
@@ -57,7 +57,7 @@ const HINTS = {
 
 挑战在实验室 Notebook 里做。先在「动手」里看两件事：torch 两个方向各有多快；照 {{ REDUCTION.code }} 的写法让一组管一列，列求和会慢在哪。然后补全两个 kernel：
 
-- ★1：七种形状各校验一遍，行、列两份一共 14 个都要对。有只有一个数的、只有一行的、只有一列的、列数比一组线程多一个的。数都是整数，怎么加都精确，结果要逐位相同；还查有没有写到输出外面。
+- ★1：七种形状各校验一遍，行、列两份一共 14 个都要对。包括只有一个数的、只有一行的、只有一列的、列数比一组线程多一个的。数都是整数，怎么加都精确，结果要逐位相同；还查有没有写到输出外面。
 - ★2、★3：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }} 上，`hg.compare` 分别和 `x.sum(dim=1)`、`x.sum(dim=0)` 比。行求和那张表的「相对 torch」不小于 0.8 拿 ★2，列求和那张也不小于 0.8 拿 ★3。
 
 没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
@@ -129,7 +129,7 @@ def col_sum_kernel(x_ptr, out_ptr, rows, cols, BLOCK: tl.constexpr):
 
 实验档案馆的参考记录（{{ REF.name }}）里，torch 两个方向一样快：HIP 那次 `x.sum(dim=1)` 0.4315 ms、622.1 GB/s，`x.sum(dim=0)` 0.436 ms、615.7 GB/s。两个都超过了开跑前 `hg.peak()` 测的峰值 567.3 GB/s：峰值是拷贝测出来的，又读又写；求和差不多只读，能比它快。
 
-`col_by_group` 和 `x.sum(dim=0)` 逐位相同，耗时却是它的 近 13 倍（5.63 ms 对 0.4381 ms）；Triton 版 5.558 ms，12 倍多。参考解两个方向都和 torch 差不多快：「相对 torch」HIP 版行求和 0.99、列求和 1.00，Triton 版 1.00、1.02，都过了 ★2、★3 要的 0.8。
+`col_by_group` 和 `x.sum(dim=0)` 逐位相同，耗时却是它的近 13 倍（5.63 ms 对 0.4381 ms）；Triton 版 5.558 ms，12 倍多。参考解两个方向都和 torch 差不多快：「相对 torch」HIP 版行求和 0.99、列求和 1.00，Triton 版 1.00、1.02，都过了 ★2、★3 要的 0.8。
 
 ### 列少的时候
 
@@ -151,6 +151,6 @@ def col_sum_kernel(x_ptr, out_ptr, rows, cols, BLOCK: tl.constexpr):
 
 <ExternalProblem id="leetgpu-reduction" />
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="dungeon-row-col-sum/hip-rx-9070-xt-2026-12-23">小表的读法按代码数出来，一队 4 个线程是示意；Notebook 那张表上「散在多少字节里」按下标算。torch 两个方向各有多快、<code>col_by_group</code> 的耗时是 torch 的几倍、参考解到 torch 的几成，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，末尾接了三道练习。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="dungeon-row-col-sum/hip-rx-9070-xt-2026-12-23">小表每步读哪些格是按代码数出来的，一队 4 个线程是示意；Notebook 那张表上「散在多少字节里」按下标算。torch 两个方向各有多快、<code>col_by_group</code> 的耗时是 torch 的几倍、参考解到 torch 的几成，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，末尾接了三道练习。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="dungeon-row-col-sum/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍。</EvidenceCard>

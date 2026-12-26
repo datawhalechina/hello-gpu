@@ -116,7 +116,7 @@ function slotDeltaTag(bDetail: BlockStepDetail | null, idx: number): string {
     </div>
     <p class="tb__stat">
       <span>{{ shelfStat }}</span>
-      <span v-if="overview && !stepping" class="tb__stat-tip">（点上方「并行单步」可逐拍细看每行动画，或点下方轮次查看配对连线）</span>
+      <span v-if="overview && !stepping" class="tb__stat-tip">（点上方「单步」可逐拍细看每行动画，或点下方轮次查看配对连线）</span>
     </p>
 
     <div class="tb__half-hdrs">

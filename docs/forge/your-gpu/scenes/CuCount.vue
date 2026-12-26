@@ -68,7 +68,7 @@ const chipLabel = computed(() => {
     <ul class="cc__legend" aria-label="图例">
       <li><span class="cc__sw is-cu" aria-hidden="true" />一格：一个计算单元</li>
       <li v-if="perBox > 1"><span class="cc__sw is-box" aria-hidden="true" />一框：一个 WGP（两个计算单元）</li>
-      <li>描深的是「{{ OPTIONS.find((o) => o.value === source)?.label }}」数的东西</li>
+      <li>深色标出的是「{{ OPTIONS.find((o) => o.value === source)?.label }}」数的东西</li>
     </ul>
   </section>
 </template>

@@ -112,7 +112,7 @@ const readout = computed(() => {
 
     <div v-if="rows.length" class="tc__table-wrap">
       <table class="tc__table">
-        <caption class="tc__caption">两种排法整段各搬了几车（模拟）</caption>
+        <caption class="tc__caption">两种排法跑完各搬了几车（模拟）</caption>
         <thead>
           <tr>
             <th scope="col">排法</th>

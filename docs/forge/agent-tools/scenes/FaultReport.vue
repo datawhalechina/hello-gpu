@@ -55,12 +55,12 @@ const received = computed(() => ROUTES.map((route) => {
 }))
 
 const ASK_AGAIN: Explain = {
-  seen: 'Agent 只读到 "ok": false。三份源码交回的都是这一个字。',
+  seen: 'Agent 只读到 "ok": false。三份源码交回的都是这一项。',
   why: '它不知道停在编译还是校验，也不知道错在哪一行、哪个元素：只能把整份源码重读一遍去猜，或者乱改一处再试。',
   fix: '交回停在哪一步（stage）、为什么（reason）、在哪（行号，或者出错的形状和元素）。换成「结构化的观察」看看。',
 }
 
-const PICK_FOR_IT = '工具挑出第一条错、它在源码里的行号和那一行，写进观察：大模型按 token 计费，上下文有长度上限，几十行日志也容易把它带偏。'
+const PICK_FOR_IT = '工具挑出第一条错、它在源码里的行号和那一行代码，写进观察：大模型按 token 计费，上下文有长度上限，几十行日志也容易把它带偏。'
 
 const EXPLAIN: Record<Exclude<Mode, 'ok'>, Record<FaultKey, Explain | Record<TraceRoute, Explain>>> = {
   raw: {
@@ -148,7 +148,7 @@ const verdict = computed(() => {
       <span class="fr__tag">观察在真卡（RX 9070 XT）上跑出来</span>
     </header>
     <p class="fr__rules">
-      三份源码各有一处毛病，都交给 check。换一种交法，看 Agent 能不能靠它找到毛病：它看不到源码旁边的标记，只读得到中间那一块。
+      三份源码各有一处毛病，都交给 check。换一种返回方式，看 Agent 能不能靠它找到毛病：它看不到源码旁边的标记，只读得到中间那一块。
     </p>
 
     <div class="fr__knobs">

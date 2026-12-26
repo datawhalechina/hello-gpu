@@ -226,14 +226,14 @@ export function parseBanksTable(text: string): BenchRow[] {
     const cells = line.split(/\s{2,}/)
     if (!/^\d+$/.test(cells[0])) break
     if (cells.length !== head.length) {
-      throw new TableError(`第 ${cells[0]} 行读不懂。`, `表头有 ${head.length} 列，这一行分出了 ${cells.length} 列。`, '照原样复制，列之间的空格不要删。')
+      throw new TableError(`「${cells[0]}」这一行读不懂。`, `表头有 ${head.length} 列，这一行分出了 ${cells.length} 列。`, '照原样复制，列之间的空格不要删。')
     }
-    const a = parseRounds(cells[r32], `第 ${cells[0]} 行「32 个 bank」`)
-    const b = parseRounds(cells[r64], `第 ${cells[0]} 行「64 个 bank」`)
+    const a = parseRounds(cells[r32], `「${cells[0]}」这一行的「32 个 bank」`)
+    const b = parseRounds(cells[r64], `「${cells[0]}」这一行的「64 个 bank」`)
     const measured = parseMeasured(cells[ms], '')
     const slowdown = parseMeasured(cells[slow], '×')
     if (Number.isNaN(measured) || Number.isNaN(slowdown)) {
-      throw new TableError(`第 ${cells[0]} 行的实测读不懂。`, `「实测 ms」是「${cells[ms]}」，「比最快的慢」是「${cells[slow]}」，应该是正数（或者 –）。`, '照原样复制 hg.banks 打印的表，不要改动。')
+      throw new TableError(`「${cells[0]}」这一行的实测读不懂。`, `「实测 ms」是「${cells[ms]}」，「比最快的慢」是「${cells[slow]}」，应该是正数（或者 –）。`, '照原样复制 hg.banks 打印的表，不要改动。')
     }
     rows.push({ name: cells[name], rounds32: a.rounds, ideal32: a.ideal, rounds64: b.rounds, ideal64: b.ideal, ms: measured, slowdown })
   }

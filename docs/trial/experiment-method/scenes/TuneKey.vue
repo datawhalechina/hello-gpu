@@ -74,7 +74,7 @@ const readout = computed(() => {
     <header class="tk__head">
       <span class="tk__eyebrow" aria-hidden="true">LAB</span>
       <strong :id="titleId" class="tk__title">自动调参挑的是谁</strong>
-      <span class="tk__tag">按档案里测出的数推一遍</span>
+      <span class="tk__tag">按档案里测出的数推算一遍</span>
     </header>
     <p class="tk__rules">
       Triton 的 autotune 拿 key 里那几个参数的值（再加上张量的 dtype）查缓存：查不到，把候选都测一遍，挑最快的记下来；查到了，直接用。下面一次调用一行，看用的是哪个候选、比这种条件下最快的慢多少。

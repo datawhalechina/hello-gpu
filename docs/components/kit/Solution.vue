@@ -46,7 +46,7 @@ const open = computed(() => progress.loaded.value && unlocked.value)
 
 const why = computed(() => (record.value.completed
   ? '你已经通关了，下面是参考思路，和你的做法对照着看。'
-  : '你在提示阶梯里看过答案，题解也一起展开了。'))
+  : '你在提示里看过答案，题解也一起展开了。'))
 
 /**
  * 这一次刚解锁才播报：存档读出来那一刻已经解锁的（以前就通关了）不算。
@@ -80,7 +80,7 @@ watch([() => progress.loaded.value, unlocked], ([loaded, now]) => {
       <slot />
     </div>
     <p v-else class="hg-solution__locked">
-      先自己试试：挑战拿到第一颗星（结果正确）以后，题解在这里展开。卡住了就看上面的提示阶梯，没过 6 次可以看答案，看过答案题解也会展开。
+      先自己试试：挑战拿到第一颗星（结果正确）以后，题解在这里展开。卡住了就看上面的提示，没过 6 次可以看答案，看过答案题解也会展开。
     </p>
 
     <p class="hg-solution__live" aria-live="polite">{{ announce }}</p>

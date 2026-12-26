@@ -114,7 +114,7 @@ const problemTexts = computed(() => problems.value.map((p) => ({ ...p, text: exp
         <div><dt>怎么改</dt><dd>{{ p.text.fix }}</dd></div>
       </dl>
       <details v-if="p.error.raw" class="ti__raw">
-        <summary>解析器的原文</summary>
+        <summary>解析器的原始报错</summary>
         <pre translate="no">{{ p.error.raw }}</pre>
       </details>
     </div>

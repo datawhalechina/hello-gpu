@@ -38,7 +38,7 @@ const pGate = [
   { label: '耗时：计时的那个形状上它算得对', why: '计时只看一个形状，越界的毛病出在 3×1000 上。先给了耗时，Agent 会把这一版当成能用的，接着在它上面改。' },
   { label: '校验的失败：没过校验就不计时，交回 3×1000 上越界写的位置', correct: true, why: 'bench 先跑校验：七种形状里有一种没过，就停在校验，交回校验的观察，不计时。这一关管这个叫守门。' },
   { label: '耗时，再附一句「校验没过」', why: '有了数，Agent 就会拿它比快慢、写进报告。算错的 kernel 测得再快也不能用：只交回失败，它才会先去修。' },
-  { label: '我不确定', why: '不确定也没关系，探索一把四个工具逐个调用一遍，看 bench 碰上过不了校验的源码会怎样。' },
+  { label: '我不确定', why: '不确定也没关系，探索一会把四个工具逐个调用一遍，看 bench 碰上过不了校验的源码会怎样。' },
 ]
 
 const checkpoint = [
@@ -46,7 +46,7 @@ const checkpoint = [
     q: '假设你给工具箱加第五个工具 profile：编译以后，交回这一版 kernel 每个线程用了几个寄存器。Agent 交来的源码编译不过，profile 该交回什么？',
     options: [
       { label: '寄存器数写 0：没编译出来，就是没用寄存器', why: '0 是一个能拿来比的数，Agent 会以为这一版特别省寄存器。没跑出来的数，不能编一个交回去。' },
-      { label: '编译的失败：stage 是 compile，带上行号和那一行', correct: true, why: 'profile 先跑编译，没过就停，交回编译的观察：和 bench 先跑校验一样。Agent 照行号改完，再调用 profile。' },
+      { label: '编译的失败：stage 是 compile，带上行号和那一行代码', correct: true, why: 'profile 先跑编译，没过就停，交回编译的观察：和 bench 先跑校验一样。Agent 照行号改完，再调用 profile。' },
       { label: '只写一句「profile 失败」', why: 'Agent 分不清是编译没过，还是 profile 自己出了错，只能再试一次或者乱改。交回前一步的失败，原因和位置都在里面。' },
     ],
   },
@@ -94,7 +94,7 @@ Agent 交来一版融合 bias + GELU，漏了边界检查。计时用的 {{ TIMI
 
 <Predict :stage="S" id="at-p-gate" question="Agent 调用 bench，想知道这一版有多快。工具箱该交回什么？" :options="pGate">
 
-探索一把四个工具逐个调用一遍。
+探索一会把四个工具逐个调用一遍。
 
 </Predict>
 
@@ -109,7 +109,7 @@ tools = agentlab.Toolbox(ROUTE)  # ROUTE 是 "hip" 或 "triton"：Agent 改哪�
 tools.check(tools.start)         # 和 Agent 调用 check 一样：交源码，拿回一份观察
 ```
 
-起点是 {{ FUSION.code }} 关动手里的加偏置 kernel，入口改名叫 bias_gelu，还没有 GELU。换一换工具和参数：
+起点是 {{ FUSION.code }} 关「动手」里的加偏置 kernel，入口改名叫 bias_gelu，还没有 GELU。换一换工具和参数：
 
 <ToolCall />
 
@@ -119,7 +119,7 @@ tools.check(tools.start)         # 和 Agent 调用 check 一样：交源码，�
 
 失败的观察要说清三件事：停在哪一步（stage），为什么（reason），在哪（行号，或者出错的形状和元素）。Agent 照这几项，就找得到要改的那一行。
 
-Notebook 准备了三份源码，各有一处毛病：编译不过；没有边界检查；偏置没取模（{{ FUSION.code }} 关讲过的那个错）。三份都交给 check，再换一种交法，看 Agent 能拿到多少：
+Notebook 准备了三份源码，各有一处毛病：编译不过；没有边界检查；偏置没取模（{{ FUSION.code }} 关讲过的那个错）。三份都交给 check，再换一种返回方式，看 Agent 能拿到多少：
 
 <FaultReport />
 
@@ -135,7 +135,7 @@ Agent 每一步只改一处，改哪里全看上一步的观察。下面这段�
 
 <AgentReplay />
 
-第 1 步的 wrong_value 让它补上 GELU。第 2 步的 compile_error 指到那一行（HIP 第 3 行、Triton 第 11 行），它改成照公式自己算。第 3 步 out_of_bounds 的 `"after": 72`，让它想起丢掉的边界检查。
+第 1 步的 wrong_value 让它补上 GELU。第 2 步的 compile_error 指到那一行（HIP 第 3 行、Triton 第 11 行），它改成照公式自己算。第 3 步 out_of_bounds 的 `"after": 72`，让它想起漏掉的边界检查。
 
 收尾时它说：bench 只给了耗时，不知道比 torch 快多少、离拷贝还差多少。挑战里你要补的分析工具，回答的就是这两个问题。
 
@@ -219,7 +219,7 @@ bench、analyze 先跑校验，没过校验时交回的就是上面 check 那几
 
 拷贝读一遍、写一遍，搬的字节和这个算子差不多，又不做计算，是它能追的上限（{{ FUSION.code }} 关的 ★3 也拿它比）。vs_copy 到 {{ NEAR_ROOF }} 算贴近屋顶。
 
-你写的 analyze 把测量变成 Agent 照着做的结论，改标了 TODO 的两处：
+你写的 analyze 把测量结果变成 Agent 能照着做的结论，改标了 TODO 的两处：
 
 ```python
 def analyze(m):  # m：tools.measure 交回的观察
@@ -233,7 +233,7 @@ def analyze(m):  # m：tools.measure 交回的观察
 checks = agentlab.check_analyze(analyze)
 ```
 
-失败原样交回，也是守门：Agent 才看得到停在哪一步、为什么。`check_analyze` 拿六个样例核对：两个没量出数的要原样交回，四个量出数的要和工具箱自带的分析一致。六个全 ✓ 拿 ★1，TODO 原样时六个都 ✗。
+失败原样交回，也是守门：Agent 才看得到停在哪一步、为什么。`check_analyze` 拿六个样例核对：两个没量出数的要原样交回，四个量出数的要和工具箱自带的分析一致。六个全 ✓ 拿 ★1，TODO 没改时六个都 ✗。
 
 **量一量 Agent 交的 kernel**：`tools.use(analyze)` 把你的函数装进工具箱，再分析探索三里 Agent 交的那一版。
 

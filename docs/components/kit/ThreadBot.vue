@@ -9,7 +9,7 @@
  *
  * 五种状态都有形状差别，不靠颜色区分（01 第 7 节）：
  *   写入 = 抱着数据块；检查后跳过 = 熄屏闭眼 + 头顶 z；越界 = 倾斜 12° + 红屏 + 叹号；
- *   重复计算 = ×2 标；等待同步 = 举手。每个机器人都有 aria-label。
+ *   重复计算 = 两个叠在一起的方块（不写数字，免得当成次数）；等待同步 = 举手。每个机器人都有 aria-label。
  */
 import { computed } from 'vue'
 
@@ -78,7 +78,7 @@ const label = computed(() => {
   >
     <ellipse class="b-shadow" cx="28" cy="65" rx="15" ry="2.5" />
 
-    <!-- 越界时整个身子倾斜 12°（叹号、z、×2 标不跟着转） -->
+    <!-- 越界时整个身子倾斜 12°（叹号、z、重复标不跟着转） -->
     <g :transform="state === 'oob' ? 'rotate(12 28 34)' : undefined">
       <path class="b-line" d="M28 13 V7" stroke-width="1.6" stroke-linecap="round" />
       <circle class="b-lamp" cx="28" cy="5.5" r="3" stroke-width="1.3" />
@@ -128,10 +128,11 @@ const label = computed(() => {
       <text class="b-zzz" x="50" y="7" font-size="7">z</text>
     </g>
 
-    <!-- 重复计算：×2 标 -->
+    <!-- 重复计算：两个叠在一起的方块 -->
     <g v-else-if="state === 'dup'">
       <rect class="b-dup" x="40" y="3" width="18" height="11" rx="5.5" />
-      <text class="b-dup-text" x="49" y="11.5" text-anchor="middle" font-size="8">×2</text>
+      <rect class="b-dup-mark" x="44.5" y="5" width="5" height="5" rx="1" stroke-width="1.1" />
+      <rect class="b-dup-mark" x="48" y="7.2" width="5" height="5" rx="1" stroke-width="1.1" />
     </g>
   </svg>
 </template>
@@ -185,8 +186,9 @@ const label = computed(() => {
 .b-alert-dot { fill: var(--hg-art-white); }
 .b-dup { fill: var(--hg-art-amber); }
 
-.b-label,
-.b-dup-text {
+.b-dup-mark { fill: var(--hg-art-amber); stroke: var(--hg-art-line); }
+
+.b-label {
   fill: var(--hg-art-line);
   font-family: var(--hg-font-mono);
   font-weight: 700;

@@ -103,8 +103,8 @@ const orderText = computed(() => {
       : 'GPUOpen 的写法：lane i 拿前 8 个 K，lane i + 16 拿后 8 个；Notebook 的 one_wmma 就这样读。换成 ISA 的表看看哪些格子变了。'
   }
   return transposed.value
-    ? 'A、B 对调以后，指令的第一个源是 B（Bᵀ），第二个是 A，算出来的是 Cᵀ。每个 lane 手里的 A、B 还是那几个数；变的是 C：一个 lane 拿一行上连着的 8 个数，转成 FP16 是 16 字节，写回去一条就够。'
-    : '照写时 C 按列分：一个 lane 拿一列上的 8 个数，在显存里隔 N 个一个，写回去要 8 次。换成「对调」看看 Triton 编出来的排法。'
+    ? 'A、B 对调以后，指令的第一个源操作数是 B（Bᵀ），第二个是 A，算出来的是 Cᵀ。每个 lane 手里的 A、B 还是那几个数；变的是 C：一个 lane 拿一行上连着的 8 个数，转成 FP16 是 16 字节，写回去一条就够。'
+    : '照写时 C 按列分：一个 lane 拿一列上的 8 个数，在显存里相邻两个相隔 N 个，写回去要 8 次。换成「对调」看看 Triton 编出来的排法。'
 })
 
 const cursorText = computed(() => {
@@ -177,7 +177,7 @@ function onKey(event: KeyboardEvent) {
       class="wl__fig"
       tabindex="0"
       role="group"
-      :aria-label="`${cName} 的 16 × 16 个格子：方向键换一格，Home、End 跳到这一行两头；lane 换成拿着这一格的那个`"
+      :aria-label="`${cName} 的 16 × 16 个格子：方向键换一格，Home、End 跳到这一行两头；自动切到拿着这一格的 lane`"
       :aria-describedby="readoutId"
       @keydown="onKey"
     >

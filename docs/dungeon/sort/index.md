@@ -68,9 +68,9 @@ const HINTS = {
 - ★1：七种形状各校验一遍：一行只有一个数的、不满一个 wave 的、不是 2 的幂的、正好 {{ NOTEBOOK.cols }} 个的都有。排序只挪动数，结果要和 `torch.sort` 逐位相同；还查有没有写到输出外面。
 - ★2、★3：在 {{ NOTEBOOK.rows }} × {{ NOTEBOOK.cols }} 上，`hg.compare` 和 `torch.sort`、`copy_` 比。比 `torch.sort` 快拿 ★2；有 copy {{ STAR3 }}% 的速度拿 ★3。
 
-`torch.sort` 搬的字节比你多：它总要交出每个数原来在第几列。按 PyTorch 2.9.0 的源码（出处在题解后面），一行不超过 4096 个时，它先把 x 拷进 values，再给 indices 填上 0、1、2……，然后连 values 带 indices 原地排，一个数至少搬 {{ TORCH_BYTES_PER_VALUE }} 字节；你的只排数，读写各一次，8 字节。所以 ★2 不难，★3 才是目标：排序的那几步藏进读写显存的时间里。
+`torch.sort` 搬的字节比你多：它总要返回每个数原来在第几列。按 PyTorch 2.9.0 的源码（出处在题解后面），一行不超过 4096 个时，它先把 x 拷进 values，再给 indices 填上 0、1、2……，然后连 values 带 indices 原地排，一个数至少搬 {{ TORCH_BYTES_PER_VALUE }} 字节；你的只排数，读写各一次，8 字节。所以 ★2 不难，★3 才是目标：排序的那几步藏进读写显存的时间里。
 
-TODO 原样只有一行一个数的那种碰巧对：跨 lane 的那几步（Triton 版是每一步）拿的是自己，等于没比。改对以后，跨 lane 的换数用的是 `ds_bpermute_b32`：参考机器上两条路线都有 ★2，没有 ★3。没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
+TODO 保持原样时，只有一行一个数的那种碰巧对：跨 lane 的那几步（Triton 版是每一步）拿的是自己，等于没比。改对以后，跨 lane 的换数用的是 `ds_bpermute_b32`：参考机器上两条路线都有 ★2，没有 ★3。没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
 
 <LabCard :hints="HINTS" />
 
@@ -146,27 +146,27 @@ def sort_kernel(x_ptr, out_ptr, cols, BLOCK: tl.constexpr, LOG: tl.constexpr):  
 
 为什么这样写：
 
-- **一个 lane 拿 8 个挨着的数。** 第 e 个数和第 e ^ j 个只差在第 j 位上。挨着放时，第 0～2 位是寄存器号，j = 1、2、4 的几步都在同一个 lane 里；第 3～7 位是 lane 号，只有 j = 8～128 的几步要跨 lane：{{ STEPS }} 步里 {{ BLOCKED.steps }} 步，隔着放是 {{ STRIDED.steps }} 步。读一行时，一个 lane 正好 32 字节挨着，两条 16 字节的读（{{ MEM.code }} 的[向量化加载](/handbook/#vector-load)）。
+- **一个 lane 拿 8 个挨着的数。** 第 e 个数和第 e ^ j 个只差在 j 对应的那一位上。挨着放时，第 0～2 位是寄存器号，j = 1、2、4 的几步都在同一个 lane 里；第 3～7 位是 lane 号，只有 j = 8～128 的几步要跨 lane：{{ STEPS }} 步里 {{ BLOCKED.steps }} 步，隔着放是 {{ STRIDED.steps }} 步。读一行时，一个 lane 正好 32 字节挨着，两条 16 字节的读取指令（{{ MEM.code }} 的[向量化加载](/handbook/#vector-load)）。
 - **跨 lane 不用 `__shfl_xor`。** 两个 lane 的号差 1、2、4、8 时在同一行 16 个 lane 里，[DPP](/handbook/#dpp) 的 `row_xmask` 一条指令取过来；差 16 时，`v_permlanex16_b32` 到另一行取同一个位置（{{ WAVE.code }}）。`__shfl_xor` 编成 `ds_bpermute_b32`，要等 LDS 的硬件把数送回来；DPP 和 permlanex16 都不碰 LDS。参考记录里，`hg.exchanges` 在参考解的汇编里数出 {{ H.exchanges.dpp }} 条 `v_mov_b32_dpp`、{{ H.exchanges.permlane }} 条 `v_permlanex16_b32`，正好是 {{ BLOCKED.steps }} 步 × 每个 lane {{ PER_LANE }} 个数；没有一条读写 LDS 的指令。
-- **`tl.sort` 不按下标取。** Triton 3.9.0 的 `tl.sort` 也是双调排序：把 {{ NOTEBOOK.cols }} 个数排成 8 维、每维 2 个的方块，每一步沿一维把一对的两个数异或在一起（`xor_sum`），自己再异或一次，就拿到了另一个数：a ^ (a ^ b) = b。沿 lane 排开的那几维，编出来是 DPP 的 `row_xmask` 和 `v_permlanex16_b32`：参考记录里，`hg.exchanges` 在一个 wave 的版本里数出 {{ T.exchanges.dpp }} 条 DPP、{{ T.exchanges.permlane }} 条 permlanex16，没有 `ds_bpermute_b32`。TODO 改好的 `tl.gather` 版有 {{ GATHER }} 条 `ds_bpermute_b32`：{{ STEPS }} 步，每一步每个数一条，它不知道另一个数是不是就在同一个 lane 里。
+- **`tl.sort` 不按下标取。** Triton 3.9.0 的 `tl.sort` 也是双调排序：把 {{ NOTEBOOK.cols }} 个数排成 8 维、每维 2 个的方块，每一步沿一维把一对的两个数异或在一起（`xor_sum`），自己再异或一次，就拿到了另一个数：a ^ (a ^ b) = b。沿 lane 排开的那几维，编出来是 DPP 的 `row_xmask` 和 `v_permlanex16_b32`：参考记录里，`hg.exchanges` 在一个 wave 的版本里数出 {{ T.exchanges.dpp }} 条 DPP、{{ T.exchanges.permlane }} 条 permlanex16，没有 `ds_bpermute_b32`。改好 TODO 后的 `tl.gather` 版有 {{ GATHER }} 条 `ds_bpermute_b32`：{{ STEPS }} 步，每一步每个数一条，它不知道另一个数是不是就在同一个 lane 里。
 - **补的放 +∞。** 双调排序只对 2 的幂个数成立。一行不满 {{ NOTEBOOK.cols }} 个时补到 {{ NOTEBOOK.cols }} 个，补的数排完都在最后，不写回去。
 
 HIP 版参考解编出来一千四百多条指令，大多是 `v_min`、`v_max` 和挑一个的 `v_cndmask`：每一步每个数都要算一遍。一行的读写只有 2 KB，这些运算能不能藏进读写显存的时间里，要看一条 SIMD 上同时住几个 wave（{{ OCC.code }}）。
 
 <RouteBlock route="hip">
 
-**这道题的参考记录**：交成绩那张表里，参考解 {{ H.board.mine }} ms，copy {{ H.board.copy }} ms，差不到 1%：排序的运算几乎全藏进了读写显存的时间里，三颗星。`torch.sort` 要 {{ H.board.torch }} ms，只有 copy 的 {{ vs(H.board, 'torch', 'copy') }}，参考解的速度是它的 {{ vs(H.board, 'mine') }} 倍。动手里的 `hg.trace` 记下 `torch.sort` 启动了 {{ H.radix.kernels }} 个 kernel，最后的基数排序 `radixSortKVInPlace` 一个就要 {{ H.radix.us }} µs，占 GPU 时间的 {{ H.radix.share }}。
+**这道题的参考记录**：交成绩那张表里，参考解 {{ H.board.mine }} ms，copy {{ H.board.copy }} ms，差不到 1%：排序的运算几乎全藏进了读写显存的时间里，三颗星。`torch.sort` 要 {{ H.board.torch }} ms，速度只有 copy 的 {{ vs(H.board, 'torch', 'copy') }}，参考解的速度是它的 {{ vs(H.board, 'mine') }} 倍。「动手」里的 `hg.trace` 记下 `torch.sort` 启动了 {{ H.radix.kernels }} 个 kernel，最后的基数排序 `radixSortKVInPlace` 一个就要 {{ H.radix.us }} µs，占 GPU 时间的 {{ H.radix.share }}。
 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**这道题的参考记录**：交成绩那张表里，`tl.sort` 的参考解 {{ T.board.mine }} ms，copy {{ T.board.copy }} ms，慢 {{ slower(T.board) }}%，三颗星。`torch.sort` 要 {{ T.board.torch }} ms，只有 copy 的 {{ vs(T.board, 'torch', 'copy') }}，参考解的速度是它的 {{ vs(T.board, 'mine') }} 倍。动手里的 `hg.trace` 记下 `torch.sort` 启动了 {{ T.radix.kernels }} 个 kernel，最后的基数排序 `radixSortKVInPlace` 一个就要 {{ T.radix.us }} µs，占 GPU 时间的 {{ T.radix.share }}。
+**这道题的参考记录**：交成绩那张表里，`tl.sort` 的参考解 {{ T.board.mine }} ms，copy {{ T.board.copy }} ms，慢 {{ slower(T.board) }}%，三颗星。`torch.sort` 要 {{ T.board.torch }} ms，速度只有 copy 的 {{ vs(T.board, 'torch', 'copy') }}，参考解的速度是它的 {{ vs(T.board, 'mine') }} 倍。「动手」里的 `hg.trace` 记下 `torch.sort` 启动了 {{ T.radix.kernels }} 个 kernel，最后的基数排序 `radixSortKVInPlace` 一个就要 {{ T.radix.us }} µs，占 GPU 时间的 {{ T.radix.share }}。
 
 </RouteBlock>
 
 <DeepDive title="出处：双调排序、torch.sort 怎么排、tl.sort 怎么拿到另一个数">
 
-- Batcher（AFIPS 1968，[Sorting networks and their applications](https://doi.org/10.1145/1468075.1468121)）：先升后降（或先降后升）的序列叫双调序列；把它的前一半和后一半一一比较、交换，两半各自还是双调的，前一半都不比后一半大，再各自往下分。排 2^p 个数要 p(p + 1) / 2 层，每层 2^(p−1) 个比较。
+- Batcher（AFIPS 1968，[Sorting networks and their applications](https://doi.org/10.1145/1468075.1468121)）：先升后降（或先降后升）的序列叫双调序列；把它的前一半和后一半一一比较、交换，两半各自还是双调的，前一半都不比后一半大，再各自往下分。排 2^p 个数要 p(p + 1) / 2 层，每层 2^(p−1) 次比较。
 - PyTorch 2.9.0 的 [Sort.cpp](https://github.com/pytorch/pytorch/blob/v2.9.0/aten/src/ATen/native/cuda/Sort.cpp)、[Sort.h](https://github.com/pytorch/pytorch/blob/v2.9.0/aten/src/ATen/native/cuda/Sort.h)、[Sort.cu](https://github.com/pytorch/pytorch/blob/v2.9.0/aten/src/ATen/native/cuda/Sort.cu)：一行不超过 4096 个时，先给 indices 填上位置、把 x 拷进 values，再原地连 values 带 indices 一起排。不超过 32 个、不要求稳定时用双调排序；在 ROCm 上，33～4096 个用块内的基数排序（MediumRadixSort），256、512 个都补成 1024 个一起排，每个线程 8 个。
 - Triton 3.9.0 的 [standard.py](https://github.com/triton-lang/triton/blob/v3.9.0/python/triton/language/standard.py)：`sort` 调 `sort_impl`，先 `reshape` 成每维 2 个的方块，`_compare_and_swap` 用 `xor_sum` 拿到另一个数，`_bitonic_merge_hypercube` 一维一维地比。
 - DPP 的 `row_xmask`、`v_permlanex16_b32` 在 RDNA4 指令集手册 7.9.1 节和 16.12 节，用法同 {{ WAVE.code }}。

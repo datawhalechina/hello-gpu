@@ -108,7 +108,7 @@ const readout = computed(() => {
       <template v-else>
         <Knob label="一圈算几个数" code="BLOCK" :options="TRITON_BLOCKS" v-model="block" />
         <Knob label="每个 program 几个 wave" code="num_warps" :options="TRITON_WARPS" v-model="warps" />
-        <Knob label="提前几圈发读" code="num_stages" :options="TRITON_STAGES" v-model="stages" />
+        <Knob label="提前几圈发起读取" code="num_stages" :options="TRITON_STAGES" v-model="stages" />
       </template>
     </div>
 
@@ -128,7 +128,7 @@ const readout = computed(() => {
       </div>
       <div v-if="row.scratch" class="rb__spill">
         <span class="rb__spill-tag">溢出</span>
-        放不下的 {{ spilledRegs }} 个寄存器那么多的值存进 scratch：每个 lane {{ row.scratch }} 字节，在显存里；汇编里多了 {{ row.scratchOps }} 条 scratch_ 指令。
+        放不下的值（相当于 {{ spilledRegs }} 个寄存器）存进 scratch：每个 lane {{ row.scratch }} 字节，在显存里；汇编里多了 {{ row.scratchOps }} 条 scratch_ 指令。
       </div>
     </div>
 

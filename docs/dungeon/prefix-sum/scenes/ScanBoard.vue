@@ -47,7 +47,7 @@ const shelfStat = computed(() => {
   if (taken.length) parts.push(`这一步取了第 ${spans(taken)} 格`)
   if (put.length) parts.push(`这一步放了第 ${spans(put)} 格`)
   if (stale.length) parts.push(`第 ${spans(stale)} 格被取的时候，这一轮已经加过了（标「!」）`)
-  if (!b.exact) parts.push('你的写法重算不出每一格的数，格子里不写数')
+  if (!b.exact) parts.push('你的写法算不出每一格的数，格子里不写数')
   return `${parts.join('；')}。`
 })
 
