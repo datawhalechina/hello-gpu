@@ -354,10 +354,28 @@ def online_kernel(x_ptr, out_ptr, cols, BLOCK: tl.constexpr):
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，两件事，三颗星和任务卡上写的一样：
+挑战在实验室 Notebook 里做：先把 `one_read` 写对，再和 `torch.softmax` 比速度。
 
-- ★1：写只读一遍的 `one_read`。一行读进寄存器就不再回显存，最大值、指数和、结果都从寄存器里算。改标了 TODO 的地方：一是先减最大值，二是没有数的位置填 -∞。`hg.check` 用七种形状校验，参考答案是 `torch.softmax`；输入都先过 `shifted`，有整行加 1000 的，也有减 1000 的，`guard=True` 还查有没有写到输出外面。
-- ★2、★3：`hg.compare` 在 {{ SHAPE }} 上比 `torch.softmax` 和你的 `one_read`。「相对 torch」是 torch 的耗时 ÷ 你的耗时：不小于 0.8 拿 ★2，不小于 1 拿 ★3，也就是比 torch 快。
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '达到 torch 的八成', '比 torch 快']" note="">
+<template #star1>
+
+- **写什么**：只读一遍的 `one_read`。一行读进寄存器就不再回显存，最大值、指数和、结果都从寄存器里算。
+- **改哪里**：标了 TODO 的地方。一是先减最大值，二是没有数的位置填 -∞。
+- **怎么查**：`hg.check` 用七种形状校验，参考答案是 `torch.softmax`。输入都先过 `shifted`，有整行加 1000 的，也有减 1000 的；`guard=True` 还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **怎么比**：`hg.compare` 在 {{ SHAPE }} 上比 `torch.softmax` 和你的 `one_read`。
+- **看哪里**：「相对 torch」那一列，是 torch 的耗时 ÷ 你的耗时，不小于 0.8 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：还是「相对 torch」那一列，不小于 1 就拿到。
+
+</template>
+</StarGoals>
 
 TODO 原样时，加了 1000 的那一行 e¹⁰⁰⁰ 是 inf，七种形状都不对。只减了最大值、空位还填 0，也有好几种不对：减 1000 的那一行，填进去的 0 成了最大值。
 

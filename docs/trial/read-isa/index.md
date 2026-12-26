@@ -336,7 +336,23 @@ TTIR 是不管硬件的块级程序；TTGIR 给数据挂上布局，定下每个
 
 挑战在实验室 Notebook 里做：一组只有一个 wave，组数等于 SIMD 数，让每个 wave 一圈同时在路上的读多起来。{{ PREV.code }} 关的挑战在示意模型里排指令；这一关在真卡上改源码，用汇编验收。
 
-三颗星和任务卡上写的一样。★1 用七个长度校验：有比一轮还短的、凑不满整圈的、要转很多圈的，`guard=True` 还查有没有写到输出外面。★2 看 `hg.isa` 从汇编里数的同时在路上的读：你的版本要到 add_loop 的 4 倍。★3 计时：wave 一样少，耗时不到 add_loop 的一半。
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '同时读得更多', '快一倍以上']" unordered note="">
+<template #star1>
+
+- **怎么查**：用七个长度校验：有比一轮还短的、凑不满整圈的、要转很多圈的；`guard=True` 还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **看哪里**：`hg.isa` 从汇编里数的同时在路上的读，你的版本要到 add_loop 的 4 倍。
+
+</template>
+<template #star3>
+
+- **怎么比**：计时。wave 一样少，耗时不到 add_loop 的一半。
+
+</template>
+</StarGoals>
 
 <RouteBlock route="hip">
 

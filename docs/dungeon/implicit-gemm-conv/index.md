@@ -71,12 +71,26 @@ cuDNN 的论文写的就是后一种：不在显存里展开，只在片上按�
 
 挑战在实验室 Notebook 里做。先在「动手」里看两件事：先展开再乘和 `F.conv2d` 算的一样；展开那一步启动了哪几个 kernel（{{ BEHIND.code }} 的 `hg.trace`），多花了多少时间。然后补全 `conv`：
 
-- ★1：七种形状各校验一遍：1 × 1 的图、只有 3 个通道的（第一层的 RGB）、只有一行的、正好整块的、哪一维都不是块的整数倍的、通道多的都有。参考答案是 `F.conv2d` 按 FP64 算，误差放宽到 atol = 1e-2、rtol = 2e-3，同 {{ MATRIX.code }}；还查有没有写到输出外面。
-- ★2、★3：在 Notebook 那批数据上，`hg.compare` 和先展开再乘（im2col + `torch.mm`）、`F.conv2d` 比。比 im2col 快拿 ★2；「相对 torch」不小于 {{ STAR3 }} 拿 ★3。
+<StarGoals :stage="ID" :stars="STARS" :heads="['算对', '比先展开再乘快', '有 torch 一半的速度']" unordered note="没过不扣分：导入的成绩没拿到第 1 颗星算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。">
+<template #star1>
+
+- **怎么查**：七种形状各校验一遍：1 × 1 的图、只有 3 个通道的（第一层的 RGB）、只有一行的、正好整块的、哪一维都不是块的整数倍的、通道多的都有。参考答案是 `F.conv2d` 按 FP64 算，误差放宽到 atol = 1e-2、rtol = 2e-3，同 {{ MATRIX.code }}；还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **怎么比**：在 Notebook 那批数据上，`hg.compare` 和先展开再乘（im2col + `torch.mm`）、`F.conv2d` 比。
+- **看哪里**：比 im2col 快就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：「相对 torch」不小于 {{ STAR3 }} 就拿到。
+
+</template>
+</StarGoals>
 
 原本的 TODO 只读窗口中间那一格，等于 1 × 1 卷积，只有 1 × 1 的两种图碰巧对。改对以后，HIP 版离 ★2 还远：骨架一个 wave 只算 16 × 16，要照 {{ MATRIX.code }} 的办法分块。Triton 版的骨架本来就是 64 × 64 的块、4 个 wave，`tl.dot` 编成 WMMA：参考机器上把 TODO 改对，就有 ★2、★3。
-
-没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
 
 <LabCard :hints="HINTS" />
 

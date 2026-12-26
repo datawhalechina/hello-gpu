@@ -329,10 +329,28 @@ FP32 里两种算法不一样。下面一行 6 个数（示意），装进 8 个
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，两件事，三颗星和任务卡上写的一样：
+挑战在实验室 Notebook 里做：先把只读一遍的 `layer_one` 写对，再和 `F.layer_norm` 比速度。
 
-- ★1：写只读一遍的 `layer_one`。整行留在寄存器里，均值、方差、结果都从寄存器里算。改标了 TODO 的地方：方差换成在寄存器里再走一遍，先减均值再平方，只算有数的位置。`hg.check` 用七种形状校验，形状同 {{ PREV.code }} 关；输入都先过 `shifted`，每三行依次整行加 1000、不变、减 1000；参考答案按 FP64 算，误差放宽到 5 × 10⁻³，`guard=True` 还查有没有写到输出外面。
-- ★2、★3：`hg.compare` 在 {{ SHAPE }} 上比分步写的 `layer_steps`、`F.layer_norm` 和你的 `layer_one`。「相对 torch」是 torch 的耗时 ÷ 你的耗时：不小于 0.8 拿 ★2，不小于 1.02 拿 ★3，也就是比 torch 至少快 2%。
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '达到 torch 的八成', '比 torch 快 2%']" note="">
+<template #star1>
+
+- **写什么**：只读一遍的 `layer_one`。整行留在寄存器里，均值、方差、结果都从寄存器里算。
+- **改哪里**：标了 TODO 的地方。方差换成在寄存器里再走一遍，先减均值再平方，只算有数的位置。
+- **怎么查**：`hg.check` 用七种形状校验，形状同 {{ PREV.code }} 关。输入都先过 `shifted`，每三行依次整行加 1000、不变、减 1000；参考答案按 FP64 算，误差放宽到 5 × 10⁻³，`guard=True` 还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **怎么比**：`hg.compare` 在 {{ SHAPE }} 上比分步写的 `layer_steps`、`F.layer_norm` 和你的 `layer_one`。
+- **看哪里**：「相对 torch」那一列，是 torch 的耗时 ÷ 你的耗时，不小于 0.8 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：还是「相对 torch」那一列，不小于 1.02 就拿到。
+
+</template>
+</StarGoals>
 
 ★3 要快出 2%，是因为 `F.layer_norm` 已经贴着峰值带宽跑：参考记录（{{ REF.name }}）里，它占峰值的 101.8%（HIP）、101.9%（Triton）。默认配置的 HIP 版 layer_one 和它一样快（相对 torch 1.00），谁快谁慢差在噪声里；调过配置能快 3%–4%，数字在本节末尾。
 

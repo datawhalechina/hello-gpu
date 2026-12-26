@@ -348,10 +348,28 @@ d 从 wave 大小的一半开始，每步减半：后一半 lane 的数加到前
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，两件事，三颗星和任务卡上写的一样：
+挑战在实验室 Notebook 里做：先把求和改成求最大值，再和 `torch.amax` 比速度。
 
-- ★1：把两阶段的求和改成求最大值。`partial_max` 照着 `partial_sum` 写，改标了 TODO 的地方：合并从相加换成取大的那个，起点和没有数的位置换成单位元 -∞。`hg.check` 校验七个长度，参考答案是 `torch.amax`：有只有一个数的、不到一个 wave 的、比一轮多一个的，也有要读好多轮的。
-- ★2、★3：`hg.compare` 比 `torch.amax(x)` 和你的两阶段求最大值。「相对 torch」是 torch 的耗时 ÷ 你的耗时：不小于 0.8 拿 ★2，不小于 0.95 拿 ★3。
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '达到 torch 的八成', '追上 torch']" note="">
+<template #star1>
+
+- **做什么**：把两阶段的求和改成求最大值。`partial_max` 照着 `partial_sum` 写。
+- **改哪里**：标了 TODO 的地方。合并从相加换成取大的那个，起点和没有数的位置换成单位元 -∞。
+- **怎么查**：`hg.check` 校验七个长度，参考答案是 `torch.amax`：有只有一个数的、不到一个 wave 的、比一轮多一个的，也有要读好多轮的。
+
+</template>
+<template #star2>
+
+- **怎么比**：`hg.compare` 比 `torch.amax(x)` 和你的两阶段求最大值。
+- **看哪里**：「相对 torch」那一列，是 torch 的耗时 ÷ 你的耗时，不小于 0.8 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：还是「相对 torch」那一列，不小于 0.95 就拿到。
+
+</template>
+</StarGoals>
 
 校验前数都先减去 10，全成了负数。没有数的位置要是拿 0 顶上，0 就成了最大值，这样的错一定查得出来。没改 TODO 时 `partial_max` 算的还是和，只有长度 1 碰巧对。
 

@@ -291,6 +291,8 @@ Linux 上在 `/sys/class/drm/card<N>/device/power_dpm_force_performance_level` �
 
 挑战在实验室 Notebook 里做：先用三样证据给一个慢 kernel 定罪，再改一行，用同样的证据证明改对了。
 
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '访存的周期降下来', '追上 vector_add']" unordered note="" />
+
 **给 chunks 定罪**：chunks 也是 vector add。每个 wave 管连续 1024 个数，每个线程转 32 圈、一圈算一个：
 
 ```cpp

@@ -215,7 +215,7 @@ def add_sub(a, b, c, d):
 
 工作单多了一个空 k：这个线程算第几格。条件决定谁做加法，k 决定算哪一格。
 
-这是星级挑战：{{ CHALLENGE_N }} 个和、{{ CHALLENGE_N }} 个差都算对，拿第一颗星；没有一支小队在岔路口分成两拨，拿第二颗；换成 {{ WIDE_N }} 个和、{{ WIDE_N }} 个差（派 {{ 2 * WIDE_N }} 个线程），同一份代码照样算对、照样不分岔，拿第三颗。没过不扣分，没过两次以后会出现提示。
+<StarGoals :stage="S" :stars="STAR_LABELS" :heads="['算对', '不分岔', '换一批数也行']" />
 
 <ForkSandbox part="challenge" />
 

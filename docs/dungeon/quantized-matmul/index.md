@@ -71,12 +71,27 @@ INT8 换来的是速度。RDNA4 的 IU8 WMMA（`v_wmma_i32_16x16x16_iu8`）一�
 
 挑战在实验室 Notebook 里做。先在「动手」里看两件事：每行一个 scale 和整个矩阵一个 scale 各差多少；scale 提到求和外面以后，整数和有多大、量化带来多少误差。然后补全 `qmm`：
 
-- ★1：七种形状各校验一遍：一个 token 的、K 只有 16 的、正好整块的、M、N 都不是块的整数倍的、K 有 4096 的都有。`hg.check` 的随机数先量化再交给 `qmm`；参考答案用同样的整数按 FP64 乘，再乘两个 scale，误差同 {{ MATRIX.code }}；还查有没有写到输出外面。
-- ★2、★3：在 {{ NOTEBOOK.M }} × {{ NOTEBOOK.K }} 乘 {{ NOTEBOOK.K }} × {{ NOTEBOOK.N }} 上，`hg.compare` 和不量化的 `torch.mm`（FP16）比。「相对 torch」不小于 {{ STAR2 }} 拿 ★2，不小于 1，也就是比它快，拿 ★3。
+<StarGoals :stage="ID" :stars="STARS" :heads="['算对', '达到 torch 的六成', '比 torch 快']" note="没过不扣分：导入的成绩没拿到第 1 颗星算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。">
+<template #star1>
+
+- **怎么查**：七种形状各校验一遍：一个 token 的、K 只有 16 的、正好整块的、M、N 都不是块的整数倍的、K 有 4096 的都有。
+- **和谁比**：`hg.check` 的随机数先量化再交给 `qmm`；参考答案用同样的整数按 FP64 乘，再乘两个 scale，误差同 {{ MATRIX.code }}；还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **怎么比**：在 {{ NOTEBOOK.M }} × {{ NOTEBOOK.K }} 乘 {{ NOTEBOOK.K }} × {{ NOTEBOOK.N }} 上，`hg.compare` 和不量化的 `torch.mm`（FP16）比。
+- **看哪里**：「相对 torch」不小于 {{ STAR2 }} 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：还是「相对 torch」那一列，不小于 1 就拿到。
+
+</template>
+</StarGoals>
 
 TODO 原样不改，七种形状都 ✗：HIP 版两处，WMMA 把 A、B 当无符号读，写回时也没乘 scale；Triton 版一处，没乘 scale。改对以后，HIP 版离 ★2 还远：骨架一个 wave 只算 16 × 16，要照 {{ MATRIX.code }} 的办法分块。Triton 版的骨架是 64 × 64 的块、`tl.dot`：参考机器上把 TODO 改对就有 ★2，★3 还要试 `config` 里块的大小、`num_warps` 和 `num_stages`。
-
-没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
 
 <LabCard :hints="HINTS" />
 

@@ -65,12 +65,28 @@ const HINTS = {
 
 挑战在实验室 Notebook 里做。先在「动手」里用 torch 把双调排序一步一步做一遍，和 `torch.sort` 对一对；再看 `torch.sort` 在这批数据上比拷贝慢几倍、启动了哪几个 kernel。然后补全 `sort_rows`：
 
-- ★1：七种形状各校验一遍：一行只有一个数的、不满一个 wave 的、不是 2 的幂的、正好 {{ NOTEBOOK.cols }} 个的都有。排序只挪动数，结果要和 `torch.sort` 逐位相同；还查有没有写到输出外面。
-- ★2、★3：在 {{ NOTEBOOK.rows }} × {{ NOTEBOOK.cols }} 上，`hg.compare` 和 `torch.sort`、`copy_` 比。比 `torch.sort` 快拿 ★2；有 copy {{ STAR3 }}% 的速度拿 ★3。
+<StarGoals :stage="ID" :stars="STARS" :heads="['排对', '比 torch.sort 快', '追上拷贝的八成']" unordered note="没过不扣分：导入的成绩没拿到第 1 颗星算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。">
+<template #star1>
+
+- **怎么查**：七种形状各校验一遍。排序只挪动数，结果要和 `torch.sort` 逐位相同；还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **怎么比**：在 {{ NOTEBOOK.rows }} × {{ NOTEBOOK.cols }} 上，`hg.compare` 和 `torch.sort`、`copy_` 比。
+- **看哪里**：比 `torch.sort` 快就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：有 copy {{ STAR3 }}% 的速度就拿到。
+
+</template>
+</StarGoals>
 
 `torch.sort` 搬的字节比你多：它总要返回每个数原来在第几列。按 PyTorch 2.9.0 的源码（出处在题解后面），一行不超过 4096 个时，它先把 x 拷进 values，再给 indices 填上 0、1、2……，然后连 values 带 indices 原地排，一个数至少搬 {{ TORCH_BYTES_PER_VALUE }} 字节；你的只排数，读写各一次，8 字节。所以 ★2 不难，★3 才是目标：排序的那几步藏进读写显存的时间里。
 
-TODO 保持原样时，只有一行一个数的那种碰巧对：跨 lane 的那几步（Triton 版是每一步）拿的是自己，等于没比。改对以后，跨 lane 的换数用的是 `ds_bpermute_b32`：参考机器上两条路线都有 ★2，没有 ★3。没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
+TODO 保持原样时，只有一行一个数的那种碰巧对：跨 lane 的那几步（Triton 版是每一步）拿的是自己，等于没比。改对以后，跨 lane 的换数用的是 `ds_bpermute_b32`：参考机器上两条路线都有 ★2，没有 ★3。
 
 <LabCard :hints="HINTS" />
 

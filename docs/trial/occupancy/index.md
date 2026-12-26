@@ -347,7 +347,25 @@ HIP 路线还有一个词：
 
 ## 挑战：给 heavy 松绑
 
-挑战在实验室 Notebook 里做：heavy 每个线程一圈读得太多，寄存器放不下了。先看它的资源和耗时，再改配置，让寄存器放得下、速度也回来。三颗星和任务卡上写的一样：★1 七个长度加护栏校验；★2 `hg.occupancy` 读 mine 的汇编，VGPR 和要的一样多，没有 scratch；★3 速度至少是 add 的九成。
+挑战在实验室 Notebook 里做：heavy 每个线程一圈读得太多，寄存器放不下了。先看它的资源和耗时，再改配置，让寄存器放得下、速度也回来。
+
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '寄存器放得下', '速度回来']" unordered note="">
+<template #star1>
+
+- **怎么查**：七个长度加护栏校验。
+
+</template>
+<template #star2>
+
+- **看哪里**：`hg.occupancy` 读 mine 的汇编，VGPR 和要的一样多，没有 scratch。
+
+</template>
+<template #star3>
+
+- **看哪里**：`hg.compare` 的「相对 add」那一列，mine 不小于 0.9 就拿到。
+
+</template>
+</StarGoals>
 
 <RouteBlock route="hip">
 

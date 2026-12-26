@@ -60,10 +60,24 @@ GroupNorm 是 Wu 和 He 在 2018 年提出的，原本用在图像上：C 个通
 
 挑战在实验室 Notebook 里做。先在「动手」里看两件事：几种 Norm 在 torch 里怎么对上；`F.group_norm` 启动几个 kernel，比同样大的 `F.layer_norm` 慢多少。然后补全 `group_norm`：
 
-- ★1：七种形状各校验一遍，输入每三行依次加 1000、0、-1000，同 {{ NORM.code }}。列数都是 128 的整数倍：有的只有一段，有的段数比一组里的队数多，也有的少。参考答案按 FP64 算，误差放宽到 5 × 10⁻³；还查有没有写到输出外面。
-- ★2、★3：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }}、每段 {{ SEGMENT }} 列上，`hg.compare` 和 `F.group_norm`、`F.layer_norm` 比。「相对 torch」不小于 1 拿 ★2，也就是比 `F.group_norm` 快；有效带宽达到 `F.layer_norm` 的 90% 拿 ★3。
+<StarGoals :stage="ID" :stars="STARS" :heads="['算对', '打败 F.group_norm', '追上 F.layer_norm']" unordered note="没过不扣分：导入的成绩没拿到第 1 颗星算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。">
+<template #star1>
 
-没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
+- **怎么查**：七种形状各校验一遍，输入每三行依次加 1000、0、-1000，同 {{ NORM.code }}。列数都是 128 的整数倍：有的只有一段，有的段数比一组里的队数多，也有的少。参考答案按 FP64 算，误差放宽到 5 × 10⁻³；还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **怎么比**：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }}、每段 {{ SEGMENT }} 列上，`hg.compare` 和 `F.group_norm`、`F.layer_norm` 比。
+- **看哪里**：「相对 torch」不小于 1 就拿到，也就是比 `F.group_norm` 快。
+
+</template>
+<template #star3>
+
+- **看哪里**：有效带宽达到 `F.layer_norm` 的 90% 就拿到。
+
+</template>
+</StarGoals>
 
 <LabCard :hints="HINTS" />
 

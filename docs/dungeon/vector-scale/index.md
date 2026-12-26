@@ -29,7 +29,7 @@ const GOAL = `派 ${LAUNCH.grid} 组、每组 ${BLOCK} 个线程，把 x 里的 
 
 补两个空：下标 i 和写入前的条件。运行以后，下面会用机器人和格子标出每个线程乘了 x 的哪一格。
 
-没过不扣分：没过 2 次给方向，4 次给位置，6 次可以看答案。
+<StarGoals :stage="EXERCISE_ID" :stars="STAR_LABELS" :heads="['算对', '不越界', '换个派法也行']" note="没过不扣分：没过 2 次给方向，4 次给位置，6 次可以看答案。" />
 
 <ScaleSandbox />
 

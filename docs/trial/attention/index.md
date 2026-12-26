@@ -328,7 +328,25 @@ SDPA 不指定后端时，PyTorch 按输入的形状、类型和这张卡支不�
 
 ## 挑战：任意长度都对、又够快
 
-挑战在实验室 Notebook 里做：`mine` 算 O = softmax(Q·Kᵀ/√d)·V，Q、K、V、O 都是 FP16，d = 64，不带 mask，同 `F.scaled_dot_product_attention(q, k, v)`。★1 七种形状都算对（一个 query 一个 key、一个 query 一千个 key、一千个 query 一个 key、N 和 L 都不是 16 的倍数、key 有 4097 个……），`guard=True` 还查有没有写到输出外面；★2 长序列上 naive 的耗时 ÷ mine 的不小于 {{ STAR2 }}；★3 SDPA 的耗时 ÷ mine 的不小于 {{ STAR3 }}。
+挑战在实验室 Notebook 里做：`mine` 算 O = softmax(Q·Kᵀ/√d)·V，Q、K、V、O 都是 FP16，d = 64，不带 mask，同 `F.scaled_dot_product_attention(q, k, v)`。
+
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '比 naive 快一倍', '有 SDPA 一半的速度']" unordered note="">
+<template #star1>
+
+- **怎么查**：七种形状都校验，`guard=True` 还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **看哪里**：长序列上，naive 的耗时 ÷ mine 的耗时不小于 {{ STAR2 }} 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：长序列上，mine 的「相对 torch」（SDPA 的耗时 ÷ mine 的耗时）不小于 {{ STAR3 }} 就拿到。
+
+</template>
+</StarGoals>
 
 长序列是 {{ LONG.heads }} 个 head，N = L = {{ LONG.N }}：S 有 {{ trafficBytes(LONG_T.matrix) }}，naive 一共要搬 {{ trafficBytes(LONG_T.naiveBytes) }}；两次矩阵乘一共 {{ (LONG_T.flops / 1e9).toFixed(0) }} GFLOP。
 

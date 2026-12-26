@@ -204,7 +204,7 @@ sum_part[1, 64](d_part, d_out)
 
 三个虚线框由你来改：循环搭到哪为止，每一轮之后等不等，最后那一行谁把什么加进 out[0]。
 
-这是星级挑战：out[0] 对、没有数据竞争，拿第一颗星；out[0] 前只排 {{ SUM_LAUNCH.grid }} 次队，拿第二颗；换成 {{ VARIANT_LAUNCH.grid }} 组、每组 {{ VARIANT_LAUNCH.block }} 个线程，同一份代码照样成立，拿第三颗。没过不扣分，没过两次以后会出现提示。
+<StarGoals :stage="S" :stars="STAR_LABELS" :heads="['算对', '少排队', '换个派法也行']" />
 
 <SumSandbox />
 

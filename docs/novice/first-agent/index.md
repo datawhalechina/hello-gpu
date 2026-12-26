@@ -235,7 +235,9 @@ finish(block=block, stride=stride)        # 交卷
 
 真正的代码里还有几行 `think("…")`，把每一圈的想法写下来，方便你看它为什么这样走。三个空一开始写着 `False`、`stride`、`False`：能跑，但第一圈就交卷。
 
-这是星级挑战：你的 Agent 交卷、交的参数算对，拿第一颗星；从 {{ describeConfig(START) }} 出发交出又快又省的参数，拿第二颗；换成另外 {{ VARIANTS.length }} 组当起点，同一份代码也都调到又快又省，拿第三颗。没过不扣分，没过两次以后会出现提示。第一次运行要下载 Python 运行环境（约 {{ megabytes(PYODIDE_BYTES) }}），只下载一次。
+<StarGoals :stage="S" :stars="STAR_LABELS" :heads="['会交卷', '又快又省', '换起点也行']" />
+
+第一次运行要下载 Python 运行环境（约 {{ megabytes(PYODIDE_BYTES) }}），只下载一次。
 
 <AgentBench />
 

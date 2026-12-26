@@ -57,10 +57,24 @@ const HINTS = {
 
 挑战在实验室 Notebook 里做。先在「动手」里看两件事：torch 两个方向各有多快；照 {{ REDUCTION.code }} 的写法让一组管一列，列求和会慢在哪。然后补全两个 kernel：
 
-- ★1：七种形状各校验一遍，行、列两份一共 14 个都要对。包括只有一个数的、只有一行的、只有一列的、列数比一组线程多一个的。数都是整数，怎么加都精确，结果要逐位相同；还查有没有写到输出外面。
-- ★2、★3：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }} 上，`hg.compare` 分别和 `x.sum(dim=1)`、`x.sum(dim=0)` 比。行求和那张表的「相对 torch」不小于 0.8 拿 ★2，列求和那张也不小于 0.8 拿 ★3。
+<StarGoals :stage="ID" :stars="STARS" :heads="['算对', '行求和够快', '列求和也够快']" unordered note="没过不扣分：导入的成绩没拿到第 1 颗星算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。">
+<template #star1>
 
-没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
+- **怎么查**：七种形状各校验一遍，行、列两份一共 14 个都要对。包括只有一个数的、只有一行的、只有一列的、列数比一组线程多一个的。数都是整数，怎么加都精确，结果要逐位相同；还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **怎么比**：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }} 上，`hg.compare` 分别和 `x.sum(dim=1)`、`x.sum(dim=0)` 比。
+- **看哪里**：行求和那张表，「相对 torch」不小于 0.8 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：列求和那张表，「相对 torch」不小于 0.8 就拿到。
+
+</template>
+</StarGoals>
 
 <LabCard :hints="HINTS" />
 

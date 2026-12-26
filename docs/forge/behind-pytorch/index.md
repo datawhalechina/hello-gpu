@@ -210,7 +210,9 @@ trace 里的时间都从这一行开始算起，单位是微秒。同一个算�
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，两件事，三颗星和任务卡上写的一样。
+挑战在实验室 Notebook 里做，两件事：改写 GELU，再在数据大、数据小时各比一次。
+
+<StarGoals :stage="S" :stars="STARS" :heads="['算得一样', '数据大时更快', '数据小时更快']" unordered note="" />
 
 **少启动几个 kernel**：`mine(x)` 要算出和 `gelu_steps(x)` 一样的结果，启动的 kernel 更少。补上标了 TODO 的那一行：
 

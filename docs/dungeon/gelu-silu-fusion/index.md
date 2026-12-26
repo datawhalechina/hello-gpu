@@ -59,10 +59,25 @@ g、u 可以由同一个矩阵乘一起算出来，拼在一个 Tensor h 里：�
 
 挑战在实验室 Notebook 里做。先在「动手」里看两件事：g、u 在 h 里怎么排；torch 分两步、torch 自带的 `F.glu` 各有多快。然后补全两个 kernel：
 
-- ★1：七种形状各校验一遍，SwiGLU、GeGLU 两份一共 14 个都要对。包括只有一个 g 的、只有一行的、半行是奇数的、三维的、行很多的。参考答案是 torch 分两步算的结果；还查有没有写到输出外面。
-- ★2、★3：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }} 的 h 上，`hg.compare` 比两张表。SwiGLU 那张，比 torch 分两步快 1.25 倍拿 ★2。GeGLU 那张，有效带宽达到 `F.glu` 的 90% 拿 ★3。`F.glu` 是 torch 自带的门控，门用 sigmoid，一个 kernel 读一遍 h、写一遍 y，搬的和你的一样多。
+<StarGoals :stage="ID" :stars="STARS" :heads="['算对', '比分两步快', '追上 F.glu']" unordered note="没过不扣分：导入的成绩没拿到第 1 颗星算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。">
+<template #star1>
 
-没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
+- **怎么查**：七种形状各校验一遍，SwiGLU、GeGLU 两份一共 14 个都要对。包括只有一个 g 的、只有一行的、半行是奇数的、三维的、行很多的。参考答案是 torch 分两步算的结果；还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **怎么比**：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }} 的 h 上，`hg.compare` 比两张表。
+- **看哪里**：SwiGLU 那张，比 torch 分两步快 1.25 倍就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：GeGLU 那张，有效带宽达到 `F.glu` 的 90% 就拿到。
+- **和谁比**：`F.glu` 是 torch 自带的门控，门用 sigmoid，一个 kernel 读一遍 h、写一遍 y，搬的和你的一样多。
+
+</template>
+</StarGoals>
 
 <LabCard :hints="HINTS" />
 

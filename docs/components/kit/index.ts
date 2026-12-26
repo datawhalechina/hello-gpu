@@ -11,6 +11,7 @@ import Mission from './Mission.vue'
 import Predict from './Predict.vue'
 import RouteBlock from './RouteBlock.vue'
 import Solution from './Solution.vue'
+import StarGoals from './StarGoals.vue'
 import { AgentConsole, MemoryView, RobotGrid, Sandbox, ScenePlayer, ThreadBot, WaveView } from './lazy.ts'
 
 /**
@@ -33,6 +34,7 @@ export function registerKit(app: App) {
   app.component('Mascot', Mascot)
   app.component('ThreadBot', ThreadBot)
   app.component('Mission', Mission)
+  app.component('StarGoals', StarGoals)
   app.component('Predict', Predict)
   app.component('Knob', Knob)
   app.component('DeepDive', DeepDive)

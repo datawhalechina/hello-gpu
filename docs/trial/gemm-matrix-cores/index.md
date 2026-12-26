@@ -363,7 +363,25 @@ A、B 用低精度存、低精度乘，累加用 FP32。乘的格式越短，一
 
 ## 挑战：任意形状都对、又够快
 
-挑战在实验室 Notebook 里做：`mine` 算 C = A @ B，A、B、C 都是 FP16，同 `torch.mm`。★1 七种形状都算对（一行乘一列、K 只有 1、M、N、K 都不是块的整数倍、K 有 4097……），`guard=True` 还查有没有写到输出外面；★2 {{ BIG }}³ 至少有 torch.mm {{ Math.round(STAR2 * 100) }}% 的速度；★3 长矩阵至少 {{ Math.round(STAR3 * 100) }}%。
+挑战在实验室 Notebook 里做：`mine` 算 C = A @ B，A、B、C 都是 FP16，同 `torch.mm`。
+
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '大矩阵够快', '长矩阵也够快']" unordered note="">
+<template #star1>
+
+- **怎么查**：七种形状都校验，`guard=True` 还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **看哪里**：大矩阵那张 `hg.compare` 表，mine 的「相对 torch」不小于 {{ STAR2 }} 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：长矩阵那张表，mine 的「相对 torch」不小于 {{ STAR3 }} 就拿到。
+
+</template>
+</StarGoals>
 
 {{ ROOFLINE.code }} 关的参考记录里，{{ BIG }}³ 的 FP16 torch.mm 要 {{ MM16.ms }} ms，★2 就是 mine 不超过 {{ STAR2_MS }} ms（你的卡以同一张表里的 torch 为准）。长矩阵是 {{ LONG.M }} × {{ LONG.K }} 乘 {{ LONG.K }} × {{ LONG.N }}：64 × 64 的块只有 {{ LONG_GROUPS_64 }} 组，128 × 128 的只有 {{ LONG_GROUPS_128 }} 组；K 一圈走 16 时，每组要走 {{ LONG.K / 16 }} 圈。
 

@@ -238,7 +238,7 @@ def part_sum(a, part, m):
 
 现在你来排班：派几组、每人加几个、每个线程用几个寄存器。{{ PART_N }} 个数都要加进 part，每个只加一次。
 
-这是星级挑战：每个数都加进 part、只加一次，拿第一颗星；用时（模拟）降到 {{ TARGET_CYCLES }} 个周期以内，拿第二颗；降到最短的 {{ BEST_CYCLES }} 个周期，拿第三颗。没过不扣分，没过两次以后会出现提示。
+<StarGoals :stage="S" :stars="STAR_LABELS" :heads="['算对', '够快', '最快']" />
 
 <ShiftBoard />
 

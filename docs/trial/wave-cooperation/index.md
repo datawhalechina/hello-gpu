@@ -338,7 +338,25 @@ Hillis–Steele 扫 n 个数要 log₂ n 步，跨度为 d 那一步有 n − d 
 
 ## 挑战：很长一行的前缀和
 
-挑战在实验室 Notebook 里做：`out` 的每一行是 `x` 那一行的前缀和，同 `torch.cumsum(x, dim=1)`。读一遍、写一遍，搬的数据和拷贝一样多；难在后面的数要等前面的和。三颗星和任务卡上写的一样：★1 七种形状都扫对，`guard=True` 还查有没有写到输出外面；★2 大矩阵至少有 `copy_` 八成的速度；★3 小矩阵至少七成。
+挑战在实验室 Notebook 里做：`out` 的每一行是 `x` 那一行的前缀和，同 `torch.cumsum(x, dim=1)`。读一遍、写一遍，搬的数据和拷贝一样多；难在后面的数要等前面的和。
+
+<StarGoals :stage="S" :stars="STARS" :heads="['扫对了', '大矩阵够快', '小矩阵也够快']" unordered note="">
+<template #star1>
+
+- **怎么查**：七种形状都校验，`guard=True` 还查有没有写到输出外面。
+
+</template>
+<template #star2>
+
+- **看哪里**：大矩阵那张 `hg.compare` 表，mine 的「相对 copy」不小于 0.8 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：小矩阵那张表，mine 的「相对 copy」不小于 0.7 就拿到。
+
+</template>
+</StarGoals>
 
 大矩阵 {{ BIG[0] }} × {{ BIG[1] }}，读写一共 {{ BIG_MIB }} MiB，放不进缓存。小矩阵 {{ SMALL[0] }} × {{ SMALL[1] }}，读写一共 {{ SMALL_MIB }} MiB，比 {{ BOOK.name }} 的 Infinity Cache（{{ INFINITY_CACHE_MB }} MB）小：反复计时时，数据可能一直留在缓存里，扫的那几步就藏不住了。
 

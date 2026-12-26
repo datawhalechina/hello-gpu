@@ -256,10 +256,28 @@ def bias_add_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):
 
 ## 挑战：在你的卡上交成绩
 
-挑战在实验室 Notebook 里做，两件事，三颗星和任务卡上写的一样：
+挑战在实验室 Notebook 里做：先把 GELU 融合进来，再和分步写法、拷贝各比一次。
 
-- ★1：把 GELU 也放进来。`bias_gelu` 照着 `bias_add` 写，改标了 TODO 的那一行：加完偏置的 v 不写回显存，接着算 GELU，再写 out。`hg.check` 带着护栏校验七种形状：一行的、好几行的、列数不是 2 的幂的、三维的、只有一列的、一维的，参考答案是 `F.gelu(x + b)`。
-- ★2、★3：`hg.compare` 比三行。steps 是 torch 分步写法 `F.gelu(x + b)`（和探索二的 steps 不是同一行），copy 是拷贝一遍 x，mine 是你的 `bias_gelu`。steps 的耗时 ÷ mine 的耗时不小于 1.5 拿 ★2；copy 的耗时 ÷ mine 的耗时不小于 0.8 拿 ★3。
+<StarGoals :stage="S" :stars="STARS" :heads="['算对', '比分步写法快', '追上拷贝']" unordered note="">
+<template #star1>
+
+- **做什么**：把 GELU 也放进来。`bias_gelu` 照着 `bias_add` 写。
+- **改哪里**：标了 TODO 的那一行。加完偏置的 v 不写回显存，接着算 GELU，再写 out。
+- **怎么查**：`hg.check` 带着护栏校验七种形状：一行的、好几行的、列数不是 2 的幂的、三维的、只有一列的、一维的，参考答案是 `F.gelu(x + b)`。
+
+</template>
+<template #star2>
+
+- **怎么比**：`hg.compare` 比三行。steps 是 torch 分步写法 `F.gelu(x + b)`（和探索二的 steps 不是同一行），copy 是拷贝一遍 x，mine 是你的 `bias_gelu`。
+- **看哪里**：steps 的耗时 ÷ mine 的耗时，不小于 1.5 就拿到。
+
+</template>
+<template #star3>
+
+- **看哪里**：copy 的耗时 ÷ mine 的耗时，不小于 0.8 就拿到。
+
+</template>
+</StarGoals>
 
 按字节估：steps 搬的是 mine 的 {{ STEPS_OVER_MINE }} 倍，归带宽管时最多快这么多；copy 和 mine 搬的一样多（{{ COPY_OVER_MINE }} 倍），又不做计算，是融合 kernel 能追的参照。参考记录里（{{ REF.name }}），挑战填参考解：HIP 版 mine 的速度是 steps 的 1.98 倍，比 copy 还快 2.5%；Triton 版是 1.95 倍，比 copy 快 1%，三颗星都拿得到。按 double 算的写法（练习 2）慢了 11 倍多，★2、★3 都拿不到。
 
