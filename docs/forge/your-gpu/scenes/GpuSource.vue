@@ -18,9 +18,9 @@ const emit = defineEmits<{ toggle: [] }>()
   <div class="gs" :class="{ 'is-mine': gpu.mine }">
     <span class="gs__tag">{{ gpu.mine ? '你的卡' : '本书的卡' }}</span>
     <p class="gs__text">
-      <template v-if="gpu.mine">{{ gpu.name }}（<code translate="no">{{ gpu.gfx }}</code>）：数来自你导入的 GPU 卡片。</template>
-      <template v-else-if="hasCard">{{ gpu.name }}：正文说的就是这张卡，数来自 AMD 官方资料。</template>
-      <template v-else>{{ gpu.name }}：数来自 AMD 官方资料。<a href="#gpu-card">导入你的 GPU 卡片</a>以后，这里换成你的卡。</template>
+      <template v-if="gpu.mine">{{ gpu.name }}（<code translate="no">{{ gpu.gfx }}</code>）：数据来自你导入的 GPU 卡片。</template>
+      <template v-else-if="hasCard">{{ gpu.name }}：正文说的就是这张卡，数据来自 AMD 官方资料。</template>
+      <template v-else>{{ gpu.name }}：数据来自 AMD 官方资料。<a href="#gpu-card">导入你的 GPU 卡片</a>以后，这里换成你的卡。</template>
     </p>
     <button v-if="hasCard" type="button" class="gs__button" @click="emit('toggle')">
       {{ gpu.mine ? '看本书的卡' : '换回我的卡' }}

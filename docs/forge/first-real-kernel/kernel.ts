@@ -55,7 +55,7 @@ export interface TileSplit {
 
 /** 同样一块元素，两条路线各派几个线程。 */
 export function tileSplit(elements: number, wave: number = BOOK_WAVE): TileSplit {
-  if (!Number.isInteger(elements) || elements <= 0) throw new Error(`块的大小要是正整数，现在是 ${elements}`)
+  if (!Number.isInteger(elements) || elements <= 0) throw new Error(`块的大小必须是正整数，现在是 ${elements}`)
   if (wave !== 32 && wave !== 64) throw new Error(`wave 大小只有 32 和 64 两种，现在是 ${wave}`)
   const threads = TRITON_NUM_WARPS * wave
   return {
@@ -220,8 +220,8 @@ export interface CheckCase {
 
 /** 一个长度、一种组大小，写没写边界检查：派出去几个位置、写到外面几个。 */
 export function checkCase(n: number, group: number, bounded: boolean): CheckCase {
-  if (!Number.isInteger(n) || n <= 0) throw new Error(`长度要是正整数，现在是 ${n}`)
-  if (!Number.isInteger(group) || group <= 0) throw new Error(`组大小要是正整数，现在是 ${group}`)
+  if (!Number.isInteger(n) || n <= 0) throw new Error(`长度必须是正整数，现在是 ${n}`)
+  if (!Number.isInteger(group) || group <= 0) throw new Error(`组大小必须是正整数，现在是 ${group}`)
   const groups = Math.ceil(n / group)
   const launched = groups * group
   const extra = launched - n

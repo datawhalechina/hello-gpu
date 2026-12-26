@@ -193,7 +193,7 @@ export function stepProblem(t: number, state: OnlineState, scores: readonly numb
  */
 export function walkOnline(block: number, kind: StepKind = 'right', q: readonly number[] = ONLINE.q,
   k: readonly (readonly number[])[] = ONLINE.k, v: readonly (readonly number[])[] = ONLINE.v): Walk {
-  if (!Number.isInteger(block) || block < 1) throw new RangeError(`一块几个 key 要是正整数，现在是 ${block}`)
+  if (!Number.isInteger(block) || block < 1) throw new RangeError(`一块几个 key 必须是正整数，现在是 ${block}`)
   const d = q.length
   const scores = scoresOf(q, k)
   let state: OnlineState = { m: -Infinity, l: 0, acc: Array(d).fill(0) }

@@ -382,7 +382,7 @@ export function checkupRows(part: FixPart): CheckRow[] {
   const { n } = FIXES[part]
   const numbers = part === 'fork' ? `${n} 个和、${n} 个差` : `${n} 个数`
   const away = c.outsideWrites
-    ? `，可有 ${c.outsideWrites} 个线程写到了 c 外面，还读了 ${c.oobReads} 次数组外面`
+    ? `，可有 ${c.outsideWrites} 个线程写到了 c 外面，还读到数组外面 ${c.oobReads} 次`
     : '，没有越界'
   return [
     { tool: 'run_kernel', name: '运行', text: `${numbers}都对${away}。`, bad: c.outsideWrites + c.oobReads > 0 },
@@ -834,7 +834,7 @@ export function judgeAgent(run: AgentRun): AttemptResult {
           ? `第 3 个空要看出 block 不是 ${WAVE} 的倍数：每组最后一支小队有 lane 空着，后面几组的开头还落在一车中间。`
           : '它在还没调好的时候就交卷了：两个判断有一个没看出问题。',
       fix: strideBad
-        ? '第 1 个空比搬的车和理想车数：memory["transactions"] > memory["ideal"]；第 2 个空写 1。'
+        ? '第 1 个空比较搬的车和理想车数：memory["transactions"] > memory["ideal"]；第 2 个空写 1。'
         : `第 3 个空用 % 看 block 是不是 ${WAVE} 的倍数：block % ${WAVE} != 0。`,
     })
   }
@@ -843,7 +843,7 @@ export function judgeAgent(run: AgentRun): AttemptResult {
 
 export const AGENT_HINTS: Hints = {
   direction: `先让 Agent 从 ${describeConfig(AGENT_START)} 跑完一轮、交上卷：看「这次的问题」写的是哪一个空。第 1、3 个空是判断，算出来是 True 或 False；第 2 个空是一个数。`,
-  location: `第 1 个空比看访存交回来的两个数：memory["transactions"] 是搬了几车，memory["ideal"] 是理想几车。第 2 个空写新的步长：相邻线程拿相邻的数。第 3 个空用 % 看 block 是不是 ${WAVE} 的倍数。`,
+  location: `第 1 个空比较「看访存」交回来的两个数：memory["transactions"] 是搬了几车，memory["ideal"] 是理想几车。第 2 个空写新的步长：相邻线程拿相邻的数。第 3 个空用 % 看 block 是不是 ${WAVE} 的倍数。`,
   answer: `第 1 个空：搬的车比理想多；第 2 个空：步长改成 1；第 3 个空：block 除以 ${WAVE} 有余数。`,
   answerCode: [
     `# 第 1 个空\n${STARTER.answers.extra}`,

@@ -115,7 +115,7 @@ const verdict = computed(() => {
     <p class="sa__readout" aria-live="polite">{{ readout }}</p>
     <p v-if="verdict" class="sa__verdict" :class="verdict.ok ? 'is-ok' : 'is-wrong'">{{ verdict.text }}</p>
     <p class="sa__note">
-      示意：普通加最后留下谁的数不一定，这里画成最后一个；原子加谁先谁后也不一定，这里按线程号排。一步只是一个先后，不是真卡上的时间。
+      示意：普通加最后留下谁的数不一定，这里画成最后一个；原子加谁先谁后也不一定，这里按线程号排。一步只表示先后，不是真卡上的时间。
     </p>
   </section>
 </template>

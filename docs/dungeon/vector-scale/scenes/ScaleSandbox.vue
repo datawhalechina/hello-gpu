@@ -47,7 +47,7 @@ const AGAIN = VARIANTS.map((v, k) => `每组 ${v.block} 个线程、${VARIANT_SE
           <span class="vs__launch-label">启动时这样写：</span>
           <code translate="no">{{ line }}</code>
         </p>
-        <p class="vs__note">x[0]～x[{{ N - 1 }}] 一开始是 1～{{ N }}。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一共 {{ THREADS }} 个。点「运行」以后，同一份代码还会换成{{ AGAIN }}，各跑一次（第三颗星看它们）。</p>
+        <p class="vs__note">x[0]～x[{{ N - 1 }}] 一开始是 1～{{ N }}。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一共 {{ THREADS }} 个。点「运行」以后，还会换成{{ AGAIN }}，用同一份代码各跑一次（第三颗星看这两次）。</p>
       </div>
     </template>
     <template #result="{ result, step, runs }">

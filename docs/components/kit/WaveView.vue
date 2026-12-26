@@ -357,7 +357,7 @@ const summary = computed(() => {
   const s = src.value
   const u = used.value
   if (!s || !u) return ''
-  if (!count.value) return `程序没有跑起来${s.errorLine ? `（第 ${s.errorLine} 行有错）` : ''}，没有一步可以看。`
+  if (!count.value) return `程序没有跑起来${s.errorLine ? `（第 ${s.errorLine} 行有错）` : ''}，没有步骤可以看。`
   let text = describeUsage(u, s.size, whole.value ? 'all' : 'sofar')
   if (showError.value && s.errorLine) text += `程序在第 ${s.errorLine} 行出错停下了：只算出错之前走过的步。`
   return text
@@ -543,7 +543,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="hg-wave__head">
-          <span class="hg-wave__label">{{ cur ? '详看这支 wave 的 32 个 lane' : src ? '第一个跑的 wave' : '一个 wave' }}</span>
+          <span class="hg-wave__label">{{ cur ? '细看这支 wave 的 32 个 lane' : src ? '第一个跑的 wave' : '一个 wave' }}</span>
           <span class="hg-wave__meta">block {{ focus.block }} · wave {{ focus.wave }} · threadIdx.x {{ focusRange }}</span>
         </div>
         <div

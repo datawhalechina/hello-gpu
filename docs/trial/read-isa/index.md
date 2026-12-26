@@ -67,7 +67,7 @@ const pCount = [
 ]
 
 const pUniform = [
-  { label: '组的编号（HIP：blockIdx.x；Triton：tl.program_id(0)）', why: '一组里的 wave 组号都一样。RDNA4 在 wave 开始时就把它放进 ttmp9，一个标量寄存器（ISA 3.5.3.4 节表 12）。' },
+  { label: '组的编号（HIP：blockIdx.x；Triton：tl.program_id(0)）', why: '一组里的 wave 组号都一样。RDNA4 在 wave 开始时就把它放进标量寄存器 ttmp9（ISA 3.5.3.4 节表 12）。' },
   { label: '每组的大小（HIP：blockDim.x；Triton：BLOCK）', why: '全组一样。HIP 的样例用一条 s_load 从 kernel 参数里读进 SGPR；Triton 的 BLOCK 编译时就定了，直接写进指令里。' },
   { label: '线程在组里的编号（HIP：threadIdx.x；Triton：tl.arange 那一份）', correct: true, why: '每个 lane 不一样：wave 开始时放在 VGPR 的 v0（ISA 3.5.3.4 节）。一条运算只要有一个数在 VGPR，就是 v_ 指令，结果也在 VGPR。' },
   { label: '我不确定', why: '不确定也没关系，下面把这一行的寄存器按全组一份、每个 lane 一份上了色。' },
@@ -167,7 +167,7 @@ const checkpoint = [
 
 ## 探索二：标量和向量
 
-指令的开头分出两种。`s_` 开头的标量指令，一个 wave 只算一份，数放在 [SGPR](/handbook/#sgpr)；`v_` 开头的向量指令，每个 lane 算一份，数放在 [VGPR](/handbook/#vgpr)。读数据也分两种：`s_load` 经标量缓存把全组一样的数读进 SGPR，`global_load`、`buffer_load` 每个 lane 读自己的地址，读进 VGPR。
+指令按开头分成两种。`s_` 开头的标量指令，一个 wave 只算一份，数放在 [SGPR](/handbook/#sgpr)；`v_` 开头的向量指令，每个 lane 算一份，数放在 [VGPR](/handbook/#vgpr)。读数据也分两种：`s_load` 经标量缓存把全组一样的数读进 SGPR，`global_load`、`buffer_load` 每个 lane 读自己的地址，读进 VGPR。
 
 <Predict :stage="S" id="tr2-p-uniform" question="算全局下标的那一行里，哪个数在一个 wave 的 32 个 lane 上各不相同？" :options="pUniform">
 
@@ -210,7 +210,7 @@ const checkpoint = [
 
 <RouteBlock route="hip">
 
-**走一遍**：滑块一条条走，两个按钮跳到上一条、下一条读或等待。
+**走一遍**：拖动滑块一条条走，点两个按钮跳到上一条、下一条读或等待。
 
 <LoadWait route="hip" />
 
@@ -219,7 +219,7 @@ const checkpoint = [
 </RouteBlock>
 <RouteBlock route="triton">
 
-**走一遍**：滑块一条条走，两个按钮跳到上一条、下一条读或等待。
+**走一遍**：拖动滑块一条条走，点两个按钮跳到上一条、下一条读或等待。
 
 <LoadWait route="triton" />
 
@@ -242,7 +242,7 @@ add_loop 一圈只有两条 4 字节的读在路上：发完就等，等完才�
 
 </RouteBlock>
 
-wave 一样少，每个 wave 一圈读得多，等待就被盖住了一部分。挑战就做这件事。Notebook 这一段比的是同一个 add_loop：full 派满，few 只派 SIMD 数个 wave。这一关的<a :href="HERE_HIP_HREF">参考记录</a>里（n = 2²⁴），few 的耗时是 full 的 {{ times(H.hip.waits.few, H.hip.waits.full) }} 倍（HIP），Triton 版是 {{ times(H.triton.waits.few, H.triton.waits.full) }} 倍（<a :href="HERE_TRITON_HREF">参考记录</a>）。
+wave 一样少，每个 wave 一圈读得多，等待就被盖住了一部分。挑战就做这件事。Notebook 这一段比的是同一个 add_loop：full 派满，few 只派和 SIMD 数量一样多的 wave。这一关的<a :href="HERE_HIP_HREF">参考记录</a>里（n = 2²⁴），few 的耗时是 full 的 {{ times(H.hip.waits.few, H.hip.waits.full) }} 倍（HIP），Triton 版是 {{ times(H.triton.waits.few, H.triton.waits.full) }} 倍（<a :href="HERE_TRITON_HREF">参考记录</a>）。
 
 ## 原理：指令集、访存计数器和中间表示
 
@@ -250,7 +250,7 @@ wave 一样少，每个 wave 一圈读得多，等待就被盖住了一部分。
 
 <ConceptCard term="isa" code="gfx1201">
 
-汇编第一行的 `.amdgcn_target "amdgcn-amd-amdhsa--{{ ARCH }}"` 写明了目标架构。RX 9070 XT 是 gfx1201，指令按 RDNA4 的 ISA 编。别的架构指令名有出入：RDNA3（gfx11）上，等向量读写作 `s_waitcnt vmcnt(N)`。
+汇编第一行的 `.amdgcn_target "amdgcn-amd-amdhsa--{{ ARCH }}"` 写明了目标架构。RX 9070 XT 是 gfx1201，指令按 RDNA4 的 ISA 编。别的架构指令名有出入：RDNA3（gfx11）上，等向量读的指令写作 `s_waitcnt vmcnt(N)`。
 
 </ConceptCard>
 
@@ -293,7 +293,7 @@ TTIR 是不管硬件的块级程序；TTGIR 给数据挂上布局，定下每个
 
 <DeepDive title="kernel 参数、组号和线程号从哪来">
 
-- `s[0:1]` 是 kernel 参数区的地址：kernel descriptor 里写了 `.amdhsa_user_sgpr_kernarg_segment_ptr 1`，wave 一开始就把它放进头两个 SGPR（<a :href="LLVM_AMDGPU">LLVM 的 AMDGPU 后端文档</a>）。
+- `s[0:1]` 是 kernel 参数区的地址：kernel descriptor 里写了 `.amdhsa_user_sgpr_kernarg_segment_ptr 1`，wave 开始时硬件就把它放进头两个 SGPR（<a :href="LLVM_AMDGPU">LLVM 的 AMDGPU 后端文档</a>）。
 - 汇编末尾的 `.amdgpu_metadata` 列出每个参数在参数区里的位置。HIP 样例里，n 在第 24 字节（`0x18`）；组大小是隐藏参数 `hidden_group_size_x`，在第 44 字节（`0x2c`），2 字节宽，所以读进来以后用 `s_and_b32 … 0xffff` 只留低 16 位。
 - `ttmp9` 是组号 X，`ttmp8` 的第 25–29 位是这个 wave 在组里排第几，`v0` 是线程在组里的编号：都是 wave 开始时硬件填好的（ISA 3.5.3.4 节表 12）。
 
@@ -313,7 +313,7 @@ TTIR 是不管硬件的块级程序；TTGIR 给数据挂上布局，定下每个
 - `s_delay_alu` 写明下一条依赖前面哪一条运算，等几个周期由硬件定；不插也算得对（ISA 5.8 节）。
 - `s_wait_alu` 等运算把 SGPR、VCC 写好再读：样例里 `v_add_co_u32` 写了 `vcc_lo`，下一条 `v_add_co_ci_u32` 要读它，中间插一条 `s_wait_alu depctr_va_vcc(0)`（ISA 5.7 节）。
 - `s_clause 0x1` 让后面两条同类访存连着发，中间不插别的 wave 的同类指令（ISA 5.3 节）。
-- 这三类都不算数、不访存，`hg.isa` 把它们归进「调度」，和等访存的 `s_wait_*cnt` 分开。
+- 这三类都不做运算、不访存，`hg.isa` 把它们归进「调度」，和等访存的 `s_wait_*cnt` 分开。
 
 </DeepDive>
 
@@ -327,7 +327,7 @@ TTIR 是不管硬件的块级程序；TTGIR 给数据挂上布局，定下每个
 
 <DeepDive title="样例从哪来">
 
-- 两条路线的样例都用 Notebook 里的源码，在参考机器上照 `hg.isa` 的做法编出来（`scripts/course/isa-samples.py`，{{ SAMPLE_DATE }}）：HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，目标 {{ ARCH }}。Triton 照真启动时的特化编译：指针 16 字节对齐、张量不超过 2 GB，n 是 16 的倍数。
+- 两条路线的样例都用 Notebook 里的源码，在参考机器上照 `hg.isa` 的做法编出来（`scripts/course/isa-samples.py`，{{ SAMPLE_DATE }}）：HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，目标 {{ ARCH }}。Triton 照实际启动时的特化编译：指针 16 字节对齐、张量不超过 2 GB，n 是 16 的倍数。
 - 用的编译器和这一关参考记录里 `hg.isa` 用的是同一个，指令一样；编译这一步不要 GPU。换个 ROCm、Triton 版本，指令可能不一样；在你的卡上，以 Notebook 里 `hg.isa` 打印的为准。
 
 </DeepDive>
@@ -340,7 +340,7 @@ TTIR 是不管硬件的块级程序；TTGIR 给数据挂上布局，定下每个
 
 <RouteBlock route="hip">
 
-**一圈多读几个**：改 `add_more` 里标了 TODO 的地方：在原来的循环前面加一个一圈算 4 个的循环，先把 8 个数都读进寄存器，再加、再写；凑不满 4 个的尾巴，留给后面那个一圈算一个的循环。只展开循环、读写交错着写，汇编里多半还是读两条等一次：编译器不知道 out 和 a、b 不重叠，写 out 可能改掉后面要读的数。
+**一圈多读几个**：改 `add_more` 里标了 TODO 的地方：在原来的循环前面加一个一圈算 4 个的循环，先把 8 个数都读进寄存器，再加、再写；凑不满 4 个的尾巴，留给后面那个一圈算一个的循环。只展开循环、读写交错着来，汇编里多半还是读两条等一次：编译器不知道 out 和 a、b 不重叠，写 out 可能改掉后面要读的数。
 
 **用汇编验收**：`hg.isa(add_more, listing=False)` 只打印第一段：VGPR 个数、每类指令几条、同时在路上的读。读多了却没快多少，去掉 `listing=False`，看 `s_wait_loadcnt` 等在哪里。
 
@@ -355,7 +355,7 @@ TTIR 是不管硬件的块级程序；TTGIR 给数据挂上布局，定下每个
 
 比的是同一张卡、同一个编译器编出的两个版本，和你的卡多快无关。一圈读得越多，要的 VGPR 也越多，寄存器够几个 wave 分，{{ OCCUPANCY.code }} 关细算。
 
-参考记录里，两条路线的参考解（HIP 一圈先读 8 个数再写 4 个，Triton 的 `BLOCK` 改成 128）都拿到三颗星：每个 lane 在路上的读是 {{ H.hip.challenge.inflight }} 字节，add_loop 的 4 倍；耗时快了 {{ times(H.hip.challenge.base, H.hip.challenge.mine) }} 倍（HIP）、{{ times(H.triton.challenge.base, H.triton.challenge.mine) }} 倍（Triton）。
+参考记录里，两条路线的参考解（HIP 一圈先读 8 个数再写 4 个，Triton 的 `BLOCK` 改成 128）都拿到三颗星：每个 lane 在路上的读是 {{ H.hip.challenge.inflight }} 字节，add_loop 的 4 倍；速度是原来的 {{ times(H.hip.challenge.base, H.hip.challenge.mine) }} 倍（HIP）、{{ times(H.triton.challenge.base, H.triton.challenge.mine) }} 倍（Triton）。
 
 <LabCard />
 
@@ -376,7 +376,7 @@ TTIR 是不管硬件的块级程序；TTGIR 给数据挂上布局，定下每个
 - 回到基础：[{{ LATENCY.code }}「{{ LATENCY.title }}」](/novice/latency-hiding/)用模拟器讲多住几个 wave 怎样盖住等待；[{{ ROUTE.code }}「{{ ROUTE.title }}」](/forge/route-advanced/)讲 add_loop 和 wave 的派法。
 - 深入一层：<a :href="ISA">RDNA4 指令集手册</a> 3.5.3.4 节（wave 开始时的寄存器）、5.7 节（计数器和等待）、9.4.1 节（buffer 的范围检查）；<a :href="LLVM_AMDGPU">LLVM 的 AMDGPU 后端文档</a>（kernel descriptor、参数的 metadata）。
 
-<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-read-isa/hip-rx-9070-xt-2026-12-23">这一关的参考记录，HIP 路线：探索三 few 和 full 的耗时，挑战参考解的在路上的读和耗时。对照视图、条数、在路上的读用的汇编样例在参考机器上用同一个编译器（{{ TOOLS.hip }}）编，和这条记录里 hg.isa 打印的一样。</EvidenceCard>
+<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-read-isa/hip-rx-9070-xt-2026-12-23">这一关的参考记录，HIP 路线：探索三 few 和 full 的耗时，挑战参考解的在路上的读和耗时。对照视图、条数和「在路上的读」所用的汇编样例，在参考机器上用同一个编译器（{{ TOOLS.hip }}）编出，和这条记录里 hg.isa 打印的一样。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-read-isa/triton-rx-9070-xt-2026-12-23">这一关的参考记录，Triton 路线：同上，汇编样例用 {{ TOOLS.triton }} 编。</EvidenceCard>
 

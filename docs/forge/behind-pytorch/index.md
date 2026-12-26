@@ -102,7 +102,7 @@ const checkpoint = [
 
 <Mission :stage="S" :goal="GOAL" :stars="STARS">
 
-三颗星都在实验室 Notebook 里拿：★1 看改写的 GELU 算得对不对；★2、★3 用 trace 比两种写法，数据大时比 GPU 上的时间，数据小时比从开始到算完。都只和同一张卡上的分步写法比。
+三颗星都在实验室 Notebook 里拿：★1 看改写的 GELU 算得对不对；★2、★3 用 trace 比两种写法，数据大时比 GPU 上的时间，数据小时比从开始到算完的时间。都只和同一张卡上的分步写法比。
 
 </Mission>
 
@@ -140,7 +140,7 @@ GPU 上的时间大多花在矩阵乘的 kernel 上：热身按屋顶线算过�
 
 参考记录里，mlp 一行 GPU 忙的时间占 99%。换成小数据的 mlp_small，从开始到算完 184 µs，GPU 只忙了 15%：CPU 交完这一行就用了 119 µs。
 
-Notebook 动手的三段各存一份 trace：mlp、mlp_small、steps。导入下面，探索一、二的浏览器就换成你这张卡的数据：
+Notebook 动手的三段各存一份 trace：mlp、mlp_small、steps。在下面导入，探索一、二的浏览器就换成你这张卡的数据：
 
 <div id="my-trace"><TraceImport /></div>
 
@@ -172,7 +172,7 @@ activities 里写 CPU，记 PyTorch 算子和运行时调用；写 CUDA，记 GP
 
 <ConceptCard term="trace" code="hg.trace({名字: 一行代码})">
 
-trace 里的时间都从这一行开始算起，单位是微秒。同一个算子启动的运行时调用和 kernel，在 trace 里连得起来：kernel 表的「算子」一列就是顺着它找的。
+trace 里的时间都从这一行开始算起，单位是微秒。同一个算子启动的运行时调用和 kernel，在 trace 里连得起来：kernel 表的「算子」一列就是顺着这条对应关系找的。
 
 </ConceptCard>
 
@@ -186,7 +186,7 @@ trace 里的时间都从这一行开始算起，单位是微秒。同一个算�
 
 <DeepDive title="出处：hg.trace 怎么记一行">
 
-- 每一行先调用一次预热，不记：第一次调用要加载 kernel、初始化矩阵乘库。再在 profiler 里记 5 遍，每遍之后等 GPU 算完，留下从开始到算完排在中间的那一遍（<a :href="LAB_PY">lab.py</a> 的 `trace`）。
+- 每一行先调用一次预热，不记：第一次调用要加载 kernel、初始化矩阵乘库。再在 profiler 里记 5 遍，每遍之后等 GPU 算完，留下从开始到算完耗时排在中间的那一遍（<a :href="LAB_PY">lab.py</a> 的 `trace`）。
 - profiler 给每次运行时调用和它交出去的 GPU 事件记同一个编号（correlation id）。hg.trace 顺着编号找到启动 kernel 的算子，再往上找到这一行直接调用的那个；找不到时，kernel 表里的「算子」是 —。
 - trace 存成 JSON，放在 artifact 目录的 traces/ 下；格式写在[实验档案馆](/lab/)的 schema 里（trace 一项）。本页的浏览器读的就是这份文件，档案馆收的也是它。
 
@@ -223,7 +223,7 @@ checks = hg.check(mine, gelu_steps, [1000, (64, 1000), (3, 333, 77)])
 
 `hg.check` 拿三种形状的随机数，比 `mine` 和 `gelu_steps` 的结果，都 ✓ 才拿 ★1。提示：探索一那一行里的 `F.gelu` 有个参数，用 `help(F.gelu)` 看一看。
 
-**数据大、数据小各比一次**：`hg.trace` 把两种写法在 {{ BIG }} 个数和 {{ STEPS_SMALL_N }} 个数上各记一遍。★2 比数据大时 GPU 上的时间，★3 比数据小时从开始到算完：
+**数据大、数据小各比一次**：`hg.trace` 把两种写法在 {{ BIG }} 个数和 {{ STEPS_SMALL_N }} 个数上各记一遍。★2 比数据大时 GPU 上的时间，★3 比数据小时从开始到算完的时间：
 
 ```python
 tiny = torch.randn(1 << 10, device="cuda")  # 1024 个数
@@ -245,7 +245,7 @@ Notebook 练习 1 换成 `torch.compile`：kernel 也只剩一个，数据大时
 ## 你现在能……
 
 - 用 profiler 记下一行 PyTorch 的 trace，说出它启动了哪些 kernel、各是哪个算子启动的、哪个最耗时
-- 从 GPU 忙的比例判断时间花在 kernel 里还是启动的开销上，说清数据大小为什么会改变它
+- 从 GPU 忙的比例判断时间花在 kernel 里还是启动的开销上，说清数据大小为什么会改变这个比例
 - 数出分步写法读写显存的遍数，说清少启动几个 kernel 为什么能同时省下启动的开销和读写的遍数
 
 ## 检查点

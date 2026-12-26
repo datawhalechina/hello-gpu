@@ -30,7 +30,7 @@ onMounted(() => {
 
 <template>
   <Sandbox
-    :title="`${SUM_M} 排数加起来：和加在哪`"
+    :title="`${SUM_M} 排数加起来：把数加到哪`"
     :code="SUM_CODE"
     :blanks="SUM_BLANKS"
     :launch="SUM_LAUNCH"

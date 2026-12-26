@@ -321,7 +321,7 @@ function wrongText(run: SandboxRun, c: ScanCheck): ChallengeError {
       : ''
     return {
       symptom: `${symptom}线程 ${r.second.thread} ${round}取第 ${r.index} 格的时候，线程 ${r.first.thread} 这一轮已经把左边的数加进去了：取到的是加过的数。`,
-      cause: `取完马上就放，没等整组都取完：别人还要取的格子，被这一轮的和盖掉了。${squads}真卡上谁先谁后说不准，错的格子也说不准。`,
+      cause: `取完马上就放，没等整组都取完：别人还要取的格子，被这一轮算出的和盖掉了。${squads}真卡上谁先谁后说不准，错的格子也说不准。`,
       fix: `取完、放之前同步一次（HIP 风格写 ${SYNC_CALL.hip}，Python 风格写 ${SYNC_CALL.python}）：整组都取完这一轮要的数，再放。`,
       raw,
     }
@@ -392,7 +392,7 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
   }
   const head = `out 的 ${c.block} 个数都对，没有数据竞争（模拟）：${c.rounds} 轮就加完了，out[${c.block - 1}] = ${c.values[c.block - 1]}。`
   if (c.waits > waitsFor(c.block)) return { earned: [true, false, false], next: `${head}${extraWaitText(c)}` }
-  if (!others.length) return { earned: [true, true, false], next: `${head}再换一种派法跑一次，才知道代码里有没有写死的数。` }
+  if (!others.length) return { earned: [true, true, false], next: `${head}换个每组线程数再跑一次，才知道代码里有没有写死的数。` }
   for (const other of others) {
     const problem = variantProblem(other)
     if (problem) return { earned: [true, true, false], next: `${head}每支小队只等了 ${c.waits} 次。${problem}` }

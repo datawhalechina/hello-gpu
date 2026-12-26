@@ -117,7 +117,7 @@ const readout = computed(() => {
     return `第 1 轮：每个元素一次原子加，源码里 ${count(plan.atomics, '次')}，都排在 out[0] 上。Notebook 表里看 atomic 的「带宽 GB/s」：离峰值差多少？`
   }
   if (name === 'block') {
-    const who = hip.value ? `每组 ${per} 个线程` : `每个 program 一块 ${per} 个数`
+    const who = hip.value ? `每组 ${per} 个线程` : `每个 program 管 ${per} 个数，`
     return `第 2 轮：${who}先合成一个数，再原子加一次。out[0] 上的原子加从 ${count(N, '次')}少到 ${count(plan.atomics, '次')}，是原来的 1/${per}。看「比上一轮快」那一列。`
   }
   if (name === 'two_stage') {
@@ -145,7 +145,7 @@ const readout = computed(() => {
     <header class="rb__head">
       <span class="rb__eyebrow" aria-hidden="true">LAB</span>
       <strong :id="titleId" class="rb__title">逐轮记录本：五轮各怎么合</strong>
-      <span class="rb__tag">按代码数</span>
+      <span class="rb__tag">按代码统计</span>
     </header>
     <p class="rb__rules">
       x 是 {{ BIG }} 个 FP32，{{ X_MIB }} MiB。五轮都只读一遍 x，最快多久都一样：{{ fastest }}。Notebook 表里每一轮离它多远，就是怎么合的代价。
@@ -194,7 +194,7 @@ const readout = computed(() => {
     </ol>
 
     <p class="rb__readout" aria-live="polite">{{ readout }}</p>
-    <p class="rb__note">横条的横轴取对数，从 1 到 {{ count(N, '个') }}：斜线是排在 out[0] 上的原子加，实色是交给第二阶段的 partial。partial 的字节算写一遍、读一遍。耗时和带宽在 Notebook 里量。</p>
+    <p class="rb__note">横条的横轴取对数，从 1 到 {{ count(N, '个') }}：斜线是排在 out[0] 上的原子加，实色是交给第二阶段的 partial。partial 的字节算写一遍、读一遍。耗时和带宽在 Notebook 里测。</p>
   </section>
 </template>
 

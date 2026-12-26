@@ -12,7 +12,7 @@
  * 这一关只派 1 组线程（gridDim.x = 1），也不加边界检查：分组、全局下标和 if (i < n) 是 1-4 的事。
  */
 import type { AttemptResult, ChallengeError, Hints } from '../../course/useChallenge.ts'
-import type { Arg } from '../../sim/lockstep.ts'
+import type { Arg, RunResult } from '../../sim/lockstep.ts'
 import type { Lang } from '../../sim/syntax/ast.ts'
 import { explainError, type Launch, type SandboxRun, type SandboxVariant } from '../../components/kit/sandbox/run.ts'
 
@@ -54,6 +54,46 @@ def add(a, b, c, n):
 export const LOOP_N = 8
 /** 探索一的旋钮：派几个线程。默认 8，和「先猜」一致。 */
 export const LOOP_THREADS = [2, 4, 8] as const
+
+/**
+ * 探索一的画面：循环走一圈算一步。第 k 步里 cells[t] 是第 t 个线程写的那一格（没写是 null）。
+ * 从模拟器的事件里读（只派 1 组），不是按代码猜的。
+ */
+export interface LoopRound {
+  cells: (number | null)[]
+}
+
+export function loopRounds(result: RunResult, threads: number): LoopRound[] {
+  const rounds: LoopRound[] = []
+  // 每个线程写过几次 c：第 k 次就记在第 k 步
+  const written = new Array<number>(threads).fill(0)
+  for (const e of result.events) {
+    if (e.op !== 'store' || e.array !== 'c' || !e.addrs) continue
+    let k = 0
+    for (let lane = 0; lane < e.mask.length; lane++) {
+      if (e.mask[lane] !== '1') continue
+      const thread = e.wave * result.wave + lane
+      const at = written[thread]++
+      rounds[at] ??= { cells: new Array<number | null>(threads).fill(null) }
+      rounds[at].cells[thread] = e.addrs[k++]
+    }
+  }
+  return rounds
+}
+
+/** 走完 step 步以后：每个线程做了几格，每一格被算了几遍，一共算了几次。 */
+export function loopTotals(rounds: readonly LoopRound[], step: number, threads: number, n: number) {
+  const byThread = new Array<number>(threads).fill(0)
+  const byCell = new Array<number>(n).fill(0)
+  for (const { cells } of rounds.slice(0, step)) {
+    cells.forEach((cell, t) => {
+      if (cell === null) return
+      byThread[t]++
+      byCell[cell]++
+    })
+  }
+  return { byThread, byCell, total: byThread.reduce((sum, v) => sum + v, 0) }
+}
 
 // ── 探索二和挑战：每个线程认领自己的一格 ─────────────────────────────────────
 
@@ -130,8 +170,8 @@ export const STAR_LABELS = [
 
 export const HINTS: Hints = {
   direction: `先让 ${CHALLENGE_N} 个数都有人算：i 要让每个线程都不一样，派的线程也要够。`,
-  location: '看两处：沙盒里 i = 那一行，要用每个线程自己的编号；旋钮上派几个线程，要和数据一样多，换一批数也要跟得上。',
-  answer: 'i 写成 threadIdx.x；旋钮选 n，数据有几个就派几个线程。',
+  location: '看两处：沙盒里 i = 那一行，要用每个线程自己的编号；上面「派几个线程」选的数，要和数据一样多，换一批数也要跟得上。',
+  answer: 'i 写成 threadIdx.x；「派几个线程」选 n，数据有几个就派几个线程。',
 }
 
 // ── 判定 ─────────────────────────────────────────────────────────────────
@@ -281,7 +321,7 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
     if (alt.threads < alt.length) {
       return {
         earned: [true, true, false],
-        next: `再拿 ${alt.length} 个数试一次：工作单没问题，可派法没变，还是只派 ${alt.threads} 个线程，${cellList(alt.missing)} 没人算。派法选 n，派的线程跟着数据走。`,
+        next: `再拿 ${alt.length} 个数试一次：工作单没问题，可派出的线程数没变，还是只派 ${alt.threads} 个线程，${cellList(alt.missing)} 没人算。「派几个线程」选 n，派的线程跟着数据走。`,
       }
     }
     const trouble = alt.missing.length ? `${cellList(alt.missing)} 没人算` : '有的格子被算了不止一遍、有的线程写到了数组外面'

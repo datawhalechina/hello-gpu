@@ -59,10 +59,10 @@ const GOAL = '挑一个 torch 算子，用你这条路线写一版比它快的�
 const STARS = stageById(S).lab.stars.map((star) => star.text)
 
 const pScout = [
-  { label: 'bias_gelu：x + b 的结果先写回显存，GELU 再读回来', correct: true, why: `F.gelu(x + b) 是两个 kernel，中间结果进出显存一次，一共搬了最少的 ${HEADROOM} 倍。一个 kernel 算完，按字节最多快这么多。` },
-  { label: 'softmax：一行要读好几遍，torch 肯定慢', why: 'torch.softmax 在 GPU 上是一个 kernel，计数器只看到它读一遍 x、写一遍结果。kernel 里面读几遍，字节数不出来，要看耗时。' },
+  { label: 'bias_gelu：x + b 的结果先写回显存，GELU 再读回来', correct: true, why: `F.gelu(x + b) 是两个 kernel，中间结果进出显存一次，搬的字节是最少要搬的 ${HEADROOM} 倍。一个 kernel 算完，按字节最多快这么多。` },
+  { label: 'softmax：一行要读好几遍，torch 肯定慢', why: 'torch.softmax 在 GPU 上是一个 kernel，计数器只看到它读一遍 x、写一遍结果。kernel 里面读几遍，光数字节看不出来，要看耗时。' },
   { label: 'rms_norm：照公式要分 6 步，中间结果最多', why: `分 6 步是 ${NORM.code} 关照公式写的写法。F.rms_norm 在 GPU 上是一个 kernel（PyTorch 2.9 起），只多写每行一个数。` },
-  { label: '我不确定', why: '不确定也没关系，探索一把三个对手各搬了多少数给你看。' },
+  { label: '我不确定', why: '不确定也没关系，探索一里会数给你看，三个对手各搬了多少。' },
 ]
 
 const checkpoint = [
@@ -124,13 +124,13 @@ F.rms_norm(x, (4096,), w, 1e-5)  # rms_norm
 
 <Predict :stage="S" id="fb-p-scout" question="只看读写显存的字节，哪个对手最好打？" :options="pScout">
 
-探索一把三个对手各搬了多少数给你看。
+探索一里会数给你看，三个对手各搬了多少。
 
 </Predict>
 
 ## 探索一：侦察三个对手
 
-对手好不好打，看两个数：torch 搬了最少的几倍，它离屋顶多远。前一个用计数器数，后一个拿它的耗时和拷贝比。
+对手好不好打，看两个数：torch 搬的字节是最少要搬的几倍，它离屋顶多远。前一个用计数器数，后一个拿它的耗时和拷贝比。
 
 Notebook 用 {{ FUSION.code }} 关的[读写字节计数器](/handbook/#traffic-counter) `hg.traffic` 数四行：拷贝一遍 x 是屋顶（{{ ROOF.code }} 关），另外三行是三个对手。
 
@@ -147,7 +147,7 @@ scout = hg.traffic({
 
 按字节算，只有 bias_gelu 有可省的：torch 多搬了一倍。softmax、rms_norm 在 GPU 上各是一个 kernel，只搬最少的字节，要赢只能比它们更贴近屋顶。参考记录（RX 9070 XT）里，拷贝一遍 x 要 0.9197 ms；F.gelu(x + b) 要 1.765 ms，耗时是拷贝的 1.9 倍；torch.softmax 0.899 ms、F.rms_norm 0.9327 ms，和拷贝差不多（softmax 比拷贝还快 3%：拷贝不是上限）。
 
-选好一个，写进 `OP`。`task = boss.task(OP, ROUTE)` 打印任务卡：参考答案就是要打败的 torch 写法，七种形状，计时用的数据，你这条路线的约定，三颗星。这一页的算子旋钮是连着的：在哪一段换了算子，后面几段、起手代码和 Agent 回放都跟着换。
+选好一个，写进 `OP`。`task = boss.task(OP, ROUTE)` 打印任务卡：参考答案就是要打败的 torch 写法，七种形状，计时用的数据，你这条路线的约定，三颗星。这一页的算子选项是连着的：在哪一段换了算子，后面几段、起手代码和 Agent 回放都跟着换。
 
 ## 探索二：评分标准查得出什么
 
@@ -177,7 +177,7 @@ result = task.compare(start)  # 和 torch、拷贝一起计时
 
 <StartScore v-model="op" />
 
-softmax、rms_norm 的起点多读了 x：后几遍回显存，按字节就比 torch 慢；落在缓存里，差距小得多。bias_gelu 的起点搬的字节最少，慢在 double 上。Notebook 表里「相对 torch」是 torch 的耗时 ÷ 这一版的耗时，小于 1 就是比 torch 慢。
+softmax、rms_norm 的起点多读了 x：后几遍从显存读，按字节就比 torch 慢；落在缓存里，差距小得多。bias_gelu 的起点搬的字节最少，慢在 double 上。Notebook 表里「相对 torch」是 torch 的耗时 ÷ 这一版的耗时，小于 1 就是比 torch 慢。
 
 参考记录（RX 9070 XT）里是落在缓存里的那一头：读三遍的 softmax 起点 0.9871 ms，「相对 torch」0.91；读两遍的 rms_norm 起点 0.9295 ms，「相对 torch」1.00，和 torch 一样快。bias_gelu 的起点按 double 算，9.987 ms，「相对 torch」只有 0.18。Triton 路线的起点是另一份源码，耗时在场景的说明里。
 
@@ -187,7 +187,7 @@ softmax、rms_norm 的起点多读了 x：后几遍回显存，按字节就比 t
 
 | 这一步 | 用到的本事 | 在哪一关学的 |
 | --- | --- | --- |
-| 选对手 | 数 torch 搬了最少的几倍，拿耗时和拷贝比 | {{ FUSION.code }}、{{ ROOF.code }} |
+| 选对手 | 数 torch 搬的字节是最少要搬的几倍，拿耗时和拷贝比 | {{ FUSION.code }}、{{ ROOF.code }} |
 | 写对 | 先减最大值，方差先减均值，空位填对；七种形状加护栏 | {{ SOFTMAX.code }}、{{ NORM.code }}、{{ FIRST.code }} |
 | 写快 | 一组管一行，组内合并，整行留在寄存器里，每组多大 | {{ SOFTMAX.code }}、{{ REDUCTION.code }}、{{ NORM.code }}、{{ ROUTE.code }} |
 | 量准 | GPU 事件、预热、中位数；配对比较、噪声带 | {{ TIMING.code }}、{{ LOOP.code }} |
@@ -228,7 +228,7 @@ softmax、rms_norm 的起点多读了 x：后几遍回显存，按字节就比 t
 
 <DeepDive title="数从哪来，简化了什么">
 
-- 探索一、三的「最快」只按搬的字节和峰值带宽算，没算启动和计算；b、w 每组都读，按一遍算。起点后几遍读 x 回不回显存是开关，不是模拟。三行真卡上的耗时照参考记录。
+- 探索一、三的「最快」只按搬的字节和峰值带宽算，没算启动和计算；b、w 每组都读，按一遍算。起点后几遍读 x 从缓存读还是从显存读，是手动开关，不是模拟。三行真卡上的耗时照参考记录。
 - 探索二不对的个数照参考记录（RX 9070 XT）。没有 GPU 的机器上算出来的差几个，过没过一样：tanh 近似差到 4.7 × 10⁻⁴，远超误差；nan 和除错了数也和舍入无关。
 - 挑战里回放的是示意轨迹：思考是教程作者写的，只录了校验。收不收、闭环停在哪，是参考记录里在真卡上配对测出来的，你的卡上可能不一样。
 - 复核演示是参考记录里的两份报告（HIP 路线练习 2 的 rms_norm、Triton 路线的 softmax）：源码、指纹、配对改进、噪声带都照档案；改源码的两种情况，参考记录末尾附的两个单元就是这样改的。
@@ -241,7 +241,7 @@ softmax、rms_norm 的起点多读了 x：后几遍回显存，按字节就比 t
 
 ### 写你的版本
 
-Notebook 里三个起手单元都有，签名和调用方式照任务卡上的约定，只改你选的那一个。怎么写由你定：读几遍 x、每个线程拿几个数、每组多大。TODO 原样时 kernel 算的不是这个算子，校验全 ✗。
+Notebook 里三个起手单元都有，签名和调用方式照任务卡上的约定，只改你选的那一个。怎么写由你定：读几遍 x、每个线程拿几个数、每组多大。TODO 保持原样时 kernel 算的不是这个算子，校验全 ✗。
 
 <RouteBlock route="hip">
 
@@ -407,7 +407,7 @@ checks 是两版各七种形状，全对拿 ★1。metrics 里 gain、agent_gain
 
 ## 你现在能……
 
-- 侦察一个 torch 算子：数它搬了最少的几倍，拿耗时和拷贝比离屋顶多远，挑出值得打的对手
+- 侦察一个 torch 算子：数它搬的字节是最少要搬的几倍，拿耗时和拷贝比，看离屋顶多远，挑出值得打的对手
 - 写一版七种形状都对、又比 torch 快出噪声带的 kernel，再让 Agent 在同一个任务上复现
 - 交一份谁都能重跑的报告，用指纹和重跑复核它，只拿结论当证据
 

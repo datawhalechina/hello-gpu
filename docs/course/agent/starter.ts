@@ -20,7 +20,7 @@
 export interface StarterBlank {
   /** 读屏和手机上的名字 */
   label: string
-  /** 手机上的选项（第一个是初始内容） */
+  /** 可以选的内容（第一个是初始内容） */
   choices: readonly string[]
 }
 

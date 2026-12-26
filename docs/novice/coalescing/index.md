@@ -104,7 +104,7 @@ a 在仓库里从一车的开头放起：a[0]～a[{{ PER_LINE - 1 }}] 是第 0 �
 
 <Predict :stage="S" id="co-p-cars" question="这一下，小队要从仓库搬几车？" :options="pCars">
 
-同一车里要的数，一趟一起搬回来，不管几个线程要。下面把这个「隔几个」做成旋钮，调一调，看车数怎么变。
+同一车里要的数，一趟一起搬回来，不管几个线程要。下面把这个「隔几个」做成选项，选一选，看车数怎么变。
 
 </Predict>
 
@@ -165,7 +165,7 @@ a 在仓库里从一车的开头放起：a[0]～a[{{ PER_LINE - 1 }}] 是第 0 �
 
 <DeepDive title="出处：合并访存">
 
-- HIP 文档《Understanding GPU performance》：合并访存把多个线程的访问并成更少的搬运；相邻线程访问相邻地址时，硬件能把请求并成整块的 cache line 访问。它说的是读写显存。地址散开时（步长大，或者乱跳），一个 wave 的一次读写要拆成更多次搬运，有效带宽下降。同一节有个跨步读的例子：步长越大，相邻线程的地址隔得越远，每次读写要的搬运越多（[Memory coalescing theory](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/performance_optimization.html#memory-coalescing-theory)）。
+- HIP 文档《Understanding GPU performance》：合并访存把多个线程的访问并成更少次搬运；相邻线程访问相邻地址时，硬件能把请求并成整块的 cache line 访问。它说的是读写显存。地址散开时（步长大，或者乱跳），一个 wave 的一次读写要拆成更多次搬运，有效带宽下降。同一节有个跨步读的例子：步长越大，相邻线程的地址隔得越远，每次读写要搬的次数越多（[Memory coalescing theory](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/performance_optimization.html#memory-coalescing-theory)）。
 - HIP 性能指南：内存硬件按对齐的整块搬数据，通常是 128 字节；一个 warp 里相邻线程访问相邻地址，硬件把它们并成一次宽的搬运。它举的反例是跨步访问：步长大于 1，访问就不能完全合并（[Device memory access](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/performance_guidelines.html#device-memory-access)）。warp 是 CUDA 的叫法，在 AMD GPU 上就是 wavefront。
 - 资料里常把这样一次成块的搬运叫一次「事务」（transaction）。模拟器里，一车就算一次事务。
 
@@ -188,7 +188,7 @@ a 在仓库里从一车的开头放起：a[0]～a[{{ PER_LINE - 1 }}] 是第 0 �
 
 哪个数给哪个线程都行，只要每个数正好加一次。工作单里，第 k 轮、第 t 个线程拿第 i 个数，i 由你来写；T 是一共几个线程。
 
-这是星级挑战：{{ PART_N }} 个数都加进去、每个只加一次，拿第一颗星；车次降到最少的 {{ BEST_CARS }} 车（模拟），拿第二颗；换成 {{ VARIANT_LAUNCH.grid }} 组、每人加 {{ VARIANT_M }} 个，同一行照样成立，拿第三颗。没过不扣分，没过两次以后会出现提示。
+这是星级挑战：{{ PART_N }} 个数都加进去、每个只加一次，拿第一颗星；车次降到最少的 {{ BEST_CARS }} 车（模拟），拿第二颗；换成 {{ VARIANT_LAUNCH.grid }} 组、每人加 {{ VARIANT_M }} 个，同一行代码照样成立，拿第三颗。没过不扣分，没过两次以后会出现提示。
 
 <PartSandbox />
 
@@ -196,7 +196,7 @@ a 在仓库里从一车的开头放起：a[0]～a[{{ PER_LINE - 1 }}] 是第 0 �
 
 Agent 看不到上面的车厢图。它只会调用工具：运行一次、计时、看访存，再读工具给回来的数，决定下一步。
 
-下面的规则 Agent 调的是 1000 道向量加法的两个参数：每组线程数 block 和访问步长 stride。它从每组 {{ WAVE }} 个、步长 {{ DEFAULT_STRIDE }} 出发：看访存时读到多搬了，就把步长改成 1。
+下面的规则 Agent 调的是 1000 道向量加法的两个参数：每组线程数 block 和访问步长 stride。它从每组 {{ WAVE }} 个、步长 {{ DEFAULT_STRIDE }} 出发：看访存时发现多搬了，就把步长改成 1。
 
 <AgentSide />
 
@@ -204,7 +204,7 @@ Agent 看不到上面的车厢图。它只会调用工具：运行一次、计�
 
 - 说出显存怎样搬数：按车（cache line）成块搬，只要一个数也搬一整车
 - 看同一步里相邻线程隔几个数（访问步长），数出小队一次读写要搬几车
-- 每个线程要做好几个数时隔着分：第 k 轮拿第 k × T + t 个，让小队一直挨着拿
+- 每个线程要算好几个数时隔着分：第 k 轮拿第 k × T + t 个，让小队一直挨着拿
 
 ## 检查点
 

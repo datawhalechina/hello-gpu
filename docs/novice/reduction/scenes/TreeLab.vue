@@ -354,7 +354,7 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? LAB_TOTAL) !== LA
 
       <div class="tl__granularity" role="group" aria-label="调试观察模式">
         <button type="button" class="tl__mode-btn" :aria-pressed="viewMode === 'beat'" @click="stopAuto(); viewMode = 'beat'">逐拍细看每行</button>
-        <button type="button" class="tl__mode-btn" :aria-pressed="viewMode === 'epoch'" @click="stopAuto(); viewMode = 'epoch'">按轮泳道总览</button>
+        <button type="button" class="tl__mode-btn" :aria-pressed="viewMode === 'epoch'" @click="stopAuto(); viewMode = 'epoch'">按轮总览</button>
       </div>
     </div>
 

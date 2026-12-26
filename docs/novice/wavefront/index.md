@@ -212,7 +212,7 @@ add[blocks, threads](d_a, d_b, d_c, n)
 
 {{ HW.name }}（{{ GFX }}）两种 wave 都支持：一个 wave 可以是 32 个线程，也可以是 64 个（[ROCm GPU 规格表](https://rocm.docs.amd.com/en/latest/reference/gpu-specs.html)）。用哪一种，编译时就定了：编译器默认用原生的 32，加上编译选项 `-mwavefrontsize64` 才编成 64（[LLVM AMDGPU 文档](https://llvm.org/docs/AMDGPUUsage.html#amdgpu-target-features)）。
 
-SIMD 只有 32 个 lane，wave64 的向量运算和读写，通常要分两次执行：先算低 32 个线程，再算高 32 个（[RDNA4 指令集手册](https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf) 2.1 节）。别的 AMD GPU 也有 64 个线程一个 wave 的，比如 CDNA 架构（[HIP 文档：硬件实现](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/hardware_implementation.html#compute-unit-architecture)）。
+SIMD 只有 32 个 lane，wave64 的向量运算和读写，通常要分两次执行：先算前 32 个线程，再算后 32 个（[RDNA4 指令集手册](https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf) 2.1 节）。别的 AMD GPU 也有 64 个线程一个 wave 的，比如 CDNA 架构（[HIP 文档：硬件实现](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/hardware_implementation.html#compute-unit-architecture)）。
 
 所以挑战的第三颗星，要你的派法换成 64 人一队也不浪费。
 

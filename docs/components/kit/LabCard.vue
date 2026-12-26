@@ -243,7 +243,7 @@ const watchStatus = computed(() => {
   if (!mounted.value || target.value?.kind !== 'stage') return ''
   const s = progress.stage(stageId.value)
   if (s.completed) return s.watched ? '本关已经以观摩完成。' : ''
-  return s.replayed ? '你看完过一次观摩，做完本页的检查点就完成本关。' : ''
+  return s.replayed ? '你已经观摩过一次，做完本页的检查点就完成本关。' : ''
 })
 </script>
 
@@ -296,7 +296,7 @@ const watchStatus = computed(() => {
             </ol>
           </div>
           <p>
-            账号、费用，以及在自己的机器上怎么装，见<a :href="withBase(SETUP_PAGE)">实验环境指南</a>：每种环境都从零写到在 Notebook 里打出你的 GPU 卡片。
+            账号、费用，以及在自己的机器上怎么装，见<a :href="withBase(SETUP_PAGE)">实验环境指南</a>：每种环境都从零讲起，直到在 Notebook 里打印出你的 GPU 卡片。
           </p>
         </details>
       </div>

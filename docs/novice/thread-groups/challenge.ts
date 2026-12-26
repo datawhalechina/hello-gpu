@@ -120,13 +120,13 @@ export const CHALLENGE_BLANKS = {
 export const STAR_LABELS = [
   `${CHALLENGE_N} 个数都算对`,
   '没有任何线程写到数组外面',
-  '派出的组数最少，而且换一种每组线程数，代码照样成立',
+  '派出的组数最少，而且把每组线程数换成别的数，代码照样成立',
 ] as const
 
 export const HINTS: Hints = {
   direction: `先让 ${CHALLENGE_N} 个数都有人算：组数够不够？拿数的规则对不对？`,
   location: '看两处：算下标的那一行，要把前面各组的线程数加进去；写入前的条件，要拦住多派出来的线程。',
-  answer: `下标写成 ${GLOBAL_INDEX}，条件写成 i < n；组数取刚好够用的 ⌈${CHALLENGE_N} ÷ 每组线程数⌉，每组 4 个就派 4 组。`,
+  answer: `下标写成 ${GLOBAL_INDEX}，条件写成 i < n；组数按「${CHALLENGE_N} ÷ 每组线程数」向上取整，刚好够用，每组 4 个就派 4 组。`,
 }
 
 /** ★3 再跑的几次：另外两种每组线程数，组数都取刚好够用（交给 Sandbox 的 variants）。 */
@@ -306,7 +306,7 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
   }
   const fewest = minBlocks(check.length, block)
   if (grid > fewest) return { earned: [true, true, false], next: `组数还能更少：每组 ${block} 个，${fewest} 组就够了。` }
-  if (!others.length) return { earned: [true, true, false], next: '再换一种每组线程数跑一次，才知道代码有没有把每组的线程数写死。' }
+  if (!others.length) return { earned: [true, true, false], next: '把每组线程数换成别的数再跑一次，才知道代码有没有把每组的线程数写死。' }
   for (const other of others) {
     const alt = checkCells(other)
     if (!alt.correct || alt.outsideWrites > 0) {

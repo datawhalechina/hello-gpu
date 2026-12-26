@@ -75,7 +75,7 @@ function onFallback(reason: string) {
 const status = computed(() => {
   if (message.value) return message.value
   if (fallback.value) {
-    return `Python 没有加载出来（${fallback.value}）：第三颗星要等你的 Agent 真的跑起来才能拿。上面放的是规则 Agent 的一轮，三个空补对以后你的 Agent 每一步都和它一样。`
+    return `Python 没有加载出来（${fallback.value}）：第三颗星要等你的 Agent 真的跑起来才能拿。上面放的是规则 Agent 跑的一轮，三个空补对以后你的 Agent 每一步都和它一样。`
   }
   return props.boss.state.value.agent ? '上一次运行，你的 Agent 交出了三星参数。' : '还没运行。'
 })

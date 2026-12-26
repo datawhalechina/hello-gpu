@@ -496,7 +496,7 @@ function wrongFlip(run: SandboxRun): ChallengeError | null {
       symptom: `有 ${outside.length} 次取到了货架外面。比如第一次：${who} 要第 ${d.index} 格，货架只有第 0～${SHELF - 1} 格（模拟器里取到 0）。`,
       cause: firstFine
         ? 'block 0 取对了，后面的组却取到了货架外面：每组有自己的货架，格子都从 0 数起，不能按全局下标 i 去数。'
-        : '取第几格算出了货架的范围。',
+        : '算出来的格子超出了货架范围。',
       fix: `第 t 个线程要的是这一组对面那个线程放的数：按组内编号 t 算，落在第 0～${B - 1} 格里。`,
       raw,
     }

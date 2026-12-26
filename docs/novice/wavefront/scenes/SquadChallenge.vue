@@ -145,7 +145,7 @@ const boards = computed(() => (last.value ?? []).filter((r) => r.result.ok).map(
         <SquadBoard :squads="b.squads" :size="b.size" mode="bars" />
       </section>
       <ul class="sc__legend" aria-label="图例">
-        <li><span class="sc__sw is-work" aria-hidden="true" />算了数（涂所在组的颜色）</li>
+        <li><span class="sc__sw is-work" aria-hidden="true" />参与了计算（涂所在组的颜色）</li>
         <li><span class="sc__sw is-skip" aria-hidden="true" />被 if (i &lt; n) 拦下</li>
         <li><span class="sc__sw is-empty" aria-hidden="true" />空着的工位（没有线程）</li>
       </ul>

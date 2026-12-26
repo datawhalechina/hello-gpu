@@ -101,6 +101,9 @@
   --hg-error: #DC2626;
   --hg-error-ink: #B91C1C;
   --hg-error-soft: #FEF2F2;
+  --hg-right: #15803D; /* 正确答案：三个区域都是绿色，不跟着区域的强调色变 */
+  --hg-right-soft: #F0FDF4;
+  --hg-on-right: #FFFFFF;
   --hg-idle: #94A3B8;
 
   /* 分类色的浅底（01 第 2.3 节） */
@@ -132,6 +135,9 @@
   --hg-error: #F87171;
   --hg-error-ink: #FCA5A5;
   --hg-error-soft: rgba(248, 113, 113, 0.14);
+  --hg-right: #4ADE80;
+  --hg-right-soft: rgba(74, 222, 128, 0.14);
+  --hg-on-right: #052E16;
   --hg-idle: #64748B;
 
   /* 规范只给了亮色浅底；暗色按语义色 soft 的写法，取同色 14% 透明度 */

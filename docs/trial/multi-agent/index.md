@@ -54,7 +54,7 @@ const pCommit = [
   { label: 'fewer-mul：技术负责人预期它快 40%', why: '预期是动手之前的估计，换不换看验证量出来的数：fewer-mul 实测只快 6%。GEAK v4 也这样：工程师自报的加速从不直接采信，只认验证工程师在干净的工作区里重测的数。' },
   { label: 'one-pass：配对改进的中位数大', correct: true, why: '两个都收下了，编排器挑配对改进最大的那个：+30% 比 +6.0% 大。技术负责人的预期照样写进台账，和实测并排；下一轮它读台账，就知道自己哪里估错了。' },
   { label: '两个都换上：两处改动合起来更快', why: '合起来的那一份源码谁也没验证过：两处改动可能改到同一行，合起来也可能算错、变慢。这一关一轮只换一次；要合，下一轮派一个「两处都改」的方向，照样验证。GEAK v4 有专门的 Integrator 合并，合出来的也要比单个的快才算。' },
-  { label: '我不确定', why: '下面的推进器把一个团队的三轮走一遍，看换不换那一步是谁做的。' },
+  { label: '我不确定', why: '下面的分步演示把一个团队的三轮走一遍，看换不换那一步是谁做的。' },
 ]
 
 const pContext = [
@@ -99,7 +99,7 @@ const checkpoint = [
   <p class="tr11-hello__line">把一个 Agent 拆成团队：大模型出主意，代码管流程。</p>
 </div>
 
-{{ LOOP.code }} 关的单 Agent 一个人做完所有事：定方向、写源码、决定 bench 哪一版、交哪个候选。闭环只管收不收、停不停。
+{{ LOOP.code }} 关的单 Agent 一个人做完所有事：定方向、写源码、决定测哪一版、交哪个候选。闭环只管收不收、停不停。
 
 这一关把它拆成一个小团队，分工照 AMD 的 GEAK v4 单 kernel 流程（kernel_workflow）：确定性的工作流掌管预算循环、派活、验证和停止条件，大模型只在要做技术判断的地方被调用，交回结构化的结果（<a :href="GEAK_V4">GEAK v4 的介绍</a>）。这里换成 Python，缩到一张卡、一个进程。
 
@@ -124,7 +124,7 @@ const checkpoint = [
 
 <Predict :stage="S" id="tr11-p-commit" question="这一轮，当前版本换成哪一版？" :options="pCommit">
 
-下面的推进器把一个团队的三轮走一遍，看换不换那一步是谁做的。
+下面的分步演示把一个团队的三轮走一遍，看换不换那一步是谁做的。
 
 </Predict>
 
@@ -147,11 +147,11 @@ team.run(multiagent.recorded(ROUTE))  # 回放录好的角色输出：不调用�
 
 **第 1 轮**：位与那一版在 {{ H.wrong.shape }} 上算错了（参考记录：{{ H.wrong.of }} 个里 {{ H.wrong.bad }} 个不对），验证不收、不计时。GELU 按 float 算的那一版换上了：参考记录里配对改进 {{ H.pairs['fp32-gelu'].gain }}（Triton 路线 {{ T.pairs['fp32-gelu'].gain }}），和 {{ LOOP.code }} 关闭环收下的是同一份源码。
 
-**第 2 轮**：两个方向都不碰要搬的字节，验证都没收下。参考记录里，加在 float 版上的 `__restrict__` 配对改进 {{ H.pairs.restrict.gain }}，噪声带 {{ H.pairs.restrict.noise }}；少一次乘法 {{ H.pairs['fewer-mul'].gain }}，噪声带 {{ H.pairs['fewer-mul'].noise }}。Triton 路线的对齐和连续提示 {{ T.pairs.hints.gain }}（噪声带 {{ T.pairs.hints.noise }}），少一次乘法 {{ T.pairs['fewer-mul'].gain }}（噪声带 {{ T.pairs['fewer-mul'].noise }}）。
+**第 2 轮**：两个方向都没改变要搬运的字节数，验证都没收下。参考记录里，加在 float 版上的 `__restrict__` 配对改进 {{ H.pairs.restrict.gain }}，噪声带 {{ H.pairs.restrict.noise }}；少一次乘法 {{ H.pairs['fewer-mul'].gain }}，噪声带 {{ H.pairs['fewer-mul'].noise }}。Triton 路线的对齐和连续提示 {{ T.pairs.hints.gain }}（噪声带 {{ T.pairs.hints.noise }}），少一次乘法 {{ T.pairs['fewer-mul'].gain }}（噪声带 {{ T.pairs['fewer-mul'].noise }}）。
 
 **第 3 轮**：技术负责人说停，预算还剩 2 个。停不停分两层：预算用完、连续 {{ PATIENCE }} 轮没换上，是编排器的硬规则；还在预算里时值不值得再试，由技术负责人判断。
 
-旋钮换成「交给技术负责人」，第 2 轮就换上了验证没收下的那一版。台账里多了一条「换上了」，连续没换上的轮数也清零了。Notebook 里的 `team.commit` 只收这一轮验证收下的，防的就是这一步。
+把上面的选项换成「交给技术负责人」，第 2 轮就换上了验证没收下的那一版。台账里多了一条「换上了」，连续没换上的轮数也清零了。Notebook 里的 `team.commit` 只收这一轮验证收下的，防的就是这一步。
 
 ## 探索二：一段对话，还是几个角色
 
@@ -187,7 +187,7 @@ rms = multiagent.Team(agentlab.Toolbox(ROUTE, op="rms_norm"), cards=cards)
 rms.run(multiagent.recorded(ROUTE, op="rms_norm"))
 ```
 
-下一个任务是按行的 RMSNorm（{{ NORM.code }} 关，铸造城 Boss 的三个算子之一），起点读两遍 x。旋钮可以把收没收下换成参考记录里量的：
+下一个任务是按行的 RMSNorm（{{ NORM.code }} 关，铸造城 Boss 的三个算子之一），起点读两遍 x。下面的选项可以把收没收下换成参考记录里量的：
 
 <MemoryBoard />
 
@@ -246,7 +246,7 @@ Triton 路线上，这一行和录制时不一样。照 Notebook 的规矩，照
 - 一张卡、一个进程：方向一个一个验证，没有并行，也没有 Integrator。一轮只换一次；要合两处改动，下一轮派一个方向。
 - 换不换：GEAK 要求赢家比累计最优快 2%；这里用 {{ LOOP.code }} 关的裁决，配对改进的中位数超出这一轮现量的噪声带。
 - 台账的结论：GEAK 由技术负责人在 update_memory 里写 verdict；这里由编排器按验证的数写，技术负责人只写教训和黑板。
-- 停：GEAK 的技术负责人要满足 tech_lead.md 的硬门槛才能说停；这里贴近屋顶不再是硬停，交给技术负责人判断。
+- 停：GEAK 的技术负责人要满足 tech_lead.md 的硬门槛才能说停；这里贴近屋顶不再作为硬性停止条件，交给技术负责人判断。
 - 最后的仲裁：GEAK 的 Director 拿真正的起点独立复核最终版本；这里是 `team.finish()`，新进程里最终版本和起点配对复测。
 - 跨运行的记忆：GEAK 有 learned cards 和 perf_knowledge 知识库；这里只有 `team.cards()` 存的经验卡片。
 

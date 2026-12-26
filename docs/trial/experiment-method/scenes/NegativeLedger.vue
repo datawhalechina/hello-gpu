@@ -64,7 +64,7 @@ const records = computed(() => data.negatives
       <li v-for="r in ledger" :key="r.no" :class="{ 'is-kept': r.accepted }">
         <span class="nl__no">候选 {{ r.no }}</span>
         <strong class="nl__change" translate="no">{{ r.change }}</strong>
-        <span class="nl__facts">校验 {{ r.check }}<template v-if="r.gain !== '—'"> · 配对改进 {{ r.gain }} · 噪声带 {{ r.noise }} · 候选快的 {{ r.wins }}</template></span>
+        <span class="nl__facts">校验 {{ r.check }}<template v-if="r.gain !== '—'"> · 配对改进 {{ r.gain }} · 噪声带 {{ r.noise }} · 候选更快 {{ r.wins }}</template></span>
         <span class="nl__chip" :class="{ 'is-kept': r.accepted }">{{ r.accepted ? '收下' : '不收' }}</span>
       </li>
     </ol>

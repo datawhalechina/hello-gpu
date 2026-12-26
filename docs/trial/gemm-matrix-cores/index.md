@@ -24,7 +24,7 @@ const FormatLab = lazy(() => import('./scenes/FormatLab.vue'))
 const BlasBench = lazy(() => import('./scenes/BlasBench.vue'))
 
 const S = STAGE_ID
-const GOAL = '写一个任意形状都算对的 FP16 矩阵乘：用 WMMA 算，大矩阵和 K 很长的矩阵都追上同一张卡上 torch.mm 的几成速度。'
+const GOAL = '写一个任意形状都算对的 FP16 矩阵乘：用 WMMA 算，大矩阵和 K 很长的矩阵都达到同一张卡上 torch.mm 的几成速度。'
 // 星级标准从大纲的 lab.stars 读（06 第 7 节）：任务卡、LabCard 判星和 Notebook 用的是同一份规则。
 const LAB = stageById(S).lab
 const STARS = LAB.stars.map((star) => star.text)
@@ -211,7 +211,7 @@ ISA 7.12.2 节的表给 K 编号的顺序不一样：lane 0–15 拿第 0–3、
 
 <WmmaLayout route="hip" />
 
-**编成哪条**：参考机器上编的样例里，WMMA 那一行是一条 `{{ HIP_WMMA.one_wmma }}`：D 是 `{{ ONE.d }}`（{{ vgprCount(ONE.d) }} 个 VGPR），A、B 各 {{ vgprCount(ONE.a) }} 个，C 写成了常数 `{{ ONE.c }}`（`acc` 一开始全是 0）。A 的一行上 8 个数在显存里挨着，`af[e] = a` 那一行是 {{ opCount(ONE_LINES.loadA, 'global_load_b128') }} 条 `global_load_b128`；B 的一列上 8 个数隔 N 个一个，要 {{ opsStarting(ONE_LINES.loadB, 'global_load') }} 条 2 字节的读（`global_load_d16_b16` 写低 16 位，`global_load_d16_hi_b16` 写高 16 位）。
+**编成哪条**：参考机器上编的样例里，WMMA 那一行是一条 `{{ HIP_WMMA.one_wmma }}`：D 是 `{{ ONE.d }}`（{{ vgprCount(ONE.d) }} 个 VGPR），A、B 各 {{ vgprCount(ONE.a) }} 个，C 写成了常数 `{{ ONE.c }}`（`acc` 一开始全是 0）。A 的一行上 8 个数在显存里挨着，`af[e] = a` 那一行是 {{ opCount(ONE_LINES.loadA, 'global_load_b128') }} 条 `global_load_b128`；B 的一列上 8 个数，相邻两个相隔 N 个，要 {{ opsStarting(ONE_LINES.loadB, 'global_load') }} 条 2 字节的读（`global_load_d16_b16` 写低 16 位，`global_load_d16_hi_b16` 写高 16 位）。
 
 </RouteBlock>
 <RouteBlock route="triton">
@@ -226,11 +226,11 @@ ISA 7.12.2 节的表给 K 编号的顺序不一样：lane 0–15 拿第 0–3、
 
 </RouteBlock>
 
-两条路线拿到的是同一种排法：硬件只认这一种，写法不同只是谁来排。Notebook 这一段让每个 lane 把手里的 8 个数原样写出来，`hg.fragments` 读回 D 的每个数在哪个 lane、第几个 VGPR，和 ISA 的表核对；在你的卡上以它打印的为准。
+两条路线拿到的是同一种排法：硬件只认这一种，写法不同，区别只在由谁来排。Notebook 这一段让每个 lane 把手里的 8 个数原样写出来，`hg.fragments` 读回 D 的每个数在哪个 lane、第几个 VGPR，和 ISA 的表核对；在你的卡上以它打印的为准。
 
 ## 探索二：低精度换来了什么
 
-数越短，一个时钟算得越多，代价是精度和范围。RDNA4 的 WMMA 收好几种格式（ISA 7.12 节表 41）：A、B 可以是 FP16、BF16、FP8、BF8、8 位或 4 位整数，累加和结果是 FP32、FP16、BF16 或 32 位整数。乘用低精度、累加用 FP32，就是[混合精度](/handbook/#mixed-precision)：`v_wmma_f32_16x16x16_f16` 的名字里，前一个 f32 是 C、D，后一个 f16 是 A、B。
+数越短，一个时钟算得越多，代价是精度和范围。RDNA4 的 WMMA 支持好几种格式（ISA 7.12 节表 41）：A、B 可以是 FP16、BF16、FP8、BF8、8 位或 4 位整数，累加和结果是 FP32、FP16、BF16 或 32 位整数。乘法用低精度、累加用 FP32，就是[混合精度](/handbook/#mixed-precision)：`v_wmma_f32_16x16x16_f16` 的名字里，前一个 f32 是 C、D，后一个 f16 是 A、B。
 
 GPUOpen 的表写 RX 9070 XT 每个 CU 每个时钟 FP16、BF16 各 {{ RDNA4.fp16 }} 次浮点运算，INT8 {{ RDNA4.int8 }} 次；{{ RDNA3.gpu }}（{{ RDNA3.arch }}）三种都是 {{ RDNA3.fp16 }} 次。按 64 个 CU、{{ BOOST_GHZ }} GHz 算，FP16 是 {{ CLOCK_PEAK }} TFLOPS，和产品页的 {{ FP16_MATRIX }} 对得上。产品页另写 FP8 {{ FP8_MATRIX }}、INT8 {{ INT8_MATRIX }}、4 位整数 {{ INT4_MATRIX }}：每短一半，峰值翻一倍。
 
@@ -248,7 +248,7 @@ FP16 和 BF16 一样长，分法不同：FP16 精度高、范围小，BF16 范�
 
 <RouteBlock route="hip">
 
-**怎么写**：换格式就是换 intrinsic，都是 `_gfx12` 结尾：`__builtin_amdgcn_wmma_f32_16x16x16_bf16_w32_gfx12`（A、B 各 8 个 `__bf16`）、`__builtin_amdgcn_wmma_f32_16x16x16_fp8_fp8_w32_gfx12`（A、B 各 8 个 FP8，装在 2 个 32 位整数里）、`__builtin_amdgcn_wmma_i32_16x16x16_iu8_w32_gfx12`（多两个参数说 A、B 有没有符号）。Notebook 的 `matmul_f16` 写法只收 FP16，别的格式留在练习里。
+**怎么写**：换格式就是换 intrinsic，都是 `_gfx12` 结尾：`__builtin_amdgcn_wmma_f32_16x16x16_bf16_w32_gfx12`（A、B 各 8 个 `__bf16`）、`__builtin_amdgcn_wmma_f32_16x16x16_fp8_fp8_w32_gfx12`（A、B 各 8 个 FP8，装在 2 个 32 位整数里）、`__builtin_amdgcn_wmma_i32_16x16x16_iu8_w32_gfx12`（多两个参数表示 A、B 有没有符号）。Notebook 的 `matmul_f16` 写法只收 FP16，别的格式留在练习里。
 
 **编成哪条**：一个 intrinsic 对一条指令：`v_wmma_f32_16x16x16_bf16`、`v_wmma_f32_16x16x16_fp8_fp8`、`v_wmma_i32_16x16x16_iu8`（ISA 7.12 节表 41）。
 
@@ -257,11 +257,11 @@ FP16 和 BF16 一样长，分法不同：FP16 精度高、范围小，BF16 范�
 
 **怎么写**：换格式就是换输入的类型：`torch.bfloat16`、`torch.float8_e4m3fn`、`torch.float8_e5m2`，`matmul_kernel` 一个字不改。
 
-**编成哪条**：参考机器上编的样例里，64 × 64、BK = 32 的 `tl.dot`，BF16 编成 `{{ TRITON_FORMATS.BF16.wmma[0] }}`，FP8（Triton 叫 {{ TRITON_FORMATS.FP8.triton }}）编成 `{{ TRITON_FORMATS.FP8.wmma[0] }}`，BF8（{{ TRITON_FORMATS.BF8.triton }}）编成 `{{ TRITON_FORMATS.BF8.wmma[0] }}`。FP32 的 `tl.dot` 写 `input_precision="ieee"` 时编成 {{ TILING.code }} 的 `v_dual_fmac_f32`：WMMA 不收 FP32。
+**编成哪条**：参考机器上编的样例里，64 × 64、BK = 32 的 `tl.dot`，BF16 编成 `{{ TRITON_FORMATS.BF16.wmma[0] }}`，FP8（Triton 叫 {{ TRITON_FORMATS.FP8.triton }}）编成 `{{ TRITON_FORMATS.FP8.wmma[0] }}`，BF8（{{ TRITON_FORMATS.BF8.triton }}）编成 `{{ TRITON_FORMATS.BF8.wmma[0] }}`。FP32 的 `tl.dot` 写 `input_precision="ieee"` 时编成 {{ TILING.code }} 的 `v_dual_fmac_f32`：WMMA 不支持 FP32。
 
 </RouteBlock>
 
-Notebook 这一段用 `hg.formats` 在你的卡上把同一对 {{ H.formats.n }} × {{ H.formats.n }} 的矩阵换成六种格式各乘一遍，先比误差再计时；这版 PyTorch 在这张卡上乘不了的格式，表下面印着报错。
+Notebook 这一段用 `hg.formats` 在你的卡上把同一对 {{ H.formats.n }} × {{ H.formats.n }} 的矩阵换成六种格式各乘一遍，先比误差再计时；这版 PyTorch 在这张卡上乘不了的格式，表下面会打印报错。
 
 参考机器上六种都乘得了，表下面没有报错。上面「六种格式」里的误差和耗时就出自这张表（HIP 版的参考记录；两条路线这一段的代码一样）。FP16、BF16 的速度是 FP32 的 {{ ofFp32('FP16') }}、{{ ofFp32('BF16') }} 倍；FP8、BF8 是 {{ ofFp32('FP8') }}、{{ ofFp32('BF8') }} 倍，又比 FP16 快七八成。INT8 是 {{ ofFp32('INT8') }} 倍，比 FP8 慢一些。
 
@@ -283,7 +283,7 @@ C 的每一块 16 × 16 要 K ÷ 16 条 WMMA。一条 WMMA 做 4096 次乘加，
 
 <BlasBench route="hip" />
 
-**编成哪条**：参考机器上编的样例里，`wmma_lds` 搬 B 的那一行是 {{ opsStarting(LDS_LINES.storeB, 'global_load') }} 条 2 字节的读，凑齐 8 个数再一条 `ds_store_b128` 放进 LDS；WMMA 那一行是 {{ opCount(LDS_LINES.compute, 'ds_load_b128') }} 条 `ds_load_b128` 和 {{ opsStarting(LDS_LINES.compute, 'v_wmma') }} 条 `v_wmma_f32_16x16x16_f16`。LDS {{ HIP_ROWS.wmma_lds.lds / 1024 }} KB，VGPR {{ HIP_ROWS.wmma_lds.vgpr }} 个，没有溢出。`wmma_naive` 写回 D 是 {{ opsStarting(NAIVE_LINES.store, 'global_store') }} 条 2 字节的写（`global_store_b16` 写一个 VGPR 的低 16 位，`global_store_d16_hi_b16` 写高 16 位）：D 的一列在显存里隔 N 个一个。
+**编成哪条**：参考机器上编的样例里，`wmma_lds` 搬 B 的那一行是 {{ opsStarting(LDS_LINES.storeB, 'global_load') }} 条 2 字节的读，凑齐 8 个数再一条 `ds_store_b128` 放进 LDS；WMMA 那一行是 {{ opCount(LDS_LINES.compute, 'ds_load_b128') }} 条 `ds_load_b128` 和 {{ opsStarting(LDS_LINES.compute, 'v_wmma') }} 条 `v_wmma_f32_16x16x16_f16`。LDS {{ HIP_ROWS.wmma_lds.lds / 1024 }} KB，VGPR {{ HIP_ROWS.wmma_lds.vgpr }} 个，没有溢出。`wmma_naive` 写回 D 是 {{ opsStarting(NAIVE_LINES.store, 'global_store') }} 条 2 字节的写（`global_store_b16` 写一个 VGPR 的低 16 位，`global_store_d16_hi_b16` 写高 16 位）：D 的一列在显存里相邻两个相隔 N 个。
 
 </RouteBlock>
 <RouteBlock route="triton">
@@ -296,7 +296,7 @@ C 的每一块 16 × 16 要 K ÷ 16 条 WMMA。一条 WMMA 做 4096 次乘加，
 
 </RouteBlock>
 
-Notebook 这一段在 {{ HANDS_ON }}³ 上量：数据是 −4 到 4 的整数，存成 FP16，几种写法用 {{ REDUCE.code }} 关的 `hg.rounds` 先逐位核对再计时。
+Notebook 这一段在 {{ HANDS_ON }}³ 上测：数据是 −4 到 4 的整数，存成 FP16，几种写法用 {{ REDUCE.code }} 关的 `hg.rounds` 先逐位核对再计时。
 
 表里的库是 PyTorch 在 ROCm 上调的两个矩阵库 rocBLAS 和 hipBLASLt：Notebook 用 `hg.blas` 换 <a :href="TORCH_BLAS">torch.backends.cuda.preferred_blas_library</a>，进去时打印用的是哪个库、哪一版。PyTorch main 的源码（<a :href="TORCH_CONTEXT">Context.cpp</a> 的 blasDefaultBackend、<a :href="TORCH_HOOKS">CUDAHooks.cpp</a>）里，所有 GPU 都是 gfx1200、gfx1201（ROCm 6.4 以上编的）时默认用 hipBLASLt；你那版 PyTorch 用哪个，以 `hg.blas` 打印的为准。
 
@@ -354,7 +354,7 @@ A、B 用低精度存、低精度乘，累加用 FP32。乘的格式越短，一
 
 <DeepDive title="编译样例和实测从哪来">
 
-- 编译样例：Notebook 里的源码在参考机器上编成 {{ ARCH }} 的汇编，VGPR、scratch、LDS 用 `hg.occupancy` 的同一份代码读，指令用 `hg.isa` 的同一份代码列（`scripts/course/matrix-samples.py`，{{ SAMPLE_DATE }}）。HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，按真启动时的特化编，和这一关参考记录里 `hg.isa`、`hg.occupancy` 用的是同一个编译器。
+- 编译样例：Notebook 里的源码在参考机器上编成 {{ ARCH }} 的汇编，VGPR、scratch、LDS 用 `hg.occupancy` 的同一份代码读，指令用 `hg.isa` 的同一份代码列（`scripts/course/matrix-samples.py`，{{ SAMPLE_DATE }}）。HIP 用 {{ TOOLS.hip }}，Triton 用 {{ TOOLS.triton }}，按实际启动时的特化编，和这一关参考记录里 `hg.isa`、`hg.occupancy` 用的是同一个编译器。
 - 编译这一步不要 GPU，数的是汇编里写了几条，不是测的。换个 ROCm、Triton 版本，寄存器和指令可能不一样；在你的卡上，以 Notebook 里 `hg.isa`、`hg.occupancy` 打印的为准。
 - 存数的结果是按就近舍入算的（同 PyTorch 的 `.to()`），单测拿 {{ TOOLS.torch }} 的结果逐个核对过。
 - 峰值是产品页的标称值。实测的有两份：{{ ROOFLINE.code }} 关参考记录里的 FMA 峰值和两次 torch.mm（热身用的），这一关参考记录里 `hg.formats` 和动手第三段、挑战的几张表。
@@ -404,12 +404,12 @@ A、B 用低精度存、低精度乘，累加用 FP32。乘的格式越短，一
 
 A 改成一次读 16 字节，大矩阵、长矩阵都快了一倍多。块从 64 × 64 换成 128 × 128，大矩阵从 {{ vs(H.ways.big, '64×64 · A 一次 16 字节') }} 涨到 {{ vs(H.ways.big, '128×128 · A 一次 16 字节（参考解）') }}，过了 {{ STAR2 }}；长矩阵只从 {{ vs(H.ways.long, '64×64 · A 一次 16 字节') }} 到 {{ vs(H.ways.long, '128×128 · A 一次 16 字节（参考解）') }}。
 
-长矩阵只有三成多，没改的是 B：一列上 8 个数隔 N 个一个，每个线程每圈还要读 8 次、每次 2 字节。练习 3 的 `global_load_tr_b128` 一条指令就能把 B 读成 WMMA 要的排法。
+长矩阵只有三成多，没改的是 B：一列上 8 个数，相邻两个相隔 N 个，每个线程每圈还要读 8 次、每次 2 字节。练习 3 的 `global_load_tr_b128` 一条指令就能把 B 读成 WMMA 要的排法。
 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**这一关的参考记录**：参考解块 128 × 128、BK = 64、8 个 wave、`num_stages = 2`，大矩阵、长矩阵用同一种。七种形状都对，大矩阵是 torch.mm 的 {{ vs(T.big, 'mine') }}，长矩阵是 {{ vs(T.long, 'mine') }}：比 torch.mm 还快，三颗星。参考运行末尾几种配置比一比（torch 的耗时 ÷ 这一行的）：
+**这一关的参考记录**：参考解的块是 128 × 128、BK = 64、8 个 wave、`num_stages = 2`，大矩阵、长矩阵用同一种。七种形状都对，大矩阵是 torch.mm 的 {{ vs(T.big, 'mine') }}，长矩阵是 {{ vs(T.long, 'mine') }}：比 torch.mm 还快，三颗星。参考运行末尾几种配置比一比（torch 的耗时 ÷ 这一行的）：
 
 | 块 BM × BN × BK | num_warps | num_stages | 大矩阵 | 长矩阵 |
 | --- | --- | --- | --- | --- |

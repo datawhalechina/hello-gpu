@@ -61,7 +61,7 @@ const readout = computed(() => {
     }
     if (!v.empty) return `一行 ${v.cols} 个数，一组 ${v.block} 个线程，每个线程正好用满 ${SLOTS} 个位置：整行都在寄存器里，没有空位。`
     return `一行 ${v.cols} 个数，一组 ${v.block} 个线程：每个线程最多用上 ${v.perThread} 个位置，一组 ${v.capacity} 个位置里 ${v.empty} 个是空位，`
-      + '填 0。0 加进和、平方和都不改变它，RMSNorm 照样对。用不上的位置也占着寄存器：可以把 16 改小再编译。'
+      + '填 0。0 加进和、平方和都不改变结果，RMSNorm 照样对。用不上的位置也占着寄存器：可以把 16 改小再编译。'
   }
   const v = tritonView.value
   const pad = v.empty ? `后 ${v.empty} 个位置 mask 掉，填 0` : '没有空位'

@@ -237,7 +237,7 @@ const seatsLabel = computed(() => {
     </p>
 
     <div class="ss__transport" role="group" aria-label="一步一步走">
-      <button type="button" class="ss__button is-primary" :disabled="!count" @click="togglePlay">{{ playing ? '暂停' : '锁步自动播放' }}</button>
+      <button type="button" class="ss__button is-primary" :disabled="!count" @click="togglePlay">{{ playing ? '暂停' : '自动播放' }}</button>
       <button type="button" class="ss__button" :disabled="position === 0" @click="go(0)">从头</button>
       <button type="button" class="ss__button" :disabled="position === 0" @click="go(position - 1)">上一步</button>
       <button type="button" class="ss__button" :disabled="!count || position >= count" @click="go(position + 1)">下一步（全队齐动）</button>

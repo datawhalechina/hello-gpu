@@ -4,8 +4,10 @@ import { buildRequest } from '../../docs/components/kit/sandbox/run.ts'
 import { fillTemplate, parseTemplate } from '../../docs/components/kit/sandbox/template.ts'
 import {
   CHALLENGE_N, DEFAULT_THREADS, EXPLORE_LAUNCH, EXPLORE_N, LOOP_CODE, LOOP_N, LOOP_THREADS, OWN_CELL_BLANKS, OWN_CELL_CODE,
-  THREAD_CHOICES, VARIANT_N, addArgs, challengeLaunch, challengeVariants, checkCells, judge, judgeOwnCell, normalizeThreads,
+  THREAD_CHOICES, VARIANT_N, addArgs, challengeLaunch, challengeVariants, checkCells, judge, judgeOwnCell, loopRounds, loopTotals, normalizeThreads,
 } from '../../docs/novice/assign-threads/challenge.ts'
+import { botTag, firstIndexes, gridAt, prepareGrid } from '../../docs/components/kit/robot-grid/model.ts'
+import { describeRun } from '../../docs/components/kit/sandbox/run.ts'
 import { run } from '../../docs/sim/lockstep.ts'
 import { parse } from '../../docs/sim/syntax/index.ts'
 
@@ -70,6 +72,20 @@ test('热身和探索一：循环原样写进 kernel，结果对，可派几个�
   }
 })
 
+test('探索一的画面：第 k 步所有线程一起写 c[k]；走完每个线程做 8 格，每格被算「派出的人数」遍', () => {
+  for (const threads of LOOP_THREADS) {
+    const { hip, python } = bothLangs((lang) => sandboxRuns(LOOP_CODE[lang], lang, { grid: 1, block: threads }, addArgs(LOOP_N)))
+    const rounds = loopRounds(hip[0].result, threads)
+    assert.deepEqual(loopRounds(python[0].result, threads), rounds)
+    assert.deepEqual(rounds, Array.from({ length: LOOP_N }, (_, k) => ({ cells: new Array(threads).fill(k) })))
+    assert.deepEqual(loopTotals(rounds, 0, threads, LOOP_N), { byThread: new Array(threads).fill(0), byCell: new Array(LOOP_N).fill(0), total: 0 })
+    assert.deepEqual(loopTotals(rounds, 1, threads, LOOP_N).byCell, [threads, 0, 0, 0, 0, 0, 0, 0])
+    assert.deepEqual(loopTotals(rounds, LOOP_N, threads, LOOP_N), {
+      byThread: new Array(threads).fill(LOOP_N), byCell: new Array(LOOP_N).fill(threads), total: threads * LOOP_N,
+    })
+  }
+})
+
 test('探索二：只有 threadIdx.x 让 8 个线程各算一格；手机上的每个选项两种写法都能跑', () => {
   const passed = OWN_CELL_BLANKS.i.choices.filter((i) => exploreBoth(i).verdict.earned[0])
   assert.deepEqual(passed, ['threadIdx.x'])
@@ -124,7 +140,7 @@ test('挑战 ★3：真的换成 20 个数再跑；派法写死 12、下标写�
   assert.deepEqual(fixed.verdict.earned, [true, true, false])
   assert.equal(fixed.runs[1].result.arrays.c.length, VARIANT_N)
   assert.equal(fixed.runs[1].launch.block, 12)
-  assert.match(fixed.verdict.next, /还是只派 12 个线程，c\[12\]～c\[19\] 没人算。派法选 n/)
+  assert.match(fixed.verdict.next, /还是只派 12 个线程，c\[12\]～c\[19\] 没人算。「派几个线程」选 n/)
   const hardcoded = challengeBoth('11 - threadIdx.x', 'n').verdict
   assert.deepEqual(hardcoded.earned, [true, true, false])
   assert.match(hardcoded.next, /派了 20 个线程，可 c\[12\]～c\[19\] 没人算：i 里是不是写死了 12/)
@@ -152,4 +168,21 @@ test('两种写法的工作单解析成同一棵语法树（除了位置）', ()
 test('草稿里的派法坏了或是旧的：回到默认的 8 个', () => {
   for (const choice of THREAD_CHOICES) assert.equal(normalizeThreads(choice), choice)
   for (const raw of [undefined, null, '12', 20, 'N', { threads: 12 }]) assert.equal(normalizeThreads(raw), DEFAULT_THREADS)
+})
+
+test('探索二的单步：算下标那一拍写出每个线程的 i，和代码算的一样；脚下不写「×8」，说明里不提数据竞争', () => {
+  const cases = { 0: () => 0, 'threadIdx.x': (t) => t, 'threadIdx.x + 1': (t) => t + 1, 'threadIdx.x * 2': (t) => t * 2 }
+  for (const lang of LANGS) {
+    for (const [i, want] of Object.entries(cases)) {
+      const result = run(buildRequest(source(lang, i), lang, EXPLORE_LAUNCH, addArgs(EXPLORE_N)))
+      const src = prepareGrid(result, EXPLORE_LAUNCH, 'c')
+      assert.deepEqual(firstIndexes(src), Array.from({ length: EXPLORE_N }, (_, t) => want(t)), `${lang} ${i}`)
+      assert.ok(!describeRun(result, EXPLORE_LAUNCH, true).includes('数据竞争'))
+      if (i !== '0') continue
+      const { bots, cells } = gridAt(src)
+      assert.deepEqual(bots.map((b) => botTag(b, 'c', cells)), new Array(EXPLORE_N).fill('c[0]'))
+      assert.equal(cells[0].stores, EXPLORE_N)
+      assert.ok(describeRun(result, EXPLORE_LAUNCH).includes('数据竞争'))
+    }
+  }
 })

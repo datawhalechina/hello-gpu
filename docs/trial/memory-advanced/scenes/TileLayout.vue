@@ -90,7 +90,7 @@ const readout = computed(() => {
         <div class="tl__banks" aria-hidden="true">
           <span v-for="b in bankCells" :key="b.bank" class="tl__bank" :class="`is-h${b.level}`" :title="`bank ${b.bank}：${b.count} 个字`" />
         </div>
-        <figcaption class="tl__caption">一列是一个 bank（按 {{ BANKS }} 个算），一行是 {{ BANKS }} 个挨着的字；浅深两种底色是 tile 的行，斜线是空着的字，高亮是这一步要的字。最下面一排：每个 bank 这一步要送几个字，绿的一个，越多越红。</figcaption>
+        <figcaption class="tl__caption">一列是一个 bank（按 {{ BANKS }} 个算），一行是 {{ BANKS }} 个挨着的字；浅深两种底色是 tile 的行，斜线是空着的字，高亮是这一步要的字。最下面一排：每个 bank 这一步要送几个字，绿色表示 1 个，越多越红。</figcaption>
       </figure>
 
       <div class="tl__side">

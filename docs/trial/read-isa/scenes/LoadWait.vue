@@ -51,7 +51,7 @@ const headline = computed(() => {
     if (!landed.length) return `${head}：在路上的读本来就不超过 ${keep} 条，不用等。`
     return `${head}：等到在路上的读不超过 ${keep} 条。先发的 ${landed.length} 条（第 ${landed.join('、')} 条）回来了，wave 才往下发。`
   }
-  if (r.kind === '向量访存') return `${head}：写。写记在另一个计数器上（STOREcnt），这里不算。`
+  if (r.kind === '向量访存') return `${head}：这是写指令，记在另一个计数器（STOREcnt）上，这里不算。`
   return `${head}（${r.kind}）：在路上的读不变。`
 })
 

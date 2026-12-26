@@ -78,7 +78,7 @@ const readout = computed(() => {
       }
       return `第 3 轮：整行读进寄存器，第二遍从寄存器里拿，x 只读一遍：一共 ${trafficBytes(one.bytes)}，按字节算比 two_pass 快 ${times(two.bytes, one.bytes)}。`
     case 'torch':
-      return `第 4 轮：F.rms_norm 在 GPU 上也是一个 kernel（_fused_rms_norm），计数器数出 ${trafficBytes(torch.bytes)}，只比最少要搬多写每行一个 rstd。`
+      return `第 4 轮：F.rms_norm 在 GPU 上也是一个 kernel（_fused_rms_norm），计数器数出 ${trafficBytes(torch.bytes)}，只比最少要搬的多写每行一个 rstd。`
         + 'one_read 离它还差多少，看 Notebook 表里最后两行。'
   }
 })

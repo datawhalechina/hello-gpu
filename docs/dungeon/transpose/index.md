@@ -32,7 +32,7 @@ const GOAL = `派 ${LAUNCH.grid} 组、每组 ${LAUNCH.block} 个线程，把 ${
 
 所以 a 的第 r 行第 c 列存在 a[r * C + c]。b 一行有 R 个数，它的第 c 行第 r 列存在 b[c * R + r]。
 
-这道题的 a 有 {{ ROWS }} 行 {{ COLS }} 列，一共 {{ SIZE }} 个数，每个线程搬一个。线程先照第 {{ GROUPS.code }} 关算出编号 g，再用除法和取余换算成行 r、列 c。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一共 {{ THREADS }} 个，比数多 {{ THREADS - SIZE }} 个。
+这道题的 a 有 {{ ROWS }} 行 {{ COLS }} 列，一共 {{ SIZE }} 个数，每个线程搬一个。线程先照第 {{ GROUPS.code }} 关算出编号 g，再用除法和取余换算成行 r、列 c。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一共 {{ THREADS }} 个，比 {{ SIZE }} 个数多 {{ THREADS - SIZE }} 个。
 
 <Mission :stage="EXERCISE_ID" :goal="GOAL" :stars="STAR_LABELS" />
 
@@ -100,7 +100,7 @@ def transpose(a, b, R, C):
 
 <DeepDive title="出处：转置的读和写">
 
-- AMD ROCm Programming Guide 的转置教程：朴素的转置里，相邻线程按行读、按列写。读的地址挨着，能合并成少数几次搬运；写的地址隔着一整列的步长，合并不了，每个线程的写往往要单独搬一次（[Tiling and coalescing: matrix transpose](https://rocm-handbook.amd.com/projects/amd-rocm-programming-guide/en/latest/tutorial/hip-performance-optimization/tiling-matrix-transpose.html)）。
+- AMD ROCm Programming Guide 的转置教程：最直接的转置写法里，相邻线程按行读、按列写。读的地址挨着，能合并成少数几次搬运；写的地址隔着一整列的步长，合并不了，每个线程的写往往要单独搬一次（[Tiling and coalescing: matrix transpose](https://rocm-handbook.amd.com/projects/amd-rocm-programming-guide/en/latest/tutorial/hip-performance-optimization/tiling-matrix-transpose.html)）。
 - 同一篇教程的改法：每组先把一块数顺着读进 LDS，同步以后，再从 LDS 里换个方向取、顺着写回显存，读和写就都能合并。
 - 模拟器只数车，不模拟缓存：上一支小队搬来的车，不会留给下一支用。真卡上跨行读的那一侧，搬来的车可能还在缓存里。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），谁快要看形状，每组 64 个线程：
 

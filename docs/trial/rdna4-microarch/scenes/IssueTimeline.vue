@@ -102,7 +102,7 @@ const chartLabel = computed(() => `${waves.value} 个 wave、wave${waveSize.valu
     </ul>
 
     <div class="it__program">
-      <p class="it__program-title">每个 wave 跑的程序（示意；右边是它去哪个单元，wave{{ waveSize }} 下发几遍）</p>
+      <p class="it__program-title">每个 wave 跑的程序（示意；右边是每条指令去哪个单元，wave{{ waveSize }} 时发几遍）</p>
       <ol class="it__lines">
         <li v-for="(instr, i) in program" :key="instr.id" :class="{ 'is-now': issued?.at === i }">
           <span class="it__no">{{ i + 1 }}</span>

@@ -255,7 +255,7 @@ function buildWaveCell(
   } else if (wUniq.length && !rUniq.length) {
     workMask = primary!.mask
     workActive = primary!.active
-    headline = `${workActive} 个线程放数入架`
+    headline = `${workActive} 个线程把数放上货架`
     detail = `把显存数据放进货架第 ${compactSpan(wUniq)} 格`
   } else if (writesGlobal.length) {
     workMask = primary!.mask
@@ -263,7 +263,7 @@ function buildWaveCell(
     if (atomicGlobal > 0) {
       headline = `${workActive} 个线程原子加汇总`
       detail = workActive === 1
-        ? `线程 ${firstThread + activeLanesOf(workMask)[0]} 把本组和原子加进 out[0]`
+        ? `线程 ${firstThread + activeLanesOf(workMask)[0]} 把本组的总和原子加到 out[0]`
         : `${workActive} 个线程排队向 out[0] 做原子加`
     } else if (rUniq.length > 1) {
       headline = `${workActive} 个线程取货架写 out`

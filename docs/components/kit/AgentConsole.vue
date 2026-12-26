@@ -599,7 +599,7 @@ onBeforeUnmount(() => {
       <!-- 你来当 Agent -->
       <template v-else>
         <p class="hg-agent__intro">
-          你来当 Agent：每一步选一个工具和一组参数，点「执行这一步」看观察。执行以后，下面写出规则 Agent 换你会怎么选。交卷或者走满 {{ limit }} 步就结束。
+          你来当 Agent：每一步选一个工具和一组参数，点「执行这一步」看观察。执行以后，下面会显示换成规则 Agent 会怎么选。交卷或者走满 {{ limit }} 步就结束。
         </p>
 
         <ol

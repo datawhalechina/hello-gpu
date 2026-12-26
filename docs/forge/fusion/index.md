@@ -104,8 +104,8 @@ const checkpoint = [
   {
     q: `一个逐元素算子每个数读 4 字节、写 4 字节，要做 ${HEAVY_FLOPS} 次浮点运算；前面接一个加偏置。x 有 ${powerText(Math.log2(N))} 个数，按 ${HW.name} 的标称峰值算，把两步合进一个 kernel，能快一倍吗？`,
     options: [
-      { label: '能：中间结果不进显存，少搬一半字节', why: `少搬的字节只在归带宽管时换成时间。它每搬 1 字节要算 ${HEAVY_FLOPS / 8} 次，在拐点（${RIDGE} FLOP/字节）右边，归算力管：分开算最快 ${SPLIT}，合起来最快 ${FUSED}，只快 ${FUSED_TIMES} 倍。` },
-      { label: '快不到一倍：它归算力管，省下的只是加偏置那一趟', correct: true, why: `合起来以后，时间由 ${HEAVY_FLOPS} 次运算说了算，和原来那个算子差不多。按标称峰值，分开算最快 ${SPLIT}，合起来 ${FUSED}，快 ${FUSED_TIMES} 倍。` },
+      { label: '能：中间结果不进显存，少搬一半字节', why: `少搬的字节只在归带宽管时换成时间。它每搬 1 字节要算 ${HEAVY_FLOPS / 8} 次，在拐点（${RIDGE} FLOP/字节）右边，归算力管：分开算最快 ${SPLIT}，合起来最快 ${FUSED}，速度只是分开算的 ${FUSED_TIMES} 倍。` },
+      { label: '快不到一倍：它归算力管，省下的只是加偏置那一趟', correct: true, why: `合起来以后，时间由 ${HEAVY_FLOPS} 次运算说了算，和原来那个算子差不多。按标称峰值，分开算最快 ${SPLIT}，合起来 ${FUSED}，速度是分开算的 ${FUSED_TIMES} 倍。` },
       { label: '反而更慢：一个 kernel 里算的事多了', why: `运算的总量没变，搬的字节还少了：按屋顶线算，合起来最快 ${FUSED}，比分开算的 ${SPLIT} 快。` },
     ],
   },
@@ -127,7 +127,7 @@ const checkpoint = [
 
 <Mission :stage="S" :goal="GOAL" :stars="STARS">
 
-三颗星都在实验室 Notebook 里拿：★1 看七种形状是不是都算对、没写到输出外面；★2 和 torch 的分步写法比，★3 和拷贝一遍比，都只比同一张卡上的耗时之比。
+三颗星都在实验室 Notebook 里拿：★1 看七种形状是不是都算对、没写到输出外面；★2 和 torch 的分步写法比，★3 和拷贝一遍比，都只看同一张卡上的耗时之比。
 
 </Mission>
 
@@ -155,7 +155,7 @@ F.gelu(x + b) 是最少的 {{ TWO_RATIO }} 倍，gelu_steps 是 {{ STEPS_RATIO }
 
 归带宽管的算子，耗时主要花在读写显存上：搬的字节多几倍，耗时也多几倍。{{ ROOF.code }} 关的屋顶线说过：算术强度在拐点左边，就归带宽管，算几次不要紧。
 
-下面按峰值算 Notebook 那几行最快多久。融合 kernel 一个 kernel 做了好几步，运算多了，会不会就不归带宽管了？拨一拨 mine 每个数算几次：
+下面按峰值算 Notebook 那几行最快多久。融合 kernel 一个 kernel 做了好几步，运算多了，会不会就不归带宽管了？试着选一选 mine 每个数算几次：
 
 <BytesTime />
 
@@ -185,7 +185,7 @@ __global__ void bias_add(const float* x, const float* bias, float* out, int n, i
 </RouteBlock>
 <RouteBlock route="triton">
 
-**加偏置的 kernel**：一个 program 管一块 BLOCK 个元素，偏置的下标同样是 `offsets % cols`；启动时多传一个 cols，就是偏置的长度：
+**加偏置的 kernel**：一个 program 管一块（BLOCK 个）元素，偏置的下标同样是 `offsets % cols`；启动时多传一个 cols，就是偏置的长度：
 
 ```python
 @triton.jit
@@ -238,7 +238,7 @@ def bias_add_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):
 
 <DeepDive title="GELU 每个数算几次">
 
-- `F.gelu` 默认按 erf 算：GELU(v) = 0.5 · v · (1 + erf(v / √2))；`approximate='tanh'` 换成 {{ BEHIND.code }} 关那个 tanh 公式（[PyTorch 文档：torch.nn.functional.gelu](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.gelu.html)）。Notebook 动手里的 steps 一行用 tanh 公式，挑战的参考答案用 erf。
+- `F.gelu` 默认按 erf 算：GELU(v) = 0.5 · v · (1 + erf(v / √2))；`approximate='tanh'` 换成 {{ BEHIND.code }} 关那个 tanh 公式（[PyTorch 文档：torch.nn.functional.gelu](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.gelu.html)）。Notebook 动手部分里的 steps 一行用 tanh 公式，挑战的参考答案用 erf。
 - HIP 的 `erff` 由 ROCm 的 ocml 实现。ROCm 7.0.0 的版本：|x| < 1 时一次乘法、6 次乘加；别的情况 7 次乘加，再算一个 exp（[erfF.cl](https://github.com/ROCm/llvm-project/blob/rocm-7.0.0/amd/device-libs/ocml/src/erfF.cl)）。
 - 照 |x| < 1 那一支数，乘加记 2 次：erf 13 次，GELU 公式里再乘 3 次、加 1 次，加偏置 1 次，一共 18 次。另一支多一个 exp，也是几十次的量级。
 - 按 {{ HW.name }} 的标称峰值（{{ BW }}、{{ FP32 }}），拐点是 {{ RIDGE }} FLOP/字节；融合 kernel 每个数搬 8 字节，要算到约 {{ K_STAR }} 次才归算力管。
@@ -261,7 +261,7 @@ def bias_add_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):
 - ★1：把 GELU 也放进来。`bias_gelu` 照着 `bias_add` 写，改标了 TODO 的那一行：加完偏置的 v 不写回显存，接着算 GELU，再写 out。`hg.check` 带着护栏校验七种形状：一行的、好几行的、列数不是 2 的幂的、三维的、只有一列的、一维的，参考答案是 `F.gelu(x + b)`。
 - ★2、★3：`hg.compare` 比三行。steps 是 torch 分步写法 `F.gelu(x + b)`（和探索二的 steps 不是同一行），copy 是拷贝一遍 x，mine 是你的 `bias_gelu`。steps 的耗时 ÷ mine 的耗时不小于 1.5 拿 ★2；copy 的耗时 ÷ mine 的耗时不小于 0.8 拿 ★3。
 
-按字节估：steps 搬的是 mine 的 {{ STEPS_OVER_MINE }} 倍，归带宽管时最多快这么多；copy 和 mine 搬的一样多（{{ COPY_OVER_MINE }} 倍），又不做计算，是融合 kernel 能追的参照。参考记录里（{{ REF.name }}），挑战填参考解：HIP 版 mine 是 steps 的 1.98 倍快，比 copy 还快 2.5%；Triton 版是 1.95 倍，比 copy 快 1%，三颗星都拿得到。按 double 算的写法（练习 2）慢了 11 倍多，★2、★3 都拿不到。
+按字节估：steps 搬的是 mine 的 {{ STEPS_OVER_MINE }} 倍，归带宽管时最多快这么多；copy 和 mine 搬的一样多（{{ COPY_OVER_MINE }} 倍），又不做计算，是融合 kernel 能追的参照。参考记录里（{{ REF.name }}），挑战填参考解：HIP 版 mine 的速度是 steps 的 1.98 倍，比 copy 还快 2.5%；Triton 版是 1.95 倍，比 copy 快 1%，三颗星都拿得到。按 double 算的写法（练习 2）慢了 11 倍多，★2、★3 都拿不到。
 
 <RouteBlock route="hip">
 
@@ -328,9 +328,9 @@ metrics = result.metrics("mine")
 {{ NEXT.code }}「{{ NEXT.title }}」：逐元素运算一个线程管一个数，谁也不用等谁。下一关把一大堆数合成一个：求和、求最大值，线程之间得协作。
 
 - 回到基础：[旧版第 5 章 5.5 从时间算出有效带宽](/part1-profiling/chapter5/#_5-5-从时间算出有效带宽)：按算法数一次读写多少字节，再除以时间；5.5.3 节说明它为什么不等于显存总线上的真实流量。新手村的 {{ NOVICE_TIMING.code }}「{{ NOVICE_TIMING.title }}」还在建设中。
-- 深入一层：[旧版第 12 章 12.2 中间矩阵与物化成本](/part2-kernels/chapter12/#attention-materialization)：Attention 的中间矩阵按序列长度的平方长，写回显存、再读出来的代价比这一关大得多。试炼场的 {{ ATTENTION.code }}「{{ ATTENTION.title }}」把几个阶段融合进一个 kernel，中间结果留在寄存器和 LDS 里。
+- 深入一层：[旧版第 12 章 12.2 中间矩阵与物化成本](/part2-kernels/chapter12/#attention-materialization)：Attention 的中间矩阵按序列长度的平方增长，写回显存、再读出来的代价比这一关大得多。试炼场的 {{ ATTENTION.code }}「{{ ATTENTION.title }}」把几个阶段融合进一个 kernel，中间结果留在寄存器和 LDS 里。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-fusion/hip-rx-9070-xt-2026-12-23">字节按算法数，同 hg.traffic：每个算子把读的 Tensor 读一遍、结果写一遍，广播的偏置只算一份；不是硬件计数器的读数，缓存截住的读写不扣。最快多久按 {{ ROOF.code }} 的屋顶线算：参考峰值是实验档案馆里 {{ ROOF.code }} 关的记录，导入带峰值的 GPU 卡片以后按你的卡算。GELU 每个数的运算次数照 ROCm 7.0.0 的 erff 源码数。正文里各行的耗时、融合 kernel 比 torch 分步写法快几倍、和拷贝比怎样，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，末尾接了三道练习。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-fusion/hip-rx-9070-xt-2026-12-23">字节按算法数，同 hg.traffic：每个算子把读的 Tensor 读一遍、结果写一遍，广播的偏置只算一份；不是硬件计数器的读数，缓存截住的读写不扣。最快耗时按 {{ ROOF.code }} 的屋顶线算：参考峰值是实验档案馆里 {{ ROOF.code }} 关的记录，导入带峰值的 GPU 卡片以后按你的卡算。GELU 每个数的运算次数照 ROCm 7.0.0 的 erff 源码数。正文里各行的耗时、融合 kernel 比 torch 分步写法快几倍、和拷贝比怎样，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，末尾接了三道练习。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-fusion/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍。</EvidenceCard>
 

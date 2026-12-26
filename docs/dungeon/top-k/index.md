@@ -30,7 +30,7 @@ const REF = HARDWARE_DEVICES['rx-9070-xt']
 const HINTS = {
   direction: 'Top-K 就是做 K 轮「求最大值，带上位置」。每一轮找到的那个数，下一轮之前要敲掉，不然每一轮找到的都是同一个。',
   location: 'HIP 版：每一轮先在自己手里的 16 个数里找最大的，记下它的列号（第 j 个数在第 threadIdx.x + j × blockDim.x 列），再交给 block_argmax；写完以后，管那一列的线程把它换成 -INFINITY。Triton 版：tl.max(x, axis=0, return_indices=True) 一起给出最大的数和它的位置，存完再用 tl.where 把那个位置换成 float("-inf")。',
-  answer: 'HIP 版：best 从 -INFINITY、at 从 cols 起，for (int j = 0, c = threadIdx.x; j < 16; ++j, c += blockDim.x) if (v[j] > best) { best = v[j]; at = c; }；写完以后照同样的循环走一遍，if (c == at) v[j] = -INFINITY;。Triton 版：best, at = tl.max(x, axis=0, return_indices=True)，两次 tl.store 之后写 x = tl.where(c == at, float("-inf"), x)。',
+  answer: 'HIP 版：best 先设为 -INFINITY、at 先设为 cols，for (int j = 0, c = threadIdx.x; j < 16; ++j, c += blockDim.x) if (v[j] > best) { best = v[j]; at = c; }；写完以后照同样的循环走一遍，if (c == at) v[j] = -INFINITY;。Triton 版：best, at = tl.max(x, axis=0, return_indices=True)，两次 tl.store 之后写 x = tl.where(c == at, float("-inf"), x)。',
 }
 </script>
 
@@ -52,8 +52,8 @@ K = 1 就是求最大值，再带上它的位置。这还是 {{ REDUCTION.code }
 
 挑战在实验室 Notebook 里做。先在「动手」里写一轮：每行的最大值带上位置，和 `torch.argmax` 对一对，再和 `torch.max`、`torch.topk` 比一比快慢。然后补全找 {{ NOTEBOOK_K }} 轮的 `topk`：
 
-- ★1：七种形状各校验一遍。查两样：交上来的 {{ NOTEBOOK_K }} 个数从大到小，是不是那 {{ NOTEBOOK_K }} 个最大的；按交上来的位置去 x 里取，取到的是不是同样的数。一行里两个数一样大时，交哪一个的位置都算对。
-- ★2、★3：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }}、K = {{ NOTEBOOK_K }} 上，`hg.compare` 和 `torch.topk` 比。「相对 torch」不小于 0.8 拿 ★2，不小于 3 拿 ★3，也就是比 torch.topk 快 3 倍以上。
+- ★1：七种形状各校验一遍。查两样：交上来的 {{ NOTEBOOK_K }} 个数有没有从大到小排好、是不是最大的那 {{ NOTEBOOK_K }} 个；按交上来的位置去 x 里取，取到的是不是同样的数。一行里两个数一样大时，交哪一个的位置都算对。
+- ★2、★3：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }}、K = {{ NOTEBOOK_K }} 上，用 `hg.compare` 和 `torch.topk` 比。「相对 torch」不小于 0.8 拿 ★2，不小于 3 拿 ★3，也就是比 torch.topk 快 3 倍以上。
 
 ★3 要快 3 倍，是因为 `torch.topk` 慢：只要求「比它快」，一行读上好几遍也拿得到。实验档案馆的参考记录（{{ REF.name }}）里，HIP 那次 `torch.topk(x, 8)` 要 3.06 ms，是 `torch.max` 只读一遍 x（0.4478 ms）的 7 倍上下。一行只读一遍、{{ NOTEBOOK_K }} 轮都在寄存器里找，参考解的「相对 torch」HIP 版是 5.26，Triton 版是 6.90。
 
@@ -87,7 +87,7 @@ __global__ void topk(const float* x, float* values, int64_t* indices, int rows, 
 }
 ```
 
-`block_argmax(v, i)` 是 `topk_f32` 写法自带的，写法同 {{ SOFTMAX.code }} 的 `block_max`：先在 wave 内两两交换，再经 LDS 合几个 wave，合的是一对（<a :href="ARGMAX_HELPER">topk_f32_helpers.hip</a>）。一组 {{ HIP_BLOCK }} 个线程、每个线程 {{ HIP_PER_THREAD }} 个数，一行最多 {{ HIP_BLOCK * HIP_PER_THREAD }} 个。
+`block_argmax(v, i)` 是 `topk_f32` 自带的，写法同 {{ SOFTMAX.code }} 的 `block_max`：先在 wave 内两两交换，再经 LDS 合几个 wave，合的是一对（<a :href="ARGMAX_HELPER">topk_f32_helpers.hip</a>）。一组 {{ HIP_BLOCK }} 个线程、每个线程 {{ HIP_PER_THREAD }} 个数，一行最多 {{ HIP_BLOCK * HIP_PER_THREAD }} 个。
 
 </RouteBlock>
 <RouteBlock route="triton">
@@ -114,7 +114,7 @@ def topk_kernel(x_ptr, values_ptr, indices_ptr, cols, K: tl.constexpr, BLOCK: tl
 - **只读一遍。** 每一轮都要看整行。一行读进寄存器，K 轮都在寄存器里找；要是每一轮回显存读一遍，就要读 K 遍。
 - **合的规矩要定死。** 数大的赢，一样大时列号小的赢。这条规矩和谁先跟谁比无关，所以 wave 内两两交换也好，跨 wave 经 LDS 也好，组里每个线程拿到的是同一对。要是只比数，两个一样大的数，不同的线程可能各拿到一个，敲掉的时候就敲错了。
 - **只敲掉那一个位置。** 敲的是这一轮找到的那一列，不是所有等于它的数。同一个数出现两次，要算两次：上面那一行的两个 9，都在最大的 3 个里。
-- **每一轮都要等。** 每一轮在组里合一次，HIP 版里有两次 `__syncthreads()`；K 越大，轮数越多。K 大了要换办法，Notebook 的练习 1 量一量。
+- **每一轮都要等。** 每一轮在组里合一次，HIP 版里有两次 `__syncthreads()`；K 越大，轮数越多。K 大了要换办法，在 Notebook 的练习 1 里量一量。
 
 <DeepDive title="出处：tl.max 的位置、torch.topk 怎么找">
 

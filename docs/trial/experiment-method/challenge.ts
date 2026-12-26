@@ -107,7 +107,7 @@ export function recordText(t: ShapeTable, style: RecordStyle): string {
   const lanes = wayIndex(t, ROUNDS[0].to)
   const base = wayIndex(t, BASE_WAY)
   return {
-    useless: '没用：快不出门槛，以后别试',
+    useless: '没用：没超过门槛，以后别试',
     scoped: `${s.name}（${s.note}）上和 DPP 分不出（${changeText(stepOf(t, 0, base, lanes))}）；${t.shapes[1].name}没量，不下结论`,
     slower: `更慢：${speedText(speedOf(t, 0, lanes))} 比 ${speedText(speedOf(t, 0, base))} 小`,
     drop: '不写：没收下的不进台账',
@@ -161,7 +161,7 @@ export interface Verdict {
 }
 
 export const STAR_LABELS = [
-  `三行都判对：每一行和「DPP」那一行比，在哪个形状上快出门槛（${thresholdText()}）`,
+  `三行都判对：每一行和「DPP」那一行比，在哪个形状上快得超过门槛（${thresholdText()}）`,
   '下一步定对了：只做了「8 个 wave」的那一版还差哪个形状，拿哪一行的证据补',
   '负结果写对了：只在一个形状上量过的那一行，写清在哪量的、量到多少，不写成「没用」',
 ] as const

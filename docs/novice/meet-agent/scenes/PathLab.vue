@@ -108,7 +108,7 @@ function seenText(stop: PathSummary['stops'][number]): string {
       <strong :id="titleId" class="pl__title">换个起点</strong>
       <span class="pl__tag">模拟</span>
     </header>
-    <p class="pl__rules">规则 Agent 的规则不变，只换它的起点。旋钮一动，它就从新的起点在模拟器上走一轮；下面按它停过的参数分站，每站写着读到了什么、为什么离开。</p>
+    <p class="pl__rules">规则 Agent 的规则不变，只换它的起点。选项一换，它就从新的起点在模拟器上走一轮；下面按它停过的参数分站，每站写着读到了什么、为什么离开。</p>
 
     <div class="pl__knobs">
       <Knob v-model="block" label="起点：每组线程数" code="block" :options="BLOCKS" />

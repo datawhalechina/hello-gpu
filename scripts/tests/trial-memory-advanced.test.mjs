@@ -136,8 +136,8 @@ test('读不了时说现象、原因和怎么改：没有表头、没传 measure
   }
   fails('随便一段话', '找不到表头。')
   fails(PRINTED.model, '这张表没有实测。')
-  fails(PRINTED.pitches.replace('32 轮       16 轮', '32 轮       十六轮'), '第 1 行「64 个 bank」那一格读不懂。')
-  fails(PRINTED.pitches.replace('1.6      16.00×', '1.6      很慢'), '第 1 行的实测读不懂。')
+  fails(PRINTED.pitches.replace('32 轮       16 轮', '32 轮       十六轮'), '「1」这一行的「64 个 bank」那一格读不懂。')
+  fails(PRINTED.pitches.replace('1.6      16.00×', '1.6      很慢'), '「1」这一行的实测读不懂。')
   fails(PRINTED.pitches.split('\n').slice(0, 2).join('\n'), '表里没有数据。')
   fails(PRINTED.layouts.replace(/(\d\.\d+)\s+(\d\.\d+×)/g, '–           –'), '这张表没有实测的数。')
 })

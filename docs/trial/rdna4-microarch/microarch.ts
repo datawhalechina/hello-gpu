@@ -234,7 +234,7 @@ export const PARTS: readonly Part[] = [
     instrs: ['v_add_f32', 'global_load_b32'],
     params: ['vgprPerSimd', 'vgprsPerThread', 'vgprFile'],
     derived: [
-      { label: '一条 SIMD 的 VGPR 行数', text: `${N.vgprRows} 行`, how: `${v('vgprPerSimd')} ÷（${N.lanes} 个 lane × ${BYTES_PER_REGISTER} 字节）；ISA 3.3.2.1 节也写到每条 SIMD 有 ${N.vgprRows} 个 VGPR 的设备` },
+      { label: '一条 SIMD 的 VGPR 行数', text: `${N.vgprRows} 行`, how: `${v('vgprPerSimd')} ÷（${N.lanes} 个 lane × ${BYTES_PER_REGISTER} 字节）；ISA 3.3.2.1 节也提到，有的设备每条 SIMD 有 ${N.vgprRows} 个 VGPR` },
       { label: '一个 WGP 的 VGPR 加起来', text: `${N.vgprPerWgp} ${unit('vgprPerSimd')}`, how: `${N.simdsPerWgp} 条 SIMD × ${v('vgprPerSimd')}，和规格表的 ${v('vgprFile')} 对得上` },
     ],
     more: 'trial-occupancy',

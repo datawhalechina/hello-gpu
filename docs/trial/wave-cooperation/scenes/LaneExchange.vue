@@ -122,7 +122,7 @@ const cellLabel = (c: { lane: number; source: number; kind: keyof typeof KIND_NA
         <span class="lx__key is-other">另一行的</span>
         <span class="lx__key is-self">自己的</span>
         <span class="lx__key is-none">没拿到</span>
-        <span class="lx__key-note">小字是 lane 编号，大字是拿到的是谁的。</span>
+        <span class="lx__key-note">小字是 lane 编号，大字是拿到了谁的数。</span>
       </figcaption>
     </figure>
 

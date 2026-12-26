@@ -70,9 +70,9 @@ const verdict = computed(() => {
   const head = `${N} 个结果对了 ${okCount.value} 个，最大误差 ${valueText(t.maxError)}，门槛 ${TOL}。`
   if (t.passed) {
     if (t.method === 'square') {
-      return { ok: true, text: `${head}整行不偏时，mean(x²) 和 μ² 都只有 1 上下，相减不吃有效位。整行加 1000 再看。` }
+      return { ok: true, text: `${head}整行不偏移时，mean(x²) 和 μ² 都只有 1 上下，相减不吃有效位。整行加 1000 再看。` }
     }
-    return { ok: true, text: `${head}x − μ 回到 1 上下再平方，整行偏多少都一样稳。` }
+    return { ok: true, text: `${head}x − μ 回到 1 上下再平方，整行偏移多少都一样稳。` }
   }
   if (t.method === 'square') {
     const ulp = fp32Text(ulpOf(t.meanSquares as number))

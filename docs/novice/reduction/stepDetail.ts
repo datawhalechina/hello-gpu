@@ -1129,7 +1129,7 @@ export function inspectReductionState(params: {
       narration = `本组 ${launch.block} 个线程各自领下组内编号 t = 0..${launch.block - 1}（左半小队 0 领 0..31${wavesPerBlock > 1 ? '，右半小队 1 领 32..63' : ''}）。`
     } else if (phaseKind === 'load-a') {
       const base = block * launch.block
-      narration = `显存整队搬入车间货架：把 a[${base}..${base + globalLoads.length - 1}] 对号放进 box[0..${globalLoads.length - 1}]。`
+      narration = `整队从显存搬入车间货架：把 a[${base}..${base + globalLoads.length - 1}] 对号放进 box[0..${globalLoads.length - 1}]。`
     } else if (phaseKind === 'barrier-wait') {
       narration = gate.text
     } else if (phaseKind === 'barrier-release') {
@@ -1147,7 +1147,7 @@ export function inspectReductionState(params: {
       const badUnput = realPairs.find((p) => p.unput)
       const badOob = realPairs.find((p) => p.oob)
       if (badEarly) {
-        narration = `! 取早了（先取后写）：小队 0 的 t=${badEarly.thread} 跨过中线取 box[${badEarly.readIdx}]=${badEarly.rhsVal}，可因为没写同步闸门，小队 1 还没算这一格！`
+        narration = `! 取早了（先取后写）：小队 0 的 t=${badEarly.thread} 跨过中线取 box[${badEarly.readIdx}]=${badEarly.rhsVal}，可因为没加同步闸门，小队 1 还没算这一格！`
       } else if (badUnput) {
         narration = `? 空读：t=${badUnput.thread} 去取右半区 box[${badUnput.readIdx}]，可本组只有 ${launch.block} 个线程，那一格从没人放过数！`
       } else if (badOob) {
@@ -1159,7 +1159,7 @@ export function inspectReductionState(params: {
         narration = `${realPairs.length} 个活跃线程同时从右边隔 ${stride} 格取数加到自己格子里，被取走的右格完成使命（变灰）。`
       }
     } else if (phaseKind === 'double-s') {
-      narration = `本轮相加并同步完毕，配对跨度翻倍：s 从 ${prevStride ?? '?'} × 2 变成 ${stride ?? '?'}，回到 while 行检查还要不要搭下一轮。`
+      narration = `本轮相加并同步完毕，配对跨度翻倍：s 从 ${prevStride ?? '?'} 乘 2 变成 ${stride ?? '?'}，回到 while 行检查还要不要搭下一轮。`
     } else if (phaseKind === 'merge-if' && ifFilter) {
       narration = `循环结束，检查写回条件 ${ifFilter.expr}：只留下 ${ifFilter.passed} 个代表线程去把本组总和写进显存 out[0]。`
     } else if (phaseKind === 'merge-out' && outAction) {

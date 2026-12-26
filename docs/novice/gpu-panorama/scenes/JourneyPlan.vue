@@ -126,7 +126,7 @@ const outcomeText = computed(() => {
     </div>
 
     <div class="jp__code">
-      <p class="jp__code-note">这样搬，代码写出来是（申请显存的几行省略了，d_ 开头的是显存里的那一份）：</p>
+      <p class="jp__code-note">这样搬，写出来的代码如下（申请显存的几行省略了，d_ 开头的是显存里的那一份）：</p>
       <LangCode>
         <template #hip>
           <div class="language-cpp"><span class="lang">cpp</span><pre><code><span v-for="(seg, k) in code.hip" :key="k" :class="seg.tone ? `is-${seg.tone}` : undefined">{{ seg.text }}</span></code></pre></div>

@@ -27,7 +27,7 @@ onMounted(() => {
 
 <template>
   <Sandbox
-    :title="`数 ${PIXELS} 个像素的亮度`"
+    :title="`统计 ${PIXELS} 个像素的亮度`"
     :code="CODE"
     :blanks="BLANKS"
     :launch="LAUNCH"

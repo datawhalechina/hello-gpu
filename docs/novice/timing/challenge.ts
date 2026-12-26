@@ -356,7 +356,7 @@ export const STAR_LABELS = [
 
 export const HINTS: Hints = {
   direction: '先想表停在哪：启动那一行做完的时候，GPU 算完了吗？',
-  location: '看三个旋钮：停表前要等 GPU；程序里第一次启动有一次准备；求和读了几排数，写回了几个数。',
+  location: '看三个选项：停表前要等 GPU；程序里第一次启动有一次准备；求和读了几排数，写回了几个数。',
   answer: '先空跑一次、等它算完再看表；停表前同步；字节数写 n × 4 + 4：读 a 的 n 个数，写回 out[0] 一个数。',
 }
 

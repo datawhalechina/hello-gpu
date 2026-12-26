@@ -10,7 +10,7 @@
  *   <Sandbox
  *     title="补上每个线程的下标"
  *     :code="{ hip: HIP, python: PY }"                模板，[[名字: 初始内容]] 标出空（sandbox/template.ts）
- *     :blanks="{ i: { label: '下标 i', choices: [...] } }"   可选：空的名字（读屏）和手机上的选项
+ *     :blanks="{ i: { label: '下标 i', choices: [...] } }"   可选：空的名字（读屏）和可以选的内容
  *     :launch="{ grid: gridDim, block: blockDim }"
  *     :args="{ a: { type: 'float', data: A }, n: { type: 'int', value: 13 } }"
  *     :variants="[{ grid: 7, block: 2 }]"               可选：同一份代码再按这些配置跑，一起交给 judge；
@@ -26,6 +26,7 @@
  *   刷新不丢。再给了 judge，每跑完一次记一次尝试（代码出错也算没过），没过的次数驱动提示阶梯；
  *   challenge 配了提示时，沙盒下面放一份 HintLadder，这次的问题由它显示。
  * - 「重置」只把当前写法的代码恢复成模板，可以撤销；关卡自己的参数听 reset 事件自己处理。
+ * - 给了 choices 的填空，电脑上默认也从选项里选；点「自己写」换成编辑器（sandbox/fill.ts，写过的内容两边通用）。
  * - 手机宽度（≤ 767px）不加载编辑器：空换成输入框，给了 choices 的换成选项；完整模式有空的话
  *   退化成填空（03 第 7 节），没有空就给一个普通的文本框。
  * - 服务端渲染两种写法都输出、只显示一种（同 LangCode），挂载以后再按偏好和草稿换。编辑器
@@ -47,13 +48,14 @@ import {
   buildRequest, describeRun, describeStep, explainError, stepGroups,
   type Launch, type SandboxOutcome, type SandboxRun, type SandboxStep, type SandboxVariant, type StepGroup,
 } from './sandbox/run.ts'
+import { fillBy } from './sandbox/fill.ts'
 import { parallelSteps, type ParallelStep } from './sandbox/parallel.ts'
 import { codeLines, fillTemplate, parseTemplate, type Filled, type Template } from './sandbox/template.ts'
 
 interface BlankOption {
-  /** 读屏和手机上的名字，例如「下标 i」；不写就是「第 N 个空」 */
+  /** 读屏和选项框的名字，例如「下标 i」；不写就是「第 N 个空」 */
   label?: string
-  /** 手机上的选项：两种写法一样就写一个数组，不一样就按写法分开写 */
+  /** 可以选的内容：两种写法一样就写一个数组，不一样就按写法分开写 */
   choices?: readonly string[] | Partial<Record<Lang, readonly string[]>>
 }
 
@@ -70,9 +72,11 @@ const props = withDefaults(defineProps<{
   judge?: (runs: SandboxRun[]) => AttemptResult
   challenge?: Challenge
   title?: string
+  /** 新手村最早的几关：运行结果里不提还没讲到的「数据竞争」（判定的话照样说清哪几格不对） */
+  basics?: boolean
   /** 文件名栏里的名字，后面按写法接 .hip / .py */
   file?: string
-}>(), { mode: 'fill', title: '代码沙盒', file: 'kernel' })
+}>(), { mode: 'fill', basics: false, title: '代码沙盒', file: 'kernel' })
 
 const emit = defineEmits<{
   result: [outcome: SandboxOutcome]
@@ -201,7 +205,7 @@ function editorLabel(l: Lang): string {
 }
 
 async function syncEditor() {
-  const want = mounted.value && nearView.value && !narrow.value && !editorFailed.value && parsed.value.templates[lang.value]
+  const want = mounted.value && nearView.value && !narrow.value && !picking(lang.value) && !editorFailed.value && parsed.value.templates[lang.value]
     ? lang.value
     : null
   if (want === editorLang.value) return
@@ -261,12 +265,26 @@ function onInput(l: Lang, name: string, event: Event) {
   edit(l, { values: { [name]: (event.target as HTMLInputElement | HTMLSelectElement).value } })
 }
 
-/** 手机上的选项：只在窄屏给；读者在桌面上写的内容不在选项里时，也放进去当第一项。 */
-function choicesFor(l: Lang, name: string): readonly string[] | null {
-  if (!narrow.value) return null
+/** 这个空可以选的内容；没给选项的空是 null。 */
+function listOf(l: Lang, name: string): readonly string[] | null {
   const choices = props.blanks?.[name]?.choices
   const list = Array.isArray(choices) ? choices : (choices as Partial<Record<Lang, readonly string[]>> | undefined)?.[l]
   return list?.length ? list : null
+}
+
+/** 填空模式里至少有一个空给了选项：电脑上才有「从选项里选 / 自己写」可换。 */
+function pickable(l: Lang): boolean {
+  return props.mode === 'fill' && Boolean(parsed.value.templates[l]?.blanks.some((b) => listOf(l, b.name)))
+}
+
+/** 电脑上现在是从选项里选：不加载编辑器。 */
+function picking(l: Lang): boolean {
+  return !narrow.value && fillBy.value === 'pick' && pickable(l)
+}
+
+/** 现在给不给选项框：手机上，或者电脑上从选项里选。读者自己写的内容不在选项里时，也放进去当第一项。 */
+function choicesFor(l: Lang, name: string): readonly string[] | null {
+  return mounted.value && (narrow.value || picking(l)) ? listOf(l, name) : null
 }
 
 function blankLabel(l: Lang, name: string): string {
@@ -572,6 +590,9 @@ const marks = computed(() => {
 })
 watch(marks, (value) => editor?.setMarks(value))
 
+/** 现在这种写法的空是选出来的（手机，或者电脑上从选项里选） */
+const choosing = computed(() => mounted.value && pickable(lang.value) && (narrow.value || fillBy.value === 'pick'))
+
 const stale = computed(() => Boolean(last.value && last.value.source !== filledBy.value[last.value.lang].source))
 
 const status = computed(() => {
@@ -586,13 +607,13 @@ const status = computed(() => {
   }
   const r = last.value
   if (!r) {
-    const what = props.mode === 'fill' ? '把虚线框里的空补好' : '改好代码'
+    const what = props.mode !== 'fill' ? '改好代码' : choosing.value ? '点黄色虚线框，选出要填的内容' : '把虚线框里的空补好'
     return { tone: '', text: `${what}，再点「运行」；也可以用「单步」一步一步看。` }
   }
   const again = stale.value ? '代码改过了，再运行一次看新的结果。' : ''
   const main = r.runs[0].result
   if (!main.ok) return { tone: 'bad', text: `第 ${main.error.line} 行出错了（${ERROR_KIND_LABEL[main.error.kind]}）。${again}` }
-  const ran = `运行完成：${describeRun(main, r.runs[0].launch)}`
+  const ran = `运行完成：${describeRun(main, r.runs[0].launch, props.basics)}`
   const v = r.verdict
   if (!v) return { tone: 'good', text: ran + again }
   // 综合关的分题过没过不只看数对不对（Boss 的第二、三张数本来就对），没过就说「还没过」
@@ -608,10 +629,10 @@ const status = computed(() => {
 
 const stepLabel = computed(() => {
   const s = stepping.value
-  if (!s) return '并行单步'
+  if (!s) return '单步'
   const total = stepCountOf(s)
   if (s.index + 1 >= total) return '走完，看结果'
-  return stepMode.value === 'parallel' ? '下一拍（并行）' : '下一步'
+  return stepMode.value === 'parallel' ? '下一拍' : '下一步'
 })
 const hasParallelDiff = computed(() => {
   const s = stepping.value
@@ -676,7 +697,7 @@ function onVisibility() {
   if (document.hidden) stopAutoPlay()
 }
 
-watch([mounted, nearView, narrow, lang, editorFailed], syncEditor)
+watch([mounted, nearView, narrow, lang, editorFailed, fillBy], syncEditor)
 
 onMounted(() => {
   client = createSimClient()
@@ -736,9 +757,15 @@ onBeforeUnmount(() => {
         <div class="hg-sandbox__code" data-hg-theme="dark">
           <p class="hg-sandbox__bar">
             <span class="hg-sandbox__file">{{ file }}.{{ pane.ext }}</span>
-            <button type="button" class="hg-sandbox__switch" @click="switchTo(PANES[1 - i].lang)">
-              换成 {{ PANES[1 - i].label }}
-            </button>
+            <span class="hg-sandbox__tools">
+              <span v-if="mounted && !narrow && pickable(pane.lang)" class="hg-sandbox__fill" role="group" aria-label="怎么填空">
+                <button type="button" :aria-pressed="fillBy === 'pick'" @click="fillBy = 'pick'">选着填</button>
+                <button type="button" :aria-pressed="fillBy === 'type'" @click="fillBy = 'type'">自己写</button>
+              </span>
+              <button type="button" class="hg-sandbox__switch" @click="switchTo(PANES[1 - i].lang)">
+                换成 {{ PANES[1 - i].label }}
+              </button>
+            </span>
           </p>
           <div class="hg-sandbox__body">
             <div :ref="(el) => { hosts[pane.lang] = el as HTMLElement | null }" class="hg-sandbox__editor" />
@@ -748,6 +775,8 @@ onBeforeUnmount(() => {
               role="group"
               :aria-label="`${pane.label}的代码`"
               translate="no"
+              @keydown.ctrl.enter.prevent="runAll"
+              @keydown.meta.enter.prevent="runAll"
             >
               <div
                 v-for="(line, n) in linesBy[pane.lang]"
@@ -995,6 +1024,44 @@ html[data-hg-lang='python'] .hg-sandbox__pane[data-lang='python'] {
 
 .hg-sandbox__file {
   color: var(--hg-code-file);
+}
+
+.hg-sandbox__tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.hg-sandbox__fill {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: var(--hg-border-width) solid var(--hg-code-dot);
+  border-radius: var(--hg-radius-tag);
+}
+
+.hg-sandbox__fill button {
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--hg-code-file);
+  font: inherit;
+  font-family: var(--hg-font-body);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.hg-sandbox__fill button[aria-pressed='true'] {
+  background: var(--hg-code-highlight);
+  color: var(--hg-code-bg);
+  font-weight: 700;
+}
+
+.hg-sandbox__fill button:focus-visible {
+  outline: 2px solid var(--hg-accent-ink);
+  outline-offset: 1px;
 }
 
 .hg-sandbox__switch {

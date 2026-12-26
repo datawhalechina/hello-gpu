@@ -39,7 +39,7 @@ const cacheText = computed(() => {
 const readout = computed(() => {
   const c = copy.value
   const verdict = c.ofPeak >= 0.9 && !c.cache
-    ? '固定开销摊开了，数据也装不进缓存：量到的就是显存的速度。'
+    ? '固定开销摊薄了，数据也装不进缓存：量到的就是显存的速度。'
     : c.cache
       ? '量到的不全是显存的速度。'
       : '固定开销还占着一截，离峰值还远。'
@@ -88,7 +88,7 @@ const readout = computed(() => {
       <span class="cs__badge">{{ copy.cache ? '缓存装得下' : '缓存装不下' }}</span>{{ cacheText }}
     </p>
     <p class="cs__readout" aria-live="polite">{{ readout }}</p>
-    <p class="cs__verdict">拷贝要够大：固定开销摊得开，数据装不进缓存，量到的才是显存的速度。</p>
+    <p class="cs__verdict">拷贝要够大：固定开销摊得薄，数据装不进缓存，量到的才是显存的速度。</p>
     <p class="cs__note">固定开销是示意值；缓存只看装不装得下，按本书那张卡的 L2 和 Infinity Cache 算，没算缓存快多少。</p>
   </section>
 </template>

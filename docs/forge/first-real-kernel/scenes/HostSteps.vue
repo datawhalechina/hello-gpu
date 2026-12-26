@@ -141,7 +141,7 @@ const verdict = computed(() => (withSync.value
       <li><span class="hs__sw is-wait" aria-hidden="true" />CPU 在等</li>
       <li><span class="hs__sw is-copy" aria-hidden="true" />拷贝</li>
       <li><span class="hs__sw is-compute" aria-hidden="true" />GPU 在算</li>
-      <li><span class="hs__sw is-ahead" aria-hidden="true" />竖线右边：CPU 走开时还没做完</li>
+      <li><span class="hs__sw is-ahead" aria-hidden="true" />竖线右边：CPU 走到这里时还没做完</li>
     </ul>
   </section>
 </template>

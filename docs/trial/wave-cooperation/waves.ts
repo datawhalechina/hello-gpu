@@ -270,7 +270,7 @@ function ldsTree(values: readonly number[]): ReduceStep[] {
   const lds: (number | null)[] = Array.from({ length: LANES }, () => null)
   const steps: ReduceStep[] = []
   values.forEach((v, t) => { lds[t] = v })
-  steps.push({ title: '每个 lane 把自己的数写进 LDS 的第 lane 格', ops: [op('ds_store_b32', 'lds')], lanes: [...lanes],
+  steps.push({ title: '每个 lane 把自己的数写进 LDS 里自己编号的那一格', ops: [op('ds_store_b32', 'lds')], lanes: [...lanes],
     lds: [...lds], from: none(), via: null, scalar: null })
   for (let s = LANES / 2; s >= 1; s /= 2) {
     const from = none()
@@ -283,7 +283,7 @@ function ldsTree(values: readonly number[]): ReduceStep[] {
     for (let t = s; t < LANES; t++) lanes[t] = null
     lds.splice(0, LANES, ...next)
     steps.push({
-      title: `__syncthreads() 等整组写好，前 ${s} 个 lane 各读两格（第 t 格和第 t + ${s} 格），加起来写回第 t 格`,
+      title: `__syncthreads() 等整组写好，前 ${s} 个 lane（记编号为 t）各读两格（第 t 格和第 t + ${s} 格），加起来写回第 t 格`,
       ops: [...BARRIER, op('ds_load_2addr_b32', 'lds'), op('s_wait_dscnt', 'wait'), ADD, op('ds_store_b32', 'lds')],
       lanes: [...lanes], lds: [...lds], from, via: 'lds', scalar: null,
     })

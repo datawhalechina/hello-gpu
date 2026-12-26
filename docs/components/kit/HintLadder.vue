@@ -137,6 +137,7 @@ function reveal() {
             <p class="hg-hint__cap">{{ capNote }}</p>
             <button v-if="!answerOpen" type="button" class="hg-hint__reveal" @click="reveal">看答案</button>
             <div v-else class="hg-hint__answer" tabindex="-1">
+              <p class="hg-hint__answer-tag">✓ 答案</p>
               <p class="hg-hint__text">{{ hints.answer }}</p>
               <pre v-if="hints.answerCode"><code>{{ hints.answerCode }}</code></pre>
             </div>
@@ -344,14 +345,43 @@ function reveal() {
   font-size: 14px;
 }
 
-.hg-hint__reveal {
-  min-height: 36px;
-  margin-top: 8px;
-  padding: 0 14px;
-  border: var(--hg-border-width) solid var(--hg-border-strong);
+/* 答案单独一块：绿色左边条、绿底、加大的字，和「你的选择」一眼分得开 */
+.hg-hint__answer {
+  margin: 10px 0 0;
+  padding: 12px 16px;
+  border: var(--hg-border-width) solid var(--hg-right);
+  border-left-width: 6px;
   border-radius: var(--hg-radius-control);
-  background: var(--hg-surface);
+  background: var(--hg-right-soft);
   color: var(--hg-ink);
+}
+
+.hg-hint__answer-tag {
+  width: fit-content;
+  margin: 0;
+  padding: 2px 10px;
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-right);
+  color: var(--hg-on-right);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hg-hint__answer .hg-hint__text {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+
+/* 能看答案了：按钮用主按钮的样子，不用找 */
+.hg-hint__reveal {
+  min-height: 42px;
+  margin-top: 8px;
+  padding: 0 20px;
+  border: var(--hg-border-width) solid var(--hg-ink);
+  border-radius: var(--hg-radius-control);
+  background: var(--hg-ink);
+  color: var(--hg-surface);
   font: inherit;
   font-weight: 600;
   cursor: pointer;

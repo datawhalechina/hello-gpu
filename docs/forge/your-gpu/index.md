@@ -46,7 +46,7 @@ const pCus = [
   { label: `${CUS} 个`, why: `${CUS} 是计算单元的个数。按 ROCm 运行时的源码，PyTorch 在这张卡上数的不是计算单元。` },
   { label: `${TORCH_CUS} 个`, correct: true, why: 'RDNA 架构的卡上，HIP 运行时默认按 WGP 计数，两个计算单元算一个。PyTorch 报的就是 HIP 的这个数。' },
   { label: `${LANES} 个`, why: `${LANES} 是流处理器（lane）的个数，不是计算单元。` },
-  { label: '我不确定', why: '不确定也没关系，探索一把三种数法摆在一起。' },
+  { label: '我不确定', why: '不确定也没关系，「探索一」把三种数法摆在一起。' },
 ]
 
 const checkpoint = [
@@ -86,7 +86,7 @@ const checkpoint = [
 
 新手村的全景图照着 {{ HW.name }} 的官方资料画。这一关在你自己的 GPU 上读出三个数：计算单元（CU）有几个、wave 多大、显存多少，再把它们交给全景图。
 
-做这一关要一块 AMD GPU，云上、本地都行，挑战一节列了三种环境。没有 GPU 也能读完；挑战另有观摩模式，回放实验档案馆里的真实运行。
+做这一关要一块 AMD GPU，云上、本地都行，挑战一节列了三种环境。没有 GPU 也能读完；挑战另有观摩模式，回放实验档案馆里的真实运行记录。
 
 <Mission :stage="S" :goal="GOAL" :stars="STARS">
 
@@ -106,7 +106,7 @@ props.multi_processor_count
 
 <Predict :stage="S" id="yg-p-cus" :question="`在 ${HW.name} 上，最后一行会打印几？`" :options="pCus">
 
-探索一把 PyTorch、rocminfo 和 GPU 卡片的数法摆在一起。
+「探索一」把 PyTorch、rocminfo 和 GPU 卡片的数法摆在一起。
 
 </Predict>
 
@@ -114,7 +114,7 @@ props.multi_processor_count
 
 同一张卡，PyTorch 报的数可能只有计算单元的一半：在 RDNA 架构的卡上，它数的是 [WGP](/handbook/#wgp)。
 
-三个地方都报这个数：PyTorch 的设备属性、`rocminfo` 里 GPU 那一段的 `Compute Unit`、`hg.device_card()` 打出的卡片。换着看，每个数的是什么。
+三个地方都报这个数：PyTorch 的设备属性、`rocminfo` 里 GPU 那一段的 `Compute Unit`、`hg.device_card()` 打出的卡片。换着看，各自数的是什么。
 
 <CuCount />
 
@@ -140,7 +140,7 @@ GiB 按 2³⁰ 字节算，GB 按 10⁹ 字节算。同一块[显存](/handbook/
 
 <MemoryFit />
 
-矩阵乘要同时放下 A、B、C 三个矩阵，n 翻一倍，占的显存翻两番。真正能用的上限是 `torch.cuda.mem_get_info()` 报的空闲：别的程序和 Notebook 自己已经占了一些。
+矩阵乘要同时放下 A、B、C 三个矩阵，n 翻一倍，占的显存翻两番。真正能用的上限是 `torch.cuda.mem_get_info()` 报的空闲显存：别的程序和 Notebook 自己已经占了一些。
 
 终端里的 `amd-smi`、`rocm-smi` 也能看显存的总量和用量，用法见原理一节的「终端里的 rocminfo、amd-smi 和 rocm-smi」。
 
@@ -231,7 +231,7 @@ card = hg.device_card()
 
 {{ NEXT.code }}「{{ NEXT.title }}」：卡认识了，下一关在它上面编译、运行、校验第一个 kernel。
 
-- 回到基础：[{{ PANORAMA.code }}「{{ PANORAMA.title }}」](/novice/gpu-panorama/)：这一关读出的三个数，就是全景图里计算单元、wave 和显存的大小。
+- 回到基础：[{{ PANORAMA.code }}「{{ PANORAMA.title }}」](/novice/gpu-panorama/)：这一关读出的三个数，就是全景图里计算单元数、wave 大小和显存大小。
 - 深入一层：[旧版附录 B · 换一张卡](/appendix/appendix-b-switch-gpu/#b-1-第一步-从自己的型号查到-gfx-代号)：从产品型号查到 gfx 代号，再按它装 ROCm 版 PyTorch。
 
 <EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-your-gpu/shared-rx-9070-xt-2026-12-23">PyTorch 和 rocminfo 打印的数、挑战里 CPU 和 GPU 的快慢，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，完整输出和原始样本见档案条目。{{ HW.name }} 的计算单元数和显存容量出自 AMD 产品页，gfx 代号出自 ROCm 的 GPU 规格表；wave 大小按架构固定出自 HIP 文档，PyTorch 在 RDNA 卡上按 WGP 计数出自 ROCm 运行时的源码。探索里的方格和条形图是示意；导入卡片以后，探索画的是你的 Notebook 读出的数，只存在你的浏览器里。</EvidenceCard>

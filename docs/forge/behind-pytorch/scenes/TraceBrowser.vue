@@ -195,7 +195,7 @@ function launchText(l: TraceLine, i: number): string {
   const launch = l.launches[i]
   const top = topOp(l, launch.op)
   const kernels = l.gpu.flatMap((e, k) => (e.launch === i ? [k] : []))
-  const where = top === null ? '不在哪个算子里' : `${l.ops[top].name} 里调用的`
+  const where = top === null ? '不在任何算子里' : `${l.ops[top].name} 里调用的`
   const head = `${launch.name}（${where}）：CPU 上从 ${usText(launch.start)} 开始，用了 ${usText(launch.dur)}。`
   return kernels.length
     ? `${head}它交给 GPU 的是第 ${kernels.map((k) => k + 1).join('、')} 个，GPU 上 ${usText(l.gpu[kernels[0]].start)} 才开始算。`
@@ -210,7 +210,7 @@ function opText(l: TraceLine, i: number): string {
   const head = `${op.name}：这一行直接调用的算子，CPU 上从 ${usText(op.start)} 开始，用了 ${usText(op.dur)}${inner.length ? `，里面又调用了 ${[...new Set(inner)].join('、')}` : ''}。`
   return kernels.length
     ? `${head}它启动了 ${kernels.length} 个（第 ${kernels.map((k) => k + 1).join('、')} 个），在 GPU 上一共跑了 ${usText(busy)}。`
-    : `${head}它没有在 GPU 上启动东西。`
+    : `${head}它没有在 GPU 上启动任务。`
 }
 
 const readout = computed(() => {

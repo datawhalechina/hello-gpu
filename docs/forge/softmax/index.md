@@ -3,7 +3,7 @@ layout: stage
 stage: forge-softmax
 newTerms: [softmax, numerical-stability, online-softmax]
 evidence: mixed
-description: 照公式直接算 softmax，数一大就是 nan；先减最大值就稳了。再让一组线程合力算一行：各自求最大值和指数和，在组里合好发给每个线程；用在线算法把三遍读少成两遍。挑战只读一遍，在 16384 × 4096 上和 torch.softmax 比。
+description: 照公式直接算 softmax，数一大就是 nan；先减最大值就稳了。再让一组线程合力算一行：各自求最大值和指数和，在组里合好发给每个线程；用在线算法把读三遍减成两遍。挑战只读一遍，在 16384 × 4096 上和 torch.softmax 比。
 ---
 
 <script setup>
@@ -25,7 +25,7 @@ import { bytesText } from '../trusted-timing/timing.ts'
 const S = STAGE_ID
 // Notebook 的数据：16384 × 4096 的 FP32（同 2-7 的 x）。
 const SHAPE = `${NOTEBOOK_ROWS} × ${NOTEBOOK_COLS}`
-const GOAL = `写一个只读一遍的 softmax：整行加减 1000 也算对，在 ${SHAPE} 上打败同一张卡上的 torch.softmax。`
+const GOAL = `写一个只读一遍的 softmax：整行加减 1000 也能算对，在 ${SHAPE} 上打败同一张卡上的 torch.softmax。`
 // 星级标准从大纲的 lab.stars 读（06 第 7 节）：任务卡、LabCard 判星和 Notebook 用的是同一份规则。
 const STARS = stageById(S).lab.stars.map((star) => star.text)
 
@@ -78,7 +78,7 @@ const pNaive = [
   { label: '[nan, nan, nan]', correct: true, why: `e¹⁰⁰⁰ 超过 FP32 最大的数（约 ${MAX_TEXT}），三个指数都成了 inf，指数和也是 inf；inf ÷ inf 是 nan。` },
   { label: '[0, 0, 1]：最大的那个占满', why: 'inf 不是最大的有限数。inf ÷ inf 没有定义，结果是 nan，不是 1。' },
   { label: '程序报错，停下来', why: '浮点溢出不报错，安安静静地成了 inf，再传成 nan。所以要先减最大值，再拿大数、小数都校验一遍。' },
-  { label: '我不确定', why: '不确定也没关系，探索一把这一行的每一步都摆出来。' },
+  { label: '我不确定', why: '不确定也没关系，「探索一」会把这一行的每一步都摆出来。' },
 ]
 
 const pAgent = [
@@ -154,7 +154,7 @@ torch.exp(x) / torch.exp(x).sum()
 
 <Predict :stage="S" id="sm-p-naive" question="这一行算出来是什么？" :options="pNaive">
 
-探索一把这一行的每一步摆出来，再换几种大小试试。
+「探索一」会把这一行的每一步摆出来，再换几种大小试试。
 
 </Predict>
 
@@ -162,7 +162,7 @@ torch.exp(x) / torch.exp(x).sum()
 
 照公式直接算，数大了指数成 inf，数小了指数成 0，结果都是 nan。先减最大值，结果不变，也不会溢出。
 
-FP32 最大的数约 {{ MAX_TEXT }}，是 e 的 {{ LIMIT }} 次方。给一行数整行加一个数，再开关「先减最大值」：
+FP32 最大的数约 {{ MAX_TEXT }}，是 e 的 {{ LIMIT }} 次方。给一行数整行加一个数，再打开或关掉「先减最大值」：
 
 <OverflowLab />
 
@@ -197,7 +197,7 @@ __global__ void three_pass(const float* x, float* out, int rows, int cols) {
 </RouteBlock>
 <RouteBlock route="triton">
 
-**一组管一行**：第 g 个 program 管第 g 行，一次读 BLOCK 个数，循环读完整行。第一遍的 m 是一块 BLOCK 个格子，第 c 个位置记下它见过的最大值；`tl.max` 再把这些格子合成一个数，program 里接下来的代码都能用它。
+**一组管一行**：第 g 个 program 管第 g 行，一次读 BLOCK 个数，循环读完整行。第一遍的 m 有 BLOCK 个格子，第 c 个位置记下它见过的最大值；`tl.max` 再把这些格子合成一个数，program 里接下来的代码都能用它。
 
 ```python
 @triton.jit
@@ -282,7 +282,7 @@ def online_kernel(x_ptr, out_ptr, cols, BLOCK: tl.constexpr):
 
 少读一遍，换基准却要多算指数：HIP 版每个数多算一次，Triton 版每一段多算一次。Notebook「少读一遍：在线算法」一段再记 online 和 torch 两轮。
 
-参考记录里，少读一遍没省下多少时间：HIP 版 online 0.9309 ms，是 three_pass 的 1.06 倍快；Triton 版 0.926 ms，反倒比 three_pass 慢一点（0.99 倍）。省掉的那一遍，多半本来读的就是缓存。`torch.softmax` 还要快一些：HIP 那次 0.9005 ms，是 online 的 1.03 倍快；Triton 那次 0.8983 ms，1.03 倍。
+参考记录里，少读一遍没省下多少时间：HIP 版 online 0.9309 ms，速度是 three_pass 的 1.06 倍；Triton 版 0.926 ms，反倒比 three_pass 慢一点（0.99 倍）。省掉的那一遍，多半本来读的就是缓存。`torch.softmax` 还要快一些：HIP 那次 0.9005 ms，速度是 online 的 1.03 倍；Triton 那次 0.8983 ms，1.03 倍。
 
 ## 原理：一行交给谁、读几遍
 
@@ -299,7 +299,7 @@ def online_kernel(x_ptr, out_ptr, cols, BLOCK: tl.constexpr):
 | {{ FIT[2].cols }} | {{ FIT[2].rows }} | {{ FIT[2].cells[0] }} | {{ FIT[2].cells[1] }} |
 
 - 行短：一组 {{ ROW_GROUP_THREADS }} 个线程，每个线程只拿 1 个数，组里合两次的开销摊不开；交给一个 wave，每个线程拿 8 个，只在 wave 内交换。
-- {{ NOTEBOOK_COLS }} 列：一组每个线程正好 {{ ONE_READ_SLOTS }} 个，整行留得在寄存器里，这就是挑战的 one_read。
+- {{ NOTEBOOK_COLS }} 列：一组每个线程正好 {{ ONE_READ_SLOTS }} 个，整行能留在寄存器里，这就是挑战的 one_read。
 - 行很长：寄存器放不下整行，只能多读几遍，在线算法读两遍。这时一共只有 {{ FIT[2].rows }} 行：一行一个 wave，整张卡只派出 {{ LONG.waves }} 个 wave，每个 CU {{ LONG.waves / BOOK_DEVICE.cus }} 个，{{ ROUTE.code }} 的算法里一个 CU 能住 {{ SLOTS_PER_CU }} 个。
 
 **读几遍**：{{ SHAPE }} 的 x 有 {{ X_SIZE }}。三种写法都只写一遍结果，读 x 的遍数不一样。每次读都回显存时：
@@ -314,7 +314,7 @@ def online_kernel(x_ptr, out_ptr, cols, BLOCK: tl.constexpr):
 
 真卡上落没落在缓存里，比一比三种写法就知道。参考记录里它们差得不多：HIP 版 three_pass、online、one_read 依次是 0.9852、0.9309、0.893 ms，Triton 版是 0.9173、0.926、0.889 ms（one_read 是挑战调过配置的参考解）。按上表，three_pass 搬的字节是 one_read 的 {{ OVER_ONE_READ }} 倍，耗时只多 3%–10%：后两遍多半落在缓存里。
 
-行长了，后两遍就不在缓存里了。练习 2 还是 2²⁶ 个数，一行拉长到 {{ FIT[2].cols }} 个（{{ LONG_ROW_SIZE }}），几百行同时在读：online 是 three_pass 的 1.30 倍快（HIP 版 1.416 ms 对 1.844 ms），Triton 版 1.29 倍（1.427 ms 对 1.848 ms）。按上表的字节算是 {{ OVER_ONLINE }} 倍，实测差不多：几乎每一遍都回了显存，少读一遍就省一遍的时间。
+行长了，后两遍就不在缓存里了。练习 2 还是 2²⁶ 个数，一行拉长到 {{ FIT[2].cols }} 个（{{ LONG_ROW_SIZE }}），几百行同时在读：online 的速度是 three_pass 的 1.30 倍（HIP 版 1.416 ms 对 1.844 ms），Triton 版 1.29 倍（1.427 ms 对 1.848 ms）。按上表的字节算是 {{ OVER_ONLINE }} 倍，实测差不多：几乎每一遍都回了显存，少读一遍就省一遍的时间。
 
 <ConceptCard term="softmax" code="torch.softmax(x, dim=-1)">
 
@@ -338,7 +338,7 @@ def online_kernel(x_ptr, out_ptr, cols, BLOCK: tl.constexpr):
 
 - FP32 最大的有限数是 (2 − 2⁻²³) × 2¹²⁷，约 {{ MAX_TEXT }}，自然对数约 {{ EXP_LIMIT.toFixed(2) }}。Notebook 第一个单元用 `torch.finfo(torch.float32).max` 打印它和它的对数。超过它的结果存成 inf；inf ÷ inf、0 ÷ 0 是 nan（IEEE 754）。
 - 在线 softmax 出自 Milakov 和 Gimelshein 的论文 [Online normalizer calculation for softmax](https://arxiv.org/abs/1805.02867)：边读边求最大值和指数和，换基准的就是上面那条式子。
-- `rows_f32` 的 `block_max`、`block_sum`：先用 `__shfl_xor` 在 wave 内两两交换，每个 lane 都拿到整个 wave 的结果；再经 LDS 合几个 wave，组里每个线程按同样的顺序合一遍，拿到的数逐位相同。block 要是 wave 大小的整数倍，`rows_f32` 启动前查过（<a :href="HELPERS">rows_f32_helpers.hip</a>）。
+- `rows_f32` 的 `block_max`、`block_sum`：先用 `__shfl_xor` 在 wave 内两两交换，每个 lane 都拿到整个 wave 的结果；再经 LDS 合几个 wave，组里每个线程按同样的顺序合一遍，拿到的数逐位相同。block 必须是 wave 大小的整数倍，`rows_f32` 启动前查过（<a :href="HELPERS">rows_f32_helpers.hip</a>）。
 - Triton 的 `tl.max`、`tl.sum` 合出来的是一个数，program 里后面的代码都能直接用；编译成什么样，见 {{ PREV.code }} 关的出处。
 
 </DeepDive>
@@ -434,7 +434,7 @@ Agent 看不到上面的表，只读得到校验和计时工具返回的数。�
 
 <Predict :stage="S" id="sm-p-agent" question="换你当 Agent：读到这份观察，下一步该做什么？" :options="pAgent">
 
-按规则办事的 Agent 也这样定：哪一组校验没过，改动就不收。{{ TOOLS.code }} 关给 Agent 的工具加上守门，{{ RELIABLE.code }} 关再让闭环识破只测了一种输入的「正确」。
+按规则办事的 Agent 也这样定：哪一组校验没过，改动就不收。{{ TOOLS.code }} 关让 Agent 的工具多一层把关，{{ RELIABLE.code }} 关再让闭环识破只测了一种输入的「正确」。
 
 </Predict>
 
@@ -455,7 +455,7 @@ Agent 看不到上面的表，只读得到校验和计时工具返回的数。�
 - 回到基础：[旧版第 10 章 10.2 平移输入，避免指数溢出](/part2-kernels/chapter10/#softmax-stability)：整行减去同一个数为什么结果不变，[1000, 1001, 1002] 一步一步算。
 - 深入一层：[旧版第 10 章 10.5 HIP 与 Triton 优化路线](/part2-kernels/chapter10/#softmax-implementation)：HIP 路线比较三阶段和融合，Triton 路线比较 warps 和逻辑宽度。只有一长行时，拆给很多组、再合各组的 (m, s)，见外部练习题 [LeetGPU Softmax 的题解](/dungeon/external/leetgpu-softmax/)。试炼场的 {{ ATTENTION.code }}「{{ ATTENTION.title }}」把在线 softmax 用到一块一块的注意力分数上。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-softmax/hip-rx-9070-xt-2026-12-23">探索一的结果按 FP32 舍入算（e^x 先按双精度算再舍入），FP32 的上限由这种格式定死；探索二、三的数是示意，按 Notebook 的算法一步一步算出来。原理一节「最快多久」按 {{ HW.name }} 的标称带宽（{{ BW }}，出自 AMD 产品页）算，同时在算几行按 {{ ROUTE.code }} 的算法估；支线里的耗时是假设的数。正文里三轮和 one_read 的耗时、带宽，one_read 到 torch.softmax 的几成，换配置和练习 2 的耗时，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解（block 换成 512），末尾接了换配置的对比和三道练习。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-softmax/hip-rx-9070-xt-2026-12-23">探索一的结果按 FP32 舍入算（e^x 先按双精度算再舍入），FP32 的上限由这种格式定死；探索二、三的数是示意，按 Notebook 的算法一步一步算出来。原理一节「最快多久」按 {{ HW.name }} 的标称带宽（{{ BW }}，出自 AMD 产品页）算，同时在算几行按 {{ ROUTE.code }} 的算法估；支线里的耗时是假设的数。正文里三轮和 one_read 的耗时、带宽，one_read 达到 torch.softmax 的几成，换配置和练习 2 的耗时，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解（block 换成 512），末尾接了换配置的对比和三道练习。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-softmax/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍，挑战的参考解把 num_warps 换成 16。</EvidenceCard>
 

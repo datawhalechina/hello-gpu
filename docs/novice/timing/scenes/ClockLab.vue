@@ -28,7 +28,7 @@ const readout = computed(() => (props.variant === 'sync' ? syncText(on.value) : 
 const title = computed(() => (props.variant === 'sync' ? '表停在哪' : '第一次最慢'))
 const rules = computed(() => (props.variant === 'sync'
   ? '两版都先空跑了一次。只换一处：再看表之前，等不等 GPU 算完。'
-  : '两版都在停表前同步。只换一处：开始计时之前，先不先空跑一次。'))
+  : '两版都在停表前同步。只换一处：开始计时之前，要不要先空跑一次。'))
 
 const rows = computed(() => session.value.readings.map((r) => ({
   name: ADD_KERNELS[r.kernel].label,

@@ -371,9 +371,9 @@ export function tripText(trips: Trips): string {
 }
 
 export const HINTS: Hints = {
-  direction: '和在循环里一个一个加：加在哪，每一轮就要往那里跑一趟。回想地图：哪里离工位最近？',
+  direction: '循环里要把数一个一个加上去：加在哪，每一轮就要往那里跑一趟。回想地图：哪里离工位最近？',
   location: '两个空都要改：循环里把取来的数加到工具台的 s 上；最后一行把 s 存进 out[t]。',
-  answer: `循环里写 s = s + ${NEXT_NUMBER}，最后一行写 out[t] = s：${SUM_M} 个数各取一趟，和存一趟，往返代价 ${BEST_COST} 个周期（模拟）。`,
+  answer: `循环里写 s = s + ${NEXT_NUMBER}，最后一行写 out[t] = s：${SUM_M} 个数各取一趟，把和存一趟，往返代价 ${BEST_COST} 个周期（模拟）。`,
 }
 
 // ── 判定 ─────────────────────────────────────────────────────────────────
@@ -454,7 +454,7 @@ function wrong(run: SandboxRun): ChallengeError | null {
       const cause = acc === 'vram'
         ? `循环把和加在仓库里的 out[t] 上，最后一行却用${SPOT_NAME[from]} 把它盖掉了：${SOURCE_EMPTY[from]}。`
         : `循环把和加在${SPOT_NAME[acc]} 上，最后存进 out[t] 的却是${SPOT_NAME[from]}：${SOURCE_EMPTY[from]}。`
-      return { symptom, cause, fix: '最后一行要存的，是循环里加出来的那个和：两个空要说的是同一个地方。', raw }
+      return { symptom, cause, fix: '最后一行要存的，是循环里加出来的那个和：两个空要指的是同一个地方。', raw }
     }
   }
   return {
@@ -494,6 +494,6 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
   }
   return {
     earned: [true, true, true],
-    next: `${spent}${SUM_M} 个数各取一趟，和存一趟，中间的和一直在工具台上。三颗星的标准都达到了。`,
+    next: `${spent}${SUM_M} 个数各取一趟，把和存一趟，中间的和一直在工具台上。三颗星的标准都达到了。`,
   }
 }

@@ -113,7 +113,7 @@ const checkpoint = [
 
 <Mission :stage="S" :goal="GOAL" :stars="STARS">
 
-三颗星都在实验室 Notebook 里拿：★1 看矩阵乘的工作量数得对不对；★2、★3 看你挑的长度，加法离带宽的屋顶多近，矩阵乘过没过拐点。都只和你自己这张卡测的峰值比。
+三颗星都在实验室 Notebook 里拿：★1 看矩阵乘的工作量数得对不对；★2、★3 按你挑的长度，看加法离带宽的屋顶多近，矩阵乘过没过拐点。都只和你自己这张卡测的峰值比。
 
 </Mission>
 
@@ -137,7 +137,7 @@ const checkpoint = [
 
 <CopySize />
 
-{{ bytesText(BIG_COPY.bytes) }} 的拷贝一次搬 {{ bytesText(BIG_COPY.moved) }}，按 {{ BW }} 也要 {{ msText(BIG_COPY.transferMs) }}：固定开销摊得开，数据也远大于缓存。`hg.peak()` 拷的就是这么大。Notebook「动手」的「峰值带宽：拷贝测试」一段，在真卡上把 512 MiB 和 64 KiB 各拷一次。
+{{ bytesText(BIG_COPY.bytes) }} 的拷贝一次搬 {{ bytesText(BIG_COPY.moved) }}，按 {{ BW }} 也要 {{ msText(BIG_COPY.transferMs) }}：固定开销摊得薄，数据也远大于缓存。`hg.peak()` 拷的就是这么大。Notebook「动手」的「峰值带宽：拷贝测试」一段，在真卡上把 512 MiB 和 64 KiB 各拷一次。
 
 ## 探索二：峰值算力（FMA 测试）
 
@@ -193,9 +193,9 @@ Notebook「屋顶线」一段用 `hg.roofline` 把 {{ N26 }} 个数的加法和 
 
 <DeepDive title="出处：hg.peak() 怎么测两个峰值">
 
-- 拷贝测试：两块各 512 MiB 的缓冲区之间 `copy_`（显存不到 4 GiB 时取显存的 1/8），先核对拷得对不对，再按 `hg.bench` 的协议计时、取中位数；带宽按读一遍、写一遍算，单位是十进制 GB/s（<a :href="LAB_PY">lab.py</a> 的 `_measure_peak`）。
+- 拷贝测试：两块各 512 MiB 的缓冲区之间 `copy_`（显存不到 4 GiB 时取显存的 1/8），先核对拷得对不对，再按 `hg.bench` 的流程计时、取中位数；带宽按读一遍、写一遍算，单位是十进制 GB/s（<a :href="LAB_PY">lab.py</a> 的 `_measure_peak`）。
 - FMA 测试：一个 HIP kernel，{{ THREADS }} 个线程，每个 {{ FMA_TEST.chains }} 条链、每条 {{ FMA_TEST.iterations }} 次 `fmaf`，链写成累加 `s = fmaf(a, b, s)`。结果先和公式对一遍；编译的十几秒里 GPU 空着，先连着跑 1.5 秒等频率升上来，再计时、取中位数。第一次运行要编译它，所以 Triton 路线也要 HIP 编译工具。
-- 两个峰值按卡缓存在 artifact 目录的 `lab/peak/` 下，后面的关卡直接读；`hg.peak(refresh=True)` 重新测。`hg.device_card()` 把缓存里的峰值写进导入码，本页的「我的 GPU 卡片」读的就是它。
+- 两个峰值按显卡分别缓存在 artifact 目录的 `lab/peak/` 下，后面的关卡直接读；`hg.peak(refresh=True)` 重新测。`hg.device_card()` 把缓存里的峰值写进导入码，本页的「我的 GPU 卡片」读的就是它。
 
 </DeepDive>
 
@@ -203,7 +203,7 @@ Notebook「屋顶线」一段用 `hg.roofline` 把 {{ N26 }} 个数的加法和 
 
 - 产品页上的两个数是规格上的峰值：显存带宽写作「Up to {{ BW }}」，FP32 向量算力 {{ FP32 }}（<a :href="PRODUCT_PAGE">{{ HW.name }} 产品页</a>）。
 - 实测的峰值是这张卡在你的驱动、频率和测法下跑出来的。实验档案馆的参考记录在 {{ REF.name }} 上测：峰值带宽 566 GB/s，是它产品页上 {{ REF_BW }} 的近九成；峰值算力 48.9 TFLOPS，和产品页的 {{ REF_FP32 }} 差不多（<a :href="REF_PAGE">{{ REF.name }} 产品页</a>）。
-- 产品页的 FP32 算力按每个 lane 每个时钟两条 FMA 算：{{ HW.name }} 是 {{ HW.params.cuCount.value }} 个计算单元 × 每个 {{ SIMDS }} 条 SIMD × 每条 {{ LANES }} 个 lane × 2 条 FMA × 2 次浮点运算 × {{ BOOST }} ≈ {{ DUAL_TFLOPS }} TFLOPS。一个时钟两条靠双发射：一条 VOPD 指令装两个互不相干的运算，一起算，只能在 wave32 里用；三个数都在寄存器里的 FMA，只有累加进结果的 `v_dual_fmac_f32`（d = a × b + d）装得进去（[RDNA4 指令集手册](https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf) 7.8 节，15.3.7 节的表 100、101）。所以 FMA 测试的链写成累加，编译出来是一条条 `v_dual_fmac_f32`。
+- 产品页的 FP32 算力按每个 lane 每个时钟周期两条 FMA 算：{{ HW.name }} 是 {{ HW.params.cuCount.value }} 个计算单元 × 每个 {{ SIMDS }} 条 SIMD × 每条 {{ LANES }} 个 lane × 2 条 FMA × 2 次浮点运算 × {{ BOOST }} ≈ {{ DUAL_TFLOPS }} TFLOPS。一个时钟周期两条靠双发射：一条 VOPD 指令装两个互不相干的运算，一起算，只能在 wave32 里用；三个数都在寄存器里的 FMA，只有累加进结果的 `v_dual_fmac_f32`（d = a × b + d）装得进去（[RDNA4 指令集手册](https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf) 7.8 节，15.3.7 节的表 100、101）。所以 FMA 测试的链写成累加，编译出来是一条条 `v_dual_fmac_f32`。
 - 拷贝测试量的是显存。数据装得进缓存的算子，有效带宽可以比它高（{{ PREV.code }} 关的缓存冷热），点就冒出了带宽的屋顶；`hg.roofline` 碰到这种点会提醒你。
 
 </DeepDive>

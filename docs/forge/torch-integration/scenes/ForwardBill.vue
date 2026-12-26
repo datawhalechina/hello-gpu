@@ -77,10 +77,10 @@ const readout = computed(() => {
   if (size.value === 'big') {
     const share = percentText(torch.parts.norm.gpuUs / torch.spanUs)
     return `数据大：CPU 早就交完了，GPU 一直在算。torch 一次前向最快 ${usText(torch.spanUs)}，5 个 Norm 占 ${share}。`
-      + `换上你的算子，每个 Norm 只读一遍 x、写一遍，mine 是 torch 的 ${sig(torch.spanUs / mine.spanUs)} 倍；`
-      + `Norm 全拿掉的 none 是 ${sig(torch.spanUs / none.spanUs)} 倍，这是换掉 Norm 的上限。多走的 Python 藏在 GPU 的时间里，旋钮二改不动这张表。`
+      + `换上你的算子，每个 Norm 只读一遍 x、写一遍，mine 的速度是 torch 的 ${sig(torch.spanUs / mine.spanUs)} 倍；`
+      + `Norm 全拿掉的 none 是 ${sig(torch.spanUs / none.spanUs)} 倍，这是换掉 Norm 的上限。多走的 Python 藏在 GPU 的时间里，调上面第二个参数也改不动这张表。`
   }
-  const verdict = mine.spanUs <= torch.spanUs ? `mine 是 torch 的 ${sig(torch.spanUs / mine.spanUs)} 倍` : `mine 反而慢了，只有 torch 的 ${sig(torch.spanUs / mine.spanUs)} 倍`
+  const verdict = mine.spanUs <= torch.spanUs ? `mine 的速度是 torch 的 ${sig(torch.spanUs / mine.spanUs)} 倍` : `mine 反而慢了，速度只有 torch 的 ${sig(torch.spanUs / mine.spanUs)} 倍`
   return `数据小：kernel 一下就算完，GPU 大多在等 CPU 交活。原来 ${NORMS} 个 Norm 交 ${NORMS * STEP_OPS} 个算子；`
     + `换上以后交 ${NORMS} 次，每次多走 ${extra.value} µs 的 Python。${verdict}。按示意的开销，多走的不超过 ${sig(edge.value)} µs 才划算。`
 })
@@ -136,7 +136,7 @@ const readout = computed(() => {
 
     <p class="fb__readout" aria-live="polite">{{ readout }}</p>
     <p class="fb__verdict">
-      {{ size === 'big' ? '★2 看的就是这张表里 mine 的「相对 torch」：参考记录（RX 9070 XT）里是 1.07 倍（HIP）、1.07 倍（Triton）。' : '★3 看这张表：比的是省下的启动和多走的 Python 谁大。参考记录（RX 9070 XT）里 mine 是原模型的 1.12 倍（HIP）、1.09 倍（Triton），省下的多一点。' }}
+      {{ size === 'big' ? '★2 看的就是这张表里 mine 的「相对 torch」：参考记录（RX 9070 XT）里是 1.07 倍（HIP）、1.07 倍（Triton）。' : '★3 看这张表：比的是省下的启动和多走的 Python 谁大。参考记录（RX 9070 XT）里 mine 的速度是原模型的 1.12 倍（HIP）、1.09 倍（Triton），省下的多一点。' }}
     </p>
     <p class="fb__note">
       GPU 上的时间是按峰值算的下限，矩阵乘多半到不了峰值算力，真卡上 Norm 占得更少。CPU 上没算模块调用本身的 Python，三行一样多；每个 kernel 至少按 2 µs 算。

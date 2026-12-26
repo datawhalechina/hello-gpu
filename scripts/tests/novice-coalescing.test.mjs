@@ -103,7 +103,7 @@ test('挑战 ★1：初始写法（连着拿）每个数都加一次，可每轮
   assert.deepEqual(coverageOf(main).repeated, [])
   assert.deepEqual(partCars(main.events), { read: 16, write: 1, transactions: 17, ideal: BEST_CARS, firstRead: 4, gap: 4 })
   assert.deepEqual(verdict.earned, [true, false, false])
-  assert.match(verdict.next, /^一共搬了 17 车，理想 5 车（模拟）：读 a 16 车，写 part 1 车。第 0 轮，小队要的 32 个数隔 4 个一个，散在 4 车里。/)
+  assert.match(verdict.next, /^一共搬了 17 车，理想 5 车（模拟）：读 a 16 车，写 part 1 车。第 0 轮，小队要的 32 个数，相邻两个隔 4 个，散在 4 车里。/)
 })
 
 test('挑战 ★2：把 32 写死（或写成 blockDim.x）一组时降到最少，换成 2 组就有数重了、有数没人加，没有 ★3', () => {

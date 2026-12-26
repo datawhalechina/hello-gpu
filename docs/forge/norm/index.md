@@ -28,7 +28,7 @@ const VarianceLab = lazy(() => import('./scenes/VarianceLab.vue'))
 const S = STAGE_ID
 // Notebook 的数据：16384 × 4096 的 FP32（同 2-9），w、b 每列一个数。
 const SHAPE = `${NOTEBOOK_SHAPE.rows} × ${NOTEBOOK_SHAPE.cols}`
-const GOAL = `写一个只读一遍 x 的 LayerNorm：整行偏 1000 也算对，在 ${SHAPE} 上比同一张卡上的 F.layer_norm 至少快 2%。`
+const GOAL = `写一个只读一遍 x 的 LayerNorm：整行偏移 1000 也算对，在 ${SHAPE} 上比同一张卡上的 F.layer_norm 至少快 2%。`
 // 星级标准从大纲的 lab.stars 读（06 第 7 节）：任务卡、LabCard 判星和 Notebook 用的是同一份规则。
 const STARS = stageById(S).lab.stars.map((star) => star.text)
 
@@ -268,7 +268,7 @@ def rms_one_kernel(x_ptr, w_ptr, out_ptr, cols, BLOCK: tl.constexpr):
 
 Notebook「整行留在寄存器里」再记两轮：one_read 和 `F.rms_norm`。把上面的记录本记到第 4 轮，看按字节的估计。
 
-参考记录里，one_read 没比 two_pass 快：HIP 0.9271 ms 对 0.9334 ms（1.01×），Triton 0.9509 ms 对 0.9246 ms（0.97×）。two_pass 的第二遍本来就在缓存里，只读一遍省下的只是从缓存再读一遍。`F.rms_norm` 这一轮是 0.9325 ms、0.9324 ms：HIP 的 one_read 和它一样快，Triton 的慢 2%。
+参考记录里，one_read 没比 two_pass 快：HIP 0.9271 ms 对 0.9334 ms（1.01×），Triton 0.9509 ms 对 0.9246 ms（0.97×）。two_pass 的第二遍本来就在缓存里，只读一遍省下的只是从缓存再读一遍的时间。`F.rms_norm` 这一轮是 0.9325 ms、0.9324 ms：HIP 的 one_read 和它一样快，Triton 的慢 2%。
 
 ## 原理：融合的边界和方差的算法
 
@@ -305,7 +305,7 @@ FP32 里两种算法不一样。下面一行 6 个数（示意），装进 8 个
 
 <ConceptCard term="catastrophic-cancellation" code="(x * x).mean() - x.mean() ** 2">
 
-这一关的例子：整行偏 1000 时，mean(x²) 和 μ² 前六位都一样，FP32 一共只有七位上下的有效数字。先减均值再平方，就不用拿两个大数相减。
+这一关的例子：整行偏移 1000 时，mean(x²) 和 μ² 前六位都一样，FP32 一共只有七位上下的有效数字。先减均值再平方，就不用拿两个大数相减。
 
 </ConceptCard>
 
@@ -314,7 +314,7 @@ FP32 里两种算法不一样。下面一行 6 个数（示意），装进 8 个
 - `F.layer_norm` 在 GPU 上调用 `aten::native_layer_norm`，返回 y、每行的均值和 rstd（1 / √(σ² + ε)）三个 Tensor，后两个给反向传播用；计数器把它们记成写中间结果，每个 {{ ROW_STAT }}。
 - `F.rms_norm`：PyTorch 2.9 起，它在 GPU 上调用 `aten::_fused_rms_norm`，返回 y 和每行的 rstd（[layer_norm.cpp 的 rms_norm_symint](https://github.com/pytorch/pytorch/blob/v2.9.0/aten/src/ATen/native/layer_norm.cpp)）。按源码，ROCm 的 GPU（在 PyTorch 里也叫 cuda）走的是同一条路：参考记录（{{ REF.name }}、PyTorch 2.13.0）里，`hg.traffic` 数出 1 个算子 `aten::_fused_rms_norm`，读 x、写 y 各 268 MB，每行的 rstd 一共 65.5 KB。CPU 上它还是分步算，没有 GPU 的机器上数出来是 6 个算子。
 - 一行太长、寄存器装不下时，读两遍也能算对方差：第一遍按 Welford 的递推边读边更新均值和 (x − μ)² 的和，组里按 Chan 等人的公式合并（[维基百科上的推导](https://en.wikipedia.org/wiki/Algorithms_for_calculating_variance#Parallel_algorithm)）。Notebook 的练习 2 做的就是这个。
-- Notebook 挑战的误差放宽到 5 × 10⁻³：整行偏 1000 时，算对了也有舍入误差。FP32 在 1000 附近相邻两个数差 6 × 10⁻⁵；一行 4096 个数加起来在 4 × 10⁶ 上下，那里相邻两个数差 0.25，均值本身就带着误差。
+- Notebook 挑战的误差放宽到 5 × 10⁻³：整行偏移 1000 时，算对了也有舍入误差。FP32 在 1000 附近相邻两个数差 6 × 10⁻⁵；一行 4096 个数加起来在 4 × 10⁶ 上下，那里相邻两个数差 0.25，均值本身就带着误差。
 
 </DeepDive>
 
@@ -336,7 +336,7 @@ FP32 里两种算法不一样。下面一行 6 个数（示意），装进 8 个
 
 ★3 要快出 2%，是因为 `F.layer_norm` 已经贴着峰值带宽跑：参考记录（{{ REF.name }}）里，它占峰值的 101.8%（HIP）、101.9%（Triton）。默认配置的 HIP 版 layer_one 和它一样快（相对 torch 1.00），谁快谁慢差在噪声里；调过配置能快 3%–4%，数字在本节末尾。
 
-TODO 原样时七种形状都错，连 1 × 1 也是：一行只有一个数，按公式方差是 0；可 GPU 上编译器把「平方的均值减均值的平方」编成一条乘加（FMA）指令，μ² 不先舍入，减出来的是 x² 的舍入误差。它可能是负数，开方得 NaN。参考记录的说明里记着这条指令：HIP 版是 `s_fmac_f32`，Triton 版是 `v_fma_f32`。
+没改 TODO 时，七种形状都错，连 1 × 1 也是：一行只有一个数，按公式方差是 0；可 GPU 上编译器把「平方的均值减均值的平方」编成一条乘加（FMA）指令，μ² 不先舍入，减出来的是 x² 的舍入误差。它可能是负数，开方得 NaN。参考记录的说明里记着这条指令：HIP 版是 `s_fmac_f32`，Triton 版是 `v_fma_f32`。
 
 只改了先减均值、空位还算进方差时，1 × 1 和 64 × 4096 是对的。1 × 1 那一行 x − μ 正好是 0，方差算大了也不影响结果；64 × 4096 一行正好装满，没有空位。
 
@@ -422,7 +422,7 @@ Notebook 练习 3 让 `torch.compile` 把 steps 的 9 个 kernel 合成 1 个：
 - 回到基础：[旧版第 13 章 13.1 行统计量与逐列权重](/part2-kernels/chapter13/#rmsnorm-semantics)：一行 [3, 4] 的 RMSNorm 一步一步算；[13.2 归约依赖与融合范围](/part2-kernels/chapter13/#rmsnorm-dataflow)：哪几步依赖整行，哪几步能合进一个 kernel。
 - 深入一层：[旧版第 13 章 13.4 HIP 与 Triton 优化路线](/part2-kernels/chapter13/#rmsnorm-implementation)：HIP 比较一行交给多少个线程，Triton 比较 warps 和短行时一个 program 管几行。残差加法也融合进来，见外部练习题 [LeetGPU Fused Residual Add and RMS Norm 的题解](/dungeon/external/leetgpu-fused-residual-add-rms-norm/)。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-norm/hip-rx-9070-xt-2026-12-23">探索一的字节按算法数，同 hg.traffic：分步写的两行和 F.layer_norm，和没有 GPU 的机器上数出来的逐个算子一样（torch 2.15）；F.rms_norm 按 GPU 上的一个算子数，参考记录里数出来也是一个。探索二的「最快」按峰值带宽算：导入了带峰值的 GPU 卡片就按你的卡，档案馆里有 {{ ROOF.code }} 关的记录就按记录，都没有时按 {{ HW.name }} 的标称带宽（{{ BW }}，出自 AMD 产品页），标「示意」；同时在算几行按 {{ ROUTE.code }} 关的算法估。探索三的位置按代码数；原理的一行 6 个数是示意，方差按 FP32 每一步分开舍入算。正文里四行的字节和耗时、四轮和挑战的耗时、相对 torch 的倍数，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，配置换成 block = 512，末尾接了换配置的对比和三道练习；TODO 原样的方差那一行编成哪条指令，写在记录的说明里。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-norm/hip-rx-9070-xt-2026-12-23">探索一的字节按算法数，同 hg.traffic：分步写的两行和 F.layer_norm，和没有 GPU 的机器上数出来的逐个算子一样（torch 2.15）；F.rms_norm 按 GPU 上的一个算子数，参考记录里数出来也是一个。探索二的「最快」按峰值带宽算：导入了带峰值的 GPU 卡片就按你的卡，档案馆里有 {{ ROOF.code }} 关的记录就按记录，都没有时按 {{ HW.name }} 的标称带宽（{{ BW }}，出自 AMD 产品页），标「示意」；同时在算几行按 {{ ROUTE.code }} 关的算法估。探索三的位置按代码数；原理的一行 6 个数是示意，方差按 FP32 每一步分开舍入算。正文里四行的字节和耗时、四轮和挑战的耗时、相对 torch 的倍数，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，配置换成 block = 512，末尾接了换配置的对比和三道练习；没改 TODO 时方差那一行编成哪条指令，写在记录的说明里。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-norm/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍，挑战的配置换成 num_warps = 16。</EvidenceCard>
 

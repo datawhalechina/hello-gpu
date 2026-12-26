@@ -165,7 +165,7 @@ def add(a, b, c, m):
 export function splitText(split: Split, cars: CarCount): string {
   const done = `${SPLIT_M} 轮算完 ${LAB_N} 道，一共搬了 ${cars.transactions} 车`
   if (split === 'chunk') {
-    return `甲（连着分）：每一轮，小队要的 ${WAVE} 个数隔 ${SPLIT_M} 个一个，散在 ${cars.first} 车里。${done}，理想 ${cars.ideal} 车（模拟）。`
+    return `甲（连着分）：每一轮，小队要的 ${WAVE} 个数，相邻两个隔 ${SPLIT_M} 个，散在 ${cars.first} 车里。${done}，理想 ${cars.ideal} 车（模拟）。`
   }
   return `乙（隔着分）：每一轮，小队要的 ${WAVE} 个数挨在一起，正好装满 1 车。${done}，一车都没多搬（模拟）。`
 }
@@ -250,11 +250,11 @@ export const BEST_CARS = PART_M + 1
 export const STAR_LABELS = [
   `${PART_N} 个数都加进 part，每个数只加一次`,
   `搬的车降到最少（${BEST_CARS} 车，模拟）：每次读 a 只搬 1 车`,
-  `换成 ${VARIANT_LAUNCH.grid} 组、每人加 ${VARIANT_M} 个，同一行照样每个数只加一次、一车不多搬`,
+  `换成 ${VARIANT_LAUNCH.grid} 组、每人加 ${VARIANT_M} 个，同一行代码照样每个数只加一次、一车不多搬`,
 ] as const
 
 export const HINTS: Hints = {
-  direction: `看结果里第 0 轮读 a 的那一次：小队要的 ${WAVE} 个数隔几个一个？让同一轮里相邻的线程拿相邻的数。`,
+  direction: `看结果里第 0 轮读 a 的那一次：小队要的 ${WAVE} 个数，相邻两个隔几个？让同一轮里相邻的线程拿相邻的数。`,
   location: `只改 i 这一行：第 k 轮，${WAVE} 个线程拿一段挨着的数，下一轮再往后挪一整段。一共几个线程，工作单里写在 T 里。`,
   answer: `写成 i = ${BEST_INDEX}：第 k 轮，第 t 个线程拿第 k × T + t 个数。第 0 轮拿 a[0]～a[31]，第 1 轮拿 a[32]～a[63]……`
     + `每次读 a 只搬 1 车；换成 ${VARIANT_LAUNCH.grid} 组、每人加 ${VARIANT_M} 个也照样成立。`,
@@ -408,7 +408,7 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
   const spent = `一共搬了 ${cars.transactions} 车，理想 ${cars.ideal} 车（模拟）：读 a ${cars.read} 车，写 part ${cars.write} 车。`
   if (cars.transactions > cars.ideal) {
     const how = cars.gap > 1
-      ? `第 0 轮，小队要的 ${WAVE} 个数隔 ${cars.gap} 个一个，散在 ${cars.firstRead} 车里。`
+      ? `第 0 轮，小队要的 ${WAVE} 个数，相邻两个隔 ${cars.gap} 个，散在 ${cars.firstRead} 车里。`
       : '有几次读 a，小队要的数没有挨在一起。'
     return { earned: [true, false, false], next: `${spent}${how}让同一轮里相邻的线程拿相邻的数。` }
   }

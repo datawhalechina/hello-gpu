@@ -165,7 +165,7 @@ const readout = computed(() => {
 
     <div class="sf__controls">
       <Knob label="哪一张表" :options="TABLE_OPTIONS" v-model="pick" />
-      <Knob label="门槛：慢的比快的多用几成时间才算分得出" :options="THRESHOLD_CHOICES" v-model="threshold" />
+      <Knob label="门槛：慢的比快的多用多少时间才算分得出" :options="THRESHOLD_CHOICES" v-model="threshold" />
     </div>
 
     <p class="sf__about">

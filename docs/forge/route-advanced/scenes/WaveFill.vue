@@ -82,7 +82,7 @@ const readout = computed(() => {
     const head = `一共派出 ${grouped(s.total)} 个 wave，是整张卡同时住得下的 ${countOf(f.times)} 倍：一个 CU 住满 ${f.groupsAtOnce} 组，做完的走，后面的补进来。`
     if (props.route === 'hip') return `${head}一个线程算一个元素；组越小，要派的组越多。`
     if (s.perThread < 1) return `${head}一个 program ${s.threads} 个线程，只有 ${BLOCK.value} 个元素：线程比元素多，多出来的分不到自己的元素。`
-    if (s.perThread >= 32) return `${head}每个线程算 ${countOf(s.perThread)} 个元素：读进来的 a、b 都放在寄存器里，用得多了，真卡上住得更少（场景不算寄存器）。`
+    if (s.perThread >= 32) return `${head}每个线程算 ${countOf(s.perThread)} 个元素：读进来的 a、b 都放在寄存器里，用得多了，真卡上住得更少（示意图不算寄存器）。`
     return `${head}每个线程算 ${countOf(s.perThread)} 个元素。`
   }
   const tail = `每个线程要算 ${countOf(s.perThread)} 个元素。`

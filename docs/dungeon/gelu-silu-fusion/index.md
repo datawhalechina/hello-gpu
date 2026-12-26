@@ -51,7 +51,7 @@ g、u 可以由同一个矩阵乘一起算出来，拼在一个 Tensor h 里：�
 
 <GateHalves />
 
-题目在实验室 Notebook 里：h 有 {{ NOTEBOOK_ROWS }} 行、{{ NOTEBOOK_COLS }} 列，一共 {{ H_MIB }} MiB，每行前 {{ NOTEBOOK_HALF }} 列是 g。SwiGLU、GeGLU 各写一个 kernel，一个线程算 y 的一个数。按 {{ FUSION.code }} 的算法数，一份是 y 那么大（{{ PART_MIB }} MiB）：torch 分两步一共搬 {{ STEPS }} 份，一个 kernel 只搬 {{ FUSED }} 份。归带宽管时，一个 kernel 最多快 {{ RATIO }} 倍。
+题目在实验室 Notebook 里：h 有 {{ NOTEBOOK_ROWS }} 行、{{ NOTEBOOK_COLS }} 列，一共 {{ H_MIB }} MiB，每行前 {{ NOTEBOOK_HALF }} 列是 g。SwiGLU、GeGLU 各写一个 kernel，一个线程算 y 的一个数。按 {{ FUSION.code }} 的方法数，一份是 y 那么大（{{ PART_MIB }} MiB）：torch 分两步一共搬 {{ STEPS }} 份，一个 kernel 只搬 {{ FUSED }} 份。归带宽管时，一个 kernel 最多快 {{ RATIO }} 倍。
 
 <Mission :stage="ID" :goal="GOAL" :stars="STARS" />
 
@@ -59,7 +59,7 @@ g、u 可以由同一个矩阵乘一起算出来，拼在一个 Tensor h 里：�
 
 挑战在实验室 Notebook 里做。先在「动手」里看两件事：g、u 在 h 里怎么排；torch 分两步、torch 自带的 `F.glu` 各有多快。然后补全两个 kernel：
 
-- ★1：七种形状各校验一遍，SwiGLU、GeGLU 两份一共 14 个都要对。有只有一个 g 的、只有一行的、半行是奇数的、三维的、行很多的。参考答案是 torch 分两步算的结果；还查有没有写到输出外面。
+- ★1：七种形状各校验一遍，SwiGLU、GeGLU 两份一共 14 个都要对。包括只有一个 g 的、只有一行的、半行是奇数的、三维的、行很多的。参考答案是 torch 分两步算的结果；还查有没有写到输出外面。
 - ★2、★3：在 {{ NOTEBOOK_ROWS }} × {{ NOTEBOOK_COLS }} 的 h 上，`hg.compare` 比两张表。SwiGLU 那张，比 torch 分两步快 1.25 倍拿 ★2。GeGLU 那张，有效带宽达到 `F.glu` 的 90% 拿 ★3。`F.glu` 是 torch 自带的门控，门用 sigmoid，一个 kernel 读一遍 h、写一遍 y，搬的和你的一样多。
 
 没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
@@ -119,7 +119,7 @@ def geglu_kernel(h_ptr, out_ptr, n, half, BLOCK: tl.constexpr):
     tl.store(out_ptr + i, 0.5 * g * (1 + tl.erf(g * 0.7071067811865476)) * u, mask=mask)  # GELU(g) · u
 ```
 
-一个 program 管 BLOCK 个输出，派 ⌈y 的个数 / BLOCK⌉ 个。
+一个 program 管 BLOCK 个输出，派 ⌈y 的元素个数 / BLOCK⌉ 个。
 
 </RouteBlock>
 
@@ -136,7 +136,7 @@ def geglu_kernel(h_ptr, out_ptr, n, half, BLOCK: tl.constexpr):
 - `F.glu(h)` 把 h 沿最后一维切成两半 a、b，输出 a · sigmoid(b)，门在后一半（[PyTorch 文档：torch.nn.functional.glu](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.glu.html)）。PyTorch 2.9.0 里它是一个逐元素的 kernel，两个输入就是 h 的两半（[GatedLinearUnit.cpp](https://github.com/pytorch/pytorch/blob/v2.9.0/aten/src/ATen/native/GatedLinearUnit.cpp)、[ActivationGluKernel.cu](https://github.com/pytorch/pytorch/blob/v2.9.0/aten/src/ATen/native/cuda/ActivationGluKernel.cu)）。
 - torch 的 SiLU 在 GPU 上按 x / (1 + exp(−x)) 算（[ActivationSiluKernel.cu](https://github.com/pytorch/pytorch/blob/v2.9.0/aten/src/ATen/native/cuda/ActivationSiluKernel.cu)）；`F.gelu` 默认按 erf 算（[PyTorch 文档：torch.nn.functional.gelu](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.gelu.html)）。
 - 小 h 每行 8 列是示意。
-- Notebook 那张 h 上的耗时出自实验档案馆的参考记录（{{ REF.name }}），带宽按 h 读一遍、y 写一遍算。HIP 那次的动手里，torch 分两步的 SwiGLU 1.124 ms、358.2 GB/s，GeGLU 1.121 ms、359.3 GB/s；`F.glu` 0.6707 ms、600.4 GB/s，占峰值带宽 105.8%。Triton 那次这三行几乎一样。
+- Notebook 那张 h 上的耗时出自实验档案馆的参考记录（{{ REF.name }}），带宽按 h 读一遍、y 写一遍算。HIP 那次「动手」一节里，torch 分两步的 SwiGLU 1.124 ms、358.2 GB/s，GeGLU 1.121 ms、359.3 GB/s；`F.glu` 0.6707 ms、600.4 GB/s，占峰值带宽 105.8%。Triton 那次这三项几乎一样。
 - 峰值是 {{ ROOF.code }} 关的 `hg.peak()` 拷贝测出来的，读写各一半。这里读的字节是写的两倍，读多写少的 kernel 能比它高。
 - 参考解：HIP 版 SwiGLU 0.6687 ms，比分两步快 1.68 倍，和按字节估的 {{ RATIO }} 倍几乎一样；GeGLU 0.6691 ms，有效带宽是 `F.glu` 的 100%。Triton 版 SwiGLU 0.6746 ms、快 1.67 倍，GeGLU 0.6741 ms、到 `F.glu` 的 99.5%。两条路线都拿到三颗星。
 
@@ -150,6 +150,6 @@ def geglu_kernel(h_ptr, out_ptr, n, half, BLOCK: tl.constexpr):
 
 <ExternalProblem id="leetgpu-swish-gated-linear-unit" />
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="dungeon-gelu-silu-fusion/hip-rx-9070-xt-2026-12-23">小 h 的读法按下标算；「{{ STEPS }} 份、{{ FUSED }} 份」按 {{ FUSION.code }} 关的算法数，不是硬件计数器的读数。题解里 torch 分两步、<code>F.glu</code> 和参考解的耗时、带宽，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，末尾接了换配置的对比和三道练习。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="dungeon-gelu-silu-fusion/hip-rx-9070-xt-2026-12-23">小 h 的读法按下标算；「{{ STEPS }} 份、{{ FUSED }} 份」按 {{ FUSION.code }} 关的方法数出来，不是硬件计数器的读数。题解里 torch 分两步、<code>F.glu</code> 和参考解的耗时、带宽，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，末尾接了换配置的对比和三道练习。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="dungeon-gelu-silu-fusion/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍。</EvidenceCard>

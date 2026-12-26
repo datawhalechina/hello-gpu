@@ -42,7 +42,7 @@ const pClock = [
   { label: '加法在 GPU 上算的时间', why: 'add() 返回时，GPU 可能还没开始算。停表停在返回那一刻，量不到 GPU 算了多久。' },
   { label: '把加法排进 GPU 队列的那一下', correct: true, why: '启动是异步的：add() 把加法排进队列就返回，GPU 在后面接着算。要量加法本身，得等 GPU 算完再停表，或者让 GPU 自己记时间。' },
   { label: '加法，再加上拷进拷回显存的时间', why: '输入、输出事先就在显存里，add() 不拷贝，只做一次加法。' },
-  { label: '我不确定', why: '不确定也没关系，探索一把这一下里 CPU 和 GPU 各在做什么画出来。' },
+  { label: '我不确定', why: '不确定也没关系，「探索一」把这一下里 CPU 和 GPU 各在做什么画出来。' },
 ]
 
 const pAgent = [
@@ -108,7 +108,7 @@ elapsed = time.perf_counter() - start
 
 <Predict :stage="S" id="tt-p-clock" question="这个 elapsed 量到的是什么？" :options="pClock">
 
-探索一把这条时间线画出来。
+「探索一」把这条时间线画出来。
 
 </Predict>
 
@@ -128,7 +128,7 @@ CPU 计时要等 GPU 算完再停表；更稳的做法是让 GPU 自己记时间
 
 第一次调用常常最慢：可能要加载 kernel、初始化计算库，GPU 也可能刚从空闲里醒来。[预热](/handbook/#warmup)就是先空跑几次，把这些只发生一次的开销挪到计时外面。预热以后，样本照样有快有慢：别的程序、驱动、GPU 的频率都可能插一脚。
 
-下面的噪声模拟器把同一个加法测两轮。噪声多大、预热没有、每轮测几次，都由你定：
+下面的噪声模拟器把同一个加法测两轮。噪声多大、要不要预热、每轮测几次，都由你定：
 
 <NoiseLab />
 
@@ -181,7 +181,7 @@ Notebook「预热与波动」一段在真卡上看同样两件事：还没用过
 
 - PyTorch 文档：GPU 上的操作默认是异步的，排进设备的队列就返回；不同步就计时，量不准，要么先调用 `torch.cuda.synchronize()`，要么用 `torch.cuda.Event` 记时间（[Asynchronous execution](https://docs.pytorch.org/docs/2.13/notes/cuda.html#asynchronous-execution)）。`record()` 把事件记在当前的队列上，`synchronize()` 让 CPU 等到事件完成，`elapsed_time()` 返回两个事件之间的毫秒数（[torch.cuda.Event](https://docs.pytorch.org/docs/2.13/generated/torch.cuda.Event.html)）。
 - HIP 文档：kernel 是异步启动的，CPU 接着往下走（[Concurrent execution between host and device](https://rocm.docs.amd.com/projects/HIP/en/docs-10.0.0/how-to/hip_runtime_api/asynchronous.html#concurrent-execution-between-host-and-device)）。`hipEventElapsedTime` 以毫秒计，分辨率约 1 微秒；事件走到队头、前面的活都做完时才记下时间戳，所以记下的时刻可能比 CPU 调用 `hipEventRecord` 晚得多；时间戳还没记下就读，返回 `hipErrorNotReady`（[Event management](https://rocm.docs.amd.com/projects/HIP/en/docs-10.0.0/reference/hip_runtime_api/modules/event_management.html#_CPPv419hipEventElapsedTimePf10hipEvent_t10hipEvent_t)，[HIP 错误码](https://rocm.docs.amd.com/projects/HIP/en/docs-10.0.0/reference/error_codes.html#term-hipErrorNotReady)）。
-- 分辨率约 1 微秒，只要几微秒的 kernel，单个样本的读数就粗了。这样的 kernel 常把一批调用夹在一对事件里，再除以次数，代价见本页末尾「深入一层」。
+- 分辨率约 1 微秒，只花几微秒的 kernel，单个样本的读数就粗了。这样的 kernel 常把一批调用夹在一对事件里，再除以次数，代价见本页末尾「深入一层」。
 
 </DeepDive>
 
@@ -265,7 +265,7 @@ Agent 看不到上面的图，只读得到计时工具返回的数。下面是�
 {{ NEXT.code }}「{{ NEXT.title }}」：耗时测准了，下一关测出这张卡的峰值带宽和算力，看 kernel 离上限还有多远。
 
 - 回到基础：[旧版第 4 章 4.3 测量 PyTorch 向量加法](/part0-intro/chapter4/#_4-3-测量-pytorch-向量加法)：先固定要测的工作，等 GPU 算完再读时间，再讲预热和重复。
-- 深入一层：[旧版第 5 章 5.4 单次样本与批量平均值](/part1-profiling/chapter5/#_5-4-单次样本与批量平均值)：只要几微秒的 kernel，把一批调用夹在一对事件里再求平均，和逐次计时各有什么代价。
+- 深入一层：[旧版第 5 章 5.4 单次样本与批量平均值](/part1-profiling/chapter5/#_5-4-单次样本与批量平均值)：只花几微秒的 kernel，把一批调用夹在一对事件里再求平均，和逐次计时各有什么代价。
 
 <EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-trusted-timing/shared-rx-9070-xt-2026-12-23">探索一的时间线只看先后，长短是示意；探索二的样本是噪声模拟器按随机数算的，加法本身 {{ BASE_MS }} ms、第一次调用多花 {{ FIRST_CALL_EXTRA_MS }} ms 都是设定值；探索三的缓存大小出自 AMD 产品页（Infinity Cache）和 ROCm 的 GPU 规格表（L2），读的地方按装不装得下推断。正文里三种停表办法、预热前后和冷热两种测法的耗时，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，完整输出和原始样本见档案条目。</EvidenceCard>
 

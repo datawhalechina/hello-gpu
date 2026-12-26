@@ -46,7 +46,7 @@ const WARM_GROUPS = 4 * HW.cus
 const WARM = coverage(N, WARM_GROUPS, HIP_BLOCK_DEFAULT, false)
 const WARM_SHARE = shareText(WARM.written, N)
 
-const qFast = `n = ${BIG}，他用自己写的计时循环量，比派满组的版本快了一大截。这个快可信吗？`
+const qFast = `n = ${BIG}，他用自己写的计时循环测，比派满组的版本快了一大截。这么快可信吗？`
 const pFast = [
   { label: '可信：组少了，派组的开销省下了', why: `${WARM_GROUPS} 组 × ${HIP_BLOCK_DEFAULT} 个线程只有 ${grouped(WARM.written)} 个线程，一个只算一个，只盖住 ${BIG} 个元素里的 ${WARM_SHARE}。省下的是没做的活。` },
   { label: '可信：kernel 没改，结果也不会变', why: `下标还是 blockIdx.x * blockDim.x + threadIdx.x。组少了，最大的下标只到 ${grouped(WARM.written - 1)}，后面的元素没有线程碰。` },
@@ -164,14 +164,14 @@ def vector_add(a, b, out, BLOCK=1024, num_warps=4, programs=None):
 
 <RouteBlock route="hip">
 
-**换每组的大小**：Notebook 用 `hg.sweep` 把 block 从 32 扫到 1024，一个线程还是算一个元素。换一换，看一个 CU 里住着几组：
+**换每组的大小**：Notebook 用 `hg.sweep` 把 block 从 32 试到 1024，一个线程还是算一个元素。换一换，看一个 CU 里住着几组：
 
 <WaveFill route="hip" />
 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**换每组的大小**：Notebook 用 `hg.sweep` 把 BLOCK、num_warps 各换三个。BLOCK 定一块几个元素，num_warps 定一个 program 几个 wave，两个合起来定每个线程算几个：
+**换每组的大小**：Notebook 用 `hg.sweep` 把 BLOCK、num_warps 各试三个值。BLOCK 定一块几个元素，num_warps 定一个 program 几个 wave，两个合起来定每个线程算几个：
 
 <WaveFill route="triton" />
 
@@ -228,7 +228,7 @@ Triton 路线还有两个词：
 
 <ConceptCard term="num-warps" code="num_warps=4">
 
-一个 program 的线程数是 num_warps × wave 大小，BLOCK 个元素由这些线程分。它和 BLOCK 一样在编译时定死，要是 2 的幂；不写时 Triton 3.8.0 在 AMD 卡上用 4。
+一个 program 的线程数是 num_warps × wave 大小，BLOCK 个元素由这些线程分。它和 BLOCK 一样在编译时定死，必须是 2 的幂；不写时 Triton 3.8.0 在 AMD 卡上用 4。
 
 </ConceptCard>
 
@@ -247,7 +247,7 @@ configs 里写几组候选（BLOCK、num_warps 等），key 里写哪些参数�
 - Triton 3.8.0 的 AMD 后端：`num_warps` 不是 2 的幂就断言失败，gfx10 起按 wave 32 编译（[compiler.py](https://github.com/triton-lang/triton/blob/v3.8.0/third_party/amd/backend/compiler.py#L112-L117)）；启动排进 PyTorch 当前的 stream（[jit.py](https://github.com/triton-lang/triton/blob/v3.8.0/python/triton/runtime/jit.py#L732)、[driver.py](https://github.com/triton-lang/triton/blob/v3.8.0/python/triton/backends/driver.py#L167-L169)）。
 - 自动调参：key 里的参数一变，就把全部候选重新评估一遍（[triton.autotune](https://triton-lang.org/main/python-api/generated/triton.autotune.html)）；候选的 num_warps 默认 4（[triton.Config](https://triton-lang.org/main/python-api/generated/triton.Config.html)）。
 - 读到没分配的地址，ROCm 不等同步。在一块 R9700（同为 gfx1201，ROCm 10.0.0）上试过：HIP 版启动照常返回，GPU 一出错，进程就打印 `Memory access fault by GPU node-1 (Agent handle: …) on address 0x…. Reason: Page not present or supervisor privilege.`，前一行写着是哪个 kernel，随后整个进程被结束。Notebook 的内核跟着死掉，那台机器上当前目录还多出一个约 175 MB 的 GPU 转储文件 `gpucore.<进程号>.gpu`，可以删掉；Notebook 里不演示。
-- Triton 3.8.0 默认把读写编成 buffer 指令，同样的错不一定出：同一块 R9700 上偏移多加了 2³⁶ 个元素，不报错，读到的还是原来那个位置的数。设环境变量 `AMDGCN_USE_BUFFER_OPS=0` 关掉 buffer 指令，才和 HIP 版一样被结束。
+- Triton 3.8.0 默认把读写编成 buffer 指令，同样的错不一定出：同一块 R9700 上偏移多加了 2³⁶ 个元素，不报错，读到的还是原来那个位置的数。设环境变量 `AMDGCN_USE_BUFFER_OPS=0` 关掉 buffer 指令，进程才和 HIP 版一样被结束。
 
 </DeepDive>
 
@@ -255,8 +255,8 @@ configs 里写几组候选（BLOCK、num_warps 等），key 里写哪些参数�
 
 - 每条 SIMD 最多住 {{ SLOTS_PER_SIMD }} 个 wave，是 RDNA 2、RDNA 3 的数。AMD GPUOpen 的文章写：RDNA 2 起每条 SIMD 有 16 个 wave 的名额，占用率是住着的 wave 除以 16；派出的 wave 不够填满名额，占用率到不了 100%；wave 干得比派得快，占用率也会掉下来（[Occupancy explained](https://gpuopen.com/learn/occupancy-explained/)）。
 - RDNA 4 的指令集手册没写这个数。LLVM 的 AMDGPU 后端算占用率时，gfx10.3 起（包括 {{ HW.gfx }}）都按每条 SIMD 16 个算（[getMaxWavesPerEU](https://github.com/llvm/llvm-project/blob/llvmorg-20.1.0/llvm/lib/Target/AMDGPU/Utils/AMDGPUBaseInfo.cpp#L1002-L1009)）。参考机器（{{ REF.name }}）上，rocminfo 报每个 CU 2 条 SIMD、最多 32 个 wave（Max Waves Per CU），合每条 16 个。新手村的模拟器用的是同一套规则。
-- 一组的 wave 都住进同一个 WGP，可以分到它的 4 条 SIMD 上；一个 WGP 最多住 32 组，只有一个 wave 的组不算（[RDNA4 指令集手册](https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf) 2.3 节）。一个 WGP 是两个 CU，场景按 WGP 算出住得下几组，再平均分给两个 CU；哪一组住进哪个 CU 不固定。
-- 场景只看 wave 的名额。真卡上每个 wave 还要占寄存器，一组还要占 LDS，用得多就住得少（[HIP 文档：Hardware implementation](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/hardware_implementation.html#workgroup-manager-spi)）。导入的 GPU 卡片是 RDNA 2 起的卡时，场景按它的 CU 数算；别的卡按本书的卡画。
+- 一组的 wave 都住进同一个 WGP，可以分到它的 4 条 SIMD 上；一个 WGP 最多住 32 组，只有一个 wave 的组不算（[RDNA4 指令集手册](https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf) 2.3 节）。一个 WGP 是两个 CU，示意图按 WGP 算出住得下几组，再平均分给两个 CU；哪一组住进哪个 CU 不固定。
+- 示意图只看 wave 的名额。真卡上每个 wave 还要占寄存器，一组还要占 LDS，用得多就住得少（[HIP 文档：Hardware implementation](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/hardware_implementation.html#workgroup-manager-spi)）。导入的 GPU 卡片是 RDNA 2 起的卡时，示意图按它的 CU 数算；别的卡按本书的卡画。
 - 占用率高不一定更快：住得满只是更有机会把等待藏起来。参考记录里，组数只等于 CU 数时，HIP 版 block = 256（每个 CU 住 8 个 wave，四分之一）到 full 的 0.93，block = 512（一半）0.99，block = 1024（住满）1.00。
 
 </DeepDive>
@@ -289,7 +289,7 @@ configs 里写几组候选（BLOCK、num_warps 等），key 里写哪些参数�
 
 </RouteBlock>
 
-住满不是唯一的办法：一个线程一次读的数多了，同时在路上的读也多，住得不满也可能够用。参考记录里（{{ REF.name }}），Triton 版 program 数等于 CU 数、一个 program 只有一个 wave 时，BLOCK = 1024 也和 full 差不多快；HIP 版练习 3 让一个线程一轮算两个，block = 128 时从 full 的 0.62 涨到 0.90。
+住满不是唯一的办法：一个线程一次读的数多了，同时发出去的读请求也多，住得不满也可能够用。参考记录里（{{ REF.name }}），Triton 版 program 数等于 CU 数、一个 program 只有一个 wave 时，BLOCK = 1024 也和 full 差不多快；HIP 版练习 3 让一个线程一轮算两个，block = 128 时从 full 的 0.62 涨到 0.90。
 
 参考记录里，HIP 版 four、one（挑出 block = 1024）都是 full 的 0.99；Triton 版 four 是 0.98，one（autotune 挑出 BLOCK = 1024、num_warps = 4）是 1.00。起始的候选拿不到 ★3，两条路线都只有 full 的六成。计时的门道在 {{ TIMING.code }} 关，这里由 `hg.sweep`、`hg.compare` 负责（<a :href="LAB_PY">lab.py</a>）。
 
@@ -312,7 +312,7 @@ configs 里写几组候选（BLOCK、num_warps 等），key 里写哪些参数�
 - 回到基础：[旧版第 3 章补充「执行资源与占用率」](/part0-intro/chapter3/experiments#执行资源与占用率)：一个 wave 等数据时，别的 wave 顶上来算；能同时住下多少，受寄存器和 LDS 限制。新手村的 {{ LATENCY.code }}「{{ LATENCY.title }}」还在建设中。
 - 深入一层：[旧版第 8 章 8.4.3 Grid-Stride](/part2-kernels/chapter8/#_8-4-3-grid-stride-减少-block-数是否有收益)：固定一份循环代码，只把 grid 改小，看少派 block 有没有收益；8.4.8 节再讲到自动调参。试炼场的 {{ OCCUPANCY.code }}「{{ OCCUPANCY.title }}」再定量算寄存器和 LDS 怎样限制住几个 wave。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-route-advanced/hip-rx-9070-xt-2026-12-23">组数、每组 wave、每个 CU 分到的 wave、每个线程算几个按配置算，和 hg.sweep 表里这几列的算法相同；场景只看 wave 的名额，住进哪个 CU 按平均分画。每条 SIMD 最多住 16 个 wave 出自 AMD GPUOpen 和 LLVM 的 AMDGPU 后端，参考机器上 rocminfo 报的数和它一致。配置写错时报在哪一步按 HIP 文档、hello_gpu 和 Triton 3.8.0 的源码排出来，报错原文和读到没分配的地址时的样子在参考机器上试过（见档案条目的 note）。各配置的有效带宽、four 和 one 是 full 的几成，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，末尾接了三道练习。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-route-advanced/hip-rx-9070-xt-2026-12-23">组数、每组 wave、每个 CU 分到的 wave、每个线程算几个按配置算，和 hg.sweep 表里这几列的算法相同；示意图只看 wave 的名额，住进哪个 CU 按平均分画。每条 SIMD 最多住 16 个 wave 出自 AMD GPUOpen 和 LLVM 的 AMDGPU 后端，参考机器上 rocminfo 报的数和它一致。配置写错时报在哪一步按 HIP 文档、hello_gpu 和 Triton 3.8.0 的源码排出来，报错原文和读到没分配的地址时的样子在参考机器上试过（见档案条目的 note）。各配置的有效带宽、four 和 one 是 full 的几成，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，末尾接了三道练习。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-route-advanced/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍。</EvidenceCard>
 

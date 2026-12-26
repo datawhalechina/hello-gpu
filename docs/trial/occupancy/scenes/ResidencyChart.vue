@@ -211,7 +211,7 @@ const figureLabel = computed(() => `${data.value.series.map((s) => `${s.name}：
 
     <p class="rc__readout" aria-live="polite">{{ readout }}</p>
     <p class="rc__summary">{{ summary }}</p>
-    <p class="rc__note">耗时和带宽是实测（每个配置一行，hg.sweep 的中位数）；派几个 wave 按组数 × 每组 wave ÷ 128 条 SIMD 算，假定平均分到每条 SIMD；每个 lane 在路上的读是在参考机器上编出的汇编数的。</p>
+    <p class="rc__note">耗时和带宽是实测（每个配置一行，hg.sweep 的中位数）；派几个 wave 按组数 × 每组 wave ÷ 128 条 SIMD 算，假定平均分到每条 SIMD；每个 lane 在路上的读是从参考机器上编出的汇编里数的。</p>
   </section>
 </template>
 

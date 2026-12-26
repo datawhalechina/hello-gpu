@@ -157,7 +157,7 @@ export function specFromCard(card: DeviceRecord): ChipSpec | null {
         : sameGfx('waveSizes')),
       ...sameGfx('ldsPerWgp'),
       mine('显存容量', `${vram} GiB`, 'PyTorch 读到的 total_memory'),
-      mine('缓存、显存类型、和 CPU 之间的通道', '不画', '卡片里没有这几项，每款产品又不一样'),
+      mine('缓存、显存类型，以及和 CPU 之间的通道', '不画', '卡片里没有这几项，每款产品又不一样'),
     ],
   }
 }

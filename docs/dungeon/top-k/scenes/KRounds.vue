@@ -99,7 +99,7 @@ const rowLabel = computed(() => `这一行：${ROW.map((v, c) => `第 ${c} 列 $
         </li>
       </ul>
       <template v-for="(m, i) in merges" :key="m.d">
-        <p class="kr__step">{{ i + 2 }}. 隔 {{ m.d }} 个线程两两合</p>
+        <p class="kr__step">{{ i + 2 }}. 编号差 {{ m.d }} 的线程两两合</p>
         <ul class="kr__list">
           <li v-for="line in m.lines" :key="line.key">
             {{ line.text }}<span v-if="line.tie" class="kr__tie">一样大，列号小的赢</span>

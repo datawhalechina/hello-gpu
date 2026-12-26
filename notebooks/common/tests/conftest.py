@@ -1,10 +1,28 @@
 """hello_gpu 单测共用的夹具。"""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import importlib.util
 import json
 import threading
 
 import pytest
+
+
+def _import_triton_for_interpreter():
+    """先开着 TRITON_INTERPRET 导入一次 Triton，再把环境变量还原。
+
+    tl.sum 这些库函数能不能用解释器跑，在 import triton 那一刻就定了。PyTorch 会顺带 import triton：要是某个单测先触发了它、
+    当时又没开解释器，后面在这个进程里用解释器的单测（Boss、试炼场 Boss）就全报 Cannot call @triton.jit'd……。
+    真编译 Triton 的单测都在子进程里跑，并且去掉了这个环境变量，不受影响。
+    """
+    if importlib.util.find_spec("triton") is None:
+        return
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("TRITON_INTERPRET", "1")
+        importlib.import_module("triton.language")
+
+
+_import_triton_for_interpreter()
 
 
 @pytest.fixture

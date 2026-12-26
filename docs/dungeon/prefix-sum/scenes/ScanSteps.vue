@@ -54,7 +54,7 @@ const story = rounds.map((r, k) => `第 ${k + 1} 轮加上第 ${PICK - r.gap} �
       </table>
     </div>
     <figcaption class="ss__note">
-      描粗的是第 {{ PICK }} 格，里面画虚线的是它下一轮要取的那一格：{{ story }}，取的都是上一行、这一轮之前的数。{{ rounds.length }} 轮以后，第 {{ PICK }} 格就是第 0～{{ PICK }} 格的和 {{ rows[rows.length - 1].values[PICK] }}。
+      边框加粗的是第 {{ PICK }} 格，里面画虚线的是它下一轮要取的那一格：{{ story }}，取的都是上一行、这一轮之前的数。{{ rounds.length }} 轮以后，第 {{ PICK }} 格就是第 0～{{ PICK }} 格的和 {{ rows[rows.length - 1].values[PICK] }}。
       外框是虚线的格子，左边没有那么多格，这一轮不变。
     </figcaption>
   </figure>

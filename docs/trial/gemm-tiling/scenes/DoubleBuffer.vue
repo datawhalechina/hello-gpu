@@ -25,7 +25,7 @@ const groups = ref<number>(1)
 
 const MODES: { mode: Mode; name: string; how: string }[] = [
   { mode: 'tiled', name: 'tiled', how: '读完、放进 LDS、同步，才算' },
-  { mode: 'double', name: 'double_buf', how: '放好这一块就发出下一块的读，读在路上时算这一块' },
+  { mode: 'double', name: 'double_buf', how: '放好这一块就发出下一块的读请求，数据在路上时算这一块' },
 ]
 
 const runs = computed(() => MODES.map((m) => ({ ...m, p: pipeline(m.mode, ratio.value * COMPUTE_SLOTS, groups.value) })))
@@ -72,7 +72,7 @@ const readout = computed(() => {
   if (saved <= Math.round(tiled.slots * 0.03)) {
     return `差不多：tiled ${tiled.slots} 格，double_buf ${double.slots} 格。等读回来的时候，别的组已经把 SIMD 填上了，双缓冲省不出多少。`
   }
-  return `双缓冲省了 ${saved} 格（快 ${numText(Math.round((tiled.slots / double.slots - 1) * 100))}%）：读在路上的时候，这一组自己就在做乘加。`
+  return `双缓冲省了 ${saved} 格（快 ${numText(Math.round((tiled.slots / double.slots - 1) * 100))}%）：数据在路上的时候，这一组自己就在做乘加。`
 })
 </script>
 
@@ -80,7 +80,7 @@ const readout = computed(() => {
   <section class="db" :aria-labelledby="titleId">
     <header class="db__head">
       <span class="db__eyebrow" aria-hidden="true">LAB</span>
-      <strong :id="titleId" class="db__title">读在路上的时候算什么</strong>
+      <strong :id="titleId" class="db__title">数据在路上的时候算什么</strong>
       <span class="db__tag">示意模型</span>
     </header>
     <p class="db__rules">一条 SIMD 上住着几组，每组做 {{ ROUNDS }} 圈。一圈的乘加占 {{ COMPUTE_SLOTS }} 格，放进 LDS 并同步占 {{ STORE_SLOTS }} 格；读显存要等的时间按一圈乘加的几倍算。SIMD 同一格只给一组，数回来得早的先用。</p>
@@ -123,7 +123,7 @@ const readout = computed(() => {
           />
         </g>
       </svg>
-      <p class="db__axis">每组一行（细条：读在路上），最下面一行是 SIMD 给了哪一组；横轴是时间，两张图同一把尺。</p>
+      <p class="db__axis">每组一行（细条：数据在路上），最下面一行是 SIMD 给了哪一组；横轴是时间，两张图同一把尺。</p>
       <p class="db__summary">{{ summary(r) }}</p>
     </div>
 
@@ -132,7 +132,7 @@ const readout = computed(() => {
       <li><span class="db__swatch is-store" aria-hidden="true" />放进 LDS、同步</li>
       <li><span class="db__swatch is-wait" aria-hidden="true" />等读回来</li>
       <li><span class="db__swatch is-queue" aria-hidden="true" />数到了，等 SIMD</li>
-      <li><span class="db__swatch is-flight" aria-hidden="true" />读在路上</li>
+      <li><span class="db__swatch is-flight" aria-hidden="true" />数据在路上</li>
       <li><span class="db__swatch is-idle" aria-hidden="true" />SIMD 空着</li>
     </ul>
 

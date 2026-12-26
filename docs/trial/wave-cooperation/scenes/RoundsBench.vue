@@ -74,7 +74,7 @@ const readout = computed(() => {
   const by = (name: string) => timed.find((r) => r.name === name)
   if (props.kind === 'reduce' && props.route === 'hip' && by('LDS 树') && by('DPP')) {
     const tree = stepCounts(reduceMethod('lds').steps)
-    return `${head}LDS 树每合一次要 ${tree.barrier} 次 barrier、${tree.lds} 条读写 LDS；DPP 一条也不要。快慢的先后和条数对得上吗？`
+    return `${head}LDS 树每合一次要 ${tree.barrier} 次 barrier、${tree.lds} 条读写 LDS；DPP 一条也不用。快慢顺序和条数对得上吗？`
   }
   if (props.kind === 'scan' && by('torch.cumsum')) {
     return `${head}一行只有 ${SCAN_ROW[props.route]} 个数，读写显存各一次，扫的那几步只占一部分。`

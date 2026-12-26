@@ -100,7 +100,7 @@ def histogram(a, hist, n):
 
 <DeepDive title="出处：原子加和块内直方图">
 
-- HIP 文档：原子函数是「读出、修改、写回」一次做完的操作；好几个线程对同一个位置做原子操作时，按不确定的先后一个一个来。原子操作既能用在共享内存（LDS）上，也能用在显存上（[Atomic functions](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#atomic-functions)）。
+- HIP 文档：原子函数是「读出、修改、写回」一次做完的操作；好几个线程对同一个位置做原子操作时，按不确定的顺序一个一个来。原子操作既能用在共享内存（LDS）上，也能用在显存上（[Atomic functions](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#atomic-functions)）。
 - HIP 文档：`__shared__` 声明的变量，只有同一个线程块的线程能访问，寿命和这个线程块一样长（[`__shared__`](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#shared)）。所以每组数好的数，要在这一组做完之前合进显存。
 - rocPRIM 的 block_histogram 也把一组的直方图放在共享内存里：例子先用 init_histogram 把计数清零，同步，再往上加。它的 using_atomic 做法用原子加更新计数；文档的性能说明写着，很多线程同时更新同一个计数时，性能会下降（[rocPRIM Histogram](https://rocm.docs.amd.com/projects/rocPRIM/en/latest/block_ops/ops_classes/histogram.html)）。
 - 「排队」只数原子加的次数，不算时间：排一次队要等多久，模拟器没有算。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），2²⁴ 个像素、每组 64 个线程，亮度随机时，每个像素直接加要 {{ REAL.hist.random.direct }} ms；先在货架上数，合并 8 档 {{ REAL.hist.random.all }} ms，只合并数到的 {{ REAL.hist.random.some }} ms，快十倍上下。每组只有两档亮度、更多线程挤同一格时，直接加慢到 {{ REAL.hist.two_levels.direct }} ms，另外两种都是 {{ REAL.hist.two_levels.some }} ms 上下。少合并几档，在这里量不出差别：时间主要花在读像素和往货架上加。
@@ -110,8 +110,8 @@ def histogram(a, hist, n):
 <DeepDive title="模拟器简化了什么？">
 
 - 组一个接一个跑。所以合并时用普通加，模拟器里 {{ LAUNCH.grid }} 组的数都加上了，只记下数据竞争；真卡上几组同时跑，可能丢掉一组的数。
-- 货架每组开始时是 0。所以不清零也碰巧数对；判定看的是有没有线程用了没清零的格子。
-- 一支小队同一步往同一格普通地写，模拟器留下最后一个线程的；真卡上留下哪一个说不准。
+- 每组开始时，货架都是 0。所以不清零也碰巧数对；判定看的是有没有线程用了没清零的格子。
+- 一支小队同一步对同一格做普通写入，模拟器留下最后一个线程的；真卡上留下哪一个说不准。
 
 </DeepDive>
 

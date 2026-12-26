@@ -202,7 +202,7 @@ const bits = computed(() => {
       </ol>
       <p v-if="bits" class="sc__bits">{{ bits }}</p>
       <div class="sc__obs">
-        <p class="sc__obs-head">工具交回的观察</p>
+        <p class="sc__obs-head">工具返回的观察</p>
         <pre translate="no"><code>{{ json }}</code></pre>
         <p class="sc__obs-note">
           <template v-if="scope === 'only'">过了的时候还有 max_abs_error：在你的卡上算出来，这里不写数。</template>

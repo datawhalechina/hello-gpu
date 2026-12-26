@@ -66,11 +66,11 @@ const range = computed(() => {
 const at = (value: number) => 3 + ((value + range.value) / (2 * range.value)) * 94
 const strips = computed(() => [
   { key: 'noise', name: '原模型自己和自己比', dots: stats.value.noiseGains.map(at), median: null },
-  { key: 'swap', name: '换上的比原模型', dots: stats.value.gains.map(at), median: at(stats.value.gain) },
+  { key: 'swap', name: '换上的和原模型比', dots: stats.value.gains.map(at), median: at(stats.value.gain) },
 ])
 const band = computed(() => ({ left: `${at(-stats.value.noise)}%`, width: `${at(stats.value.noise) - at(-stats.value.noise)}%` }))
 const ticks = computed(() => [-range.value, 0, range.value].map((v) => (v === 0 ? '0' : pct(v))))
-const plotLabel = computed(() => `${PAIRS} 轮的配对改进：原模型自己和自己比的落在 ±${pct(stats.value.noise, { sign: false })} 里；换上的比原模型，中位数 ${pct(stats.value.gain)}，${VERDICT_TEXT[stats.value.verdict]}`)
+const plotLabel = computed(() => `${PAIRS} 轮的配对改进：原模型自己和自己比的落在 ±${pct(stats.value.noise, { sign: false })} 里；换上的和原模型比，中位数 ${pct(stats.value.gain)}，${VERDICT_TEXT[stats.value.verdict]}`)
 
 const readout = computed(() => {
   const st = stats.value
@@ -84,7 +84,7 @@ const readout = computed(() => {
   if (st.verdict === 'same') {
     return `${head}改进是真的（模拟里设的是 ${pct(gain.value, { sign: false })}），可每次前向抖得比它还大，${PAIRS} 轮分不出来。让 kernel 再快一截，或者先让机器安静下来（关掉卡上别的程序），噪声带才会比改进小。`
   }
-  return `${head}模拟里设的改进是 ${pct(gain.value)}，${PAIRS} 轮碰巧量成了慢：噪声带太宽时，结论会跟着抖。`
+  return `${head}模拟里设的改进是 ${pct(gain.value)}，${PAIRS} 轮碰巧测成了变慢：噪声带太宽时，结论会跟着抖。`
 })
 </script>
 
@@ -96,7 +96,7 @@ const readout = computed(() => {
       <span class="ab__tag">模拟 · {{ PAIRS }} 轮</span>
     </header>
     <p class="ab__rules">
-      kernel 快 k 倍，前向快多少还看它占前向多少（s）。k 的两档按字节算：{{ START_K.toFixed(2) }}× 是读两遍 x、第二遍回显存的起点，{{ ONE_K.toFixed(2) }}× 是只读一遍的版本。s 的两档：{{ pct(MEASURED_SHARE, { sign: false }) }} 是这一关参考记录的 profile 里 RMSNorm 占的，{{ pct(REAL_SHARE, { sign: false }) }} 是 {{ INTEGRATION.code }} 关参考记录里那个小模型拿掉 Norm 快的比例。抖动是模拟的设定值。
+      kernel 快 k 倍，前向快多少还看它占前向多少（s）。k 的两档按字节算：{{ START_K.toFixed(2) }}× 是读两遍 x、第二遍仍从显存读的起点，{{ ONE_K.toFixed(2) }}× 是只读一遍的版本。s 的两档：{{ pct(MEASURED_SHARE, { sign: false }) }} 是这一关参考记录的 profile 里 RMSNorm 占的，{{ pct(REAL_SHARE, { sign: false }) }} 是 {{ INTEGRATION.code }} 关参考记录里那个小模型拿掉 Norm 后变快的比例。抖动是模拟的设定值。
     </p>
 
     <div class="ab__knobs">
@@ -124,7 +124,7 @@ const readout = computed(() => {
     </figure>
 
     <dl class="ab__stats" aria-live="polite">
-      <div><dt>设的前向改进</dt><dd>{{ pct(gain) }}</dd></div>
+      <div><dt>设定的前向改进</dt><dd>{{ pct(gain) }}</dd></div>
       <div><dt>配对改进的中位数</dt><dd>{{ pct(stats.gain) }}</dd></div>
       <div><dt>噪声带</dt><dd>±{{ pct(stats.noise, { sign: false }) }}</dd></div>
       <div><dt>结论</dt><dd :class="`is-${stats.verdict}`">{{ VERDICT_TEXT[stats.verdict] }}</dd></div>

@@ -31,7 +31,7 @@ import type { RunResult } from '@sim/lockstep.ts'
 import { contentError } from './contentError.ts'
 import ThreadBot from './ThreadBot.vue'
 import {
-  blockTiles, botLabel, botTag, cellLabel, defaultArray, describeGrid, gridAt, gridAtParallel, idleGrid, linked, outsideLabel,
+  blockTiles, botLabel, botTag, cellLabel, defaultArray, describeGrid, firstIndexes, gridAt, gridAtParallel, idleGrid, linked, outsideLabel,
   prepareGrid, threadTier, tileCounts, tileLabel, TIERS,
   type BotState, type BotView, type CellView, type GridTarget, type OutsideView, type Writer,
 } from './robot-grid/model.ts'
@@ -51,6 +51,10 @@ const props = withDefaults(defineProps<{
   mode?: 'result' | 'play'
   /** 显示自己的「直接看结果 / 逐步播放」和播放控件；放进沙盒时写 false，单步交给沙盒 */
   controls?: boolean
+  /** 新手村最早的几关：不显示还没讲到的词（锁步、blockIdx.x、检查后跳过） */
+  basics?: boolean
+  /** kernel 里存下标的变量名（这个线程只写一格、写的就是这个下标时才给）：单步算下标那一拍，机器人脚下写「i = 3」 */
+  indexName?: string
   /** 还没运行时显存那一块的说明 */
   emptyText?: string
 }>(), {
@@ -58,6 +62,8 @@ const props = withDefaults(defineProps<{
   step: null,
   mode: 'result',
   controls: true,
+  basics: false,
+  indexName: '',
   emptyText: '还没运行。运行以后，这里显示每个线程写了哪一格。',
 })
 
@@ -224,13 +230,24 @@ const cellStyle = (cell: CellView) => (cell.writers.length ? groupStyle(cell.wri
 const LOOK: Record<BotState, 'write' | 'skip' | 'oob' | 'dup'> = {
   standby: 'write', busy: 'write', write: 'write', dup: 'dup', oob: 'oob', skip: 'skip',
 }
-const MINI_MARK: Partial<Record<BotState, string>> = { dup: '×2', oob: '!', skip: 'z' }
+const MINI_MARK: Partial<Record<BotState, string>> = { oob: '!', skip: 'z' }
 
 function cellGlyph(cell: CellView): string {
   if (cell.state === 'missing') return '?'
   if (cell.state === 'empty') return ''
   if (cell.atomics && !cell.stores) return `+${cell.atomics}`
   return '✓'
+}
+
+const indexes = computed(() => (props.indexName && source.value ? firstIndexes(source.value) : null))
+/** 脚下的字：正在算下标、还没写的时候写「i = 3」，其余同 botTag。下标取自这次运行真正写的那一格。 */
+function tagOf(bot: BotView): string {
+  const index = bot.state === 'busy' ? indexes.value?.[bot.id] : undefined
+  return index === undefined ? botTag(bot, arrayName.value, state.value.cells) : `${props.indexName} = ${index}`
+}
+function labelOf(bot: BotView): string {
+  const index = bot.state === 'busy' ? indexes.value?.[bot.id] : undefined
+  return botLabel(bot, arrayName.value, state.value.cells) + (index === undefined ? '' : `，算出 ${props.indexName} = ${index}`)
 }
 
 const tierNote = computed(() => {
@@ -474,7 +491,7 @@ onBeforeUnmount(() => {
 
     <div class="hg-rgrid__head">
       <span class="hg-rgrid__label">派出的线程</span>
-      <span class="hg-rgrid__meta">{{ launch.grid }} 组 × 每组 {{ launch.block }} 个 = {{ threads }} 个{{ launch.grid > 1 ? '（各组同时并行）' : '（整队锁步并行）' }}</span>
+      <span class="hg-rgrid__meta">{{ launch.grid }} 组 × 每组 {{ launch.block }} 个 = {{ threads }} 个{{ launch.grid > 1 ? '（各组同时并行）' : basics ? '' : '（整队锁步并行）' }}</span>
       <span class="hg-rgrid__note">{{ tierNote }}</span>
     </div>
 
@@ -511,7 +528,7 @@ onBeforeUnmount(() => {
         :style="groupStyle(b.block)"
         :aria-label="`第 ${b.block} 组（blockIdx.x = ${b.block}），${b.bots.length} 个线程`"
       >
-        <h4 class="hg-rgrid__block-name"><span class="hg-rgrid__dot" />第 {{ b.block }} 组 <code>blockIdx.x = {{ b.block }}</code></h4>
+        <h4 class="hg-rgrid__block-name"><span class="hg-rgrid__dot" />第 {{ b.block }} 组<code v-if="!basics">blockIdx.x = {{ b.block }}</code></h4>
         <ul class="hg-rgrid__bots" :class="`is-${tier}`">
           <li v-for="bot in b.bots" :key="bot.id">
             <button
@@ -522,11 +539,11 @@ onBeforeUnmount(() => {
               data-kind="bot"
               :data-k="bot.id"
               :tabindex="tab.bot === bot.id ? 0 : -1"
-              :aria-label="botLabel(bot, arrayName, state.cells)"
+              :aria-label="labelOf(bot)"
               :aria-pressed="pinnedKey === `bot:${bot.id}`"
             >
               <ThreadBot :state="LOOK[bot.state]" :color="bot.block" :label="bot.thread" :size="44" aria-hidden="true" />
-              <span class="hg-rgrid__tag">{{ botTag(bot, arrayName, state.cells) }}</span>
+              <span class="hg-rgrid__tag">{{ tagOf(bot) }}</span>
             </button>
             <button
               v-else
@@ -536,11 +553,12 @@ onBeforeUnmount(() => {
               data-kind="bot"
               :data-k="bot.id"
               :tabindex="tab.bot === bot.id ? 0 : -1"
-              :aria-label="botLabel(bot, arrayName, state.cells)"
+              :aria-label="labelOf(bot)"
               :aria-pressed="pinnedKey === `bot:${bot.id}`"
             >
               <span class="hg-rgrid__screen">{{ bot.thread }}</span>
-              <span v-if="MINI_MARK[bot.state]" class="hg-rgrid__mark" aria-hidden="true">{{ MINI_MARK[bot.state] }}</span>
+              <span v-if="bot.state === 'dup'" class="hg-rgrid__mark" aria-hidden="true"><svg class="hg-rgrid__dup" viewBox="0 0 10 9"><rect x="1" y="1" width="5" height="5" rx="1" /><rect x="4" y="3" width="5" height="5" rx="1" /></svg></span>
+              <span v-else-if="MINI_MARK[bot.state]" class="hg-rgrid__mark" aria-hidden="true">{{ MINI_MARK[bot.state] }}</span>
             </button>
           </li>
         </ul>
@@ -634,9 +652,9 @@ onBeforeUnmount(() => {
     <ul class="hg-rgrid__legend" aria-label="图例">
       <li><span class="hg-rgrid__sw is-write" aria-hidden="true">✓</span>写入</li>
       <li><span class="hg-rgrid__sw is-oob" aria-hidden="true">!</span>越界写</li>
-      <li><span class="hg-rgrid__sw is-skip" aria-hidden="true">z</span>检查后跳过</li>
+      <li v-if="!basics"><span class="hg-rgrid__sw is-skip" aria-hidden="true">z</span>检查后跳过</li>
       <li><span class="hg-rgrid__sw is-missing" aria-hidden="true">?</span>没人算</li>
-      <li><span class="hg-rgrid__sw is-dup" aria-hidden="true">×2</span>重复计算</li>
+      <li><span class="hg-rgrid__sw is-dup" aria-hidden="true"><svg class="hg-rgrid__dup" viewBox="0 0 10 9"><rect x="1" y="1" width="5" height="5" rx="1" /><rect x="4" y="3" width="5" height="5" rx="1" /></svg></span>重复计算</li>
       <li v-if="showProgress"><span class="hg-rgrid__sw is-standby" aria-hidden="true" />待命 / 计算中</li>
     </ul>
   </div>
@@ -867,7 +885,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  /* 至少一个机器人宽；脚下的字（c[12] ×2、c[15] !）长了就跟着变宽，不截断 */
+  /* 至少一个机器人宽；脚下的字（c[12] +1、c[15] !）长了就跟着变宽，不截断 */
   min-width: 52px;
   padding: 6px 3px 4px;
   border: 0;
@@ -1496,6 +1514,17 @@ onBeforeUnmount(() => {
 .hg-rgrid__sw.is-dup {
   border-color: var(--hg-amber);
   color: var(--hg-amber-ink);
+}
+
+/* 重复计算的记号：两个叠在一起的方块，和 ThreadBot 头上的一样 */
+.hg-rgrid__dup {
+  display: block;
+  width: 11px;
+  height: 10px;
+  margin: 1.5px auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
 }
 
 .hg-rgrid__sw.is-standby {

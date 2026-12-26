@@ -131,7 +131,7 @@ test('★3：r = g % R、c = g % C 在 9 × 32 上碰巧对（9 和 32 互质）
   const wide = checkTranspose(crt.runs[1], RUN_SHAPES[1])
   assert.equal(wide.strays.length, 0)
   assert.ok(wide.doubled.length > 0 && wide.uncovered.length > 0)
-  assert.match(crt.verdict.next, /配不满 a 的每一行、每一列/)
+  assert.match(crt.verdict.next, /覆盖不到 a 的每一行、每一列/)
 })
 
 test('结果上面那一行：原样运行写搬对了几个、哪一格不对；参考解写都搬对了', () => {

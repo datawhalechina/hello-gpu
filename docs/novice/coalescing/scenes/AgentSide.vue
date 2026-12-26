@@ -23,7 +23,7 @@ const done = computed(() => progress.stage(STAGE_ID).agentSide)
 function onFinish(summary: { verdict: Verdict | null }) {
   const v = summary.verdict
   if (!v) {
-    note.value = '走满了步数，没有交卷。点「再来一次」，这回记得交卷。'
+    note.value = '步数用完了，没有交卷。点「再来一次」，这回记得交卷。'
     return
   }
   const config = describeConfig(v.config)
@@ -33,7 +33,7 @@ function onFinish(summary: { verdict: Verdict | null }) {
     return
   }
   note.value = v.correct
-    ? `你交的 ${config} 算对了，可搬的车比理想多。点「再来一次」，换一组参数再交。`
+    ? `你交的 ${config} 算对了，可搬的车比理想情况多。点「再来一次」，换一组参数再交。`
     : `你交的 ${config} 没有算对。点「再来一次」，先运行确认结果对，再交卷。`
 }
 </script>

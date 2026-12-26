@@ -305,14 +305,14 @@ const zoomVars = computed(() => ({
       <span class="pz__source-tag">{{ mine ? '你的卡' : '本书的卡' }}</span>
       <p class="pz__source-text">
         <template v-if="mine && card">
-          数来自你的 GPU 卡片（导入码 {{ card.at.slice(0, 10) }} 生成）：CU 数、wave 大小、显存是你的卡的，内部结构按同一架构的官方资料画。
+          这些数来自你的 GPU 卡片（导入码 {{ card.at.slice(0, 10) }} 生成）：CU 数、wave 大小、显存是你的卡的，内部结构按同一架构的官方资料画。
         </template>
-        <template v-else-if="cardSpec">正文说的就是这张卡，数来自 AMD 官方资料。</template>
+        <template v-else-if="cardSpec">正文说的就是这张卡，这些数来自 AMD 官方资料。</template>
         <template v-else-if="card">
           你的 GPU 卡片是 {{ card.name }}（{{ card.gfx }}）。本书的硬件资料里还没有 {{ card.gfx }} 的内部结构，这里先画本书的实验卡。
         </template>
         <template v-else>
-          数来自 AMD 官方资料。到了铸造城第 {{ YOUR_GPU?.code }} 关，在你的卡上运行 <code translate="no">hg.device_card()</code>，导入「我的 GPU 卡片」，这里就换成你的卡：<a :href="withBase('/me/#gpu-card')">在「我的成长」里导入</a>
+          这些数来自 AMD 官方资料。到了铸造城第 {{ YOUR_GPU?.code }} 关，在你的卡上运行 <code translate="no">hg.device_card()</code>，导入「我的 GPU 卡片」，这里就换成你的卡：<a :href="withBase('/me/#gpu-card')">在「我的成长」里导入</a>
         </template>
       </p>
       <button v-if="cardSpec" type="button" class="pz__button" @click="showBook = !showBook">

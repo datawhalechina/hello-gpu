@@ -113,7 +113,7 @@ const details = computed(() => Object.fromEntries(ROUTES.map((route) => [route, 
       <span class="cs__tag">参考记录 · 编排器拼出的请求</span>
     </header>
     <p class="cs__rules">
-      同样这 4 个候选：上面一组是团队的每一次请求，下面一组是交给 {{ LOOP.code }} 关的单 Agent 时它的每一次请求。字数按请求正文里 messages（单 Agent 还有工具说明）的 JSON 数，同 Notebook 的 <code translate="no">team.context()</code>。点一行，看这次请求每一段多少字。
+      同样这 4 个候选：上面一组是团队的每一次请求，下面一组是交给 {{ LOOP.code }} 关的单 Agent 时它的每一次请求。字数按请求正文里 messages（单 Agent 还有工具说明）的 JSON 字符数算，同 Notebook 的 <code translate="no">team.context()</code>。点一行，看这次请求每一段多少字。
     </p>
 
     <RouteSwitch />

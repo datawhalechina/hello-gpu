@@ -69,12 +69,12 @@ INT8 换来的是速度。RDNA4 的 IU8 WMMA（`v_wmma_i32_16x16x16_iu8`）一�
 
 ## 挑战
 
-挑战在实验室 Notebook 里做。先在「动手」里看两件事：每行一个 scale 和整个一个 scale 各差多少；scale 提到求和外面以后，整数和有多大、量化带来多少误差。然后补全 `qmm`：
+挑战在实验室 Notebook 里做。先在「动手」里看两件事：每行一个 scale 和整个矩阵一个 scale 各差多少；scale 提到求和外面以后，整数和有多大、量化带来多少误差。然后补全 `qmm`：
 
 - ★1：七种形状各校验一遍：一个 token 的、K 只有 16 的、正好整块的、M、N 都不是块的整数倍的、K 有 4096 的都有。`hg.check` 的随机数先量化再交给 `qmm`；参考答案用同样的整数按 FP64 乘，再乘两个 scale，误差同 {{ MATRIX.code }}；还查有没有写到输出外面。
 - ★2、★3：在 {{ NOTEBOOK.M }} × {{ NOTEBOOK.K }} 乘 {{ NOTEBOOK.K }} × {{ NOTEBOOK.N }} 上，`hg.compare` 和不量化的 `torch.mm`（FP16）比。「相对 torch」不小于 {{ STAR2 }} 拿 ★2，不小于 1，也就是比它快，拿 ★3。
 
-TODO 原样七种形状都 ✗：HIP 版两处，WMMA 把 A、B 当无符号读，写回时也没乘 scale；Triton 版一处，没乘 scale。改对以后，HIP 版离 ★2 还远：骨架一个 wave 只算 16 × 16，要照 {{ MATRIX.code }} 的办法分块。Triton 版的骨架是 64 × 64 的块、`tl.dot`：参考机器上把 TODO 改对就有 ★2，★3 还要试 `config` 里块的大小、`num_warps` 和 `num_stages`。
+TODO 原样不改，七种形状都 ✗：HIP 版两处，WMMA 把 A、B 当无符号读，写回时也没乘 scale；Triton 版一处，没乘 scale。改对以后，HIP 版离 ★2 还远：骨架一个 wave 只算 16 × 16，要照 {{ MATRIX.code }} 的办法分块。Triton 版的骨架是 64 × 64 的块、`tl.dot`：参考机器上把 TODO 改对就有 ★2，★3 还要试 `config` 里块的大小、`num_warps` 和 `num_stages`。
 
 没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
 
@@ -84,7 +84,7 @@ TODO 原样七种形状都 ✗：HIP 版两处，WMMA 把 A、B 当无符号读�
 
 <Solution>
 
-INT8 乘、INT32 加，最后乘一次 scale；分块同 {{ MATRIX.code }}：一组算 C 的 128 × 128，读进 LDS 的每一份进好几条 WMMA。
+INT8 乘、INT32 加，最后乘一次 scale；分块同 {{ MATRIX.code }}：一组算 C 的 128 × 128，读进 LDS 的每一份能给好几条 WMMA 用。
 
 <RouteBlock route="hip">
 
@@ -142,19 +142,19 @@ def qmm_kernel(a_ptr, b_ptr, sa_ptr, sb_ptr, c_ptr, M, N, K, BM: tl.constexpr, B
     tl.store(c_ptr + rows[:, None] * N + cols[None, :], c.to(tl.float16), mask=mask)
 ```
 
-`qmm` 同 Notebook。`config` 从 BM = BN = 128、BK = 64、`num_warps` = 8、`num_stages` = 2 试起：块大了，读进来的每一份进的 WMMA 多。
+`qmm` 同 Notebook。`config` 从 BM = BN = 128、BK = 64、`num_warps` = 8、`num_stages` = 2 试起：块大了，读进来的每一份能给更多 WMMA 用。
 
 </RouteBlock>
 
 为什么这样写：
 
-- **有没有符号要说出来。** IU8 的 WMMA 同一条指令算有符号和无符号的 8 位整数：ISA 7.12 节，IU8 借 NEG 位说 A、B 有没有符号，0 是无符号。两个 `true` 编出来是 `neg_lo:[1,1,0]`（{{ READ_ISA.code }} 关读汇编的办法）。Triton 的 `torch.int8` 本来就有符号，编出来的 WMMA 自己带着它。
+- **有没有符号要说出来。** IU8 的 WMMA 同一条指令算有符号和无符号的 8 位整数：ISA 7.12 节，IU8 借 NEG 位说 A、B 有没有符号，0 是无符号。两个 `true` 编出来是 `neg_lo:[1,1,0]`（{{ READ_ISA.code }} 关读汇编的办法）。Triton 的 `torch.int8` 本来就有符号，编出来的 WMMA 自己带着这个标志。
 - **scale 在最后乘一次。** 一个和里 sx、sw 都不变，提到求和外面：循环里只有整数乘加，写回前每个数乘一次。要是 scale 沿 k 变（比如每 128 个数一组），就提不到整个和外面，只能每组合一次（Notebook 的练习 3）。
 - **一次读 16 个 INT8。** ISA 7.12.2 节 8 位的排法：A 的第 i 行，lane i 拿第 0～7 个，lane i + 16 拿第 8～15 个，按字节挨着放在 2 个 VGPR 里（`i8x8`）。K 一圈走 32，每个线程一次读一行上连着的 16 个 INT8（16 字节），拆成两份 `i8x8` 放进 LDS，读出来就是 WMMA 要的排法；b 按 N × K 放（同 `nn.Linear` 的 weight），B 的一列也是这样。K 是 16 的倍数，每一行的开头都是 16 字节的倍数。
 - **INT32 装得下。** K = {{ NOTEBOOK.K }} 时，一个和最多 {{ NOTEBOOK.K }} × {{ QMAX }} × {{ QMAX }}，约 {{ LARGEST }} 万；INT32 最大约 21.5 亿，K 超过 13 万多才可能溢出。
-- **块大一些。** 同 {{ MATRIX.code }} 的分块：A 的每份进 4 条 WMMA，B 的每份进 2 条。同样大的块，INT8 读的字节是 FP16 的一半；一条 IU8 的 WMMA 算的和 FP16 的一样多，峰值是两倍。
+- **块大一些。** 同 {{ MATRIX.code }} 的分块：A 的每份给 4 条 WMMA 用，B 的每份给 2 条。同样大的块，INT8 读的字节是 FP16 的一半；一条 IU8 的 WMMA 算的和 FP16 的一样多，峰值是两倍。
 
-量化的代价是误差，换来的是速度。每行一个 scale 时，还原回来最多差这一行最大值的 0.5 / {{ QMAX }}（约 0.39%）：参考记录的动手里，第 0 行、第 7 行都差 {{ ERR.row[0] }}。整个一个 scale 时，第 0 行差到 {{ ERR.whole[0] }}，第 7 行（整行大 20 倍的那一行）还是 {{ ERR.whole[1] }}；4096 × 4096 的随机矩阵乘出来，量化带来的相对误差是 {{ ERR.relative }}。
+量化的代价是误差，换来的是速度。每行一个 scale 时，还原回来最多差这一行最大值的 0.5 / {{ QMAX }}（约 0.39%）：参考记录的动手里，第 0 行、第 7 行都差 {{ ERR.row[0] }}。整个矩阵一个 scale 时，第 0 行差到 {{ ERR.whole[0] }}，第 7 行（整行大 20 倍的那一行）还是 {{ ERR.whole[1] }}；4096 × 4096 的随机矩阵乘出来，量化带来的相对误差是 {{ ERR.relative }}。
 
 <RouteBlock route="hip">
 

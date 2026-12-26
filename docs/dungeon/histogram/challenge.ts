@@ -205,8 +205,8 @@ export const STAR_LABELS = [
 
 export const HINTS: Hints = {
   direction: 'hist 里的数比该有的少很多。普通加 hist[a[i]] += 1 是读出来、加 1、写回去：一支小队 32 个线程同时读到同一个旧值，会怎样？',
-  location: '先改数的那一行：换成原子加。想少排队，就先加在这一组的货架 box 上：数之前把 8 格清零（货架只有 8 格），数完再把 8 档合进 hist。',
-  answer: `清零写 ${CLEARS.hip[2]}，数的那一行写 ${COUNTS.hip[3]}，合并写 ${MERGES.hip[3]}`
+  location: '先改数像素的那一行：换成原子加。想少排队，就先加在这一组的货架 box 上：数之前把 8 格清零（货架只有 8 格），数完再把 8 档合进 hist。',
+  answer: `清零写 ${CLEARS.hip[2]}，数像素的那一行写 ${COUNTS.hip[3]}，合并写 ${MERGES.hip[3]}`
     + `（Python 风格依次写 ${CLEARS.python[2]}、${COUNTS.python[3]}、${MERGES.python[3]}）。`,
 }
 
@@ -414,10 +414,10 @@ function wrongText(run: SandboxRun, c: HistCheck): ChallengeError {
         symptom: `hist 的 ${LEVELS} 档都是 0：hist 一次也没加过。`,
         cause: counted
           ? '每组只在货架上数，没有合进 hist：货架只归这一组，程序结束就没了。'
-          : '没有线程往 hist 上加：数的那一行没有数到 hist 里。',
+          : '没有线程往 hist 上加：数像素的那一行没有加进 hist 里。',
         fix: counted
           ? `数完以后，让每组的前 ${LEVELS} 个线程各把一档合进 hist：${ATOMIC_MERGE}。`
-          : `数的那一行用原子加：${COUNTS.hip[1]}（Python 风格写 ${COUNTS.python[1]}）。`,
+          : `数像素的那一行用原子加：${COUNTS.hip[1]}（Python 风格写 ${COUNTS.python[1]}）。`,
         raw,
       }
     }
@@ -429,7 +429,7 @@ function wrongText(run: SandboxRun, c: HistCheck): ChallengeError {
         cause: `${where}用的是普通加：${line} 要做三件事，读出这一格、加 1、写回去。一支小队 ${result.wave} 个线程同一步做这三件事，`
           + '同一档的线程读到的是同一个旧值，各加各的 1，写回去只留下一个。',
         fix: c.crowdedHist
-          ? `数的那一行换成原子加：${COUNTS.hip[1]}（Python 风格写 ${COUNTS.python[1]}），读、加、写一口气做完。`
+          ? `数像素的那一行换成原子加：${COUNTS.hip[1]}（Python 风格写 ${COUNTS.python[1]}），读、加、写一口气做完。`
           : `在货架上也用原子加：${ATOMIC_COUNT}。`,
         raw,
       }

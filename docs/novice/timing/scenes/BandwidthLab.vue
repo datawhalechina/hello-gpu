@@ -39,7 +39,7 @@ const readout = computed(() => bandwidthText(count.value))
     </header>
     <p class="bw__rules">
       两版都照报告丙的量法：改前量到 {{ TRUSTED_ADD_READINGS[0] }}、改后 {{ TRUSTED_ADD_READINGS[1] }} 个周期。
-      有效带宽 = 字节数 ÷ 用时，字节数怎么数由你来选。条的满格是模拟器里的上限：每个周期 {{ BANDWIDTH_CAP }} 字节。
+      有效带宽 = 字节数 ÷ 用时，字节数怎么数由你来选。横条满格是模拟器里的上限：每个周期 {{ BANDWIDTH_CAP }} 字节。
     </p>
 
     <div class="bw__knob">

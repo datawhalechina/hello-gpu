@@ -72,7 +72,7 @@ export function squadsView(det: BlockStepDetail | null, syncProg: number, workPr
         activeCount: sq.threads - arrivedN,
         lanes,
         pacePct: pct,
-        paceLabel: `做的慢 · 追赶中 ${pct}%（还差 ${sq.threads - arrivedN} 人）`,
+        paceLabel: `做得慢 · 追赶中 ${pct}%（还差 ${sq.threads - arrivedN} 人）`,
         caption: `正在收尾赶往第 ${det.gate.line} 行闸门（已到 ${arrivedN}/${sq.threads} 人）…`,
         isChasing: true,
       }
@@ -92,7 +92,7 @@ export function squadsView(det: BlockStepDetail | null, syncProg: number, workPr
       return {
         ...sq,
         pacePct: arrived ? 100 : 18,
-        paceLabel: arrived ? '已先到站 · 干等慢队中…' : '做的慢 · 还没跑到闸门…',
+        paceLabel: arrived ? '已先到站 · 干等慢队中…' : '做得慢 · 还没跑到闸门…',
         isChasing: !arrived,
       }
     }
@@ -101,7 +101,7 @@ export function squadsView(det: BlockStepDetail | null, syncProg: number, workPr
       return {
         ...sq,
         pacePct: sq.wave === 0 ? 100 : 20,
-        paceLabel: sq.wave === 0 ? '动作快 · 没等直接冲走！' : '做的慢 · 还落在后面！',
+        paceLabel: sq.wave === 0 ? '动作快 · 没等直接冲走！' : '做得慢 · 还落在后面！',
         isChasing: sq.wave > 0,
       }
     }
@@ -144,7 +144,7 @@ export function gateView(det: BlockStepDetail | null, syncProg: number, waves: n
         doorScale: 1,
         canReplay: true,
         badge: `拦人等待 ${totalArrived}/${blockDim}`,
-        text: `‖ 第 ${g.line} 行 __syncthreads() 闸门紧闭：小队 0 做得快已先到，被拦在门内干等；小队 1 还有 ${32 - slowArrived} 个慢线程正在赶来，没到齐绝不开门！`,
+        text: `‖ 第 ${g.line} 行 __syncthreads() 闸门紧闭：小队 0 做得快已先到，被拦在门前干等；小队 1 还有 ${32 - slowArrived} 个慢线程正在赶来，没到齐绝不开门！`,
       }
     }
     const openP = Math.min(1, (syncProg - 0.72) / 0.28)
@@ -157,7 +157,7 @@ export function gateView(det: BlockStepDetail | null, syncProg: number, waves: n
     }
   }
   if (g.state === 'waiting') {
-    return { visualState: 'waiting', doorScale: 1, canReplay: false, badge: `闸门锁止 (${g.arrived}/${g.total} 小队)`, text: g.text }
+    return { visualState: 'waiting', doorScale: 1, canReplay: false, badge: `闸门关闭 (${g.arrived}/${g.total} 小队)`, text: g.text }
   }
   if (g.state === 'released') {
     return { visualState: 'released', doorScale: 0.14, canReplay: waves > 1, badge: '闸门放行', text: g.text }

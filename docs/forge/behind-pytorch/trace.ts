@@ -496,21 +496,21 @@ class Problem extends Error {
 const field = (message: string) => new Problem('field', message)
 
 function text(obj: Json, key: string, at: string): string {
-  if (!isText(obj[key])) throw field(`${path(at, key)} 要是一段文字，现在是 ${show(obj[key])}`)
+  if (!isText(obj[key])) throw field(`${path(at, key)} 应该是一段文字，现在是 ${show(obj[key])}`)
   return obj[key]
 }
 
 function number(obj: Json, key: string, at: string, { min }: { min?: number } = {}): number {
   const value = obj[key]
   if (!isNumber(value) || (min !== undefined && value < min)) {
-    throw field(`${path(at, key)} 要是${min === undefined ? '' : `不小于 ${min} 的`}数，现在是 ${show(value)}`)
+    throw field(`${path(at, key)} 应该是${min === undefined ? '' : `不小于 ${min} 的`}数，现在是 ${show(value)}`)
   }
   return value
 }
 
 function integer(obj: Json, key: string, at: string, min: number): number {
   const value = obj[key]
-  if (!Number.isInteger(value) || (value as number) < min) throw field(`${path(at, key)} 要是不小于 ${min} 的整数，现在是 ${show(value)}`)
+  if (!Number.isInteger(value) || (value as number) < min) throw field(`${path(at, key)} 应该是不小于 ${min} 的整数，现在是 ${show(value)}`)
   return value as number
 }
 
@@ -525,12 +525,12 @@ function index(obj: Json, key: string, at: string, below: number, what: string):
 }
 
 function list(obj: Json, key: string, at: string): unknown[] {
-  if (!Array.isArray(obj[key])) throw field(`${path(at, key)} 要是一个数组，现在是 ${show(obj[key])}`)
+  if (!Array.isArray(obj[key])) throw field(`${path(at, key)} 应该是一个数组，现在是 ${show(obj[key])}`)
   return obj[key] as unknown[]
 }
 
 function entry(value: unknown, at: string): Json {
-  if (!isObject(value)) throw field(`${at || '最外层'} 要是一个对象，现在是 ${show(value)}`)
+  if (!isObject(value)) throw field(`${at || '最外层'} 应该是一个对象，现在是 ${show(value)}`)
   return value
 }
 
@@ -562,7 +562,7 @@ function readLine(value: unknown, at: string): TraceLine {
     const where = `${at}.gpu[${i}]`
     const e = entry(item, where)
     const kind = e.kind as TraceGpu['kind']
-    if (!GPU_KINDS.includes(kind)) throw field(`${where}.kind 要是 kernel、memcpy 或 memset，现在是 ${show(e.kind)}`)
+    if (!GPU_KINDS.includes(kind)) throw field(`${where}.kind 应该是 kernel、memcpy 或 memset，现在是 ${show(e.kind)}`)
     return {
       name: text(e, 'name', where),
       kind,
@@ -587,7 +587,7 @@ function readLine(value: unknown, at: string): TraceLine {
 
 function version(obj: Json, key: string, at: string): string | null {
   const value = obj[key]
-  if (value !== null && !isText(value)) throw field(`${path(at, key)} 要是版本号或 null，现在是 ${show(value)}`)
+  if (value !== null && !isText(value)) throw field(`${path(at, key)} 应该是版本号或 null，现在是 ${show(value)}`)
   return value
 }
 
@@ -603,7 +603,7 @@ function readTrace(value: unknown, at: string): ArchiveTrace {
   if (!lines.length) throw new Problem('empty', `${path(at, 'lines')} 是空的：这次 hg.trace 一行也没有记下来`)
   const names = new Set<string>()
   for (const line of lines) {
-    if (names.has(line.name)) throw field(`${at || '这份 trace'} 里有两行都叫 ${show(line.name)}：同一份 trace 里每一行的名字都不一样`)
+    if (names.has(line.name)) throw field(`${at || '这份 trace'} 里有两行都叫 ${show(line.name)}：同一份 trace 里每一行的名字不能重复`)
     names.add(line.name)
   }
   return {
@@ -630,7 +630,7 @@ export function parseTraceJson(source: string): TraceImport {
     } catch (error) {
       throw new Problem('json', '读不出 JSON：文件不完整，或者根本不是 JSON', error instanceof Error ? error.message : String(error))
     }
-    if (!isObject(data)) throw new Problem('shape', `最外层要是一个对象，现在是 ${show(data)}`)
+    if (!isObject(data)) throw new Problem('shape', `最外层应该是一个对象，现在是 ${show(data)}`)
     if ('traces' in data || ('credential' in data && 'cells' in data)) {
       const traces = Array.isArray(data.traces) ? data.traces : []
       if (!traces.length) throw new Problem('empty', '这是实验档案馆的一条记录，但里面没有 trace')
@@ -681,7 +681,7 @@ export function explainImportError(error: TraceImportError): ImportErrorText {
     case 'json':
       return { symptom: '这不是一份完整的 JSON。', cause, fix: '选 hg.trace 存下的 .json 文件；粘贴的话，要从第一个 { 到最后一个 } 整份复制。' }
     case 'version':
-      return { symptom: 'trace 的格式版本不对，这一页认不出来。', cause, fix: '网页和 hello_gpu 要是同一版：先刷新这一页；还不行就在仓库目录里运行 git pull，再重新运行 hg.trace。' }
+      return { symptom: 'trace 的格式版本不对，这一页认不出来。', cause, fix: '网页和 hello_gpu 必须是同一版：先刷新这一页；还不行就在仓库目录里运行 git pull，再重新运行 hg.trace。' }
     case 'field':
       return { symptom: '读得出 JSON，但里面的 trace 数据不对。', cause, fix: '重新运行 Notebook 里那个 hg.trace 单元，导入新存的文件；trace 文件不要手改。' }
     case 'empty':

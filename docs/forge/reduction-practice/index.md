@@ -60,9 +60,9 @@ const PER_WAVE_ATOMICS = countText(N / WAVE)
 const qQueue = `x 有 ${BIG} 个数。每个线程执行一次 atomicAdd(out, x[i])，都加到同一个 out[0] 上，和是对的。这一轮的时间主要花在哪？`
 const pQueue = [
   { label: `读 x：${X_MIB} MiB 要从显存读进来`, why: `读一遍 x 是五轮都要做的，谁也省不掉。几轮的差别在怎么合：这一轮的 ${BIG} 次加法，都落在同一个地址上。` },
-  { label: '排队：同一个地址上的原子加，一次只做一个', correct: true, why: `几个线程对同一个地址做原子操作，按不定的先后一个接一个做（HIP 文档）。源码里有 ${BIG} 次，就要排 ${BIG} 次；读 x 的时间每一轮都一样。` },
+  { label: '排队：同一个地址上的原子加，一次只做一个', correct: true, why: `几个线程对同一个地址做原子操作，按不确定的顺序一个接一个做（HIP 文档）。源码里有 ${BIG} 次，就要排 ${BIG} 次；读 x 的时间每一轮都一样。` },
   { label: `派线程：${BIG} 个线程太多了`, why: `${ROUTE.code} 派满组的 vector add 也是 ${BIG} 个线程。多出来的是每个线程都要和别人抢同一个 out[0]。` },
-  { label: '我不确定', why: '不确定也没关系，探索一把 8 个线程的原子加一步一步走一遍。' },
+  { label: '我不确定', why: '不确定也没关系，「探索一」把 8 个线程的原子加一步一步走一遍。' },
 ]
 
 // 检查点第 2 题：同一个 block_sum 换到 wave 64 的卡上。
@@ -123,7 +123,7 @@ Notebook 的数据是 {{ BIG }} 个 -8 到 8 的整数，存成 FP32，一共 {{
 
 <Predict :stage="S" id="rp-p-queue" :question="qQueue" :options="pQueue">
 
-探索一把 8 个线程的原子加一步一步走一遍。
+「探索一」把 8 个线程的原子加一步一步走一遍。
 
 </Predict>
 
@@ -160,7 +160,7 @@ def atomic_kernel(x_ptr, out_ptr, n, BLOCK: tl.constexpr):
     tl.atomic_add(out_ptr + tl.zeros_like(offsets), x, mask=mask, sem="relaxed")
 ```
 
-`sem="relaxed"` 只要求每次加都不丢，不要求和别的读写排先后。不写时是 `acq_rel`，每次原子加还要多守一层读写的先后（[Triton 文档：atomic_add](https://triton-lang.org/main/python-api/generated/triton.language.atomic_add.html)）。
+`sem="relaxed"` 只要求每次加都不丢，不要求和别的读写排先后。不写时是 `acq_rel`，每次原子加还要额外保证读写的先后顺序（[Triton 文档：atomic_add](https://triton-lang.org/main/python-api/generated/triton.language.atomic_add.html)）。
 
 </RouteBlock>
 
@@ -214,7 +214,7 @@ Notebook「先在组里合起来」一段记第二轮。看「比上一轮快」
 
 参考记录里，block 这一轮 HIP 版 17.51 ms、15.3 GB/s，比 atomic 快 8.21 倍；Triton 版 4.4 ms、61.0 GB/s，快 32.6 倍。离峰值带宽还远：HIP 版只到 2.7%，Triton 版 10.8%。Triton 版快得多，是因为一个 program 管 1024 个数，原子加只有 HIP 版的四分之一。
 
-按次数平摊，每次原子加都是 66 ns 上下：atomic {{ PER_WAVE_ATOMICS }}次 144 ms，HIP 版 block {{ BLOCK_ATOMICS.hip }}次 17.5 ms，Triton 版 block {{ BLOCK_ATOMICS.triton }}次 4.40 ms。atomic 那一轮不按 {{ BIG_COUNT }}次算：编译器先在 wave 里合过，{{ WAVE }} 个数才原子加一次（原理一节的 DeepDive「编译器先替你合了一次？」）。所以源码里的原子加少到 1/256，HIP 版只快了 8 倍多。
+按次数平摊，每次原子加都是 66 ns 上下：atomic {{ PER_WAVE_ATOMICS }}次 144 ms，HIP 版 block {{ BLOCK_ATOMICS.hip }}次 17.5 ms，Triton 版 block {{ BLOCK_ATOMICS.triton }}次 4.40 ms。atomic 那一轮不按 {{ BIG_COUNT }}次算：编译器先在 wave 里合过，{{ WAVE }} 个数才原子加一次（原理一节的「编译器先替你合了一次？」）。所以源码里的原子加少到 1/256，HIP 版只快了 8 倍多。
 
 ## 探索三：每组只交一个数
 
@@ -224,7 +224,7 @@ Notebook「先在组里合起来」一段记第二轮。看「比上一轮快」
 
 <RouteBlock route="hip">
 
-**两个阶段**：`partial_sum` 的组里怎么合，同 `block_sum`，只有开头的循环和最后一行不一样：
+**两个阶段**：`partial_sum` 在组里怎么合，同 `block_sum`，只有开头的循环和最后一行不一样：
 
 ```cpp
 __global__ void partial_sum(const float* x, float* out, int n) {
@@ -257,7 +257,7 @@ def two_stage(x, groups=None, stage=partial_sum):
 </RouteBlock>
 <RouteBlock route="triton">
 
-**两个阶段**：`acc` 是一块 BLOCK 个格子，循环里各加各的，最后 `tl.sum` 合成一个：
+**两个阶段**：`acc` 这一块有 BLOCK 个格子，循环里各加各的，最后 `tl.sum` 合成一个：
 
 ```python
 @triton.jit
@@ -291,12 +291,12 @@ Triton 版一个 program 管 1024 个数，派满组时组数和 partial 都只�
 
 ## 原理：合并放在哪一层
 
-合并越早在寄存器里做完，碰共享地方的次数越少，归约就越快。从里到外四层，越往外越贵：
+合并越早在寄存器里做完，碰共享位置的次数越少，归约就越快。从里到外四层，越往外越贵：
 
 - **线程自己**：一个线程循环着读好几个数，在寄存器里加起来。不和谁交接，最便宜。
 - **一个 wave 里**：lane 一起走，`__shfl_down` 直接读别的 lane 的寄存器，不占 LDS，不用同步。{{ WAVE }} 个数 {{ SHUFFLES }} 步。
 - **一组里**：几个 wave 要交接，就把各自的和放进 LDS，用 `__syncthreads()` 等齐。LDS 只有本组看得见。
-- **组和组之间**（跨块合并）：没有同步屏障能等住别的组，只能经过显存。一种是原子加到同一个地址：同一个地址上的原子操作一个接一个做，次数越多排得越久。另一种是每组写一格 partial，下一个 kernel 再合：kernel 结束时，每一组都写完了。
+- **组和组之间**（跨块合并）：没有同步屏障能等齐别的组，只能经过显存。一种是原子加到同一个地址：同一个地址上的原子操作一个接一个做，次数越多排得越久。另一种是每组写一格 partial，下一个 kernel 再合：kernel 结束时，每一组都写完了。
 
 求最大值用同一套四层，只换两样：两个数怎么合成一个，从相加换成取大的那个；没有数的位置拿什么，从 0 换成[单位元](/handbook/#identity-element)（identity element）-∞。
 
@@ -320,7 +320,7 @@ d 从 wave 大小的一半开始，每步减半：后一半 lane 的数加到前
 
 <DeepDive title="出处：原子加、wave 内交换和 tl.sum">
 
-- 几个线程对同一个地址做原子操作，按不定的先后一个接一个做（[HIP 文档：Atomic functions](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#atomic-functions)）。所以原子加的和总是对的，谁先谁后不一定。
+- 几个线程对同一个地址做原子操作，按不确定的顺序一个接一个做（[HIP 文档：Atomic functions](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#atomic-functions)）。所以原子加的和总是对的，谁先谁后不一定。
 - `__shfl_down(var, delta)` 读第 laneIdx + delta 个 lane 的 var，超出 wave 的就拿自己的；wave 里的线程交换数不用显式同步。warpSize 在 gfx9 上是 64，gfx10 起是 32（[HIP 文档：Warp shuffle functions](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#warp-shuffle-functions)）。
 - `reduce_f32` 派 ⌈n / block⌉ 组，`grid_limit` 只往少里限；每组给 block 个 float 的动态 LDS，kernel 里用 `extern __shared__ float lds[]` 接（<a :href="REDUCE_TEMPLATE">reduce_f32.hip</a>）。
 - Triton 3.8.0 的 `tl.sum`：先在每个线程里合，再在 wave 内合；还要跨 wave 时，经过 LDS 换一次排布，再在 wave 内合（[ReduceOpToLLVM.cpp](https://github.com/triton-lang/triton/blob/v3.8.0/lib/Conversion/TritonGPUToLLVM/ReduceOpToLLVM.cpp)）。
@@ -331,7 +331,7 @@ d 从 wave 大小的一半开始，每步减半：后一半 lane 的数加到前
 <DeepDive title="编译器先替你合了一次？">
 
 - LLVM 的 AMDGPU 后端有一步 atomic optimizer：一个 wave 里的 lane 往同一个地址原子加时，先在 wave 内把数合起来，只由一个 lane 发一次原子加。LLVM 20.1.0 里它默认开着，float 的加法也在内（[AMDGPUAtomicOptimizer.cpp](https://github.com/llvm/llvm-project/blob/llvmorg-20.1.0/llvm/lib/Target/AMDGPU/AMDGPUAtomicOptimizer.cpp)）。
-- 场景数的是「源码里」的原子加。在参考机器（{{ REF.name }}，也是 {{ HW.params.gfx.value }}）上看过编译出的指令，两条路线都先在 wave 里合了：每 {{ WAVE }} 个数还要排一次，{{ BIG }} 个数是 {{ PER_WAVE_ATOMICS }}次。试炼场 {{ READ_ISA.code }}「{{ READ_ISA.title }}」讲怎么看编译出的指令。
+- 示意图统计的是「源码里」的原子加。在参考机器（{{ REF.name }}，也是 {{ HW.params.gfx.value }}）上看过编译出的指令，两条路线都先在 wave 里合了：每 {{ WAVE }} 个数还要排一次，{{ BIG }} 个数是 {{ PER_WAVE_ATOMICS }}次。试炼场 {{ READ_ISA.code }}「{{ READ_ISA.title }}」讲怎么看编译出的指令。
 - hipcc（ROCm 10.0.0）编的 `atomic_sum`，先把各 lane 的数一个个读出来加好，再由一个 lane 发一次原子加，每个 wave 一次。Triton 3.8.0 编的 `atomic_kernel`，一个线程手里 8 个数，每个都先在 wave 里合好，再由一个 lane 原子加。
 - HIP 的 float `atomicAdd` 默认生成「安全」的版本，有的卡上用比较并交换的循环来做；编译时加 `-munsafe-fp-atomics` 才允许换成更快的硬件指令（[HIP 文档：Unsafe floating-point atomic operations](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#unsafe-floating-point-atomic-operations)）。hello_gpu 编译时只带 `-O3`，参考机器上编出来的已经是硬件的 `global_atomic_add_f32`，没有比较并交换的循环；Triton 3.8.0 发的也是这条指令。
 
@@ -339,10 +339,10 @@ d 从 wave 大小的一半开始，每步减半：后一半 lane 的数加到前
 
 <DeepDive title="示意图简化了什么">
 
-- 探索一：普通加最后留下谁的数不一定，场景画成最后一个；原子加谁先谁后也不一定，场景按线程号排。一步只是一个先后，不是时间。
-- 探索二只画 wave 0；别的 wave 同时做同样的 {{ SHUFFLES }} 步。Triton 版一个线程手里有好几个数，先在线程里合，场景没画这一步。
-- 探索三按代码数组数、每组读几个数、源码里的原子加和 partial，不是计时。住满按 {{ ROUTE.code }} 的算法算，只看 wave 的名额；「读一遍 x 最快多久」按 {{ ROOF.code }} 的峰值算，用的是标称峰值时标着「示意」。
-- 这一关的 x 有 {{ X_MIB }} MiB，比 {{ HW.name }} 的 L2（{{ L2 }}）和 Infinity Cache（{{ IC }}）都大，每一轮读 x 都要回显存。
+- 探索一：普通加最后留下谁的数不一定，图里画成最后一个；原子加谁先谁后也不一定，图里按线程号排。一步只表示先后，不是时间。
+- 探索二只画 wave 0；别的 wave 同时做同样的 {{ SHUFFLES }} 步。Triton 版一个线程手里有好几个数，先在线程里合，图里没画这一步。
+- 探索三按代码统计组数、每组读几个数、源码里的原子加和 partial，不是计时。住满按 {{ ROUTE.code }} 的算法算，只看 wave 的名额；「读一遍 x 最快多久」按 {{ ROOF.code }} 的峰值算，用的是标称峰值时标着「示意」。
+- 这一关的 x 有 {{ X_MIB }} MiB，比 {{ HW.name }} 的 L2（{{ L2 }}）和 Infinity Cache（{{ IC }}）都大，每一轮都要从显存读 x。
 
 </DeepDive>
 
@@ -353,7 +353,7 @@ d 从 wave 大小的一半开始，每步减半：后一半 lane 的数加到前
 - ★1：把两阶段的求和改成求最大值。`partial_max` 照着 `partial_sum` 写，改标了 TODO 的地方：合并从相加换成取大的那个，起点和没有数的位置换成单位元 -∞。`hg.check` 校验七个长度，参考答案是 `torch.amax`：有只有一个数的、不到一个 wave 的、比一轮多一个的，也有要读好多轮的。
 - ★2、★3：`hg.compare` 比 `torch.amax(x)` 和你的两阶段求最大值。「相对 torch」是 torch 的耗时 ÷ 你的耗时：不小于 0.8 拿 ★2，不小于 0.95 拿 ★3。
 
-校验前数都先减去 10，全成了负数。没有数的位置要是拿 0 顶上，0 就成了最大值，这样的错一定查得出来。TODO 原样时 `partial_max` 算的还是和，只有长度 1 碰巧对。
+校验前数都先减去 10，全成了负数。没有数的位置要是拿 0 顶上，0 就成了最大值，这样的错一定查得出来。没改 TODO 时 `partial_max` 算的还是和，只有长度 1 碰巧对。
 
 <RouteBlock route="hip">
 
@@ -428,7 +428,7 @@ Notebook 里 `groups` 先取 CU 数的 {{ FIXED_MULTIPLE_DEFAULT }} 倍。不够
 - 回到基础：[旧版第 9 章 9.1、9.2 归约的数据依赖和求和树](/part2-kernels/chapter9/#reduction-dependency)：8 个数怎样两两合并、为什么是 log₂N 轮，越界的位置为什么拿单位元。<template v-if="NOVICE_OPEN">新手村的 <a :href="NOVICE_HREF">{{ NOVICE.code }}「{{ NOVICE.title }}」</a>在 LDS 里做树状归约。</template><template v-else>新手村的 {{ NOVICE.code }}「{{ NOVICE.title }}」还在建设中。</template>
 - 深入一层：[旧版第 9 章 9.4 HIP 与 Triton 优化路线](/part2-kernels/chapter9/#reduction-implementation)：同一个两阶段归约，HIP 路线比较 LDS 和 wave 内交换，Triton 路线调 program 数。试炼场的 {{ WAVE_COOP.code }}「{{ WAVE_COOP.title }}」再讲 shuffle、DPP 这些跨 lane 操作和 wave 级的扫描。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-reduction-practice/hip-rx-9070-xt-2026-12-23">组数、每组读几个数、源码里的原子加和 partial 按 Notebook 的代码数，wave 内交换每一步按 __shfl_down 的定义算。「读一遍 x 最快多久」按 {{ ROOF.code }} 的峰值算：参考峰值是实验档案馆里 {{ ROOF.code }} 关的记录，导入带峰值的 GPU 卡片以后按你的卡算。探索一里普通加留下谁的数、原子加谁先谁后是示意。正文里五轮的耗时和带宽、mine 和 torch.amax 比是多少、换组数以后怎样，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，末尾接了换组数的对比和三道练习。每次原子加 66 ns 上下，是拿这些耗时除以原子加的次数算的；编译出的原子加指令也在这台机器上看过（见档案条目的 note）。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-reduction-practice/hip-rx-9070-xt-2026-12-23">组数、每组读几个数、源码里的原子加和 partial 按 Notebook 的代码统计，wave 内交换每一步按 __shfl_down 的定义算。「读一遍 x 最快多久」按 {{ ROOF.code }} 的峰值算：参考峰值是实验档案馆里 {{ ROOF.code }} 关的记录，导入带峰值的 GPU 卡片以后按你的卡算。探索一里普通加留下谁的数、原子加谁先谁后是示意。正文里五轮的耗时和带宽、mine 和 torch.amax 比是多少、换组数以后怎样，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解，末尾接了换组数的对比和三道练习。每次原子加 66 ns 上下，是拿这些耗时除以原子加的次数算的；编译出的原子加指令也在这台机器上看过（见档案条目的 note）。这张卡记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-reduction-practice/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍。</EvidenceCard>
 

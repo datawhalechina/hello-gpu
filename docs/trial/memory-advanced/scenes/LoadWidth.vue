@@ -54,7 +54,7 @@ const loads = computed(() => current.value.row.instructions.filter((i) => i.spac
 
 const readout = computed(() => {
   const { row } = current.value
-  return `一条读指令一共读 ${LANES} × ${pieceBytes.value} = ${LANES * pieceBytes.value} 字节。每个 lane 同时在路上的读是 ${row.inflight} 字节，一条 SIMD 只住一个 wave 时一共 ${LANES * row.inflight} 字节。`
+  return `一条读指令一共读 ${LANES} × ${pieceBytes.value} = ${LANES * pieceBytes.value} 字节。每个 lane 同时在路上的读是 ${row.inflight} 字节，一条 SIMD 上只有一个 wave 时一共 ${LANES * row.inflight} 字节。`
 })
 </script>
 
@@ -65,8 +65,8 @@ const readout = computed(() => {
       <strong :id="titleId" class="lw__title">一次读几个数：{{ route === 'hip' ? 'add_loop 和 add4' : 'add_loop 的三种实参' }}</strong>
       <span class="lw__tag">参考机器上编的</span>
     </header>
-    <p v-if="route === 'hip'" class="lw__rules">vector add 的一圈：add_loop 每个线程读 a、b 各一个 float，add4 各读一个 float4。下面画的是读 a 的那几条指令；数是这份源码在参考机器上为 {{ ARCH }} 编出的汇编。</p>
-    <p v-else class="lw__rules">add_loop 取 BLOCK = 128、num_warps = 1：一个 wave 一圈算 128 个数，每个 lane 4 个挨着的。下面画的是读 a 的那几条指令；数是同一份源码按三种实参，在参考机器上为 {{ ARCH }} 编出的汇编。</p>
+    <p v-if="route === 'hip'" class="lw__rules">vector add 的一圈：add_loop 每个线程读 a、b 各一个 float，add4 各读一个 float4。下面画的是读 a 的那几条指令；数据来自这份源码在参考机器上为 {{ ARCH }} 编出的汇编。</p>
+    <p v-else class="lw__rules">add_loop 取 BLOCK = 128、num_warps = 1：一个 wave 一圈算 128 个数，每个 lane 4 个挨着的。下面画的是读 a 的那几条指令；数据来自同一份源码按三种实参在参考机器上为 {{ ARCH }} 编出的汇编。</p>
 
     <div class="lw__knobs">
       <Knob label="哪一种" :options="options" v-model="caseId" />
@@ -92,7 +92,7 @@ const readout = computed(() => {
       <div class="lw__ticks" aria-hidden="true">
         <span v-for="t in TICKS" :key="`t${t}`" class="lw__tick" :style="{ left: pct(t) }">{{ t }}</span>
       </div>
-      <figcaption class="lw__caption">横轴：显存里的字节（竖线每 16 字节一条）；色块上方的数是 lane 号，一种颜色是这一圈的第几条读指令<template v-if="lanes.some((l) => l.cross)">；虚线框是跨过 16 字节边界的一个 lane</template>。</figcaption>
+      <figcaption class="lw__caption">横轴：显存里的字节（竖线每 16 字节一条）；色块上方的数是 lane 号，不同颜色表示这一圈的第几条读指令<template v-if="lanes.some((l) => l.cross)">；虚线框是跨过 16 字节边界的一个 lane</template>。</figcaption>
     </figure>
 
     <dl class="lw__facts">

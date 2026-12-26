@@ -93,7 +93,7 @@ const readout = computed(() => {
   const own = table.value.filter((r) => !isLibrary(r.name))
   if (!libs.length || !own.length) {
     const best = fastest(table.value)
-    return `最快的是 ${best.name}（${numText(best.tflops)} TFLOPS）。表里要同时有库（rocBLAS、hipBLASLt）和自己的写法，才比得出你到库的几成。`
+    return `最快的是 ${best.name}（${numText(best.tflops)} TFLOPS）。表里要同时有库（rocBLAS、hipBLASLt）和自己的写法，才比得出你的写法到了库的几成。`
   }
   const lib = fastest(libs)
   const best = fastest(own)

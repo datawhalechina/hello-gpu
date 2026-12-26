@@ -71,10 +71,10 @@ cuDNN 的论文写的就是后一种：不在显存里展开，只在片上按�
 
 挑战在实验室 Notebook 里做。先在「动手」里看两件事：先展开再乘和 `F.conv2d` 算的一样；展开那一步启动了哪几个 kernel（{{ BEHIND.code }} 的 `hg.trace`），多花了多少时间。然后补全 `conv`：
 
-- ★1：七种形状各校验一遍：1 × 1 的图、只有 3 个通道的（第一层的 RGB）、只有一行的、正好整块的、哪一维都不是块的整数倍的、通道多的都有。参考答案是 `F.conv2d` 按 FP64 算，误差放到 atol = 1e-2、rtol = 2e-3，同 {{ MATRIX.code }}；还查有没有写到输出外面。
+- ★1：七种形状各校验一遍：1 × 1 的图、只有 3 个通道的（第一层的 RGB）、只有一行的、正好整块的、哪一维都不是块的整数倍的、通道多的都有。参考答案是 `F.conv2d` 按 FP64 算，误差放宽到 atol = 1e-2、rtol = 2e-3，同 {{ MATRIX.code }}；还查有没有写到输出外面。
 - ★2、★3：在 Notebook 那批数据上，`hg.compare` 和先展开再乘（im2col + `torch.mm`）、`F.conv2d` 比。比 im2col 快拿 ★2；「相对 torch」不小于 {{ STAR3 }} 拿 ★3。
 
-TODO 原样只读窗口中间那一格，等于 1 × 1 卷积，只有 1 × 1 的两种图碰巧对。改对以后，HIP 版离 ★2 还远：骨架一个 wave 只算 16 × 16，要照 {{ MATRIX.code }} 的办法分块。Triton 版的骨架本来就是 64 × 64 的块、4 个 wave，`tl.dot` 编成 WMMA：参考机器上把 TODO 改对，就有 ★2、★3。
+原本的 TODO 只读窗口中间那一格，等于 1 × 1 卷积，只有 1 × 1 的两种图碰巧对。改对以后，HIP 版离 ★2 还远：骨架一个 wave 只算 16 × 16，要照 {{ MATRIX.code }} 的办法分块。Triton 版的骨架本来就是 64 × 64 的块、4 个 wave，`tl.dot` 编成 WMMA：参考机器上把 TODO 改对，就有 ★2、★3。
 
 没过不扣分：导入的成绩没拿到 ★1 算一次没过，没过 2 次给方向，4 次给位置，6 次可以看答案。
 
@@ -161,10 +161,10 @@ def conv_kernel(x_ptr, w_ptr, y_ptr, N, H, W, C, K, BM: tl.constexpr, BN: tl.con
 
 为什么这样写：
 
-- **下标只拆一次。** 一个线程在整个循环里搬的都是同一个输出像素：m 拆成 n、p、q 放在循环外面。9 格放外层、通道放内层，循环里就没有除法和取余。TODO 原样每读一个数都要算 k / 3C、k / C % 3、k % C；RDNA4 没有整数除法指令，hipcc 为 gfx1201 编一次除以变量的除法，是一条浮点倒数再加十几条整数指令。cuDNN 论文专门写了这件事：除以启动时就定下的数，换成乘法和移位。
-- **一格里的通道在 x 里挨着。** NHWC 下一个像素的 C 个通道连在一起：同一格的 8 个通道一次读 16 字节，同 {{ MATRIX.code }} 读 A 的一行。只有 C 是 8 的倍数时才这样读，地址要是 16 字节的倍数；CUTLASS 的文档也推荐 NHWC、通道数是 32 的倍数，为的就是这种 128 位的读。
+- **下标只拆一次。** 一个线程在整个循环里搬的都是同一个输出像素：m 拆成 n、p、q 放在循环外面。9 格放外层、通道放内层，循环里就没有除法和取余。原本的 TODO 每读一个数都要算 k / 3C、k / C % 3、k % C；RDNA4 没有整数除法指令，hipcc 为 gfx1201 编一次除以变量的除法，是一条浮点倒数再加十几条整数指令。cuDNN 论文专门写了这件事：除以启动时就定下的数，换成乘法和移位。
+- **一格里的通道在 x 里挨着。** NHWC 下，一个像素的 C 个通道连在一起：同一格的 8 个通道一次读 16 字节，同 {{ MATRIX.code }} 读 A 的一行。只有 C 是 8 的倍数时才这样读，地址要是 16 字节的倍数；CUTLASS 的文档也推荐 NHWC、通道数是 32 的倍数，为的就是这种 128 位的读。
 - **补的 0 不读。** 出了图像的格子直接放 0，不碰 x。WMMA 要整个 wave 一起做（ISA 16.10 节先把 EXEC 设成全 1），出界的 lane 不能提前 `return`，同 {{ MATRIX.code }} 的挑战。
-- **每份数进好几条 WMMA。** 同 {{ MATRIX.code }}：读进 LDS 的一份 A、一份 B 各给 2 个 wave 用，每个 wave 读 2 份 A、2 份 B 做 4 条 WMMA。卷积还多一层复用：一个像素落在 9 个输出像素的窗口里，相邻的窗口重叠，这些重复的读多半落在缓存里，不用再从显存搬；落了多少还没有量到：参考机器在 auto 功耗模式下，L2 命中、未命中的计数器（`GL2C_HIT`、`GL2C_MISS`）读出来都是 0（2026-12-23 试过），要有管理员权限切到 profile_standard 才行，做法见 {{ COUNTERS.code }}。
+- **每份数据进好几条 WMMA。** 同 {{ MATRIX.code }}：读进 LDS 的一份 A、一份 B 各给 2 个 wave 用，每个 wave 读 2 份 A、2 份 B 做 4 条 WMMA。卷积还多一层复用：一个像素落在 9 个输出像素的窗口里，相邻的窗口重叠，这些重复的读多半落在缓存里，不用再从显存搬；落了多少还没有量到：参考机器在 auto 功耗模式下，L2 命中、未命中的计数器（`GL2C_HIT`、`GL2C_MISS`）读出来都是 0（2026-12-23 试过），要有管理员权限切到 profile_standard 才行，做法见 {{ COUNTERS.code }}。
 
 先展开再乘慢在哪：按算法数，im2col 要把 A（{{ MIB(BYTES.a) }} MiB）写一遍、矩阵乘再读一遍，x、w、y 加起来才 {{ MIB(BYTES.x + BYTES.w + BYTES.y) }} MiB。`F.conv2d` 交给 MIOpen 挑算法。
 
@@ -172,24 +172,24 @@ def conv_kernel(x_ptr, w_ptr, y_ptr, N, H, W, C, K, BM: tl.constexpr, BN: tl.con
 
 **这道题的参考记录**：交成绩那张表里，`F.conv2d` 要 {{ H.board.torch }} ms，先展开再乘 {{ H.board.im2col }} ms，参考解 {{ H.board.mine }} ms。参考解的速度是先展开再乘的 {{ vs(H.board, 'mine', 'im2col') }} 倍，「相对 torch」{{ vs(H.board, 'mine') }}，过了 ★3 要的 {{ STAR3 }}，三颗星。
 
-动手里的 `hg.trace`：先展开再乘启动了 {{ H.trace.im2col.rows.length }} 个 kernel，抄出 A 的那一个（`aten::reshape`）就要 {{ HK.copy.us }} µs，占这一行 GPU 时间的 {{ HK.copy.share }}，比矩阵乘（{{ HK.mm.us }} µs，{{ HK.mm.share }}）还久。`F.conv2d` 启动了 {{ H.trace.torch.rows.length }} 个：MIOpen 的卷积 `miopenSp3AsmConvFury_v4_6_0_gfx12_1536v…` {{ HK.miopen.us }} µs，占 {{ HK.miopen.share }}；它前面还有两个 `elementwise_kernel_manual_unroll`，{{ HK.first.us }} µs（{{ HK.first.share }}）和 {{ HK.second.us }} µs（{{ HK.second.share }}）。
+「动手」里的 `hg.trace`：先展开再乘启动了 {{ H.trace.im2col.rows.length }} 个 kernel，抄出 A 的那一个（`aten::reshape`）就要 {{ HK.copy.us }} µs，占这一行 GPU 时间的 {{ HK.copy.share }}，比矩阵乘（{{ HK.mm.us }} µs，{{ HK.mm.share }}）还久。`F.conv2d` 启动了 {{ H.trace.torch.rows.length }} 个：MIOpen 的卷积 `miopenSp3AsmConvFury_v4_6_0_gfx12_1536v…` {{ HK.miopen.us }} µs，占 {{ HK.miopen.share }}；它前面还有两个 `elementwise_kernel_manual_unroll`，{{ HK.first.us }} µs（{{ HK.first.share }}）和 {{ HK.second.us }} µs（{{ HK.second.share }}）。
 
 </RouteBlock>
 <RouteBlock route="triton">
 
 **这道题的参考记录**：交成绩那张表里，`F.conv2d` 要 {{ T.board.torch }} ms，先展开再乘 {{ T.board.im2col }} ms，参考解 {{ T.board.mine }} ms。参考解的速度是 `F.conv2d` 的 {{ vs(T.board, 'mine') }} 倍，先展开再乘的 {{ vs(T.board, 'mine', 'im2col') }} 倍，三颗星。
 
-动手里的 `hg.trace`：先展开再乘启动了 {{ T.trace.im2col.rows.length }} 个 kernel，抄出 A 的那一个（`aten::reshape`）就要 {{ TK.copy.us }} µs，占这一行 GPU 时间的 {{ TK.copy.share }}，比矩阵乘（{{ TK.mm.us }} µs，{{ TK.mm.share }}）还久。`F.conv2d` 启动了 {{ T.trace.torch.rows.length }} 个：MIOpen 的卷积 `miopenSp3AsmConvFury_v4_6_0_gfx12_1536v…` {{ TK.miopen.us }} µs，占 {{ TK.miopen.share }}；它前面还有两个 `elementwise_kernel_manual_unroll`，{{ TK.first.us }} µs（{{ TK.first.share }}）和 {{ TK.second.us }} µs（{{ TK.second.share }}）。
+「动手」里的 `hg.trace`：先展开再乘启动了 {{ T.trace.im2col.rows.length }} 个 kernel，抄出 A 的那一个（`aten::reshape`）就要 {{ TK.copy.us }} µs，占这一行 GPU 时间的 {{ TK.copy.share }}，比矩阵乘（{{ TK.mm.us }} µs，{{ TK.mm.share }}）还久。`F.conv2d` 启动了 {{ T.trace.torch.rows.length }} 个：MIOpen 的卷积 `miopenSp3AsmConvFury_v4_6_0_gfx12_1536v…` {{ TK.miopen.us }} µs，占 {{ TK.miopen.share }}；它前面还有两个 `elementwise_kernel_manual_unroll`，{{ TK.first.us }} µs（{{ TK.first.share }}）和 {{ TK.second.us }} µs（{{ TK.second.share }}）。
 
 </RouteBlock>
 
-`hg.trace` 的 kernel 表只是记下的其中一遍（从开始到算完排在中间的那一遍）：这一遍 `F.conv2d` 的 GPU 时间比同一个单元里 `hg.compare` 的中位数长。快慢以 `hg.compare` 为准，trace 只用来看每个 kernel 占多少。
+`hg.trace` 的 kernel 表只是记下的其中一遍（从开始到算完用时排在中间的那一遍）：这一遍 `F.conv2d` 的 GPU 时间比同一个单元里 `hg.compare` 的中位数长。快慢以 `hg.compare` 为准，trace 只用来看每个 kernel 占多少。
 
 HIP 版还能更快：一圈只走 16 个通道，每圈两次 `__syncthreads()`，一个 wave 只做 4 条 WMMA。一圈走 32 或 64 个通道，或者用两份 LDS 轮流装（{{ TILING.code }} 的双缓冲），同步的次数就少了。
 
-<DeepDive title="出处：im2col、implicit GEMM、MIOpen 收 NHWC">
+<DeepDive title="出处：im2col、implicit GEMM、MIOpen 接收 NHWC">
 
-- cuDNN 论文（Chetlur 等，[arXiv:1410.0759](https://arxiv.org/abs/1410.0759)）第 3 节：卷积可以展开成矩阵乘，展开的矩阵把输入抄最多 R·S 遍，要写一遍、读一遍，算术强度也跟着降了；3.1 节：cuDNN 不在显存里展开，只在片上按需摆出矩阵的块，多出来的是下标运算，除以启动时定下的数用乘法和移位代替。
+- cuDNN 论文（Chetlur 等，[arXiv:1410.0759](https://arxiv.org/abs/1410.0759)）第 3 节：卷积可以展开成矩阵乘，展开的矩阵最多把输入抄 R·S 遍，要写一遍、读一遍，算术强度也跟着降了；3.1 节：cuDNN 不在显存里展开，只在片上按需摆出矩阵的块，多出来的是下标运算，除以启动时定下的数用乘法和移位代替。
 - CUTLASS 的文档（[Implicit GEMM Convolution](https://github.com/NVIDIA/cutlass/blob/main/media/docs/cpp/implicit_gemm_convolution.md)）：x 按 NHWC、w 按 KRSC 放；从显存搬进 shared memory 时现算指针和掩码；照公式现算的取模太费，要预先算好指针的增量；推荐张量 128 位对齐、通道数是 32 的倍数。
 - PyTorch 2.9.0 的 `ConvUtils.h`（[miopen_conv_suggest_memory_format](https://github.com/pytorch/pytorch/blob/v2.9.0/aten/src/ATen/native/ConvUtils.h)）：MIOpen 3.5（ROCm 7.0）以上，channels_last 的输入默认按 NHWC 交给 MIOpen，环境变量 `PYTORCH_MIOPEN_SUGGEST_NHWC` 可以改；同一个版本的 `Convolution.cpp` 只把 FP32、FP16、BF16 交给 MIOpen，FP64 的参考答案走 PyTorch 自己的实现。参考机器（PyTorch 2.13.0+rocm10.0.0）的 `hg.trace` 里，MIOpen 的卷积前面还有两个 `elementwise_kernel_manual_unroll`（数在上面的参考记录里）；它们做的是哪一步、换没换放法，没有查。
 - ResNet 论文（He 等，[arXiv:1512.03385](https://arxiv.org/abs/1512.03385)）表 1：50 层的 conv2_x 里，3 × 3 卷积 64 个通道进、64 个通道出，输出 56 × 56。

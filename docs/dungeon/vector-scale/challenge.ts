@@ -90,7 +90,7 @@ export function launchLine(lang: Lang): string {
 export const STAR_LABELS = [
   `${N} 个数都乘以 ${K}，每个只乘一次`,
   '没有线程读写到 x 外面',
-  `换成每组 ${VARIANT_SETUPS[0].block} 个线程、${VARIANT_SETUPS[0].n} 个数，或每组 ${VARIANT_SETUPS[1].block} 个线程、${VARIANT_SETUPS[1].n} 个数，同一份代码照样成立`,
+  `换成每组 ${VARIANT_SETUPS[0].block} 个线程、${VARIANT_SETUPS[0].n} 个数，或每组 ${VARIANT_SETUPS[1].block} 个线程、${VARIANT_SETUPS[1].n} 个数，同一份代码照样对`,
 ] as const
 
 export const HINTS: Hints = {

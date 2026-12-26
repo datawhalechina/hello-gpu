@@ -23,7 +23,7 @@ const readoutId = `${uid}-readout`
 type Stage = 'scores' | 'max' | 'feed'
 const STAGES: { value: Stage; label: string }[] = [
   { value: 'scores', label: '① 算分数' },
-  { value: 'max', label: '② 合一行的最大值' },
+  { value: 'max', label: '② 求一行的最大值' },
   { value: 'feed', label: '③ 当乘 V 的输入' },
 ]
 const stage = ref<Stage>('scores')
