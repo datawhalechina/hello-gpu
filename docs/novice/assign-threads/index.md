@@ -26,6 +26,7 @@ const NEXT = neighborsOf(S).next
 const ADDITIONS = stageById('novice-thousand-additions')
 const PANORAMA = stageById('novice-gpu-panorama')
 const WAVE = stageById('novice-wavefront')
+const GEMM = stageById('trial-gemm-tiling')
 
 // 硬件参数从 hardware.json 读（09 第 4 节），正文不手写。
 const LANES = HARDWARE_DEVICES[DEFAULT_DEVICE_ID].params.lanesPerSimd.value
@@ -184,7 +185,7 @@ def add(a, b, c, n):
 
 thread 是线程，Idx 是 index（编号）的缩写：`threadIdx` 就是线程编号。
 
-后面的 `.x` 表示第一个方向。线程还可以排成二维、三维，用 `.y`、`.z` 编号，处理图片、矩阵时会用到，后面的关卡再讲。
+后面的 `.x` 表示第一个方向。线程还可以排成二维、三维，用 `.y`、`.z` 编号，处理图片、矩阵时会用到：第 {{ GEMM.code }} 关的矩阵乘就用了两个方向的编号。
 
 </DeepDive>
 
