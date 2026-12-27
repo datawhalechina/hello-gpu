@@ -8,6 +8,8 @@
  */
 import { computed, ref, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
+import { plainText } from '@course/richText.ts'
 import {
   COLS, DIRECTIONS, LANES, NOTEBOOK_COLS, NOTEBOOK_ROW_BYTES, OWNERS, ROWS, gapOf, lengthOf, needsCombine, stepsOf,
   waveReads, type Direction, type Owner,
@@ -47,7 +49,7 @@ const ownerText = computed(() => {
   const what = directionText.value
   return owner.value === 'group'
     ? `第 0 组管第 0 ${what}的和，组里的线程分着读这一${what}`
-    : `线程 t 管第 t ${what}的和，自己读完这一${what}`
+    : `线程 \`t\` 管第 \`t\` ${what}的和，自己读完这一${what}`
 })
 
 const readout = computed(() => {
@@ -71,7 +73,7 @@ const gridLabel = computed(() => `${ROWS} 行 ${COLS} 列的表，按行存。${
       <strong :id="titleId" class="wr__title">一队线程同时读的 4 个数</strong>
       <span class="wr__tag">示意</span>
     </header>
-    <p class="wr__rules">表按行存：第 r 行第 c 列是第 r × {{ COLS }} + c 格，格里写的就是这个编号。切换「求什么」和「谁管一个和」，看一队 {{ LANES }} 个线程同一步读的格子挨不挨着。</p>
+    <p class="wr__rules">表按行存：第 <code>r</code> 行第 <code>c</code> 列是第 <RichText :text="`$r \\times ${COLS} + c$`" /> 格，格里写的就是这个编号。切换「求什么」和「谁管一个和」，看一队 {{ LANES }} 个线程同一步读的格子挨不挨着。</p>
 
     <div class="wr__knobs">
       <Knob label="求什么" :options="DIRECTIONS" v-model="direction" />
@@ -79,7 +81,7 @@ const gridLabel = computed(() => `${ROWS} 行 ${COLS} 列的表，按行存。${
       <Knob label="第几步" :min="1" :max="steps" unit="步" v-model="step" />
     </div>
 
-    <div class="wr__grid" :style="{ '--cols': COLS }" role="img" :aria-label="gridLabel">
+    <div class="wr__grid" :style="{ '--cols': COLS }" role="img" :aria-label="plainText(gridLabel)">
       <span
         v-for="cell in cells"
         :key="cell.index"
@@ -94,7 +96,7 @@ const gridLabel = computed(() => `${ROWS} 行 ${COLS} 列的表，按行存。${
 
     <p class="wr__readout" :class="gap <= 1 ? 'is-good' : 'is-bad'" aria-live="polite">
       <span class="wr__verdict">{{ gap <= 1 ? '挨着' : `隔 ${gap} 格` }}</span>
-      {{ readout }}
+      <RichText :text="readout" />
     </p>
 
     <p class="wr__note">示意：一队 {{ LANES }} 个线程，真卡上一队 32 或 64 个；这张表一行 {{ COLS }} 个数。Notebook 里的表一行 {{ NOTEBOOK_COLS }} 个数，顺着一列读时，相邻两个数隔着一整行，{{ NOTEBOOK_ROW_BYTES / 1024 }} KiB。一个和要加的数：行和 {{ lengthOf('row') }} 个，列和 {{ lengthOf('col') }} 个。</p>

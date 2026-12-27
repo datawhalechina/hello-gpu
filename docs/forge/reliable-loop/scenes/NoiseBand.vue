@@ -10,6 +10,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { PAIRS, SIM, benchThrice, msText, pct, selfPairs } from '../loop.ts'
 
 const titleId = `${useId()}-title`
@@ -105,7 +106,7 @@ const readout = computed(() => {
       <span class="nb__tag">模拟</span>
     </header>
     <p class="nb__rules">
-      起点一个字不改。这是模拟：起点每次调用设成 {{ SIM.startMs }} ms 上下，进程和进程之间、调用和调用之间都有随机的出入。横轴是「改进」(前 − 后) ÷ 前，正的是后一次「快了」。
+      起点一个字不改。这是模拟：起点每次调用设成 {{ SIM.startMs }} ms 上下，进程和进程之间、调用和调用之间都有随机的出入。横轴是「改进」<RichText text="$\frac{\text{前} - \text{后}}{\text{前}}$，" />正的是后一次「快了」。
     </p>
 
     <div class="nb__knobs">

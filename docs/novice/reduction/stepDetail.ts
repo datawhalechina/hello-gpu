@@ -1126,48 +1126,48 @@ export function inspectReductionState(params: {
     // 一句话显微镜解说
     let narration = ''
     if (phaseKind === 'init-t') {
-      narration = `本组 ${launch.block} 个线程各自领下组内编号 t = 0..${launch.block - 1}（左半小队 0 领 0..31${wavesPerBlock > 1 ? '，右半小队 1 领 32..63' : ''}）。`
+      narration = `本组 ${launch.block} 个线程各自领下组内编号 \`t\` = 0..${launch.block - 1}（左半小队 0 领 0..31${wavesPerBlock > 1 ? '，右半小队 1 领 32..63' : ''}）。`
     } else if (phaseKind === 'load-a') {
       const base = block * launch.block
-      narration = `整队从显存搬入车间货架：把 a[${base}..${base + globalLoads.length - 1}] 对号放进 box[0..${globalLoads.length - 1}]。`
+      narration = `整队从显存搬入车间货架：把 \`a[${base}..${base + globalLoads.length - 1}]\` 对号放进 \`box[0..${globalLoads.length - 1}]\`。`
     } else if (phaseKind === 'barrier-wait') {
       narration = gate.text
     } else if (phaseKind === 'barrier-release') {
       narration = gate.text
     } else if (phaseKind === 'init-s') {
-      narration = '初始化配对跨度寄存器 s = 1：第 1 轮从相邻隔 1 格的两格开始配对相加。'
+      narration = '初始化配对跨度寄存器 `s = 1`：第 1 轮从相邻隔 1 格的两格开始配对相加。'
     } else if (phaseKind === 'loop-check' && loopCheck) {
       narration = loopCheck.passed
-        ? `判断 while (${loopCheck.expr})：当前 s = ${loopCheck.sVal}，条件成立 ✓，进入 s = ${loopCheck.sVal} 这一轮！`
-        : `判断 while (${loopCheck.expr})：当前 s = ${loopCheck.sVal}，条件不成立 ✗，跳过循环体，准备汇总写回 out[0]！`
+        ? `判断 \`while (${loopCheck.expr})\`：当前 \`s = ${loopCheck.sVal}\`，条件成立 ✓，进入 \`s = ${loopCheck.sVal}\` 这一轮！`
+        : `判断 \`while (${loopCheck.expr})\`：当前 \`s = ${loopCheck.sVal}\`，条件不成立 ✗，跳过循环体，准备汇总写回 \`out[0]\`！`
     } else if (phaseKind === 'if-filter' && ifFilter) {
-      narration = `按 ${ifFilter.expr} 筛选干活线程：本拍共 ${ifFilter.passed}/${ifFilter.checked} 个线程满足条件（亮起），其余线程本轮空转休息；虚线弧预告下一拍即将配对的格子。`
+      narration = `按 \`${ifFilter.expr}\` 筛选干活线程：本拍共 ${ifFilter.passed}/${ifFilter.checked} 个线程满足条件（亮起），其余线程本轮空转休息；虚线弧预告下一拍即将配对的格子。`
     } else if (phaseKind === 'pair-add') {
       const badEarly = realPairs.find((p) => p.early)
       const badUnput = realPairs.find((p) => p.unput)
       const badOob = realPairs.find((p) => p.oob)
       if (badEarly) {
-        narration = `! 取早了（先取后写）：小队 0 的 t=${badEarly.thread} 跨过中线取 box[${badEarly.readIdx}]=${badEarly.rhsVal}，可因为没加同步闸门，小队 1 还没算这一格！`
+        narration = `! 取早了（先取后写）：小队 0 的 \`t = ${badEarly.thread}\` 跨过中线取 \`box[${badEarly.readIdx}] = ${badEarly.rhsVal}\`，可因为没加同步闸门，小队 1 还没算这一格！`
       } else if (badUnput) {
-        narration = `? 空读：t=${badUnput.thread} 去取右半区 box[${badUnput.readIdx}]，可本组只有 ${launch.block} 个线程，那一格从没人放过数！`
+        narration = `? 空读：\`t = ${badUnput.thread}\` 去取右半区 \`box[${badUnput.readIdx}]\`，可本组只有 ${launch.block} 个线程，那一格从没人放过数！`
       } else if (badOob) {
-        narration = `! 越界读：t=${badOob.thread} 想取 box[${badOob.readIdx}]，超出了 64 格货架边界！`
+        narration = `! 越界读：\`t = ${badOob.thread}\` 想取 \`box[${badOob.readIdx}]\`，超出了 64 格货架边界！`
       } else if (realPairs.some((p) => p.crossWave)) {
         const p = realPairs[0]
-        narration = `跨小队合拢：仅小队 0 的 t=${p.thread} 出手，跨过中线把小队 1 算好的子树和 box[${p.readIdx}](${p.rhsVal}) 加进 box[${p.writeIdx}](${p.lhsBefore})，得到整组总和 ${p.sumAfter}！`
+        narration = `跨小队合拢：仅小队 0 的 \`t = ${p.thread}\` 出手，跨过中线把小队 1 算好的子树和 \`box[${p.readIdx}]\`（${p.rhsVal}）加进 \`box[${p.writeIdx}]\`（${p.lhsBefore}），得到整组总和 ${p.sumAfter}！`
       } else {
         narration = `${realPairs.length} 个活跃线程同时从右边隔 ${stride} 格取数加到自己格子里，被取走的右格完成使命（变灰）。`
       }
     } else if (phaseKind === 'double-s') {
-      narration = `本轮相加并同步完毕，配对跨度翻倍：s 从 ${prevStride ?? '?'} 乘 2 变成 ${stride ?? '?'}，回到 while 行检查还要不要搭下一轮。`
+      narration = `本轮相加并同步完毕，配对跨度翻倍：\`s\` 从 ${prevStride ?? '?'} 乘 2 变成 ${stride ?? '?'}，回到 while 行检查还要不要搭下一轮。`
     } else if (phaseKind === 'merge-if' && ifFilter) {
-      narration = `循环结束，检查写回条件 ${ifFilter.expr}：只留下 ${ifFilter.passed} 个代表线程去把本组总和写进显存 out[0]。`
+      narration = `循环结束，检查写回条件 \`${ifFilter.expr}\`：只留下 ${ifFilter.passed} 个代表线程去把本组总和写进显存 \`out[0]\`。`
     } else if (phaseKind === 'merge-out' && outAction) {
       narration = outAction.op === 'atomic'
-        ? `代表线程把货架结果通过硬件原子加（排队不丢数）合入显存 out[0]，out[0] 更新为 ${afterRep.out}。`
+        ? `代表线程把货架结果通过硬件原子加（排队不丢数）合入显存 \`out[0]\`，\`out[0]\` 更新为 ${afterRep.out}。`
         : (outAction.race
-            ? `! 普通写往同一个 out[0] 硬塞，发生数据竞争（互相覆盖丢数），out[0] 变成 ${afterRep.out}。`
-            : `把本组总和 box[0] 写入显存 out[0] = ${afterRep.out}。`)
+            ? `! 普通写往同一个 \`out[0]\` 硬塞，发生数据竞争（互相覆盖丢数），\`out[0]\` 变成 ${afterRep.out}。`
+            : `把本组总和 \`box[0]\` 写入显存 \`out[0] = ${afterRep.out}\`。`)
     } else if (phaseKind === 'idle') {
       narration = '当前在「逐小队」视角下尚未轮到本车间执行；切到「并行齐步」可看所有车间同拍推进。'
     } else {

@@ -9,9 +9,10 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   ADD_KERNELS, ADD_STRIDES, BANDWIDTH_CAP, BYTE_COUNTS, DEFAULT_BYTE_COUNT, TRUSTED_ADD_READINGS,
-  bandwidthText, countFormula, countedBandwidth, decimal, type ByteCount,
+  bandwidthText, countFormula, countedBandwidth, countedBytes, decimal, type ByteCount,
 } from '../challenge.ts'
 
 const titleId = `${useId()}-title`
@@ -21,7 +22,7 @@ const rows = computed(() => ADD_KERNELS.map((k, v) => {
   const bw = countedBandwidth(count.value, v)
   return {
     name: k.label,
-    formula: `${countFormula(count.value, ADD_STRIDES[v])} 字节 ÷ ${TRUSTED_ADD_READINGS[v]} 个周期`,
+    formula: `$\\frac{${countFormula(count.value, ADD_STRIDES[v])}}{${TRUSTED_ADD_READINGS[v]}} = \\frac{${countedBytes(count.value, ADD_STRIDES[v])}}{${TRUSTED_ADD_READINGS[v]}} \\approx$`,
     value: decimal(bw),
     fill: `${Math.min(bw / BANDWIDTH_CAP, 1) * 100}%`,
     cls: `is-k${v}`,
@@ -39,7 +40,7 @@ const readout = computed(() => bandwidthText(count.value))
     </header>
     <p class="bw__rules">
       两版都照报告丙的量法：改前量到 {{ TRUSTED_ADD_READINGS[0] }}、改后 {{ TRUSTED_ADD_READINGS[1] }} 个周期。
-      有效带宽 = 字节数 ÷ 用时，字节数怎么数由你来选。横条满格是模拟器里的上限：每个周期 {{ BANDWIDTH_CAP }} 字节。
+      <RichText text="$\text{有效带宽} = \frac{\text{字节数}}{\text{用时}}$，" />字节数怎么数由你来选。横条满格是模拟器里的上限：每个周期 {{ BANDWIDTH_CAP }} 字节。
     </p>
 
     <div class="bw__knob">
@@ -49,7 +50,7 @@ const readout = computed(() => bandwidthText(count.value))
     <ul class="bw__rows">
       <li v-for="row in rows" :key="row.name" class="bw__row">
         <span class="bw__name">{{ row.name }}</span>
-        <span class="bw__formula">{{ row.formula }} ≈ <b>{{ row.value }}</b> 字节/周期</span>
+        <span class="bw__formula"><RichText :text="row.formula" /> <b>{{ row.value }}</b> 字节/周期</span>
         <span class="bw__track" aria-hidden="true">
           <span class="bw__fill" :class="row.cls" :style="{ width: row.fill }" />
           <span class="bw__cap">上限 {{ BANDWIDTH_CAP }}</span>
@@ -57,7 +58,7 @@ const readout = computed(() => bandwidthText(count.value))
       </li>
     </ul>
 
-    <p class="bw__readout" aria-live="polite">{{ readout }}</p>
+    <p class="bw__readout" aria-live="polite"><RichText :text="readout" /></p>
   </section>
 </template>
 

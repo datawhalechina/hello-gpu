@@ -111,33 +111,33 @@ const LEDGER = data.loop.rows
 const DROPPED = LEDGER.filter((r) => !r.accepted).length
 
 const pRank = [
-  { label: '还是第一：大矩阵上快，K 长的也快', why: `K 长的矩阵上它只有 ${M8.wideLong}，五种块里排第 ${M8.wideRank}：两种 128 × 128 都比它快。` },
+  { label: '还是第一：大矩阵上快，$K$ 长的也快', why: `$K$ 长的矩阵上它只有 ${M8.wideLong}，五种块里排第 ${M8.wideRank}：两种 128 × 128 都比它快。` },
   { label: '第二：只输给 128 × 128 × 64', why: `128 × 128 × 32 也比它快，是 ${M8.smallLong}。它是 ${M8.wideLong}，排第 ${M8.wideRank}。` },
-  { label: `第 ${M8.wideRank}：两种 128 × 128 都比它快`, correct: true, why: `输出只有 1024 × 1024 时，128 × 256 的块只分得出 ${GROUPS_WIDE} 组，128 × 128 的有 ${GROUPS_SQUARE} 组。大矩阵上 128 × 128 × 64 只比它${M8.bigGap}，分不出；K 长的矩阵上它比 128 × 128 × 64 ${M8.longGap}。` },
+  { label: `第 ${M8.wideRank}：两种 128 × 128 都比它快`, correct: true, why: `输出只有 1024 × 1024 时，128 × 256 的块只分得出 ${GROUPS_WIDE} 组，128 × 128 的有 ${GROUPS_SQUARE} 组。大矩阵上 128 × 128 × 64 只比它${M8.bigGap}，分不出；$K$ 长的矩阵上它比 128 × 128 × 64 ${M8.longGap}。` },
   { label: '我不确定', why: '下面探索一的交互图默认就是这张表：看这条线在两边各排第几。' },
 ]
 
 const pKey = [
-  { label: '会：组数变了，最快的配置可能也变了', why: `它不看组数。key 里只有 n，n 没变，缓存里有这一项，直接用：参考记录里换成 4 倍以后，还是 ${RUN.picks[1].config}。` },
-  { label: '不会：key 里的 n 没变，直接用缓存里那一个', correct: true, why: 'autotune 只拿 key 里那几个参数的值（再加上张量参数的 dtype）查缓存。组数是启动网格，不是 kernel 的参数，写不进 key。' },
-  { label: '会：每次调用都重新挑最快的', why: `那样每次调用都要把 ${RUN.candidates} 个候选各跑一遍。autotune 只在 key 的值第一次出现时挑一次。` },
+  { label: '会：组数变了，最快的配置可能也变了', why: `它不看组数。\`key\` 里只有 $n$，$n$ 没变，缓存里有这一项，直接用：参考记录里换成 4 倍以后，还是 ${RUN.picks[1].config}。` },
+  { label: '不会：`key` 里的 $n$ 没变，直接用缓存里那一个', correct: true, why: 'autotune 只拿 `key` 里那几个参数的值（再加上张量参数的 dtype）查缓存。组数是启动网格，不是 kernel 的参数，写不进 `key`。' },
+  { label: '会：每次调用都重新挑最快的', why: `那样每次调用都要把 ${RUN.candidates} 个候选各跑一遍。autotune 只在 \`key\` 的值第一次出现时挑一次。` },
   { label: '我不确定', why: '下面的交互图拿同一关练习 1 扫的八个候选推一遍。' },
 ]
 
 const checkpoint = [
   {
-    q: '一个改动在三个形状上的加速比（旧的耗时 ÷ 新的）是 2.0、0.5、1.0。报告写「平均快了 17%」。哪里不对？',
+    q: '一个改动在三个形状上的加速比（$\\text{旧的耗时} / \\text{新的耗时}$）是 2.0、0.5、1.0。报告写「平均快了 17%」。哪里不对？',
     options: [
-      { label: '没错：(2.0 + 0.5 + 1.0) ÷ 3 ≈ 1.17', why: '倍数的算术平均把「快一倍」和「慢一倍」算成了净赚。2.0 和 0.5 正好抵消，几何平均是 1.0。' },
+      { label: '没错：$(2.0 + 0.5 + 1.0) / 3 \\approx 1.17$', why: '倍数的算术平均把「快一倍」和「慢一倍」算成了净赚。2.0 和 0.5 正好抵消，几何平均是 1.0。' },
       { label: '合起来不快不慢（几何平均 1.0）；第二个形状慢了一倍，要写进适用边界', correct: true, why: '(2.0 × 0.5 × 1.0) 开三次方是 1.0。总数之外还要逐个形状写，慢的那个形状单独写出来，别人才知道哪里不能用它。' },
       { label: '只报最快的那个形状：快了一倍', why: '这是只挑好看的结果。三个形状都要写，慢的也写。' },
     ],
   },
   {
-    q: '一个 Triton softmax 写了 @triton.autotune(configs, key=["n_cols"])。先在 16384 × 4096 上调过，同一个进程里接着算 64 × 4096。会怎样？',
+    q: '一个 Triton softmax 写了 `@triton.autotune(configs, key=["n_cols"])`。先在 16384 × 4096 上调过，同一个进程里接着算 64 × 4096。会怎样？',
     options: [
-      { label: '重新挑一次：行数变了', why: 'key 里只有 n_cols，还是 4096；输入的 dtype 也没变。缓存里有，直接用。' },
-      { label: '不重新挑，用 16384 行时挑的那个；行少了，它未必还是最快的', correct: true, why: `行数一变，组数跟着变。${ROUTE_ADV.code} 关那三张扫表里，组数一变，最快的那一个就换了。要按行数挑，就把行数也写进 key（行数种类多时，先分几档）。` },
+      { label: '重新挑一次：行数变了', why: '`key` 里只有 `n_cols`，还是 4096；输入的 dtype 也没变。缓存里有，直接用。' },
+      { label: '不重新挑，用 16384 行时挑的那个；行少了，它未必还是最快的', correct: true, why: `行数一变，组数跟着变。${ROUTE_ADV.code} 关那三张扫表里，组数一变，最快的那一个就换了。要按行数挑，就把行数也写进 \`key\`（行数种类多时，先分几档）。` },
       { label: '不重新挑，也不用担心：最快的配置只跟列数有关', why: '没量过就不知道。组数、每组分到多少活，都跟着行数变。' },
     ],
   },
@@ -173,11 +173,11 @@ const checkpoint = [
 
 ## 热身：大矩阵上最快的那一档
 
-{{ MM.code }} 关 Triton 路线的参考运行末尾，五种块在两个形状上和 torch.mm 比：4096 × 4096 乘 4096 × 4096 的大矩阵，和 K 长的矩阵（1024 × 8192 乘 8192 × 1024），都是 FP16。数是 torch.mm 的耗时 ÷ 这一种的，越大越快。
+{{ MM.code }} 关 Triton 路线的参考运行末尾，五种块在两个形状上和 torch.mm 比：4096 × 4096 乘 4096 × 4096 的大矩阵，和 $K$ 长的矩阵（1024 × 8192 乘 8192 × 1024），都是 FP16。数是 $\frac{\text{torch.mm 的耗时}}{\text{这一种的耗时}}$，越大越快。
 
 大矩阵上最快的是 128 × 256 × 32（8 个 wave，两级流水）：{{ M8.wideBig }}。
 
-<Predict :stage="S" id="tr10-p-rank" question="换到 K 长的矩阵，128 × 256 × 32 在五种块里排第几？" :options="pRank">
+<Predict :stage="S" id="tr10-p-rank" question="换到 $K$ 长的矩阵，128 × 256 × 32 在五种块里排第几？" :options="pRank">
 
 下面探索一的交互图默认就是这张表：看这条线在两边各排第几。
 
@@ -189,11 +189,11 @@ const checkpoint = [
 
 **先定门槛**。这些表不是配对比的：`hg.compare` 测完一行，再测下一行。同一个 SDPA，在 {{ ATT.code }} 关 Triton 参考运行的三张表里是 {{ SDPA_T.ms.join('、') }} ms，最慢的比最快的多用 {{ pct(spreadOf(SDPA_T.ms)) }} 的时间；HIP 那一次只差 {{ pct(spreadOf(SDPA_H.ms)) }}，naive 最多差 {{ pct(NAIVE_MAX) }}。同一份代码重测，差 {{ pct(spreadOf(SDPA_T.ms)) }} 也不稀奇，门槛要比它宽出一截：下面把差不到 {{ TH }} 的两行算作分不出。门槛要在看数之前定好，写进报告。
 
-下文说「快 x%」「慢 x%」，都是两行里慢的那一行比快的多用 x% 的时间。
+下文说「快 $x%$」「慢 $x%$」，都是两行里慢的那一行比快的多用 $x%$ 的时间。
 
 <ShapeFlip />
 
-**赢家换了**。{{ MM.code }} 关 Triton 那张表，128 × 256 × 32 在 K 长的矩阵上只有 {{ M8.wideLong }}，排第 {{ M8.wideRank }}；128 × 128 × 64 是 {{ M8.squareLong }}，128 × 256 × 32 比它{{ M8.longGap }}。大矩阵上，128 × 128 × 64 比 128 × 256 × 32 {{ M8.bigGap }}，分不出。两个形状都要算时，交 128 × 128 × 64：两边都和最快的分不出。
+**赢家换了**。{{ MM.code }} 关 Triton 那张表，128 × 256 × 32 在 $K$ 长的矩阵上只有 {{ M8.wideLong }}，排第 {{ M8.wideRank }}；128 × 128 × 64 是 {{ M8.squareLong }}，128 × 256 × 32 比它{{ M8.longGap }}。大矩阵上，128 × 128 × 64 比 128 × 256 × 32 {{ M8.bigGap }}，分不出。两个形状都要算时，交 128 × 128 × 64：两边都和最快的分不出。
 
 为什么换了，{{ MM.code }} 关的星级标准里写过：输出只有 1024 × 1024 时，块大了组数就少。128 × 256 的块只分得出 {{ GROUPS_WIDE }} 组，128 × 128 的有 {{ GROUPS_SQUARE }} 组。这一关没有用计数器核对，只是一个对得上实测的解释。
 
@@ -212,13 +212,13 @@ const checkpoint = [
 
 ## 探索二：自动调参挑的是谁
 
-[自动调参](/handbook/#autotune)也是一次实验：在一份候选清单里，按 key 里那几个参数的取值，各挑一次最快的。它的结论只在这两样的范围里成立。
+[自动调参](/handbook/#autotune)也是一次实验：在一份候选清单里，按 `key` 里那几个参数的取值，各挑一次最快的。它的结论只在这两样的范围里成立。
 
-Triton 3.8.0 的 `triton.autotune` 拿 key 里那几个参数的值，再加上张量参数的 dtype，查一张缓存表。查不到，把候选都测一遍，记下最快的；查到了，直接用（<a :href="AUTOTUNER">autotuner.py</a> 第 217–266 行，<a :href="AUTOTUNE_DOC">文档</a>里的 key：「值一变，就把全部候选重新评估一遍」）。启动网格不是 kernel 的参数，组数写不进 key，除非把它也当参数传进去。
+Triton 3.8.0 的 `triton.autotune` 拿 `key` 里那几个参数的值，再加上张量参数的 dtype，查一张缓存表。查不到，把候选都测一遍，记下最快的；查到了，直接用（<a :href="AUTOTUNER">autotuner.py</a> 第 217–266 行，<a :href="AUTOTUNE_DOC">文档</a>里的 `key`：「值一变，就把全部候选重新评估一遍」）。启动网格不是 kernel 的参数，组数写不进 `key`，除非把它也当参数传进去。
 
 {{ ROUTE_ADV.code }} 关 Triton 路线的参考记录里真跑过一次：`key=["n"]`，{{ RUN.candidates }} 个候选。组数等于 CU 数时，它挑了 {{ RUN.picks[0].config }}。
 
-<Predict :stage="S" id="tr10-p-key" question="同一个进程里，组数换成 CU 数的 4 倍再调用。key 只有 n，autotune 会重新挑吗？" :options="pKey">
+<Predict :stage="S" id="tr10-p-key" question="同一个进程里，组数换成 CU 数的 4 倍再调用。`key` 只有 $n$，autotune 会重新挑吗？" :options="pKey">
 
 下面的交互图拿同一关练习 1 扫的八个候选推一遍：组数一变，最快的那一个跟着变不变。
 
@@ -226,9 +226,9 @@ Triton 3.8.0 的 `triton.autotune` 拿 key 里那几个参数的值，再加上�
 
 <TuneKey />
 
-**key 没写的，它不管**。参考记录里组数换成 4 倍，它没有重新挑，还是 {{ RUN.picks[1].config }}。可练习 1 的三张扫表说明，最快的那一个跟着组数变：{{ SWEEP_BEST }}。只挑一次，先在每个 CU 1 组时挑，到 8 组时{{ LOSS_FROM_1_TO_8 }}；先在 8 组时挑，回到 1 组时{{ LOSS_FROM_8_TO_1 }}。
+**`key` 没写的，它不管**。参考记录里组数换成 4 倍，它没有重新挑，还是 {{ RUN.picks[1].config }}。可练习 1 的三张扫表说明，最快的那一个跟着组数变：{{ SWEEP_BEST }}。只挑一次，先在每个 CU 1 组时挑，到 8 组时{{ LOSS_FROM_1_TO_8 }}；先在 8 组时挑，回到 1 组时{{ LOSS_FROM_8_TO_1 }}。
 
-**形状也一样**。{{ MM.code }} 关 Triton 那张表，只在大矩阵上挑，K 长的矩阵上{{ T8_LOSS }}。Triton 的矩阵乘教程把 M、N、K 都写进了 key（<a :href="MATMUL_TUTORIAL">03-matrix-multiplication.py</a>）。
+**形状也一样**。{{ MM.code }} 关 Triton 那张表，只在大矩阵上挑，$K$ 长的矩阵上{{ T8_LOSS }}。Triton 的矩阵乘教程把 $M$、$N$、$K$ 都写进了 `key`（<a :href="MATMUL_TUTORIAL">03-matrix-multiplication.py</a>）。
 
 **挑出来的不一定是「最好」**。autotune 自己计时，挑中位数最小的。差不到门槛的几个候选，挑到哪个纯属碰巧：练习 1 里每个 CU 8 组时，最快的两个只差 {{ CU8_TOP_GAP }}。报告里写「autotune 在这些条件下挑了 X」，不写「X 最好」。
 
@@ -263,7 +263,7 @@ Triton 3.8.0 的 `triton.autotune` 拿 key 里那几个参数的值，再加上�
 
 </ConceptCard>
 
-<ConceptCard term="geometric-mean" code="(r₁ · r₂ ⋯ rₙ) ^ (1/n)">
+<ConceptCard term="geometric-mean" formula="(r_1 r_2 \cdots r_n)^{1/n}">
 
 算术平均把 2 倍和 0.5 倍合成 1.25 倍，好像快了 25%；几何平均是 1，不快不慢。Hoefler、Belli 的规则 4 更严：能合耗时就合耗时，手里只剩倍数时才用几何平均。
 
@@ -276,7 +276,7 @@ Triton 3.8.0 的 `triton.autotune` 拿 key 里那几个参数的值，再加上�
 1. 先对：多种形状都过校验，凑不满整组的、很长的都要有（{{ LOOP.code }} 关的七种形状）。
 2. 再快：和当前版本比，快得超过门槛。配对比时，门槛是同一轮现量的噪声带。
 3. 每个要用的形状都比：逐个写；排名翻了，写进适用边界；要一个汇总数时，用几何平均，再写最差的那个。
-4. 条件写全，换个条件再复测：换形状、换组数，autotune 的 key 也跟着写。
+4. 条件写全，换个条件再复测：换形状、换组数，autotune 的 `key` 也跟着写。
 
 **什么时候该停**：
 
@@ -295,7 +295,7 @@ Triton 3.8.0 的 `triton.autotune` 拿 key 里那几个参数的值，再加上�
 
 <DeepDive title="autotune 在源码里怎么挑">
 
-- key：`key` 里每个参数的值，再加上每个张量参数的 dtype，拼成一个元组查缓存（<a :href="AUTOTUNER">autotuner.py</a> 第 223–227 行）。所以换 dtype 会重新挑，换组数不会。
+- `key`：`key` 里每个参数的值，再加上每个张量参数的 dtype，拼成一个元组查缓存（<a :href="AUTOTUNER">autotuner.py</a> 第 223–227 行）。所以换 dtype 会重新挑，换组数不会。
 - 查不到：每个候选用 `do_bench` 计时，取中位数、20% 和 80% 分位，挑中位数最小的那个记进缓存（第 169、228–243 行）。计时也有噪声，{{ TIMING.code }} 关讲过它从哪来。
 - 查到了：直接用缓存里的那一个（第 266 行）。缓存默认只在这个进程里；`cache_results=True` 或者环境变量 `TRITON_CACHE_AUTOTUNING=1` 时，才把计时存到磁盘，下一个进程直接用。
 
@@ -322,7 +322,7 @@ Triton 3.8.0 的 `triton.autotune` 拿 key 里那几个参数的值，再加上�
 ## 你现在能……
 
 - 把一组逐轮证据按形状分开读：哪一行在哪个形状上快得超过门槛、哪一行分不出；几个形状用几何平均合，再写出最差的那个
-- 说出自动调参的结论在哪里成立：候选清单之内，key 里那几个参数的取值上；key 没写的参数变了，它不会重新挑
+- 说出自动调参的结论在哪里成立：候选清单之内，`key` 里那几个参数的取值上；`key` 没写的参数变了，它不会重新挑
 - 写一条负结果：改了什么、和谁比、在哪量的、量到多少、别推广到哪；按目标和台账决定停不停、下一步试什么
 
 ## 检查点
@@ -333,14 +333,14 @@ Triton 3.8.0 的 `triton.autotune` 拿 key 里那几个参数的值，再加上�
 
 {{ NEXT.code }}「{{ NEXT.title }}」：这一关的台账、适用边界和停不停，都是你自己写的。下一关把它们交给一个小团队：编排器按验证的数写台账，技术负责人读台账和洞察黑板，定下一轮的方向。
 
-- 回到基础：[{{ LOOP.code }}「{{ LOOP.title }}」](/forge/reliable-loop/)讲配对比较、噪声带和停止条件；[{{ ROUTE_ADV.code }}「{{ ROUTE_ADV.title }}」](/forge/route-advanced/)讲 autotune 的候选和 key。
+- 回到基础：[{{ LOOP.code }}「{{ LOOP.title }}」](/forge/reliable-loop/)讲配对比较、噪声带和停止条件；[{{ ROUTE_ADV.code }}「{{ ROUTE_ADV.title }}」](/forge/route-advanced/)讲 autotune 的候选和 `key`。
 - 深入一层：Hoefler、Belli 的 <a :href="HOEFLER">Scientific Benchmarking of Parallel Computing Systems</a>（十二条规则）；Fleming、Wallace 的 <a :href="FLEMING">How not to lie with statistics</a>；Triton 3.8.0 的 <a :href="AUTOTUNER">autotuner.py</a>。
 
-<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-gemm-matrix-cores/triton-rx-9070-xt-2026-12-23">热身和探索一、二里 {{ MM.code }} 关 Triton 那张表：五种块在大矩阵、K 长的矩阵上的中位数。探索一另外几张表出自 {{ MEM.code }}、{{ SCAN.code }}、{{ stageById('trial-gemm-tiling').code }} 关两条路线和 {{ MM.code }} 关 HIP 路线的参考记录（同一天、同一张卡），交互图里每张表都链到它的条目。几何平均、排名、「快 x%」都是拿这些中位数算的。</EvidenceCard>
+<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-gemm-matrix-cores/triton-rx-9070-xt-2026-12-23">热身和探索一、二里 {{ MM.code }} 关 Triton 那张表：五种块在大矩阵、<RichText text="$K$" /> 长的矩阵上的中位数。探索一另外几张表出自 {{ MEM.code }}、{{ SCAN.code }}、{{ stageById('trial-gemm-tiling').code }} 关两条路线和 {{ MM.code }} 关 HIP 路线的参考记录（同一天、同一张卡），交互图里每张表都链到它的条目。几何平均、排名、「快 <code>x</code>%」都是拿这些中位数算的。</EvidenceCard>
 
-<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-attention/triton-rx-9070-xt-2026-12-23">门槛用到的数：同一个 SDPA、naive 在挑战的三张 hg.compare 表里各测一遍的中位数；HIP 路线那一次见 trial-attention/hip-rx-9070-xt-2026-12-23。探索三里 num_stages 那一条也出自这条记录。</EvidenceCard>
+<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="trial-attention/triton-rx-9070-xt-2026-12-23">门槛用到的数：同一个 SDPA、naive 在挑战的三张 hg.compare 表里各测一遍的中位数；HIP 路线那一次见 trial-attention/hip-rx-9070-xt-2026-12-23。探索三里 <code>num_stages</code> 那一条也出自这条记录。</EvidenceCard>
 
-<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-route-advanced/triton-rx-9070-xt-2026-12-23">探索二：autotune 真挑的两次（key、候选个数、挑了谁），和练习 1 的扫表（组数是 CU 数的 1、2、8 倍，八个候选的有效带宽）。交互图里「只挑一次」「每种各挑一次」是拿这些测出的数推的，没有另外跑 autotune。</EvidenceCard>
+<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-route-advanced/triton-rx-9070-xt-2026-12-23">探索二：autotune 真挑的两次（<code>key</code>、候选个数、挑了谁），和练习 1 的扫表（组数是 CU 数的 1、2、8 倍，八个候选的有效带宽）。交互图里「只挑一次」「每种各挑一次」是拿这些测出的数推的，没有另外跑 autotune。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-reliable-loop/shared-rx-9070-xt-2026-12-23">探索三的台账：参考记录里「屋顶调到 2」那一遍，四个候选的校验、配对改进、噪声带和裁决。候选的思考来自示意轨迹（教程作者写的），收不收是在真卡上配对测出来的。</EvidenceCard>
 

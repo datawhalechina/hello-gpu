@@ -7,15 +7,14 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
-  EXP_LIMIT, FP32_MAX, OVERFLOW_BASE, OVERFLOW_SHIFTS, OVERFLOW_SHIFT_DEFAULT, rowOutcome, shiftText, softmaxRow,
-  superscript, valueText,
+  EXP_LIMIT, FP32_MAX, OVERFLOW_BASE, OVERFLOW_SHIFTS, OVERFLOW_SHIFT_DEFAULT, rowOutcome, shiftText, softmaxRow, valueTex, valueText,
 } from '../softmax.ts'
 
 const titleId = `${useId()}-title`
 const LIMIT = EXP_LIMIT.toFixed(1)
-const MAX_TEXT = valueText(FP32_MAX)
-const BASE_TEXT = `[${OVERFLOW_BASE.join(', ')}]`
+const RULES = `$x$ 是 [${OVERFLOW_BASE.join(', ')}] 整行加上 $c$。每个数取指数，再除以指数和；每一步都存成 FP32。FP32 最大的数约 $${valueTex(FP32_MAX)}$，也就是 $e^{${LIMIT}}$。`
 
 const OPTIONS = OVERFLOW_SHIFTS.map((c) => ({ value: c, label: shiftText(c) }))
 // 默认是 Notebook 的第一行，照公式直接算：能跑但不对（03 第 1 节）。
@@ -52,21 +51,21 @@ const rows = computed(() => x.value.map((v, i) => ({
   out: cellOf(trace.value.out[i]),
 })))
 const sumCell = computed(() => cellOf(trace.value.sum, true))
-const expHead = computed(() => (stable.value ? 'e^(x − m)' : 'e^x'))
+const expHead = computed(() => (stable.value ? '$e^{x-m}$' : '$e^x$'))
 
 const readout = computed(() => {
   const t = trace.value
   if (stable.value) {
-    return `先减最大值 m = ${top.value}：x − m 是 [${t.shifted.join(', ')}]，最大的一项是 e⁰ = 1，其余在 0 和 1 之间；指数和 ${valueText(t.sum)}，至少是 1。整行加多少，减完都是这三个数。`
+    return `先减最大值 $m = ${top.value}$：$x - m$ 是 [${t.shifted.join(', ')}]，最大的一项是 $e^0 = 1$，其余在 0 和 1 之间；指数和 ${valueText(t.sum)}，至少是 1。整行加多少，减完都是这三个数。`
   }
   const [low, mid] = x.value
   switch (outcome.value) {
     case 'ok':
-      return `照公式直接算：最大的指数 e${superscript(top.value)} 约 ${valueText(t.exps[t.exps.length - 1])}，还在 FP32 的范围里。`
+      return `照公式直接算：最大的指数 $e^{${top.value}}$ 约 ${valueText(t.exps[t.exps.length - 1])}，还在 FP32 的范围里。`
     case 'overflow':
       return '照公式直接算：三个指数都超过了 FP32 的上限，成了 inf；指数和也是 inf。'
     case 'partial':
-      return `照公式直接算：e${superscript(low)}、e${superscript(mid)} 还存得下，e${superscript(top.value)} 超过了上限，成了 inf；指数和跟着成了 inf。`
+      return `照公式直接算：$e^{${low}}$、$e^{${mid}}$ 还存得下，$e^{${top.value}}$ 超过了上限，成了 inf；指数和跟着成了 inf。`
     case 'sum':
       return '照公式直接算：每个指数都存得下，加起来超过了上限，指数和成了 inf。'
     case 'underflow':
@@ -77,10 +76,10 @@ const readout = computed(() => {
 const verdict = computed(() => {
   if (outcome.value === 'ok') return { ok: true, text: `结果 ${outText.value}，加起来是 1。` }
   const why = {
-    overflow: `原因：e 的 ${LIMIT} 次方就到了 FP32 的上限，e${superscript(x.value[0])} 存不下，成了 inf；inf ÷ inf 是 nan。`,
-    partial: '原因：有限的数 ÷ inf 是 0，inf ÷ inf 是 nan：一个数溢出，整行都错。',
-    sum: '原因：有限的数 ÷ inf 是 0。',
-    underflow: `原因：连最大的 e${superscript(top.value)} 也比 FP32 能存的最小正数还小，存成了 0；0 ÷ 0 是 nan。`,
+    overflow: `原因：$e^{${LIMIT}}$ 就到了 FP32 的上限，$e^{${x.value[0]}}$ 存不下，成了 inf；$\\text{inf} / \\text{inf}$ 是 nan。`,
+    partial: '原因：$\\text{有限的数} / \\text{inf}$ 是 0，$\\text{inf} / \\text{inf}$ 是 nan：一个数溢出，整行都错。',
+    sum: '原因：$\\text{有限的数} / \\text{inf}$ 是 0。',
+    underflow: `原因：连最大的 $e^{${top.value}}$ 也比 FP32 能存的最小正数还小，存成了 0；$0 / 0$ 是 nan。`,
   }[outcome.value]
   return { ok: false, text: `现象：结果是 ${outText.value}，应该是 ${REFERENCE}。${why}怎么改：先减最大值。` }
 })
@@ -94,23 +93,23 @@ const verdict = computed(() => {
       <span class="ol__tag">按 FP32 舍入</span>
     </header>
     <p class="ol__rules">
-      x 是 {{ BASE_TEXT }} 整行加上 c。每个数取指数，再除以指数和；每一步都存成 FP32。FP32 最大的数约 {{ MAX_TEXT }}，是 e 的 {{ LIMIT }} 次方。
+      <RichText :text="RULES" />
     </p>
 
     <div class="ol__knobs">
-      <Knob label="整行加上" code="c" :options="OPTIONS" v-model="shift" />
+      <Knob label="整行加上 $c$" :options="OPTIONS" v-model="shift" />
       <Knob label="先减最大值" code="x - x.max()" mode="switch" on="减了" off="没减" v-model="stable" />
     </div>
 
     <table class="ol__table">
       <caption class="ol__caption">
-        x = <code translate="no">{{ xText }}</code><template v-if="stable">，m = <code translate="no">{{ top }}</code></template>
+        <RichText :text="`$x$ = ${xText}`" /><RichText v-if="stable" :text="`，$m = ${top}$`" />
       </caption>
       <thead>
         <tr>
-          <th scope="col">x</th>
-          <th v-if="stable" scope="col">x − m</th>
-          <th scope="col" translate="no">{{ expHead }}</th>
+          <th scope="col"><RichText text="$x$" /></th>
+          <th v-if="stable" scope="col"><RichText text="$x - m$" /></th>
+          <th scope="col" translate="no"><RichText :text="expHead" /></th>
           <th scope="col">结果</th>
         </tr>
       </thead>
@@ -119,10 +118,10 @@ const verdict = computed(() => {
           <td>{{ row.x }}</td>
           <td v-if="stable">{{ row.shifted }}</td>
           <td :class="row.exp.flag && `is-${row.exp.flag}`">
-            {{ row.exp.text }}<small v-if="row.exp.flag">{{ FLAG_TEXT[row.exp.flag] }}</small>
+            <RichText :text="row.exp.text" /><small v-if="row.exp.flag">{{ FLAG_TEXT[row.exp.flag] }}</small>
           </td>
           <td :class="row.out.flag && `is-${row.out.flag}`">
-            {{ row.out.text }}<small v-if="row.out.flag">{{ FLAG_TEXT[row.out.flag] }}</small>
+            <RichText :text="row.out.text" /><small v-if="row.out.flag">{{ FLAG_TEXT[row.out.flag] }}</small>
           </td>
         </tr>
       </tbody>
@@ -130,16 +129,16 @@ const verdict = computed(() => {
         <tr>
           <th scope="row" :colspan="stable ? 2 : 1">指数和</th>
           <td :class="sumCell.flag && `is-${sumCell.flag}`">
-            {{ sumCell.text }}<small v-if="sumCell.flag">{{ FLAG_TEXT[sumCell.flag] }}</small>
+            <RichText :text="sumCell.text" /><small v-if="sumCell.flag">{{ FLAG_TEXT[sumCell.flag] }}</small>
           </td>
           <td />
         </tr>
       </tfoot>
     </table>
 
-    <p class="ol__readout" aria-live="polite">{{ readout }}</p>
-    <p class="ol__verdict" :class="verdict.ok ? 'is-ok' : 'is-wrong'">{{ verdict.text }}</p>
-    <p class="ol__note">e^x 先按双精度算再舍入到 FP32，和 GPU 上 expf 算的最后一位可能不同；表里只写三位有效数字。</p>
+    <p class="ol__readout" aria-live="polite"><RichText :text="readout" /></p>
+    <p class="ol__verdict" :class="verdict.ok ? 'is-ok' : 'is-wrong'"><RichText :text="verdict.text" /></p>
+    <p class="ol__note"><RichText text="$e^x$" /> 先按双精度算再舍入到 FP32，和 GPU 上 expf 算的最后一位可能不同；表里只写三位有效数字。</p>
   </section>
 </template>
 
@@ -212,7 +211,7 @@ const verdict = computed(() => {
   margin: 0;
   table-layout: fixed;
   border-collapse: collapse;
-  /* 正文字体：等宽字体缺 ⁴ 到 ⁹ 这些上标，10³⁷ 会拼出两种字体；数字用等宽数位对齐。 */
+  /* 数字用等宽数位对齐。 */
   font-family: var(--hg-font-body);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
@@ -227,10 +226,6 @@ const verdict = computed(() => {
   overflow-wrap: anywhere;
 }
 
-.ol__caption code {
-  color: var(--hg-ink-2);
-  font-family: var(--hg-font-mono);
-}
 
 .ol__table th,
 .ol__table td {
@@ -245,7 +240,7 @@ const verdict = computed(() => {
 
 .ol__table thead th {
   color: var(--hg-ink-3);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 

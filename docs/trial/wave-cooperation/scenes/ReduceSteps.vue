@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   CLASS_NAMES, LANES, REDUCE_METHODS, ROW, TOTAL, VALUES, reduceMethod, signed, stepCounts, type ExchangeClass,
   type ReduceId,
@@ -118,7 +119,7 @@ const readout = computed(() => {
       </div>
     </div>
 
-    <p class="rs__readout" aria-live="polite">{{ readout }}</p>
+    <p class="rs__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="rs__summary">合一次一共：{{ summary }}。</p>
   </section>
 </template>

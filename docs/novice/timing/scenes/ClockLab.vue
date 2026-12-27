@@ -11,6 +11,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import ClockTimeline from './ClockTimeline.vue'
 import TimingCode from './TimingCode.vue'
 import { ADD_CALL, ADD_KERNELS, runSession, speedupText, syncText, warmupText, type Plan } from '../challenge.ts'
@@ -72,11 +73,11 @@ const conclusion = computed(() => {
         </tr>
       </tbody>
       <tfoot>
-        <tr><th scope="row">算出来</th><td colspan="2">{{ conclusion }}</td></tr>
+        <tr><th scope="row">算出来</th><td colspan="2"><RichText :text="conclusion" /></td></tr>
       </tfoot>
     </table>
 
-    <p class="cl__readout" aria-live="polite">{{ readout }}</p>
+    <p class="cl__readout" aria-live="polite"><RichText :text="readout" /></p>
   </section>
 </template>
 

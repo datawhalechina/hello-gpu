@@ -53,17 +53,17 @@ const checkpoint = [
   {
     q: 'Triton 版 BLOCK = 1024，num_warps 用默认的 4，跑在一张 wave 64 的 CDNA 卡上。一个 program 有几个线程，每个线程分几个元素？',
     options: [
-      { label: '1024 个线程，每个 1 个元素', why: 'BLOCK 是一块的元素数，不是线程数。线程数是 num_warps × wave 大小。' },
-      { label: '128 个线程，每个 8 个元素', why: '这是 wave 32 的卡：4 × 32 = 128。换成 wave 64 的卡，线程数跟着翻倍。' },
-      { label: '256 个线程，每个 4 个元素', correct: true, why: '4 个 wave × 64 = 256 个线程，1024 ÷ 256 = 4。块的大小没变，每个线程分到的少了一半。' },
+      { label: '1024 个线程，每个 1 个元素', why: 'BLOCK 是一块的元素数，不是线程数。线程数是 $\\mathrm{num\\_warps} \\times \\text{wave 大小}$。' },
+      { label: '128 个线程，每个 8 个元素', why: '这是 wave 32 的卡：$4 \\times 32 = 128$。换成 wave 64 的卡，线程数跟着翻倍。' },
+      { label: '256 个线程，每个 4 个元素', correct: true, why: '4 个 wave 是 $4 \\times 64 = 256$ 个线程，$1024 / 256 = 4$。块的大小没变，每个线程分到的少了一半。' },
     ],
   },
   {
-    q: '逐元素算 out = a * b + c，三个输入、一个输出都是 FP32，n = 2²⁴，耗时 1 ms。有效带宽是多少？',
+    q: '逐元素算 `out = a * b + c`，三个输入、一个输出都是 FP32，$n = 2^{24}$，耗时 1 ms。有效带宽是多少？',
     options: [
-      { label: '约 201 GB/s', why: '这是按一个元素 12 字节算的，少算了一个输入：读 a、b、c 共 12 字节，写 out 4 字节，一共 16 字节。' },
-      { label: '约 268 GB/s', correct: true, why: '一个元素 16 字节：16 × 2²⁴ ≈ 2.68 × 10⁸ 字节，除以 1 ms，约 268 GB/s。' },
-      { label: '约 67 GB/s', why: '这只算了写 out 的 4 字节。读进来的字节也是搬运，要算上。' },
+      { label: '约 201 GB/s', why: '这是按一个元素 12 字节算的，少算了一个输入：读 `a`、`b`、`c` 共 12 字节，写 `out` 4 字节，一共 16 字节。' },
+      { label: '约 268 GB/s', correct: true, why: '一个元素 16 字节：$16 \\times 2^{24} \\approx 2.68 \\times 10^8$ 字节，除以 1 ms，约 268 GB/s。' },
+      { label: '约 67 GB/s', why: '这只算了写 `out` 的 4 字节。读进来的字节也是搬运，要算上。' },
     ],
   },
 ]
@@ -118,7 +118,7 @@ __global__ void vector_add(const float* a, const float* b, float* out, int n) {
 </RouteBlock>
 <RouteBlock route="triton">
 
-**第一版 kernel**：一个 program 算一块 [tile](/handbook/#tile)，`tl.arange` 一次给出这一块的 BLOCK 个下标。
+**第一版 kernel**：一个 program 算一块 [tile](/handbook/#tile)，`tl.arange` 一次给出这一块的 `BLOCK` 个下标。
 
 ```python
 @triton.jit
@@ -130,7 +130,7 @@ def add_kernel(a_ptr, b_ptr, out_ptr, n, BLOCK: tl.constexpr):
     tl.store(out_ptr + offsets, x + y)
 ```
 
-**什么时候编译**：第一次启动的时候。`@triton.jit` 只登记这个函数；第一次用 `add_kernel[grid](...)` 启动时，Triton 才按这张卡的 gfx 代号编译，编好的缓存起来。BLOCK 是 `tl.constexpr`，换一个值就另编一份。
+**什么时候编译**：第一次启动的时候。`@triton.jit` 只登记这个函数；第一次用 `add_kernel[grid](...)` 启动时，Triton 才按这张卡的 gfx 代号编译，编好的缓存起来。`BLOCK` 是 `tl.constexpr`，换一个值就另编一份。
 
 </RouteBlock>
 
@@ -138,7 +138,7 @@ def add_kernel(a_ptr, b_ptr, out_ptr, n, BLOCK: tl.constexpr):
 
 <ThreadTile />
 
-HIP 的组大小就是线程数，一组最多 {{ HIP_MAX_THREADS }} 个；Triton 的 BLOCK 是元素数，线程数由 `num_warps` 定，块越大，每个线程分到的越多。Notebook「动手」的「编译」一段，先拿 4096 个 1 加 4096 个 1 跑一次小的。
+HIP 的组大小就是线程数，一组最多 {{ HIP_MAX_THREADS }} 个；Triton 的 `BLOCK` 是元素数，线程数由 `num_warps` 定，块越大，每个线程分到的越多。Notebook「动手」的「编译」一段，先拿 4096 个 1 加 4096 个 1 跑一次小的。
 
 ## 探索二：运行
 
@@ -186,7 +186,7 @@ torch.cuda.synchronize()                   # ④ 等 GPU 算完
 h_out = d_out.cpu()                        # ⑤ 拷回主机
 ```
 
-**启动这一行**：启动网格是这次派出几个 program，相当于 HIP 的[网格](/handbook/#grid)。`triton.cdiv(n, 1024)` 是向上取整的除法，n = 2²⁰ 时正好 1024 块。
+**启动这一行**：启动网格是这次派出几个 program，相当于 HIP 的[网格](/handbook/#grid)。`triton.cdiv(n, 1024)` 是向上取整的除法，$n = 2^{20}$ 时正好 1024 块。
 
 </RouteBlock>
 
@@ -194,7 +194,7 @@ h_out = d_out.cpu()                        # ⑤ 拷回主机
 
 只试一个长度不够：要有不能整除组大小的长度，还要在输出外面放护栏，越界写才看得见。
 
-「运行」只试了 2²⁰ 这一个长度，它正好是两条路线组大小的整数倍。Notebook「校验」一段换 7 个长度，`hg.check(..., guard=True)` 在输出前后各留 {{ GUARD_ELEMENTS }} 个元素的护栏，事先填满；kernel 跑完，护栏变了，就是写到了输出外面。
+「运行」只试了 $2^{20}$ 这一个长度，它正好是两条路线组大小的整数倍。Notebook「校验」一段换 7 个长度，`hg.check(..., guard=True)` 在输出前后各留 {{ GUARD_ELEMENTS }} 个元素的护栏，事先填满；kernel 跑完，护栏变了，就是写到了输出外面。
 
 <GuardCheck />
 
@@ -218,7 +218,7 @@ Triton 路线把「一个线程」换成了「一块」，多了两个词：
 
 <ConceptCard term="tile" code="tl.arange(0, BLOCK)">
 
-vector add 的 tile 是 BLOCK 个相邻的元素：`offsets` 是它们的下标，`x + y` 一次算完整块。BLOCK 决定一块有几个元素，不决定有几个线程；它是 `tl.constexpr`，必须是 2 的幂。
+vector add 的 tile 是 `BLOCK` 个相邻的元素：`offsets` 是它们的下标，`x + y` 一次算完整块。`BLOCK` 决定一块有几个元素，不决定有几个线程；它是 `tl.constexpr`，必须是 2 的幂。
 
 </ConceptCard>
 
@@ -266,7 +266,9 @@ HIP 路线没有新词：线程块、网格、全局下标都是 {{ GROUPS.code 
 </template>
 </StarGoals>
 
-[有效带宽](/handbook/#bandwidth)是一次调用搬的字节数除以耗时。vector add 每个元素读 a、b 各 4 字节、写 out 4 字节，一共 12 字节；挑战取 n = 2²⁶，一次搬 12 × 2²⁶ 字节，约 805 MB。torch 的加法搬的一样多，所以带宽之比就是耗时之比倒过来：相对 torch = torch 的耗时 ÷ 你的耗时。
+[有效带宽](/handbook/#bandwidth)是一次调用搬的字节数除以耗时。vector add 每个元素读 `a`、`b` 各 4 字节、写 `out` 4 字节，一共 12 字节；挑战取 $n = 2^{26}$，一次搬 $12 \times 2^{26}$ 字节，约 805 MB。torch 的加法搬的一样多，所以带宽之比就是耗时之比倒过来：
+
+$$\text{相对 torch} = \frac{\text{torch 的耗时}}{\text{你的耗时}}$$
 
 <RouteBlock route="hip">
 
@@ -283,7 +285,7 @@ HIP 路线没有新词：线程块、网格、全局下标都是 {{ GROUPS.code 
 
 </RouteBlock>
 
-计时由 `hg.compare` 负责，GPU 计时的门道在 {{ NEXT.code }} 关；组大小怎么选，{{ ROUTE_ADV.code }} 关再讲。参考记录里（{{ REF.name }}，n = 2²⁶），补上边界检查以后 HIP 版的「相对 torch」是 1.01，Triton 版 0.99，三颗星都拿得到；Triton 版的块大小换成 4096，还有 0.97。
+计时由 `hg.compare` 负责，GPU 计时的门道在 {{ NEXT.code }} 关；组大小怎么选，{{ ROUTE_ADV.code }} 关再讲。参考记录里（{{ REF.name }}，$n = 2^{26}$），补上边界检查以后 HIP 版的「相对 torch」是 1.01，Triton 版 0.99，三颗星都拿得到；Triton 版的块大小换成 4096，还有 0.97。
 
 <LabCard />
 
@@ -304,7 +306,7 @@ HIP 路线没有新词：线程块、网格、全局下标都是 {{ GROUPS.code 
 - 回到基础：[{{ GROUPS.code }}「{{ GROUPS.title }}」](/novice/thread-groups/)：组数向上取整、多出来的线程和 `if (i < n)`，就是这一关校验要查的事。
 - 深入一层：[旧版第 8 章 8.4 实现向量加法](/part2-kernels/chapter8/#_8-4-实现向量加法)：同一个 vector add 的 HIP、Triton 基线，再一轮轮试 grid-stride、`float4` 和不同的 tile 大小。
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-first-real-kernel/hip-rx-9070-xt-2026-12-23">探索一的线程数按 Triton 3.8.0 AMD 后端默认的 num_warps（4）和 wave 大小算出来；探索二的时间线只看先后，长短是示意；探索三越界写的个数按代码算，等于派出去的位置减去长度。正文里的「相对 torch」和真卡上越界写的样子，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解。两条路线 hg.check 报的越界个数和探索三算的一样。这张卡片记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-first-real-kernel/hip-rx-9070-xt-2026-12-23">探索一的线程数按 Triton 3.8.0 AMD 后端默认的 <code>num_warps</code>（4）和 wave 大小算出来；探索二的时间线只看先后，长短是示意；探索三越界写的个数按代码算，等于派出去的位置减去长度。正文里的「相对 torch」和真卡上越界写的样子，来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，挑战填的是参考解。两条路线 hg.check 报的越界个数和探索三算的一样。这张卡片记的是 HIP 路线，下一张是 Triton 路线。</EvidenceCard>
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-first-real-kernel/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍。</EvidenceCard>
 

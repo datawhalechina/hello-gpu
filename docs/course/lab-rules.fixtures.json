@@ -1,5 +1,5 @@
 {
-  "note": "实验室的共享测试样例（07-notebook.md 第 8、9 节）。Python（notebooks/common/tests/test_lab_rules.py，hello_gpu.stars / hello_gpu.codes）和网页的 TypeScript（L-02 的 scripts/tests/course-lab.test.mjs）都跑这一份，结果必须一致。cases：星级求值，每条写 stars（规则，格式同 outline.json 的 lab.stars）或 stage（用 outline.json 里这一关的 lab.stars），credential 只需要 checks 和 metrics，earned 是逐颗的期望结果；凭证里缺数或数不合格只算没拿到，不报错。invalid：两边的求值器都必须报错的规则。codes：Python 和 Node 各自编码的通关码（HGPU1.）和 GPU 卡片导入码（HGCARD1.），两边解码后都必须等于 payload。各关的实验室任务把本关的样例加进 cases（写 stage），不要改已有的样例。设备和版本是伪造的测试数据，数字只是格式示例，不是实测值。",
+  "note": "实验室的共享测试样例（07-notebook.md 第 8、9 节）。Python（notebooks/common/tests/test_lab_rules.py，hello_gpu.stars / hello_gpu.codes）和网页的 TypeScript（L-02 的 scripts/tests/course-lab.test.mjs）都跑这一份，结果必须一致。cases：星级求值，每条写 stars（规则，格式同 outline.json 的 lab.stars）或 stage（用 outline.json 里这一关的 lab.stars），credential 只需要 checks 和 metrics，earned 是逐颗的期望结果；凭证里缺数或数不合格只算没拿到，不报错。invalid：两边的求值器都必须报错的规则。texts：星级说明去掉 `代码`、$公式$ 标记以后的文字，网页的读屏标签和 Notebook 的终端输出都用它。codes：Python 和 Node 各自编码的通关码（HGPU1.）和 GPU 卡片导入码（HGCARD1.），两边解码后都必须等于 payload。各关的实验室任务把本关的样例加进 cases（写 stage），不要改已有的样例。设备和版本是伪造的测试数据，数字只是格式示例，不是实测值。",
   "cases": [
     {
       "name": "规范示例：三颗星都拿到（带宽正好是峰值的 60%）",
@@ -2098,6 +2098,12 @@
     { "name": "星不是对象", "stars": ["多种形状都通过校验"] },
     { "name": "stars 不是列表", "stars": { "text": "多种形状都通过校验", "rule": { "checksAll": true } } },
     { "name": "后面的星写错也要报错", "stars": [{ "text": "校验", "rule": { "checksAll": true } }, { "text": "带宽", "rule": { "ratio": ["gbps", "peak_gbps"], "gte": -1 } }] }
+  ],
+  "texts": [
+    { "name": "代码去掉反引号", "text": "在 16384×4096 上比 torch 的分步写法 `F.gelu(x + bias)` 快 1.5 倍", "plain": "在 16384×4096 上比 torch 的分步写法 F.gelu(x + bias) 快 1.5 倍" },
+    { "name": "汉字写的比值", "text": "最终版本比起点快 1.2 倍（$\\text{起点的耗时} / \\text{最终版本的耗时}$ 不小于 1.2）", "plain": "最终版本比起点快 1.2 倍（起点的耗时 / 最终版本的耗时 不小于 1.2）" },
+    { "name": "变量、等式和函数名", "text": "长序列（$N = L = 8192$，$d = 64$）：$\\operatorname{act}(g)$ 不再写回显存、再读出来", "plain": "长序列（N = L = 8192，d = 64）：act(g) 不再写回显存、再读出来" },
+    { "name": "没有标记的原样不动", "text": "有效带宽达到 torch 的 80%：1024 × 8192，±0.2%", "plain": "有效带宽达到 torch 的 80%：1024 × 8192，±0.2%" }
   ],
   "codes": [
     {

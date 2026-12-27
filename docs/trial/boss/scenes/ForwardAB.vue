@@ -8,6 +8,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { data as archive } from '@course/labArchive.data.ts'
 import { stageById } from '@course/outline.ts'
 import { sig } from '../../../forge/roofline/roofline.ts'
@@ -54,7 +55,7 @@ const stats = computed(() => abStats(abRounds(gain.value, jitter.value)))
 const formula = computed(() => {
   const times = `前向快 ${sig(amdahl(s.value, k.value), 4)} 倍`
   if (!Number.isFinite(k.value)) return `RMSNorm 整个拿掉：前向的改进最多就是它占的 ${pct(s.value, { sign: false })}（${times}）`
-  return `前向的改进 = ${pct(s.value, { sign: false })} × (1 − 1 ÷ ${sig(k.value)}) = ${pct(gain.value, { sign: false })}（${times}）`
+  return `$\\text{前向的改进} = ${pct(s.value, { sign: false })} \\times \\left(1 - \\frac{1}{${sig(k.value)}}\\right) = ${pct(gain.value, { sign: false })}$（${times}）`
 })
 
 // ── 散点：上一条原模型自己和自己比，下一条换上的比原模型；阴影是噪声带。横轴两头是 ±range，用百分比定位，点的大小不随宽度缩放 ──
@@ -96,16 +97,16 @@ const readout = computed(() => {
       <span class="ab__tag">模拟 · {{ PAIRS }} 轮</span>
     </header>
     <p class="ab__rules">
-      kernel 快 k 倍，前向快多少还看它占前向多少（s）。k 的两档按字节算：{{ START_K.toFixed(2) }}× 是读两遍 x、第二遍仍从显存读的起点，{{ ONE_K.toFixed(2) }}× 是只读一遍的版本。s 的两档：{{ pct(MEASURED_SHARE, { sign: false }) }} 是这一关参考记录的 profile 里 RMSNorm 占的，{{ pct(REAL_SHARE, { sign: false }) }} 是 {{ INTEGRATION.code }} 关参考记录里那个小模型拿掉 Norm 后变快的比例。抖动是模拟的设定值。
+      kernel 快 <RichText text="$k$" /> 倍，前向快多少还看它占前向多少<RichText text="（$s$）。" /><RichText text="$k$" /> 的两档按字节算：{{ START_K.toFixed(2) }}× 是读两遍 <code>x</code>、第二遍仍从显存读的起点，{{ ONE_K.toFixed(2) }}× 是只读一遍的版本。<RichText text="$s$" /> 的两档：{{ pct(MEASURED_SHARE, { sign: false }) }} 是这一关参考记录的 profile 里 RMSNorm 占的，{{ pct(REAL_SHARE, { sign: false }) }} 是 {{ INTEGRATION.code }} 关参考记录里那个小模型拿掉 Norm 后变快的比例。抖动是模拟的设定值。
     </p>
 
     <div class="ab__knobs">
-      <Knob label="换进去的 RMSNorm 快几倍（k）" :options="SPEEDUP_OPTIONS" v-model="speedup" />
-      <Knob label="RMSNorm 占前向（s）" :options="SHARE_OPTIONS" v-model="share" />
+      <Knob label="换进去的 RMSNorm 快几倍（$k$）" :options="SPEEDUP_OPTIONS" v-model="speedup" />
+      <Knob label="RMSNorm 占前向（$s$）" :options="SHARE_OPTIONS" v-model="share" />
       <Knob label="每次前向的抖动" :options="JITTER_OPTIONS" v-model="jitter" />
     </div>
 
-    <p class="ab__formula">{{ formula }}</p>
+    <p class="ab__formula"><RichText :text="formula" /></p>
 
     <figure class="ab__plot">
       <div class="ab__strips" role="img" :aria-label="plotLabel">
@@ -120,7 +121,7 @@ const readout = computed(() => {
         </div>
         <p class="ab__ticks" aria-hidden="true"><span v-for="t in ticks" :key="t">{{ t }}</span></p>
       </div>
-      <figcaption class="ab__caption">每个点是一轮的配对改进 (原 − 换上) ÷ 原；阴影是噪声带，竖线是中位数。</figcaption>
+      <figcaption class="ab__caption">每个点是一轮的配对改进 <RichText text="$\frac{\text{原} - \text{换上}}{\text{原}}$；" />阴影是噪声带，竖线是中位数。</figcaption>
     </figure>
 
     <dl class="ab__stats" aria-live="polite">

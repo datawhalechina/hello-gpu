@@ -11,6 +11,7 @@
  * 铸造城 Boss 参考记录里同一对版本的那一次（没收下）。两条路线各放一份，显示哪一份由 <html data-hg-route> 上的 CSS 决定。
  */
 import { computed, ref, useId } from 'vue'
+import RichText from '@kit/RichText.vue'
 import Knob from '@kit/Knob.vue'
 import RouteSwitch from '../../../forge/agent-tools/scenes/RouteSwitch.vue'
 import { data } from '../reference.data.ts'
@@ -54,8 +55,8 @@ const views = computed(() => Object.fromEntries(ROUTES.map((route) => {
     readout: basis.value !== 'reference'
       ? `录制时：rms_norm 的团队第 1 轮就换上了 ${row.key}，黑板 ${rms.board.length} 条，又能存成卡片带到下一个任务。换成参考机器上量的看看。`
       : !row.mismatched
-        ? `参考机器上：${row.key} 和起点配对比，配对改进的中位数 ${pair?.gain}，噪声带 ${pair?.noise}，刚超出，验证收下，和录制时一样。技术负责人${expectedText(row.expected)}，实测只有 ${pair?.gain}：起点的拷贝 ÷ 当前版本已经是 ${measured.rmsRoof}，本来就贴近屋顶。铸造城 Boss 的参考记录里同一对版本是 ${measured.bossOnePass.gain}（噪声带 ${measured.bossOnePass.noise}），没收下：改进和噪声带一样大的方向，换一次运行，结论就可能翻过来。`
-        : `参考机器上：${row.key} 和起点配对比，配对改进的中位数 ${pair?.gain}，落在噪声带（${pair?.noise}）里，验证不收。技术负责人带着 ${cards.length} 张卡片、${expectedText(row.expected)}，都不算数：卡片只能帮它想到方向，不能推翻测量。这一行和录制时不一样：照录的教训不写，指向它的黑板条目不留，rms_norm 的团队一张卡片也交不出。起点的拷贝 ÷ 当前版本已经是 ${measured.rmsRoof}，本来就贴近屋顶。`,
+        ? `参考机器上：${row.key} 和起点配对比，配对改进的中位数 ${pair?.gain}，噪声带 ${pair?.noise}，刚超出，验证收下，和录制时一样。技术负责人${expectedText(row.expected)}，实测只有 ${pair?.gain}：起点的 $\\text{拷贝} / \\text{当前版本}$ 已经是 ${measured.rmsRoof}，本来就贴近屋顶。铸造城 Boss 的参考记录里同一对版本是 ${measured.bossOnePass.gain}（噪声带 ${measured.bossOnePass.noise}），没收下：改进和噪声带一样大的方向，换一次运行，结论就可能翻过来。`
+        : `参考机器上：${row.key} 和起点配对比，配对改进的中位数 ${pair?.gain}，落在噪声带（${pair?.noise}）里，验证不收。技术负责人带着 ${cards.length} 张卡片、${expectedText(row.expected)}，都不算数：卡片只能帮它想到方向，不能推翻测量。这一行和录制时不一样：照录的教训不写，指向它的黑板条目不留，rms_norm 的团队一张卡片也交不出。起点的 $\\text{拷贝} / \\text{当前版本}$ 已经是 ${measured.rmsRoof}，本来就贴近屋顶。`,
   }]
 })) as Record<TraceRoute, {
   bias: Replay
@@ -96,7 +97,7 @@ const views = computed(() => Object.fromEntries(ROUTES.map((route) => {
             <code translate="no">{{ r.key }}</code>「{{ r.title }}」
             <span class="mb__verdict">{{ VERDICTS[r.verdict] }}</span>
           </p>
-          <p class="mb__line">{{ expectedText(r.expected) }}；{{ views[route].note(r.key)?.text ?? '参考机器上没量过。' }}</p>
+          <p class="mb__line">{{ expectedText(r.expected) }}；<RichText :text="views[route].note(r.key)?.text ?? '参考机器上没量过。'" /></p>
           <p class="mb__line">教训：{{ r.lesson || '—' }}</p>
         </li>
       </ol>
@@ -122,7 +123,7 @@ const views = computed(() => Object.fromEntries(ROUTES.map((route) => {
             <code translate="no">{{ views[route].row.key }}</code>「{{ views[route].row.title }}」
             <span class="mb__verdict">{{ VERDICTS[views[route].row.verdict] }}</span>
           </p>
-          <p class="mb__line">{{ basis === 'reference' ? views[route].note(views[route].row.key)?.text : '录制时：收下，换上了当前版本。' }}</p>
+          <p class="mb__line"><RichText :text="basis === 'reference' ? views[route].note(views[route].row.key)?.text ?? '' : '录制时：收下，换上了当前版本。'" /></p>
           <p class="mb__line">教训：{{ views[route].row.lesson || '—' }}<template v-if="views[route].row.mismatched">（和录制时不一样：照录的教训不写）</template></p>
         </div>
         <p class="mb__line">黑板：{{ views[route].rms.board.length }} 条</p>
@@ -136,7 +137,7 @@ const views = computed(() => Object.fromEntries(ROUTES.map((route) => {
         <p v-if="views[route].row.mismatched" class="mb__line is-warn">这段思路是照录制时的结果写的：录制时 {{ views[route].row.key }} 换上了；这一次当前版本还是起点。</p>
       </div>
 
-      <p class="mb__readout" :class="{ 'is-warn': views[route].row.mismatched }">{{ views[route].readout }}</p>
+      <p class="mb__readout" :class="{ 'is-warn': views[route].row.mismatched }"><RichText :text="views[route].readout" /></p>
     </div>
   </section>
 </template>

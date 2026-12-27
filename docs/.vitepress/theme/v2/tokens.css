@@ -6,10 +6,10 @@
  *
  * 三个开关：
  * - 亮暗：跟随 VitePress 的 html.dark。
- * - 区域：布局根元素写 data-zone="novice|forge|trial"，覆盖底色、点阵和强调色（01 第 4 节）。
- *   其他语义色的含义和取值不变；试炼场是深色区域，亮色模式下也使用暗色变体。
+ * - 区域：布局根元素写 data-zone="novice|forge|trial"，覆盖底色、柔光和强调色（01 第 4 节）。
+ *   其他语义色的含义和取值不变；三个区域都跟着亮暗切换。
  * - 强制亮暗：容器写 data-hg-theme="light|dark"，里面的 token 固定为亮色或暗色
- *   （预览页的亮暗对比、深色英雄区）。可以写在区域容器本身、外层或里层，不要嵌套相反的值。
+ *   （预览页的亮暗对比、代码区）。可以写在区域容器本身、外层或里层，不要嵌套相反的值。
  */
 
 /* 字体自托管（@fontsource），只引入 latin 子集和规范用到的字重；中文用系统字体。 */
@@ -42,8 +42,7 @@
   --hg-radius-pill: 999px;
   --hg-border-width: 1px; /* 描边一律 1px，插画线条除外 */
   --hg-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.06);
-  --hg-shadow-hero: 0 20px 48px rgba(15, 23, 42, 0.18); /* 只给深色英雄区 */
-  --hg-dot-gap: 22px; /* 点阵间距；点的颜色是 --hg-dot，组合好的底纹是 --hg-dot-pattern */
+  --hg-shadow-hero: 0 20px 48px rgba(15, 23, 42, 0.18); /* 只给深色面板 */
 
   /* 线程块分类色（01 第 2.3 节）：只区分第几组，不表达对错；按 blockIdx % 6 取色 */
   --hg-group-0: #38BDF8;
@@ -61,7 +60,7 @@
   --hg-code-highlight: #FCD34D; /* 当前重点行、读者要改的表达式 */
   --hg-code-safe: #5EEAD4; /* 边界检查等「安全」代码 */
   --hg-code-file: #94A3B8; /* 顶部文件名栏的文字 */
-  --hg-code-dot: #1E293B; /* 代码区、深色英雄区、地图面板上更暗的点阵（取自设计稿 Map） */
+  --hg-code-dot: #1E293B; /* 代码区里的分隔线和描边 */
 
   /* 时长（02 第 2 节） */
   --motion-instant: 100ms; /* 悬停、按下 */
@@ -83,14 +82,14 @@
 /* ---------- 中性色、语义色：亮色 ---------- */
 :root,
 [data-hg-theme="light"] {
-  /* 01 第 2.1 节（--hg-bg、--hg-dot 随区域变化，在下面的区域部分） */
+  /* 01 第 2.1 节（--hg-bg、--hg-light-* 随区域变化，在下面的区域部分） */
   --hg-surface: #FFFFFF;
   --hg-surface-2: #F8FAFC;
   --hg-border: #E2E8F0;
   --hg-border-strong: #CBD5E1;
   --hg-ink: #0F172A;
   --hg-ink-2: #475569;
-  --hg-ink-3: #64748B;
+  --hg-ink-3: #586880;
 
   /* 01 第 2.2 节（--hg-accent 系列随区域变化，在下面的区域部分） */
   --hg-violet: #8B5CF6;
@@ -115,10 +114,9 @@
   --hg-group-5-soft: #ECFCCB;
 }
 
-/* ---------- 中性色、语义色：暗色（试炼场永远使用这一套） ---------- */
+/* ---------- 中性色、语义色：暗色 ---------- */
 .dark,
-[data-hg-theme="dark"],
-[data-zone="trial"] {
+[data-hg-theme="dark"] {
   --hg-surface: #111A2E;
   --hg-surface-2: #0F172A;
   --hg-border: #253049;
@@ -150,10 +148,11 @@
 }
 
 /*
- * ---------- 区域（01 第 4 节）：底色、点阵、强调色 ----------
+ * ---------- 区域（01 第 4 节）：底色、柔光、强调色 ----------
  * --hg-accent / --hg-accent-ink / --hg-accent-soft 是 01 第 2.2 节的强调色（填充 / 文字 / 底色），
  * 含义固定为「进度、完成、可操作的焦点」，颜色随区域变化。
  * --hg-accent-2 是区域的第二强调色（试炼场的紫；其他区域与 --hg-accent 相同），用于光晕等装饰。
+ * --hg-light-1 / --hg-light-2 是页面顶上那层柔光的两种颜色（左、右），画法在 shell.css，只当装饰。
  *
  * 每个区域先写亮色规则、再写暗色规则；暗色规则里的 :where(.dark) 不增加优先级，
  * 这样写在外层或区域本身的 data-hg-theme 能盖过页面的亮暗模式。
@@ -166,7 +165,8 @@
 [data-hg-theme="light"] [data-zone="novice"],
 [data-zone="novice"][data-hg-theme="light"] {
   --hg-bg: #F5F7FB;
-  --hg-dot: #D5DCE8;
+  --hg-light-1: #5EEAD4;
+  --hg-light-2: #7DD3FC;
   --hg-accent: #14B8A6;
   --hg-accent-ink: #0F766E;
   --hg-accent-soft: #F0FDFA;
@@ -179,58 +179,79 @@
 [data-hg-theme="dark"] [data-zone="novice"],
 [data-zone="novice"][data-hg-theme="dark"] {
   --hg-bg: #0B1220;
-  --hg-dot: #1E293B;
+  --hg-light-1: #0F766E;
+  --hg-light-2: #1D4ED8;
   --hg-accent: #2DD4BF;
   --hg-accent-ink: #5EEAD4;
   --hg-accent-soft: rgba(45, 212, 191, 0.12);
   --hg-accent-2: #2DD4BF;
 }
 
-/* 铸造城：暖白底 + 铜橙；点阵和浅底取自设计稿 Zones */
+/* 铸造城：暖白底 + 铜橙；浅底取自设计稿 Zones */
 [data-zone="forge"],
 [data-hg-theme="light"] [data-zone="forge"],
 [data-zone="forge"][data-hg-theme="light"],
 [data-zone="forge"] [data-hg-theme="light"] {
   --hg-bg: #FFFBF5;
-  --hg-dot: #E7E5E4;
+  --hg-light-1: #FDBA74;
+  --hg-light-2: #FDE68A;
   --hg-accent: #F97316;
   --hg-accent-ink: #C2410C;
   --hg-accent-soft: #FFF7ED;
   --hg-accent-2: #F97316;
 }
 
-/* 铸造城的暗色：规范未给，底色和点阵沿用默认暗色，强调色按新手村的亮暗对应关系取浅一级的橙 */
+/* 铸造城的暗色：规范未给，底色沿用默认暗色，强调色按新手村的亮暗对应关系取浅一级的橙 */
 :where(.dark) [data-zone="forge"],
 [data-hg-theme="dark"] [data-zone="forge"],
 [data-zone="forge"][data-hg-theme="dark"],
 [data-zone="forge"] [data-hg-theme="dark"] {
   --hg-bg: #0B1220;
-  --hg-dot: #1E293B;
+  --hg-light-1: #C2410C;
+  --hg-light-2: #A16207;
   --hg-accent: #FB923C;
   --hg-accent-ink: #FDBA74;
   --hg-accent-soft: rgba(251, 146, 60, 0.12);
   --hg-accent-2: #FB923C;
 }
 
-/* 试炼场：深紫底 + 霓虹青 + 紫，亮暗模式下都一样；强调色文字和点阵取自设计稿 Zones */
+/* 试炼场：淡紫白底 + 青 + 紫。强调色（进度、焦点）是青，区域自己的颜色（插画、底色、描边）是 --hg-accent-2 的紫。 */
 [data-zone="trial"],
+[data-hg-theme="light"] [data-zone="trial"],
+[data-zone="trial"][data-hg-theme="light"],
+[data-zone="trial"] [data-hg-theme="light"] {
+  --hg-bg: #F8F7FD;
+  --hg-light-1: #C4B5FD;
+  --hg-light-2: #67E8F9;
+  /* 暗色那一套改了卡片、描边和说明文字，这里要写回来，暗色页面里强制亮色的容器才对。 */
+  --hg-surface: #FFFFFF;
+  --hg-surface-2: #F8FAFC;
+  --hg-border: #E2E8F0;
+  --hg-border-strong: #CBD5E1;
+  --hg-ink-3: #586880;
+  --hg-accent: #0891B2;
+  --hg-accent-ink: #0E7490;
+  --hg-accent-soft: #ECFEFF;
+  --hg-accent-2: #7C3AED;
+}
+
+/* 试炼场的暗色：深紫底 + 霓虹青 + 紫；卡片和描边也换成同一个紫色系，不和默认暗色的藏青混在一起。 */
+:where(.dark) [data-zone="trial"],
+[data-hg-theme="dark"] [data-zone="trial"],
+[data-zone="trial"][data-hg-theme="dark"],
 [data-zone="trial"] [data-hg-theme="dark"] {
-  --hg-bg: #15132A;
-  --hg-dot: #2A2650;
+  --hg-bg: #131127;
+  --hg-light-1: #7C3AED;
+  --hg-light-2: #0E7490;
+  --hg-surface: #1D1A38;
+  --hg-surface-2: #181530;
+  --hg-border: #322D59;
+  --hg-border-strong: #48417A;
+  --hg-ink-3: #8F9AC0;
   --hg-accent: #22D3EE;
   --hg-accent-ink: #67E8F9;
   --hg-accent-soft: rgba(34, 211, 238, 0.12);
-  --hg-accent-2: #8B5CF6;
-}
-
-/*
- * 点阵底纹：用法 background-image: var(--hg-dot-pattern); background-size: var(--hg-dot-gap) var(--hg-dot-gap);
- * 它在每个区域、强制亮暗的容器上重新计算；只在局部改 --hg-dot 的元素要自己写 radial-gradient。
- */
-:root,
-[data-hg-theme],
-[data-zone] {
-  --hg-dot-pattern: radial-gradient(var(--hg-dot) 1px, transparent 1px);
+  --hg-accent-2: #A78BFA;
 }
 
 /* 弹跳（easeOutBack，轻微过冲）只给奖励和吉祥物；铸造城、试炼场不弹跳（02 第 2 节） */
@@ -319,15 +340,50 @@
   --hg-art-trial-body: #C4B5FD;
   --hg-art-trial-led: #67E8F9;
   --hg-art-trial-antenna: #22D3EE;
-  --hg-art-trial-wire: #E2E8F0; /* 深色底上的天线杆 */
 }
 
 /*
- * ---------- 世界地图（P-01，设计稿 Map）----------
- * 地图面板永远是深色（面板写 data-hg-theme="dark"），这两个颜色只用在面板里：
- * Boss 节点外圈的粉色描边和点里的文字。Boss 另外还靠更大的点、双圈和 BOSS 字样区分，不只靠颜色。
+ * 跟着亮暗变的几个插画和地图颜色：
+ * --hg-art-wire 是小核的天线杆（深色底上换成浅色才看得见）；
+ * --hg-map-boss / -ink 是世界地图上 Boss 的描边和文字，另外还靠更大的点、双圈和 BOSS 字样区分，不只靠颜色。
  */
-:root {
+:root,
+[data-hg-theme="light"] {
+  --hg-art-wire: #0F172A;
+  --hg-map-boss: #DB2777;
+  --hg-map-boss-ink: #BE185D;
+}
+
+.dark,
+[data-hg-theme="dark"] {
+  --hg-art-wire: #E2E8F0;
   --hg-map-boss: #F472B6;
   --hg-map-boss-ink: #F9A8D4;
+}
+
+/*
+ * 3D 画面（首页首屏的「线程之海」、三个区域的浮岛，theme/v2/home/）：
+ * glow 是天边左、中、右三团光；lit 是方块亮起来的三种颜色（对应三个区域）；sweep 是一整片光推出去时中间的过渡色。
+ * 着色器直接读这些十六进制值，不要写成 rgb()、color-mix() 等别的写法。
+ */
+:root,
+[data-hg-theme="light"] {
+  --hg-scene-glow-1: #99F6E4;
+  --hg-scene-glow-2: #FED7AA;
+  --hg-scene-glow-3: #DDD6FE;
+  --hg-scene-lit-1: #14B8A6;
+  --hg-scene-lit-2: #F97316;
+  --hg-scene-lit-3: #7C5CF0;
+  --hg-scene-sweep: #0EA5E9;
+}
+
+.dark,
+[data-hg-theme="dark"] {
+  --hg-scene-glow-1: #0F766E;
+  --hg-scene-glow-2: #1D4ED8;
+  --hg-scene-glow-3: #6D28D9;
+  --hg-scene-lit-1: #2DD4BF;
+  --hg-scene-lit-2: #FB923C;
+  --hg-scene-lit-3: #A78BFA;
+  --hg-scene-sweep: #38BDF8;
 }

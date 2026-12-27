@@ -8,7 +8,9 @@
  * 状态不只靠颜色：格里写数，空格写 ·，每个 wave 写它管第几行、走几步，句子里写步数、占比和地址。
  */
 import { computed, ref, useId } from 'vue'
+import { plainText } from '@course/richText.ts'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { COLS, GROUPS, LANES, NOTEBOOK, ROWS, csrOf, skewExpect, spanOf, stencilSize, summaryOf, wavesOf } from '../csr.ts'
 
 const titleId = `${useId()}-title`
@@ -42,12 +44,12 @@ const readout = computed(() => {
     + `最慢的要走 ${s.slowest} 步：第 ${LONG_ROW} 行有 ${ROWS[LONG_ROW].length} 个数，${g.value} 个 lane 一起读。`
     + `格子一共 ${s.slots} 个，有事干的 ${s.busy} 个，占 ${(s.share * 100).toFixed(1)}%。`
   const where = span.reads === span.width
-    ? `第 0 步，管第 ${LONG_ROW} 行的 wave 读 val 的第 ${span.first}～${span.last} 个，${span.reads} 个挨在一起。`
-    : `第 0 步，这个 wave 的 ${span.reads} 个 lane 读的散在 val 的第 ${span.first}～${span.last} 个里，跨了 ${span.width} 格。`
+    ? `第 0 步，管第 ${LONG_ROW} 行的 wave 读 \`val\` 的第 ${span.first}～${span.last} 个，${span.reads} 个挨在一起。`
+    : `第 0 步，这个 wave 的 ${span.reads} 个 lane 读的散在 \`val\` 的第 ${span.first}～${span.last} 个里，跨了 ${span.width} 格。`
   return head + where
 })
 
-const csrLabel = `CSR：row_ptr 是 ${csr.rowPtr.join('、')}；col 按行分段，`
+const csrLabel = `CSR：row_ptr 是 ${csr.rowPtr.join('、')}；\`col\` 按行分段，`
   + segments.map((s) => (s.cols.length ? `第 ${s.r} 行 ${s.cols.join('、')}` : `第 ${s.r} 行是空的`)).join('；')
 const waveLabel = (wave: { index: number; label: string; steps: number; cells: (number | null)[][] }) =>
   `wave ${wave.index}，${wave.label}，走 ${wave.steps} 步。`
@@ -61,9 +63,9 @@ const waveLabel = (wave: { index: number; label: string; steps: number; cells: (
       <strong :id="titleId" class="cl__title">一行派几个 lane</strong>
       <span class="cl__tag">示意</span>
     </header>
-    <p class="cl__rules">一个 {{ ROWS.length }} 行 {{ COLS }} 列的小矩阵，{{ csr.col.length }} 个数不是 0：第 {{ EMPTY_ROW }} 行是空的，第 {{ LONG_ROW }} 行有 {{ ROWS[LONG_ROW].length }} 个。下面每个 wave 一块：一行格子是一步，一格是一个 lane，格里写这一步读 val 的第几个，· 是这个 lane 没事干。示意的 wave 只画 {{ LANES }} 个 lane。</p>
+    <p class="cl__rules">一个 {{ ROWS.length }} 行 {{ COLS }} 列的小矩阵，{{ csr.col.length }} 个数不是 0：第 {{ EMPTY_ROW }} 行是空的，第 {{ LONG_ROW }} 行有 {{ ROWS[LONG_ROW].length }} 个。下面每个 wave 一块：一行格子是一步，一格是一个 lane，格里写这一步读 <code>val</code> 的第几个，· 是这个 lane 没事干。示意的 wave 只画 {{ LANES }} 个 lane。</p>
 
-    <div class="cl__csr" role="img" :aria-label="csrLabel">
+    <div class="cl__csr" role="img" :aria-label="plainText(csrLabel)">
       <p class="cl__array" aria-hidden="true"><code>row_ptr</code><span v-for="(p, i) in csr.rowPtr" :key="i" class="cl__ptr">{{ p }}</span></p>
       <div class="cl__array" aria-hidden="true">
         <code>col</code>
@@ -92,7 +94,7 @@ const waveLabel = (wave: { index: number; label: string; steps: number; cells: (
       </figure>
     </div>
 
-    <p class="cl__readout" aria-live="polite">{{ readout }}</p>
+    <p class="cl__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="cl__note">示意：真卡上一个 wave 32 个 lane。Notebook 里规整的矩阵是 {{ NOTEBOOK.grid }} × {{ NOTEBOOK.grid }} 网格上的五点差分，{{ (stencil.rows / 1e4).toFixed(0) }} 万行，每行最多 5 个数；行长悬殊的矩阵 {{ (NOTEBOOK.skewRows / 1e4).toFixed(0) }} 万行，平均每行约 {{ skew.meanLength.toFixed(0) }} 个，超过 {{ NOTEBOOK.long }} 个的约 {{ LONG_ROWS }} 行，最长的一行可到 {{ NOTEBOOK.longest }} 个。</p>
   </section>
 </template>

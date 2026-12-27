@@ -3,8 +3,8 @@
  * 新版页面顶栏（F-06；设计稿 Map、Me 画板的顶栏）。
  *
  * 桌面端一行排开：站名、地图 / 冒险者手册 / 我的成长、等级与经验值芯片、亮暗切换。
- * 767px 以下导航收进菜单按钮（键盘可开关、Esc 关闭、点外面关闭、换页自动关闭），
- * 等级芯片收窄成「Lv. 和星数」，保证 375px 下顶栏不溢出。
+ * 1023px 以下（手机和平板）七个链接和等级芯片排不下一行，导航收进菜单按钮
+ * （键盘可开关、Esc 关闭、点外面关闭、换页自动关闭）；767px 以下等级芯片再收窄成「Lv. 和星数」，保证 375px 下顶栏不溢出。
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useData, useRoute, withBase } from 'vitepress'
@@ -115,6 +115,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown)
   background: var(--hg-surface);
   background: color-mix(in srgb, var(--hg-surface) 92%, transparent);
   backdrop-filter: blur(8px);
+  transition: background-color var(--motion-fast) var(--motion-ease-out), border-color var(--motion-fast) var(--motion-ease-out);
 }
 
 .hg-top__inner {
@@ -227,6 +228,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown)
   outline-offset: 2px;
 }
 
+@media (max-width: 1023px) {
+  .hg-top__links {
+    display: none;
+  }
+
+  .hg-top__menu {
+    display: inline-grid;
+  }
+}
+
 @media (max-width: 767px) {
   .hg-top__inner {
     gap: 10px;
@@ -235,14 +246,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown)
 
   .hg-top__logo {
     font-size: 19px;
-  }
-
-  .hg-top__links {
-    display: none;
-  }
-
-  .hg-top__menu {
-    display: inline-grid;
   }
 }
 </style>

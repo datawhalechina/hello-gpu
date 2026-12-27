@@ -7,7 +7,8 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
-import { ONLINE_ORDERS, ONLINE_ROW, onlineSteps, orderedRow, twoPass, valueText, type OnlineOrder } from '../softmax.ts'
+import RichText from '@kit/RichText.vue'
+import { ONLINE_ORDERS, ONLINE_ROW, onlineSteps, orderedRow, twoPass, valueTex, valueText, type OnlineOrder } from '../softmax.ts'
 
 const titleId = `${useId()}-title`
 const COUNT = ONLINE_ROW.length
@@ -27,33 +28,33 @@ const cells = computed(() => row.value.map((x, i) => {
   return { i, x, state, text: { read: '读过', now: '正在读', wait: '没读' }[state] }
 }))
 
-const mText = computed(() => (now.value.k === 0 ? '−∞' : String(now.value.m)))
+const mText = computed(() => (now.value.k === 0 ? '$-\\infty$' : String(now.value.m)))
 const sText = computed(() => valueText(now.value.s))
 
 /** 这一步的算式，写法同 Notebook：s = s · e^(m − m′) + e^(x − m′)。 */
 const formula = computed(() => {
   const st = now.value
-  if (st.x === null) return 'm = −∞，s = 0'
-  const fresh = valueText(Math.exp(st.x - st.m))
-  if (st.k === 1) return `m = ${st.m}，s = e^(${st.x} − ${st.m}) = ${fresh}`
-  if (!st.rebased) return `s = ${valueText(st.prevS)} + e^(${st.x} − ${st.m}) = ${valueText(st.prevS)} + ${fresh} = ${valueText(st.s)}`
-  return `s = ${valueText(st.prevS)} × e^(${st.prevM} − ${st.m}) + e^(${st.x} − ${st.m}) = ${valueText(st.prevS)} × ${valueText(st.scale as number)} + ${fresh} = ${valueText(st.s)}`
+  if (st.x === null) return '$m = -\\infty$，$s = 0$'
+  const [fresh, old, sum] = [Math.exp(st.x - st.m), st.prevS, st.s].map(valueTex)
+  if (st.k === 1) return `$m = ${st.m}$，$s = e^{${st.x}-${st.m}} = ${fresh}$`
+  if (!st.rebased) return `$s = ${old} + e^{${st.x}-${st.m}} = ${old} + ${fresh} = ${sum}$`
+  return `$s = ${old} \\times e^{${st.prevM}-${st.m}} + e^{${st.x}-${st.m}} = ${old} \\times ${valueTex(st.scale as number)} + ${fresh} = ${sum}$`
 })
 
 const readout = computed(() => {
   const st = now.value
   if (st.x === null) {
-    return `一个线程边读边记两个数：见过的最大值 m，从 −∞ 起；以 m 为基准的指数和 s，从 0 起。按 → 读一个数。`
+    return '一个线程边读边记两个数：见过的最大值 $m$，从 $-\\infty$ 起；以 $m$ 为基准的指数和 $s$，从 0 起。按 → 读一个数。'
   }
   let text: string
-  if (st.k === 1) text = `第一个数 ${st.x}：m = ${st.x}，s = e⁰ = 1。`
+  if (st.k === 1) text = `第一个数 ${st.x}：$m = ${st.x}$，$s = e^0 = 1$。`
   else if (st.rebased) {
-    text = `${st.x} 比 m = ${st.prevM} 大，m 换成 ${st.x}。旧的 s = ${valueText(st.prevS)} 是按 ${st.prevM} 算的，先乘 e^(${st.prevM} − ${st.x}) = ${valueText(st.scale as number)} 换到新基准，再加上 e⁰ = 1。`
+    text = `${st.x} 比 $m = ${st.prevM}$ 大，$m$ 换成 ${st.x}。旧的 $s = ${valueTex(st.prevS)}$ 是按 ${st.prevM} 算的，先乘 $e^{${st.prevM}-${st.x}} = ${valueTex(st.scale as number)}$ 换到新基准，再加上 $e^0 = 1$。`
   } else {
-    text = `${st.x} 不比 m = ${st.m} 大：基准不变，s 加上 e^(${st.x} − ${st.m}) = ${valueText(Math.exp(st.x - st.m))}。`
+    text = `${st.x} 不比 $m = ${st.m}$ 大：基准不变，$s$ 加上 $e^{${st.x}-${st.m}} = ${valueTex(Math.exp(st.x - st.m))}$。`
   }
   if (st.k === COUNT) {
-    text += `读完了，一共换了 ${rebases.value} 次基准。两遍的算法先读一遍求 m = ${reference.value.m}，再读一遍求 Σ e^(x − m) = ${valueText(reference.value.s)}；在线算法读一遍就得到同样的两个数。`
+    text += `读完了，一共换了 ${rebases.value} 次基准。两遍的算法先读一遍求 $m = ${reference.value.m}$，再读一遍求 $\\sum e^{x-m} = ${valueTex(reference.value.s)}$；在线算法读一遍就得到同样的两个数。`
   }
   return text
 })
@@ -63,7 +64,7 @@ const readout = computed(() => {
   <section class="os" :aria-labelledby="titleId">
     <header class="os__head">
       <span class="os__eyebrow" aria-hidden="true">LAB</span>
-      <strong :id="titleId" class="os__title">边读边记 m 和 s</strong>
+      <strong :id="titleId" class="os__title"><RichText text="边读边记 $m$ 和 $s$" /></strong>
       <span class="os__tag">示意</span>
     </header>
     <p class="os__rules">
@@ -84,23 +85,23 @@ const readout = computed(() => {
 
     <div class="os__state">
       <p class="os__box">
-        <span>见过的最大值 m</span>
-        <b>{{ mText }}</b>
+        <span><RichText text="见过的最大值 $m$" /></span>
+        <b><RichText :text="mText" /></b>
       </p>
       <p class="os__box">
-        <span>以 m 为基准的指数和 s</span>
-        <b>{{ sText }}</b>
+        <span><RichText text="以 $m$ 为基准的指数和 $s$" /></span>
+        <b><RichText :text="sText" /></b>
       </p>
       <p class="os__box">
         <span>换过几次基准</span>
         <b>{{ rebases }} 次</b>
       </p>
     </div>
-    <p class="os__formula" translate="no">{{ formula }}</p>
+    <p class="os__formula" translate="no"><RichText :text="formula" /></p>
 
-    <p class="os__readout" aria-live="polite">{{ readout }}</p>
+    <p class="os__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="os__note">
-      HIP 版的代码每读一个数都乘一次 e^(m − m′)，最大值没变时乘的是 e⁰ = 1：每个数多算一次指数。Triton 版每读一段才乘一次。
+      HIP 版的代码每读一个数都乘一次 <RichText text="$e^{m-m'}$，" />最大值没变时乘的是 <RichText text="$e^0 = 1$：" />每个数多算一次指数。Triton 版每读一段才乘一次。
     </p>
   </section>
 </template>
@@ -244,8 +245,8 @@ const readout = computed(() => {
 }
 
 .os__box span {
-  color: var(--hg-ink-3);
-  font-size: 12px;
+  color: var(--hg-ink-2);
+  font-size: 14px;
 }
 
 .os__box b {
@@ -253,15 +254,13 @@ const readout = computed(() => {
   font-size: 20px;
 }
 
-/* 这一步的算式：等宽字，不套行内代码的框。 */
+/* 这一步的算式 */
 .os__formula {
   margin: 0;
-  padding: 8px 12px;
+  padding: 10px 14px;
   border-left: 3px solid var(--hg-accent);
   background: var(--hg-surface-2);
-  font-family: var(--hg-font-mono);
-  font-size: 13px;
-  overflow-wrap: anywhere;
+  font-size: 16px;
 }
 
 .os__readout {

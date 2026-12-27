@@ -10,6 +10,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import type { Route } from '../../route-advanced/launch.ts'
 import { NOTEBOOK_COLS, ROW_BLOCK, ROW_GROUP_THREADS, TEAM_ROW, TEAM_SIZE, TEAM_STEPS, teamLedger, teamPlan, valueText } from '../softmax.ts'
 
@@ -42,7 +43,7 @@ const names = computed(() => (props.route === 'hip'
       stride: 'BLOCK',
       max: 'tl.max(m, axis=0)',
       sum: 'tl.sum(s, axis=0)',
-      real: `Notebook 里 BLOCK = ${ROW_BLOCK}，一个 program 管一行 ${NOTEBOOK_COLS} 个数，每个位置管 ${NOTEBOOK_COLS / ROW_BLOCK} 列`,
+      real: `Notebook 里 \`BLOCK = ${ROW_BLOCK}\`，一个 program 管一行 ${NOTEBOOK_COLS} 个数，每个位置管 ${NOTEBOOK_COLS / ROW_BLOCK} 列`,
     }))
 
 /** 每一横排是循环的一圈：第 lap 圈读第 4·lap 到 4·lap + 3 列。 */
@@ -63,7 +64,7 @@ const laps = computed(() => Array.from({ length: LAPS }, (_, lap) => ({
   }),
 })))
 
-const workerM = computed(() => PLAN.workers.map((w) => (step.value === 0 ? '−∞' : step.value === 1 ? w.max.toFixed(1) : ROW_MAX)))
+const workerM = computed(() => PLAN.workers.map((w) => (step.value === 0 ? '$-\\infty$' : step.value === 1 ? w.max.toFixed(1) : ROW_MAX)))
 const workerS = computed(() => PLAN.workers.map((w) => (step.value < 3 ? '0' : step.value === 3 ? valueText(w.sum) : ROW_SUM)))
 
 const merged = computed(() => ({
@@ -74,12 +75,12 @@ const merged = computed(() => ({
 const caption = computed(() => {
   const n = names.value
   return [
-    `还没开始：每个${n.who}的 m = −∞，s = 0`,
+    `还没开始：每个${n.who}的 $m = -\\infty$，$s = 0$`,
     '第一遍：各自求最大值',
     `${n.max}：合成整行的最大值`,
-    '第二遍：各自求 Σ e^(x − m)',
+    '第二遍：各自求 $\\sum e^{x-m}$',
     `${n.sum}：合成整行的指数和`,
-    '第三遍：写 e^(x − m) ÷ s',
+    '第三遍：写 $e^{x-m} / s$',
   ][step.value]
 })
 
@@ -87,17 +88,17 @@ const readout = computed(() => {
   const n = names.value
   switch (step.value) {
     case 0:
-      return `一行 ${COLS} 个数交给${n.group}（示意）。${n.who} t 从第 t 列起，每次隔 ${n.stride} = ${TEAM_SIZE} 列取一个：表里一竖排归一个${n.who}，一横排是循环的一圈，相邻的${n.who}读相邻的数。按 → 走一步。`
+      return `一行 ${COLS} 个数交给${n.group}（示意）。${n.who} $t$ 从第 $t$ 列起，每次隔 ${n.stride} = ${TEAM_SIZE} 列取一个：表里一竖排归一个${n.who}，一横排是循环的一圈，相邻的${n.who}读相邻的数。按 → 走一步。`
     case 1:
       return `第一遍：每个${n.who}把自己那一竖排读一遍，记下最大值。${n.who} ${TOP_WORKER} 手里是 ${ROW_MAX}，别的${n.who}还不知道。`
     case 2:
-      return `${n.max}：${TEAM_SIZE} 个 m 合成整行的最大值 ${ROW_MAX}，每个${n.who}都拿到一份。第二遍每个数都要减它，所以谁都不能少。`
+      return `\`${n.max}\`：${TEAM_SIZE} 个 $m$ 合成整行的最大值 ${ROW_MAX}，每个${n.who}都拿到一份。第二遍每个数都要减它，所以谁都不能少。`
     case 3:
-      return `第二遍：每个${n.who}把自己那一竖排再读一遍，算 e^(x − ${ROW_MAX}) 加起来。每个${n.who}只有自己那一份。`
+      return `第二遍：每个${n.who}把自己那一竖排再读一遍，算 $e^{x-${ROW_MAX}}$ 加起来。每个${n.who}只有自己那一份。`
     case 4:
-      return `${n.sum}：合成整行的指数和 ${ROW_SUM}，每个${n.who}都拿到一份。`
+      return `\`${n.sum}\`：合成整行的指数和 ${ROW_SUM}，每个${n.who}都拿到一份。`
     default:
-      return `第三遍：每个${n.who}把自己那一竖排读第三遍，写出 e^(x − m) ÷ s，这一行的结果加起来是 1。三遍各把这一行读一遍，写一遍；最少只要读一遍、写一遍。`
+      return `第三遍：每个${n.who}把自己那一竖排读第三遍，写出 $e^{x-m} / s$，这一行的结果加起来是 1。三遍各把这一行读一遍，写一遍；最少只要读一遍、写一遍。`
   }
 })
 </script>
@@ -110,7 +111,7 @@ const readout = computed(() => {
       <span class="rt__tag">示意</span>
     </header>
     <p class="rt__rules">
-      表把这一行折成 {{ TEAM_SIZE }} 列：一竖排归一个{{ names.who }}，一横排是循环的一圈。{{ names.real }}，分工一样。
+      表把这一行折成 {{ TEAM_SIZE }} 列：一竖排归一个{{ names.who }}，一横排是循环的一圈。<RichText :text="names.real" />，分工一样。
     </p>
 
     <div class="rt__knobs">
@@ -118,7 +119,7 @@ const readout = computed(() => {
     </div>
 
     <table class="rt__table">
-      <caption class="rt__caption">{{ caption }}</caption>
+      <caption class="rt__caption"><RichText :text="caption" /></caption>
       <colgroup>
         <col class="rt__lapcol" />
         <col v-for="w in PLAN.workers" :key="w.id" />
@@ -145,11 +146,11 @@ const readout = computed(() => {
       </tbody>
       <tfoot>
         <tr>
-          <th scope="row">m</th>
-          <td v-for="(v, t) in workerM" :key="t" :class="{ 'is-merged': step >= 2 }">{{ v }}</td>
+          <th scope="row"><RichText text="$m$" /></th>
+          <td v-for="(v, t) in workerM" :key="t" :class="{ 'is-merged': step >= 2 }"><RichText :text="v" /></td>
         </tr>
         <tr>
-          <th scope="row">s</th>
+          <th scope="row"><RichText text="$s$" /></th>
           <td v-for="(v, t) in workerS" :key="t" :class="{ 'is-merged': step >= 4 }">{{ v }}</td>
         </tr>
       </tfoot>
@@ -157,11 +158,11 @@ const readout = computed(() => {
 
     <dl class="rt__ledger">
       <div class="rt__stat">
-        <dt>整行的 m</dt>
+        <dt><RichText text="整行的 $m$" /></dt>
         <dd>{{ merged.m }}</dd>
       </div>
       <div class="rt__stat">
-        <dt>整行的 s</dt>
+        <dt><RichText text="整行的 $s$" /></dt>
         <dd>{{ merged.s }}</dd>
       </div>
       <div class="rt__stat">
@@ -174,7 +175,7 @@ const readout = computed(() => {
       </div>
     </dl>
 
-    <p class="rt__readout" aria-live="polite">{{ readout }}</p>
+    <p class="rt__readout" aria-live="polite"><RichText :text="readout" /></p>
   </section>
 </template>
 

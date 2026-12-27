@@ -12,9 +12,24 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 
 from .codes import METRIC_NAME, _show, count, positive
+
+
+#: 说明里的公式只用到这几种写法；别的符号照原样写（≥、× 这些不用 TeX）。
+_TEX_WORDS = re.compile(r"\\(?:text|mathrm|operatorname)\{([^{}]*)\}")
+_MARKS = re.compile(r"`([^`]+)`|\$([^$]+)\$")
+
+
+def plain(text: str) -> str:
+    """一颗星的说明在终端里的写法。
+
+    说明里的 `代码` 和 $公式$ 是给网页排版用的（05-writing.md 第 8 节），终端里去掉标记：
+    「$\\text{起点的耗时} / \\text{最终版本的耗时}$ 不小于 1.2」写成「起点的耗时 / 最终版本的耗时 不小于 1.2」。
+    """
+    return _MARKS.sub(lambda m: m[1] or _TEX_WORDS.sub(r"\1", m[2]), text)
 
 
 def check_rule(rule) -> None:

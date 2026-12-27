@@ -10,6 +10,7 @@ import {
   gpuopenSlot, groupsOf, intensityOf, isaSlot, kRangeText, laneHolds, maxOf, minSubnormalOf, opCount, opsStarting,
   parseCompareTable, peakOf, roundTo, spacingAtOne, speedText, storedText, vgprCount, wmmaOperands,
 } from '../../docs/trial/gemm-matrix-cores/matrix.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 3-8 GEMM 二：WMMA 的数据布局（ISA 7.12.2 节）、格式的舍入和范围（ISA 7.5 节，核对 PyTorch 的 .to()）、峰值（GPUOpen 的
@@ -265,7 +266,7 @@ test('正文说的探索二：Triton 的 BF16、FP8、BF8 各是一条 WMMA；BF
   assert.deepEqual(TRITON_FORMATS.BF16.wmma, ['v_wmma_f32_16x16x16_bf16'])
   assert.deepEqual(TRITON_FORMATS.FP8.wmma, ['v_wmma_f32_16x16x16_fp8_fp8'])
   assert.deepEqual(TRITON_FORMATS.BF8.wmma, ['v_wmma_f32_16x16x16_bf8_bf8'])
-  assert.equal(storedText(maxOf(formatById('BF16'))), '3.3895314 × 10³⁸')
+  assert.equal(textOf(storedText(maxOf(formatById('BF16')))), '3.3895314 × 10³⁸')
 })
 
 test('正文说的探索三：账同 hg.tiles(dtype=torch.float16)，wmma_lds 每个 wave 读 2 + 2 份、做 4 条，Triton 的 wave 怎么排', () => {
@@ -404,7 +405,7 @@ test('正文按参考记录写的说法：六种格式差多少；两个库差�
     const perBit = (F[b.id].error / F[a.id].error) ** (1 / (a.bits.man - b.bits.man))
     assert.ok(perBit > 1.5 && perBit < 2.5, `${a.id} → ${b.id}：每少一位，误差 × ${perBit}`)
   }
-  assert.equal(errorText(F.FP16.error), '3.6 × 10⁻⁴')
+  assert.equal(textOf(errorText(F.FP16.error)), '3.6 × 10⁻⁴')
   for (const id of ['FP8', 'BF8']) assert.ok(F.FP16.ms / F[id].ms > 1.65 && F.FP16.ms / F[id].ms < 1.85, id)
   assert.ok(F.INT8.ms > F.FP8.ms && F.INT8.ms < F.FP16.ms)
   // 动手第三段（rocBLAS 的耗时 ÷ 这一行的）：HIP 两个库差不多，wmma_lds 比 wmma_naive 快、不到库的四成；Triton 两个库差不多，块越大越快

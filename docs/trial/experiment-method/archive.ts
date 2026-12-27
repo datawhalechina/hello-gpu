@@ -51,7 +51,7 @@ export const TABLE_SOURCES: readonly TableSource[] = [
   {
     id: 'gemm-tiling-hip', stage: 'trial-gemm-tiling', route: 'hip',
     entry: 'trial-gemm-tiling/hip-rx-9070-xt-2026-12-23', cell: '附：同一个 mine 换 T，和 torch.mm 比',
-    about: 'FP32 矩阵乘：每个线程算 T × T 个输出', shapes: [BIG_MM, SMALL_MM],
+    about: 'FP32 矩阵乘：每个线程算 $T \\times T$ 个输出', shapes: [BIG_MM, SMALL_MM],
   },
   {
     id: 'gemm-tiling-triton', stage: 'trial-gemm-tiling', route: 'triton',
@@ -71,7 +71,7 @@ export const TABLE_SOURCES: readonly TableSource[] = [
   {
     id: 'attention-triton', stage: 'trial-attention', route: 'triton',
     entry: 'trial-attention/triton-rx-9070-xt-2026-12-23', cell: '附：几种块比一比',
-    about: 'FP16 attention：块多大、几个 wave、流水几级', shapes: [{ name: '长序列', note: '8 个 head，N = L = 8192，d = 64' }],
+    about: 'FP16 attention：块多大、几个 wave、流水几级', shapes: [{ name: '长序列', note: '8 个 head，$N = L = 8192$，$d = 64$' }],
   },
 ]
 
@@ -341,7 +341,7 @@ export function negativeRecordsOf(loopText: string, rows: LoopRow[], tables: Sha
       where: `${loop} 的闭环，HIP 路线，${checked}，屋顶调到 2 才轮到交它`,
       measured: `配对改进的中位数 ${r4.gain}，噪声带 ${r4.noise}，候选更快 ${r4.wins}`,
       verdict: '不收：落在噪声带里',
-      boundary: `拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = ${roof}，已经贴近屋顶，归带宽管：少一次乘法，一个字节也没少搬。算得多、搬得少的 kernel 上没量过`,
+      boundary: `$\\frac{\\text{拷贝一遍 x 的耗时}}{\\text{当前版本的耗时}} = ${roof}$，已经贴近屋顶，归带宽管：少一次乘法，一个字节也没少搬。算得多、搬得少的 kernel 上没量过`,
     },
     {
       id: 'attention-stages', kind: 'slower', stage: 'trial-attention', route: 'triton', entry: att.entry,

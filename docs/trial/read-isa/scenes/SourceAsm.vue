@@ -10,6 +10,7 @@
  * 顺序里，方向键挪，回车或空格选它来自的那一行。
  */
 import { computed, nextTick, ref, useId, watch } from 'vue'
+import RichText from '@kit/RichText.vue'
 import Knob from '@kit/Knob.vue'
 import {
   ARCH, KIND_INFO, KINDS, kindText, lineOf, lineSummaries, registersOf, rowsAt, sampleOf, toolOf, tokensOf,
@@ -224,7 +225,7 @@ function onRowKey(event: KeyboardEvent) {
       </p>
       <ul v-else class="sa__legend" aria-label="这段汇编里的指令类别">
         <li v-for="kind in kindsUsed" :key="kind">
-          <span class="sa__kind" :class="KIND_CLASS[kind]">{{ kind }}</span>{{ KIND_INFO[kind].what }}
+          <span class="sa__kind" :class="KIND_CLASS[kind]">{{ kind }}</span><RichText :text="KIND_INFO[kind].what" />
         </li>
       </ul>
     </div>
@@ -456,14 +457,21 @@ function onRowKey(event: KeyboardEvent) {
 .k8 { --k: var(--hg-ink-3); }
 
 /* 按寄存器上色：全组一份的（标量）紫，每个 lane 一份的（向量）蓝，常数琥珀；按类别时只给助记符着色。 */
-.is-reg .t-scalar,
-.sa__reg.t-scalar {
+.is-reg .t-scalar {
   color: var(--hg-group-2);
 }
 
-.is-reg .t-vector,
-.sa__reg.t-vector {
+/* 代码区外面的说明跟着亮暗切换，用同色系里能当文字的那一档。 */
+.sa__reg.t-scalar {
+  color: var(--hg-violet-ink);
+}
+
+.is-reg .t-vector {
   color: var(--hg-group-0);
+}
+
+.sa__reg.t-vector {
+  color: var(--hg-sky-ink);
 }
 
 .is-reg .t-const {

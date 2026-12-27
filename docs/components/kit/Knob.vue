@@ -8,10 +8,14 @@
  *   <Knob label="组数" code="gridDim.x" :min="1" :max="8" unit="组" v-model="gridDim" />
  *   <Knob label="边界检查" mode="switch" on="已加上" off="没有" v-model="guard" />
  *
+ * 名字、选项里的公式写成 `$…$`（RichText），给读屏软件的标签自动换成纯文字。
+ *
  * 模式不写时自己判断：给了 options 是分段，modelValue 是布尔值是开关，其余是步进器。
  * 键盘：分段和步进用 ← → ↑ ↓ 换值、Home / End 跳到两端，开关用空格或回车。
  */
 import { computed, ref } from 'vue'
+import { plainText } from '@course/richText.ts'
+import RichText from './RichText.vue'
 
 type Mode = 'seg' | 'step' | 'switch'
 type Value = number | string | boolean
@@ -52,7 +56,8 @@ const mode = computed<Mode>(() => {
   return typeof props.modelValue === 'boolean' ? 'switch' : 'step'
 })
 
-const groupLabel = computed(() => (props.code ? `${props.label}（${props.code}）` : props.label))
+const labelText = computed(() => plainText(props.label))
+const groupLabel = computed(() => (props.code ? `${labelText.value}（${props.code}）` : labelText.value))
 
 const items = computed<KnobOption[]>(() =>
   (props.options ?? []).map((o) => (typeof o === 'object' ? o : { value: o })),
@@ -130,7 +135,7 @@ function onStepKey(event: KeyboardEvent) {
 <template>
   <div class="hg-knob" :class="[`is-${mode}`, { 'is-disabled': disabled }]">
     <span class="hg-knob__label">
-      {{ label }}
+      <span><RichText :text="label" /></span>
       <code v-if="code">{{ code }}</code>
     </span>
 
@@ -154,7 +159,7 @@ function onStepKey(event: KeyboardEvent) {
         :disabled="disabled"
         @click="set(option.value)"
       >
-        {{ option.label ?? option.value }}{{ unit }}
+        <RichText :text="`${option.label ?? option.value}${unit}`" />
       </button>
     </div>
 
@@ -168,7 +173,7 @@ function onStepKey(event: KeyboardEvent) {
       <button
         type="button"
         class="hg-knob__button"
-        :aria-label="`${label}减 ${step}`"
+        :aria-label="`${labelText}减 ${step}`"
         :disabled="disabled || atMin"
         @click="bump(-1)"
       >
@@ -178,7 +183,7 @@ function onStepKey(event: KeyboardEvent) {
       <button
         type="button"
         class="hg-knob__button"
-        :aria-label="`${label}加 ${step}`"
+        :aria-label="`${labelText}加 ${step}`"
         :disabled="disabled || atMax"
         @click="bump(1)"
       >
@@ -198,10 +203,10 @@ function onStepKey(event: KeyboardEvent) {
       @click="set(!checked)"
     >
       <span class="hg-knob__track" aria-hidden="true"><i class="hg-knob__thumb" /></span>
-      <span class="hg-knob__state">{{ checked ? on : off }}</span>
+      <span class="hg-knob__state"><RichText :text="checked ? on : off" /></span>
     </button>
 
-    <span class="hg-knob__caption">{{ caption }}</span>
+    <span class="hg-knob__caption"><RichText :text="caption" /></span>
   </div>
 </template>
 
@@ -276,7 +281,7 @@ function onStepKey(event: KeyboardEvent) {
   box-shadow: var(--hg-shadow);
 }
 
-.hg-knob__option:not(:disabled):hover,
+.hg-knob__option:not(:disabled):not(.is-on):hover,
 .hg-knob__button:not(:disabled):hover {
   color: var(--hg-ink);
   background: var(--hg-surface);

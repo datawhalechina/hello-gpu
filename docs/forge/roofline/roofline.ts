@@ -45,11 +45,8 @@ export function countText(count: number): string {
   return String(count)
 }
 
-const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹'
-/** 2 的幂写成上标：26 → 2²⁶。 */
-export function powerText(exponent: number): string {
-  return `2${String(exponent).split('').map((d) => SUP[Number(d)]).join('')}`
-}
+/** 2 的几次方，写成公式：26 → `$2^{26}$`。 */
+export const powerText = (exponent: number) => `$2^{${exponent}}$`
 
 // ── 峰值从哪来 ──────────────────────────────────────────────────────────────
 

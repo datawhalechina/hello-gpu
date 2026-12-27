@@ -44,7 +44,7 @@ const pCollide = [
 ]
 
 const pOob = [
-  { label: '它们什么都不做', why: '它们和别的线程照着同一张工作单做。工作单让它们写 c[i]，它们就会写。' },
+  { label: '它们什么都不做', why: '它们和别的线程照着同一张工作单做。工作单让它们写 `c[i]`，它们就会写。' },
   { label: '写到数组后面的内存里，可能弄坏别的数据', correct: true, why: '数组后面的内存可能存着别的数据，越界写会把它悄悄改掉。' },
   { label: 'GPU 会自动拦住', why: 'GPU 不检查数组有多长。写到哪里，完全由代码决定。' },
   { label: '我不确定', why: '不确定也没关系，下面切换一下边界检查看看。' },
@@ -52,7 +52,7 @@ const pOob = [
 
 const pAgent = [
   { label: '把组数调大，多派线程', why: '13 个数已经全部算对了。多派线程只会多出更多越界写。' },
-  { label: '加上边界检查 if (i < n)', correct: true, why: '观察里唯一的问题是越界写，边界检查正好解决它。' },
+  { label: '加上边界检查 `if (i < n)`', correct: true, why: '观察里唯一的问题是越界写，边界检查正好解决它。' },
   { label: '把每组线程数改小', why: '改每组线程数只是换一种派法：派少了有的数没人算，派多了照样越界。管住多出来的线程，要靠边界检查。' },
 ]
 
@@ -69,12 +69,12 @@ const checkpoint = [
     q: '接上一题：如果不加边界检查，会有几个线程写到数组外面？',
     options: [
       { label: '0 个', why: '派出了 32 个线程，比 30 个像素多。' },
-      { label: '2 个', correct: true, why: '32 − 30 = 2，也就是全局下标为 30 和 31 的两个线程。' },
+      { label: '2 个', correct: true, why: '$32 - 30 = 2$，也就是全局下标为 30 和 31 的两个线程。' },
       { label: '8 个', why: '多出来的不是一整组，只是最后一组里的 2 个线程。' },
     ],
   },
   {
-    q: '还是每组 8 个线程。第 3 组（blockIdx.x = 3）里排第 5 的线程（threadIdx.x = 5），调亮下标是几的像素？',
+    q: '还是每组 8 个线程。第 3 组（`blockIdx.x = 3`）里排第 5 的线程（`threadIdx.x = 5`），调亮下标是几的像素？',
     options: [
       { label: '8', why: '这是 3 + 5，少乘了每组的线程数。' },
       { label: '29', correct: true, why: '前面有 3 组、每组 8 个，共 24 个线程；再加上自己的 5，就是 29。' },
@@ -117,7 +117,7 @@ const checkpoint = [
 
 上一关的工作单让每个线程按 `i = threadIdx.x` 拿数。线程分了组，还这样拿会怎样？
 
-<Predict :stage="S" id="p-collide" question="如果每个线程都按 i = threadIdx.x 去拿数，会发生什么？" :options="pCollide">
+<Predict :stage="S" id="p-collide" question="如果每个线程都按 `i = threadIdx.x` 去拿数，会发生什么？" :options="pCollide">
 
 动手看看。试着调一调每组几个线程、派几组，看问题会不会消失。
 
@@ -220,9 +220,9 @@ add[blocks, threads](d_a, d_b, d_c, n)
 </template>
 </LangCode>
 
-<DeepDive title="组数为什么写成 (n + threads − 1) / threads？">
+<DeepDive title="组数为什么写成 `(n + threads - 1) / threads`？">
 
-这是「向上取整」的整数写法。以 n = 10、每组 4 个线程为例：(10 + 3) / 4 = 13 / 4，整数相除得 3，正好是需要的组数。如果直接写 10 / 4，会得到 2，最后 2 个数就没人算了。
+这是「向上取整」的整数写法。以 `n = 10`、每组 4 个线程为例：$(10 + 3) / 4 = 13 / 4$，整数相除得 3，正好是需要的组数。如果直接写 `10 / 4`，会得到 2，最后 2 个数就没人算了。
 
 HIP 里两个整数相除，结果自动去掉小数部分；Python 里要用 `//` 才是整除，`/` 会得到小数。
 

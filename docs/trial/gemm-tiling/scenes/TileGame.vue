@@ -11,12 +11,14 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   ARCH, BIG, HANDS_ON, HIP_BLOCK, HIP_TS, LDS_PER_GROUP, MAX_VGPRS, SIMDS, SMALL, TINY, TRITON_BK, TRITON_BLOCKS,
   TRITON_WARPS, WAVE_MIN, bestOf, bytesText, hipChoiceOf, judge, kibText, numText, tritonChoiceOf, type Choice, type Route,
 } from '../gemm.ts'
 import { LDS_PER_WGP, LIMITER_NAMES, wavesText } from '../../occupancy/occupancy.ts'
 import { stageById } from '@course/outline.ts'
+import { texNumber } from '@course/richText.ts'
 
 const props = defineProps<{ route: Route }>()
 
@@ -36,7 +38,7 @@ const KERNEL_OPTIONS = [
   { value: 'tiled', label: 'tiled（一份）' },
   { value: 'double_buf', label: 'double_buf（两份）' },
 ]
-const T_OPTIONS = HIP_TS.map((t) => ({ value: t, label: `T=${t}` }))
+const T_OPTIONS = HIP_TS.map((t) => ({ value: t, label: `$T = ${t}$` }))
 const BLOCK_OPTIONS = TRITON_BLOCKS.map(([bm, bn], i) => ({ value: i, label: `${bm}×${bn}` }))
 const WARP_OPTIONS = TRITON_WARPS.map((w) => ({ value: w, label: String(w) }))
 
@@ -60,7 +62,7 @@ const mark = (ok: boolean) => (ok ? '✓' : '✗')
 
 const reuseText = computed(() => {
   const { BM, BN, BK } = plan.value
-  return `块 ${BM} × ${BN}，K 一圈走 ${BK}：读进来的 A 的每个数用 ${BN} 次、B 的用 ${BM} 次。一共读 ${bytesText(v.value.read)}，`
+  return `块 ${BM} × ${BN}，$K$ 一圈走 ${BK}：读进来的 $A$ 的每个数用 ${BN} 次、$B$ 的用 ${BM} 次。一共读 ${bytesText(v.value.read)}，`
     + `是最少的 ${numText(v.value.read / v.value.minRead)} 倍；一共 ${v.value.groups.toLocaleString('en-US')} 组。`
 })
 
@@ -68,9 +70,9 @@ const ldsText = computed(() => {
   const { ldsPlan, lds, pass } = v.value
   const copies = plan.value.buffers > 1 ? `（${plan.value.buffers} 份）` : ''
   const built = choice.value.built ? `，编出来 ${kibText(lds)}` : '（没编，按账上的算）'
-  if (!pass.lds) return `账上 A、B 各一块${copies} ${kibText(ldsPlan)}${built}：超过一组最多的 ${kibText(LDS_PER_GROUP)}，启动不了。`
+  if (!pass.lds) return `账上 $A$、$B$ 各一块${copies} ${kibText(ldsPlan)}${built}：超过一组最多的 ${kibText(LDS_PER_GROUP)}，启动不了。`
   const fit = Math.floor(LDS_PER_WGP / (Math.ceil(lds / 1024) * 1024))
-  return `账上 A、B 各一块${copies} ${kibText(ldsPlan)}${built}。一组最多 ${kibText(LDS_PER_GROUP)}，放得下；`
+  return `账上 $A$、$B$ 各一块${copies} ${kibText(ldsPlan)}${built}。一组最多 ${kibText(LDS_PER_GROUP)}，放得下；`
     + `一个 WGP 的 ${kibText(LDS_PER_WGP)} 按 LDS 住得下 ${fit} 组。`
 })
 
@@ -84,7 +86,7 @@ const regsText = computed(() => {
 
 const wavesLine = computed(() => {
   const { resident, limiter, work, live, wavesPerGroup, groups } = v.value
-  const workText = `活够分的：${groups.toLocaleString('en-US')} 组 × ${wavesPerGroup} 个 wave ÷ ${SIMDS} 条 SIMD = ${wavesText(work)} 个`
+  const workText = `活够分的：$${texNumber(groups)} \\text{ 组} \\times ${wavesPerGroup} \\text{ 个 wave} / ${SIMDS} \\text{ 条 SIMD} = ${wavesText(work)}$ 个`
   if (resident === null || live === null) return `前两笔账没过，算不了。${workText}。`
   const names = limiter.map((k) => LIMITER_NAMES[k]).join('、')
   return `资源让一条 SIMD 住 ${wavesText(resident)} 个（卡在 ${names}，${OCC_CODE} 的算法）；${workText}。两样取小的：平均住 ${wavesText(live)} 个。`
@@ -96,7 +98,7 @@ const fix = computed(() => {
   if (!r.pass.regs) {
     const maxWarps = TRITON_WARPS[TRITON_WARPS.length - 1]
     const how = props.route === 'hip'
-      ? '把 T 改小，每个线程少算几个数。'
+      ? '把 $T$ 改小，每个线程少算几个数。'
       : warps.value < maxWarps
         ? '多派几个 wave（num_warps 改大），每个线程分到的就少；或者块小一点。'
         : `num_warps 已经是 ${maxWarps}：块小一点，每个线程分到的就少。`
@@ -116,9 +118,9 @@ const verdict = computed(() => {
   if (r.intensity === top) {
     const others = best.value.choices.filter((c) => c.id !== choice.value.id).map((c) => c.label)
     const tail = others.length ? `一样高的还有 ${others.join('、')}。` : ''
-    return { ok: true, text: `三笔账都过了，复用 ${numText(r.intensity)} FLOP/字节：${n.value}³ 上过关的里面，它最高。${tail}` }
+    return { ok: true, text: `三笔账都过了，复用 ${numText(r.intensity)} FLOP/字节：$${n.value}^3$ 上过关的里面，它最高。${tail}` }
   }
-  return { ok: true, text: `三笔账都过了，复用 ${numText(r.intensity)} FLOP/字节。${n.value}³ 上过关的最高能到 ${numText(top)}：块再大一点试试。` }
+  return { ok: true, text: `三笔账都过了，复用 ${numText(r.intensity)} FLOP/字节。$${n.value}^3$ 上过关的最高能到 ${numText(top)}：块再大一点试试。` }
 })
 
 function showBest() {
@@ -134,8 +136,8 @@ function showBest() {
 }
 
 const setup = computed(() => (props.route === 'hip'
-  ? `Notebook 里的 tiled、double_buf：每组 ${HIP_BLOCK} 个线程排成 16 × 16，每个线程算 T × T 个数，块是 16T × 16T，K 一圈走 16。`
-  : `Notebook 动手第二段的 matmul_kernel：K 一圈走 ${TRITON_BK}，num_stages = 1；一个 program 是一组，num_warps 个 wave。`))
+  ? `Notebook 里的 \`tiled\`、\`double_buf\`：每组 ${HIP_BLOCK} 个线程排成 16 × 16，每个线程算 $T \\times T$ 个数，块是 $16T \\times 16T$，$K$ 一圈走 16。`
+  : `Notebook 动手第二段的 \`matmul_kernel\`：$K$ 一圈走 ${TRITON_BK}，\`num_stages = 1\`；一个 program 是一组，\`num_warps\` 个 wave。`))
 </script>
 
 <template>
@@ -145,16 +147,16 @@ const setup = computed(() => (props.route === 'hip'
       <strong :id="titleId" class="tg__title">tile 选择游戏</strong>
       <span class="tg__tag">规则示意 · 寄存器是参考机器上编的</span>
     </header>
-    <p class="tg__rules">委托：给 {{ n }}³ 的 FP32 矩阵乘挑一种分块。三笔账都要过，过了的里面，复用越高越好。{{ setup }}</p>
+    <p class="tg__rules">委托：给 <RichText :text="`$${n}^3$`" /> 的 FP32 矩阵乘挑一种分块。三笔账都要过，过了的里面，复用越高越好。<RichText :text="setup" /></p>
 
     <div class="tg__knobs">
-      <Knob label="矩阵多大" code="M = N = K" :options="SIZE_OPTIONS" v-model="n" />
+      <Knob label="矩阵多大 $M = N = K$" :options="SIZE_OPTIONS" v-model="n" />
       <template v-if="route === 'hip'">
         <Knob label="写法（LDS 几份）" :options="KERNEL_OPTIONS" v-model="kernel" />
-        <Knob label="每个线程算 T × T 个" code="T" :options="T_OPTIONS" v-model="t" />
+        <Knob label="每个线程算 $T \times T$ 个" :options="T_OPTIONS" v-model="t" />
       </template>
       <template v-else>
-        <Knob label="块" code="BM × BN" :options="BLOCK_OPTIONS" v-model="blockIndex" />
+        <Knob label="块 $\mathrm{BM} \times \mathrm{BN}$" :options="BLOCK_OPTIONS" v-model="blockIndex" />
         <Knob label="一组几个 wave" code="num_warps" :options="WARP_OPTIONS" v-model="warps" />
       </template>
     </div>
@@ -165,36 +167,36 @@ const setup = computed(() => (props.route === 'hip'
           <strong>复用</strong>
           <span class="tg__num">{{ numText(v.intensity) }} FLOP/字节</span>
         </div>
-        <p class="tg__why">{{ reuseText }}</p>
+        <p class="tg__why"><RichText :text="reuseText" /></p>
       </li>
       <li class="tg__row" :class="v.pass.lds ? 'is-pass' : 'is-fail'">
         <div class="tg__row-head">
           <strong><span class="tg__mark">{{ mark(v.pass.lds) }}</span> LDS 放得下</strong>
           <span class="tg__num">{{ kibText(v.lds) }}</span>
         </div>
-        <p class="tg__why">{{ ldsText }}</p>
+        <p class="tg__why"><RichText :text="ldsText" /></p>
       </li>
       <li class="tg__row" :class="v.pass.regs ? 'is-pass' : 'is-fail'">
         <div class="tg__row-head">
           <strong><span class="tg__mark">{{ mark(v.pass.regs) }}</span> 寄存器放得下</strong>
           <span class="tg__num">{{ v.vgpr === null ? '—' : `${v.vgpr} 个` }}</span>
         </div>
-        <p class="tg__why">{{ regsText }}</p>
+        <p class="tg__why"><RichText :text="regsText" /></p>
       </li>
       <li class="tg__row" :class="v.pass.waves ? 'is-pass' : 'is-fail'">
         <div class="tg__row-head">
           <strong><span class="tg__mark">{{ mark(v.pass.waves) }}</span> 住得够：一条 SIMD 平均 ≥ {{ WAVE_MIN }} 个 wave</strong>
           <span class="tg__num">{{ v.live === null ? '—' : `${wavesText(v.live)} 个` }}</span>
         </div>
-        <p class="tg__why">{{ wavesLine }}</p>
+        <p class="tg__why"><RichText :text="wavesLine" /></p>
       </li>
     </ol>
 
     <p class="tg__readout" :class="verdict.ok ? 'is-pass' : 'is-fail'" aria-live="polite">
-      <span class="tg__mark">{{ mark(verdict.ok) }}</span> {{ verdict.text }}
+      <span class="tg__mark">{{ mark(verdict.ok) }}</span> <RichText :text="verdict.text" />
     </p>
     <div class="tg__actions">
-      <button type="button" class="tg__btn" @click="showBest">看 {{ n }}³ 上最好的</button>
+      <button type="button" class="tg__btn" @click="showBest">看 <RichText :text="`$${n}^3$`" /> 上最好的</button>
     </div>
     <p class="tg__note">规则是示意：LDS 一组最多 {{ kibText(LDS_PER_GROUP) }} 出自 ISA 2.3 节；VGPR、scratch、编出来的 LDS 取参考机器上编的 {{ ARCH }} 样例；「平均至少 {{ WAVE_MIN }} 个 wave」和「组平均分到每条 SIMD」是这里定的简化，不是手册里的规定。哪种真的最快，要在卡上量。</p>
   </section>

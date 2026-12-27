@@ -8,6 +8,7 @@
  * （challenge.ts 的 seatsText）跟着寄存器的旋钮马上变（03 第 1 节第 4 条）。数都是模拟。
  */
 import { computed } from 'vue'
+import RichText from '@kit/RichText.vue'
 import { LANE_VGPRS, SLOTS, occupancyOf, percent, seatsOf, seatsText } from '../challenge.ts'
 
 const props = defineProps<{ vgprs: number }>()
@@ -17,7 +18,7 @@ const seats = computed(() => seatsOf(props.vgprs))
 const shares = computed(() => Array.from({ length: seats.value.byRegisters }, (_, k) => k < seats.value.resident))
 const slots = computed(() => Array.from({ length: SLOTS }, (_, k) => k < seats.value.resident))
 const occupancy = computed(() => percent(occupancyOf(seats.value.resident)))
-const line = computed(() => `${seatsText(seats.value)}，占用率 ${seats.value.resident} ÷ ${SLOTS} = ${occupancy.value}（模拟）。`)
+const line = computed(() => `${seatsText(seats.value)}，占用率 $${seats.value.resident} / ${SLOTS} = ${occupancy.value}$（模拟）。`)
 </script>
 
 <template>
@@ -34,7 +35,7 @@ const line = computed(() => `${seatsText(seats.value)}，占用率 ${seats.value
         <span v-for="(used, k) in slots" :key="k" class="sc__cell" :class="{ 'is-used': used }" />
       </div>
     </div>
-    <figcaption class="sc__line" aria-live="polite">{{ line }}</figcaption>
+    <figcaption class="sc__line" aria-live="polite"><RichText :text="line" /></figcaption>
   </figure>
 </template>
 

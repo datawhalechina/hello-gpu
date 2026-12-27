@@ -18,6 +18,7 @@ import { CODE_LANGS, QUESTION_KIND_LABEL, passMark } from '../../docs/course/pla
 import { V1_CHAPTERS } from '../../docs/course/v1.ts'
 import { LINK_PLACEHOLDER, PLATFORM_FACTS, PLATFORM_KINDS, STEP_PLACEHOLDER } from '../../docs/course/labPlatforms.ts'
 import { checkStageStars } from '../../docs/course/lab.ts'
+import { plainText } from '../../docs/course/richText.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -25,7 +26,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 /** 05 第 1 节：新手村每关新术语不超过 3 个。 */
 export const MAX_NEW_TERMS_PER_STAGE = 3
-/** 一句话定义，太长就不是「一句大白话」了。 */
+/** 一句话定义，太长就不是「一句大白话」了。按读到的字数算，公式和代码的标记不算。 */
 const MAX_SHORT_LENGTH = 60
 const TERM_FIELDS = ['term', 'en', 'zone', 'short', 'analogy', 'analogyLimit', 'links']
 const BADGE_FIELDS = ['id', 'name', 'desc', 'icon', 'condition']
@@ -133,7 +134,7 @@ export function checkGlossary(glossary, { outline, raw = '' }) {
     if (!t.term) errors.push(`${at}：缺少中文名 term`)
     if (!t.en) errors.push(`${at}：缺少英文名 en`)
     if (!t.short) errors.push(`${at}：缺少一句话定义 short`)
-    else if (t.short.length > MAX_SHORT_LENGTH) errors.push(`${at}：定义 ${t.short.length} 字，超过 ${MAX_SHORT_LENGTH} 字`)
+    else if (plainText(t.short).length > MAX_SHORT_LENGTH) errors.push(`${at}：定义 ${plainText(t.short).length} 字，超过 ${MAX_SHORT_LENGTH} 字`)
     if (t.analogy && !t.analogyLimit) errors.push(`${at}：写了比喻就要写比喻边界 analogyLimit（05 第 4 节）`)
     if (!t.analogy && t.analogyLimit) errors.push(`${at}：没有比喻却写了比喻边界`)
     if (t.zone && !zoneIds.has(t.zone)) errors.push(`${at}：zone「${t.zone}」不在 outline.json 里`)

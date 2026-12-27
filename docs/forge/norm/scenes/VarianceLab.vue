@@ -8,7 +8,8 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
-import { shiftText, superscript, valueText } from '../../softmax/softmax.ts'
+import RichText from '@kit/RichText.vue'
+import { shiftText, valueText } from '../../softmax/softmax.ts'
 import {
   VAR_METHODS, VAR_METHOD_DEFAULT, VAR_ROW, VAR_SHIFTS, VAR_SHIFT_DEFAULT, VAR_SLOTS, VAR_TOL, fp32Text, ulpOf, varianceTrace,
   type VarMethod,
@@ -29,7 +30,7 @@ const method = ref<VarMethod>(VAR_METHOD_DEFAULT)
 
 const N = VAR_ROW.length
 const EMPTY = VAR_SLOTS - N
-const TOL = `5 × 10${superscript(-3)}`
+const TOL = '$5 \\times 10^{-3}$'
 const ROW_TEXT = `[${VAR_ROW.map((v) => fp32Text(v)).join(', ')}]`
 
 const trace = computed(() => varianceTrace(method.value, shift.value))
@@ -59,10 +60,10 @@ const formula = computed(() => {
   const t = trace.value
   const exact = fp32Text(t.exactVariance)
   if (t.method === 'square') {
-    return `mean(x²) = ${fp32Text(t.meanSquares as number)}，μ² = ${fp32Text(t.meanSquared as number)}，相减得 σ² = ${fp32Text(t.variance)}（准确值 ${exact}）`
+    return `$\\operatorname{mean}(x^2) = ${fp32Text(t.meanSquares as number)}$，$\\mu^2 = ${fp32Text(t.meanSquared as number)}$，相减得 $\\sigma^2 = ${fp32Text(t.variance)}$（准确值 ${exact}）`
   }
   const which = t.method === 'center' ? `${N} 个有数的位置` : `全部 ${VAR_SLOTS} 个位置`
-  return `μ = ${fp32Text(t.mean)}；${which}的 (x − μ)² 加起来除以 ${N}，σ² = ${fp32Text(t.variance)}（准确值 ${exact}）`
+  return `$\\mu = ${fp32Text(t.mean)}$；${which}的 $(x - \\mu)^2$ 加起来除以 ${N}，$\\sigma^2 = ${fp32Text(t.variance)}$（准确值 ${exact}）`
 })
 
 const verdict = computed(() => {
@@ -70,22 +71,22 @@ const verdict = computed(() => {
   const head = `${N} 个结果对了 ${okCount.value} 个，最大误差 ${valueText(t.maxError)}，门槛 ${TOL}。`
   if (t.passed) {
     if (t.method === 'square') {
-      return { ok: true, text: `${head}整行不偏移时，mean(x²) 和 μ² 都只有 1 上下，相减不吃有效位。整行加 1000 再看。` }
+      return { ok: true, text: `${head}整行不偏移时，$\\operatorname{mean}(x^2)$ 和 $\\mu^2$ 都只有 1 上下，相减不吃有效位。整行加 1000 再看。` }
     }
-    return { ok: true, text: `${head}x − μ 回到 1 上下再平方，整行偏移多少都一样稳。` }
+    return { ok: true, text: `${head}$x - \\mu$ 回到 1 上下再平方，整行偏移多少都一样稳。` }
   }
   if (t.method === 'square') {
     const ulp = fp32Text(ulpOf(t.meanSquares as number))
     return {
       ok: false,
-      text: `现象：σ² 算成 ${fp32Text(t.variance)}，准确值 ${fp32Text(t.exactVariance)}。${head}`
-        + `原因：mean(x²) 和 μ² 都在 10⁶ 上下，FP32 在那里相邻两个数差 ${ulp}，一减，前面的有效位都抵消了，剩下的多半是舍入误差。`
+      text: `现象：$\\sigma^2$ 算成 ${fp32Text(t.variance)}，准确值 ${fp32Text(t.exactVariance)}。${head}`
+        + `原因：$\\operatorname{mean}(x^2)$ 和 $\\mu^2$ 都在 $10^6$ 上下，FP32 在那里相邻两个数差 ${ulp}，一减，前面的有效位都抵消了，剩下的多半是舍入误差。`
         + '怎么改：先减均值再平方。',
     }
   }
   return {
     ok: false,
-    text: `现象：σ² 算成 ${fp32Text(t.variance)}，准确值 ${fp32Text(t.exactVariance)}。${head}`
+    text: `现象：$\\sigma^2$ 算成 ${fp32Text(t.variance)}，准确值 ${fp32Text(t.exactVariance)}。${head}`
       + `原因：${EMPTY} 个空位填的是 0，减完均值成了 ${fp32Text(-t.mean)}，平方以后也加进了方差。`
       + '怎么改：只累加有数的位置。',
   }
@@ -100,23 +101,23 @@ const verdict = computed(() => {
       <span class="vl__tag">按 FP32 舍入</span>
     </header>
     <p class="vl__rules">
-      一行 {{ ROW_TEXT }} 整行加上 c，装进 {{ VAR_SLOTS }} 个位置，后 {{ EMPTY }} 个是空位，填 0。每一步都存成 FP32，结果 (x − μ) / √(σ² + ε) 和双精度算的参考答案比。
+      一行 {{ ROW_TEXT }} 整行加上 <RichText text="$c$，" />装进 {{ VAR_SLOTS }} 个位置，后 {{ EMPTY }} 个是空位，填 0。每一步都存成 FP32，结果 <RichText text="$(x - \mu) / \sqrt{\sigma^2 + \varepsilon}$" /> 和双精度算的参考答案比。
     </p>
 
     <div class="vl__knobs">
-      <Knob label="整行加上" code="c" :options="SHIFT_OPTIONS" v-model="shift" />
+      <Knob label="整行加上 $c$" :options="SHIFT_OPTIONS" v-model="shift" />
       <Knob label="方差的算法" :options="METHOD_OPTIONS" v-model="method" />
     </div>
 
     <table class="vl__table">
-      <caption class="vl__caption">{{ METHOD_TEXT[method] }}：μ = {{ fp32Text(trace.mean) }}</caption>
+      <caption class="vl__caption">{{ METHOD_TEXT[method] }}：<RichText :text="`$\\mu = ${fp32Text(trace.mean)}$`" /></caption>
       <thead>
         <tr>
           <th scope="col">位置</th>
-          <th scope="col">x</th>
-          <th v-if="square" scope="col">x²</th>
-          <th v-if="!square" scope="col">x − μ</th>
-          <th v-if="!square" scope="col">(x − μ)²</th>
+          <th scope="col"><RichText text="$x$" /></th>
+          <th v-if="square" scope="col"><RichText text="$x^2$" /></th>
+          <th v-if="!square" scope="col"><RichText text="$x - \mu$" /></th>
+          <th v-if="!square" scope="col"><RichText text="$(x - \mu)^2$" /></th>
           <th scope="col">结果</th>
           <th scope="col">参考</th>
         </tr>
@@ -136,9 +137,9 @@ const verdict = computed(() => {
       </tbody>
     </table>
 
-    <p class="vl__formula" aria-live="polite">{{ formula }}</p>
-    <p class="vl__verdict" :class="verdict.ok ? 'is-ok' : 'is-wrong'">{{ verdict.text }}</p>
-    <p class="vl__note">按 FP32 一步一步算、从左往右加（示意），w = 1、b = 0。GPU 上先各个线程加、再在组里合，舍入的位置不同，误差的大小会变，量级一样。</p>
+    <p class="vl__formula" aria-live="polite"><RichText :text="formula" /></p>
+    <p class="vl__verdict" :class="verdict.ok ? 'is-ok' : 'is-wrong'"><RichText :text="verdict.text" /></p>
+    <p class="vl__note">按 FP32 一步一步算、从左往右加（示意），<RichText text="$w = 1$、$b = 0$。" />GPU 上先各个线程加、再在组里合，舍入的位置不同，误差的大小会变，量级一样。</p>
   </section>
 </template>
 
@@ -210,7 +211,7 @@ const verdict = computed(() => {
   width: 100%;
   margin: 0;
   border-collapse: collapse;
-  /* 正文字体：等宽字体缺上标；数字用等宽数位对齐。 */
+  /* 数字用等宽数位对齐。 */
   font-family: var(--hg-font-body);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
@@ -237,7 +238,7 @@ const verdict = computed(() => {
 
 .vl__table thead th {
   color: var(--hg-ink-3);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 

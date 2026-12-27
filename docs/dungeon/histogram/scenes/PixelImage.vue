@@ -40,7 +40,7 @@ const LABEL = `一张 ${SIDE} × ${SIDE} 的小图，每个像素写着亮度 0�
         <span v-for="(shade, level) in SHADES" :key="level" class="px__swatch" :class="{ 'is-light': level >= 4 }" :style="{ background: shade }">{{ level }}</span>
         <span>亮</span>
       </span>
-      <span>a[i] 是第 i / {{ SIDE }} 行、第 i % {{ SIDE }} 列那个像素的亮度。每组 64 个线程，正好管 4 行。</span>
+      <span><code>a[i]</code> 是第 <code>i / {{ SIDE }}</code> 行、第 <code>i % {{ SIDE }}</code> 列那个像素的亮度。每组 64 个线程，正好管 4 行。</span>
     </figcaption>
   </figure>
 </template>

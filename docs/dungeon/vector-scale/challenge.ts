@@ -89,14 +89,14 @@ export function launchLine(lang: Lang): string {
 
 export const STAR_LABELS = [
   `${N} 个数都乘以 ${K}，每个只乘一次`,
-  '没有线程读写到 x 外面',
+  '没有线程读写到 `x` 外面',
   `换成每组 ${VARIANT_SETUPS[0].block} 个线程、${VARIANT_SETUPS[0].n} 个数，或每组 ${VARIANT_SETUPS[1].block} 个线程、${VARIANT_SETUPS[1].n} 个数，同一份代码照样对`,
 ] as const
 
 export const HINTS: Hints = {
-  direction: `想一想：第 1 组的 0 号线程，前面已经有几个线程了？它该乘 x 的第几格？`,
-  location: `先改下标 i：加上前面各组的线程数。再看条件：x 的最后一格是 x[n − 1]，i 等于 n 的线程也要拦在外面。`,
-  answer: `下标写成 ${GLOBAL_INDEX}，条件写成 ${BEST_GUARD}。`,
+  direction: `想一想：第 1 组的 0 号线程，前面已经有几个线程了？它该乘 \`x\` 的第几格？`,
+  location: `先改下标 \`i\`：加上前面各组的线程数。再看条件：\`x\` 的最后一格是 \`x[n - 1]\`，\`i\` 等于 \`n\` 的线程也要拦在外面。`,
+  answer: `下标写成 \`${GLOBAL_INDEX}\`，条件写成 \`${BEST_GUARD}\`。`,
 }
 
 // ── 判定 ─────────────────────────────────────────────────────────────────
@@ -215,25 +215,25 @@ function wrong(run: SandboxRun, c: ScaleCheck): ChallengeError {
     const names = `${list.slice(0, 3).map(who).join('、')}${list.length > 3 ? ' 等' : ''}线程`
     const lost = c.missing.length ? `；${spans(c.missing)} 没人乘，还是原来的数` : ''
     return {
-      symptom: `${c.repeated.length} 个数被乘了不止一次：比如 x[${r}] 应该是 ${K * (r + 1)}，运行后是 ${num(c.values[r])}${lost}。`,
-      cause: `有的线程算出了同一个 i：x[${r}] 被 ${list.length} 个线程各乘了一次（${names}）。原地改的数，每个碰它的线程都乘一次 ${K}。`
+      symptom: `${c.repeated.length} 个数被乘了不止一次：比如 \`x[${r}]\` 应该是 ${K * (r + 1)}，运行后是 ${num(c.values[r])}${lost}。`,
+      cause: `有的线程算出了同一个 \`i\`：\`x[${r}]\` 被 ${list.length} 个线程各乘了一次（${names}）。原地改的数，每个碰它的线程都乘一次 ${K}。`
         + '模拟器里它们一个接一个跑，就乘了好几次；真卡上它们的先后说不准，乘几次也说不准。',
-      fix: '让每个线程的 i 都不一样：前面各组一共有几个线程，再加上自己在组里排第几。',
+      fix: '让每个线程的 `i` 都不一样：前面各组一共有几个线程，再加上自己在组里排第几。',
       raw,
     }
   }
   if (c.missing.length) {
     return {
       symptom: `${c.missing.length} 个数没人乘：${spans(c.missing)} 还是原来的数。`,
-      cause: `派了 ${c.threads} 个线程，比 ${c.n} 个数多，可有的格子没有线程乘到：下标没有从 x[0] 一格挨一格排下去，或者条件把该乘的线程拦在了外面。`,
-      fix: '下标让线程从 x[0] 起一格挨一格排下去；条件只拦住 i 不小于 n 的线程。',
+      cause: `派了 ${c.threads} 个线程，比 ${c.n} 个数多，可有的格子没有线程乘到：下标没有从 \`x[0]\` 一格挨一格排下去，或者条件把该乘的线程拦在了外面。`,
+      fix: '下标让线程从 `x[0]` 起一格挨一格排下去；条件只拦住 `i` 不小于 `n` 的线程。',
       raw,
     }
   }
   return {
-    symptom: 'x 里有乘错的数。',
+    symptom: '`x` 里有乘错的数。',
     cause: `每一格都正好有一个线程乘，可乘出来的不是原来的 ${K} 倍。`,
-    fix: '只改下标和条件两个空，乘的那一行保持原样：x[i] = k * x[i]。',
+    fix: '只改下标和条件两个空，乘的那一行保持原样：`x[i] = k * x[i]`。',
     raw,
   }
 }
@@ -247,13 +247,13 @@ function variantProblem(run: SandboxRun): string | null {
     const parts: string[] = []
     if (c.repeated.length) parts.push(`${spans(c.repeated)} 被乘了不止一次`)
     if (c.missing.length) parts.push(`${spans(c.missing)} 没人乘`)
-    return `${lead}：${parts.join('，')}。下标和条件里有没有写死的数？每组几个线程用 blockDim.x，一共几个数用 n。`
+    return `${lead}：${parts.join('，')}。下标和条件里有没有写死的数？每组几个线程用 \`blockDim.x\`，一共几个数用 \`n\`。`
   }
-  if (!c.correct) return `${lead}：x 里有乘错的数。`
+  if (!c.correct) return `${lead}：\`x\` 里有乘错的数。`
   const out = outsideThreads(c)
   if (out.length) {
-    return `${lead}：${out.length} 个线程读写到了 x 外面，比如 ${who(out[0])}线程算出 i = ${out[0].index}，可 x 只有 x[0]～x[${c.n - 1}]。`
-      + '条件里有没有写死的数？一共几个数用 n。'
+    return `${lead}：${out.length} 个线程读写到了 \`x\` 外面，比如 ${who(out[0])}线程算出 \`i = ${out[0].index}\`，可 \`x\` 只有 \`x[0]\`～\`x[${c.n - 1}]\`。`
+      + '条件里有没有写死的数？一共几个数用 `n`。'
   }
   return null
 }
@@ -275,11 +275,11 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
     const first = out[0]
     const offByOne = out.every((h) => h.index === c.n)
     const why = offByOne
-      ? `条件差了一个：i 等于 n 的线程也放进来了。x 的最后一格是 x[${c.n - 1}]，条件写 i < n。`
-      : '写入前的条件要拦住 i 不小于 n 的线程：读也在这一行里，先拦住，再读。'
+      ? `条件差了一个：\`i\` 等于 \`n\` 的线程也放进来了。\`x\` 的最后一格是 \`x[${c.n - 1}]\`，条件写 \`i < n\`。`
+      : '写入前的条件要拦住 `i` 不小于 `n` 的线程：读也在这一行里，先拦住，再读。'
     return {
       earned: [true, false, false],
-      next: `${c.n} 个数都乘对了。可多派的 ${extra} 个线程里，有 ${out.length} 个读写到了 x 外面：比如 ${who(first)}线程算出 i = ${first.index}，x 只有 x[0]～x[${c.n - 1}]。${why}`,
+      next: `${c.n} 个数都乘对了。可多派的 ${extra} 个线程里，有 ${out.length} 个读写到了 \`x\` 外面：比如 ${who(first)}线程算出 \`i = ${first.index}\`，\`x\` 只有 \`x[0]\`～\`x[${c.n - 1}]\`。${why}`,
     }
   }
   if (!others.length) return { earned: [true, true, false], next: '再换一种派法跑一次，才知道代码里有没有写死的数。' }
@@ -297,7 +297,7 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
 /** 结果上面那一行：x 现在是什么样（看乘出来的值，不分是谁乘的）。单步时只在最后一步写。 */
 export function valueText(result: RunResult | null): string {
   if (!result) return ''
-  if (!result.ok) return '程序没有跑完：x 停在出错那一刻的样子。'
+  if (!result.ok) return '程序没有跑完：`x` 停在出错那一刻的样子。'
   const x = result.arrays.x ?? []
   let right = 0
   let over = 0
@@ -310,11 +310,11 @@ export function valueText(result: RunResult | null): string {
     else if (v > want) over++
     else other++
   })
-  if (right === x.length) return `x 的 ${x.length} 个数都成了原来的 ${K} 倍：x[0] = ${num(x[0])}，x[${x.length - 1}] = ${num(x[x.length - 1])}。`
+  if (right === x.length) return `\`x\` 的 ${x.length} 个数都成了原来的 ${K} 倍：\`x[0] = ${num(x[0])}\`，\`x[${x.length - 1}] = ${num(x[x.length - 1])}\`。`
   const parts: string[] = []
   if (right) parts.push(`${right} 个乘对了`)
   if (over) parts.push(`${over} 个乘了不止一次`)
   if (same) parts.push(`${same} 个还是原来的数`)
   if (other) parts.push(`${other} 个是别的数`)
-  return `x 的 ${x.length} 个数：${parts.join('，')}。`
+  return `\`x\` 的 ${x.length} 个数：${parts.join('，')}。`
 }

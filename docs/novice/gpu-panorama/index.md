@@ -32,13 +32,13 @@ const YOUR_GPU = stageById('forge-your-gpu')
 const pLanes = [
   { label: `${HW.cuCount} 个`, why: `${HW.cuCount} 是车间（计算单元）的个数。每间车间里还有 ${HW.simdsPerCu} 条流水线，每条排着 ${HW.lanesPerSimd} 个工位。` },
   { label: `${N.simds} 个`, why: `${N.simds} 是流水线的条数。每条流水线上还排着 ${HW.lanesPerSimd} 个工位。` },
-  { label: `${N.lanes} 个`, correct: true, why: `${HW.cuCount} × ${HW.simdsPerCu} × ${HW.lanesPerSimd} = ${N.lanes}。` },
+  { label: `${N.lanes} 个`, correct: true, why: `$${HW.cuCount} \\times ${HW.simdsPerCu} \\times ${HW.lanesPerSimd} = ${N.lanes}$。` },
   { label: '我不确定', why: '不确定也没关系，下面一层层放大，数一数就知道。' },
 ]
 
 const pOrder = [
-  { label: '启动 → 拷进显存 → 计算 → 拷回', why: '启动的时候显存里还没有 a、b，工位拿不到要算的数。' },
-  { label: '拷进显存 → 启动 → 计算 → 拷回', correct: true, why: '数据先到显存，再交出工作单；算完的 c 在显存里，拷回来 CPU 才能用。' },
+  { label: '启动 → 拷进显存 → 计算 → 拷回', why: '启动的时候显存里还没有 `a`、`b`，工位拿不到要算的数。' },
+  { label: '拷进显存 → 启动 → 计算 → 拷回', correct: true, why: '数据先到显存，再交出工作单；算完的 `c` 在显存里，拷回来 CPU 才能用。' },
   { label: '拷进显存 → 启动 → 计算，结果自己回到 CPU', why: '结果写在显存里，不会自己回到 CPU 那边，要拷回来。' },
   { label: '我不确定', why: '不确定也没关系，下面的动画一步一步走给你看。' },
 ]
@@ -51,8 +51,8 @@ const checkpoint = [
   {
     q: `假设有一张卡，结构和 RX 9070 XT 完全一样，只是计算单元只有 ${SMALL} 个。它一共有多少个 lane？`,
     options: [
-      { label: `${SMALL * HW.simdsPerCu} 个`, why: `这是 SIMD 的条数：${SMALL} × ${HW.simdsPerCu}。每条 SIMD 上还有 ${HW.lanesPerSimd} 个 lane。` },
-      { label: `${SMALL_LANES} 个`, correct: true, why: `${SMALL} 个计算单元 × ${HW.simdsPerCu} 条 SIMD × ${HW.lanesPerSimd} 个 lane = ${SMALL_LANES}。` },
+      { label: `${SMALL * HW.simdsPerCu} 个`, why: `这是 SIMD 的条数：$${SMALL} \\times ${HW.simdsPerCu}$。每条 SIMD 上还有 ${HW.lanesPerSimd} 个 lane。` },
+      { label: `${SMALL_LANES} 个`, correct: true, why: `$${SMALL} \\text{ 个计算单元} \\times ${HW.simdsPerCu} \\text{ 条 SIMD} \\times ${HW.lanesPerSimd} \\text{ 个 lane} = ${SMALL_LANES}$。` },
       { label: `${N.lanes} 个`, why: `这是 ${HW.cuCount} 个计算单元的卡。计算单元少一半，lane 也少一半。` },
     ],
   },
@@ -108,13 +108,15 @@ AMD 的产品页上写着，{{ HW.name }} 有 {{ HW.cuCount }} 个计算单元�
 
 <ChipPanorama />
 
-{{ N.lanes }} 个工位 = {{ HW.cuCount }} 间车间 × 每间 {{ HW.simdsPerCu }} 条流水线 × 每条 {{ HW.lanesPerSimd }} 个工位。AMD 产品页上写的「流处理器 {{ SP }} 个」，数的就是这些工位。
+$${{ N.lanes }} \text{ 个工位} = {{ HW.cuCount }} \text{ 间车间} \times \text{每间 } {{ HW.simdsPerCu }} \text{ 条流水线} \times \text{每条 } {{ HW.lanesPerSimd }} \text{ 个工位}$$
+
+AMD 产品页上写的「流处理器 {{ SP }} 个」，数的就是这些工位。
 
 存数据的地方也是一层套一层：寄存器在工位手边，LDS 在 WGP 里（两间车间合用），缓存在芯片上，显存在芯片外面。离工位越近，取得越快，也越小。
 
 ## 探索二：一份活的旅程
 
-还是上一关的逐个相加：c[i] = a[i] + b[i]，1000 对数。a、b 在 CPU 的内存里，可 GPU 干活时只从显存里取数据。这份活要怎么交给 GPU？
+还是上一关的逐个相加：`c[i] = a[i] + b[i]`，1000 对数。`a`、`b` 在 CPU 的内存里，可 GPU 干活时只从显存里取数据。这份活要怎么交给 GPU？
 
 <Predict :stage="S" id="gp-p-order" question="一份活从 CPU 交给 GPU，四步的顺序是？" :options="pOrder">
 
@@ -205,7 +207,7 @@ HIP 风格里，方向写在 `hipMemcpy` 的最后一个参数：`HostToDevice` 
 
 ## 挑战：三排数加起来
 
-工坊城今天的单子：把 a、b、c 三排数逐个加起来，结果叫 out。工作单 add 一次只加两排，所以要启动两次。替每一排数选好怎么搬，再点「出发」。
+工坊城今天的单子：把 `a`、`b`、`c` 三排数逐个加起来，结果叫 `out`。工作单 add 一次只加两排，所以要启动两次。替每一排数选好怎么搬，再点「出发」。
 
 <StarGoals :stage="S" :stars="STAR_LABELS" :heads="['结果对', '少搬几次', '搬得最少']" />
 

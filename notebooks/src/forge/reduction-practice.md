@@ -24,13 +24,13 @@ import triton.language as tl
 
 ## 动手
 
-求和要把 n 个数合成一个。三段，一段改一处：先让所有线程把数原子加到同一个地址，再让每组先在组里合成一个数，最后每组只交一个数，由第二个 kernel 合起来。为什么这样一步步改，看[关卡页](https://datawhalechina.github.io/hello-gpu/forge/reduction-practice/)。
+求和要把 $n$ 个数合成一个。三段，一段改一处：先让所有线程把数原子加到同一个地址，再让每组先在组里合成一个数，最后每组只交一个数，由第二个 kernel 合起来。为什么这样一步步改，看[关卡页](https://datawhalechina.github.io/hello-gpu/forge/reduction-practice/)。
 
 ### 抢同一个地址
 
 最直接的写法：每个线程把自己的数加到同一个 `out[0]` 上。几个线程同时读、加、写同一个地址，会把别人刚写的盖掉。所以要用原子加：读、加、写一次做完，别的线程插不进来。
 
-HIP 版用 `%%hip` 的 `reduce_f32` 写法：kernel 只有一个输入 x，派 ⌈n / block⌉ 组，out 每组一格（第 g 组写 `out[g]`），不给 out 就新建一个全 0 的。这一版只用到 `out[0]`。Triton 版自己建一个全 0 的 out。
+HIP 版用 `%%hip` 的 `reduce_f32` 写法：kernel 只有一个输入 `x`，派 $\lceil n / \text{block} \rceil$ 组，`out` 每组一格（第 $g$ 组写 `out[g]`），不给 `out` 就新建一个全 0 的。这一版只用到 `out[0]`。Triton 版自己建一个全 0 的 `out`。
 
 ```hip route=hip atomic_sum --preset reduce_f32 --entry atomic_sum
 __global__ void atomic_sum(const float* x, float* out, int n) {
@@ -54,7 +54,7 @@ def atomic_sum(x, BLOCK=1024):
     return out
 ```
 
-数据是 2²⁶ 个 -8 到 8 的整数，存成 FP32，一共 256 MiB，这本书那张卡的 L2 和 Infinity Cache 都装不下。这些数有正有负，加到哪一步，和都远小于 2²⁴，FP32 能精确表示。所以不管按什么顺序加，结果都逐位相同。
+数据是 $2^{26}$ 个 -8 到 8 的整数，存成 FP32，一共 256 MiB，这本书那张卡的 L2 和 Infinity Cache 都装不下。这些数有正有负，加到哪一步，和都远小于 $2^{24}$，FP32 能精确表示。所以不管按什么顺序加，结果都逐位相同。
 
 ```python
 n = 1 << 26
@@ -62,7 +62,7 @@ x = torch.randint(-8, 9, (n,), device="cuda", dtype=torch.float32)
 rounds = hg.rounds(x.sum(), bytes_moved=4 * n)  # 参考答案是 torch 的 x.sum()；每一轮都只读一遍 x
 ```
 
-`hg.rounds` 是这一关的记录本：每记一轮，先算两遍，两遍都和参考答案逐位相同才计时，再把耗时和有效带宽加进表里。两个版本的调用一样：`atomic_sum(x)` 返回 out，`[0]` 是和。
+`hg.rounds` 是这一关的记录本：每记一轮，先算两遍，两遍都和参考答案逐位相同才计时，再把耗时和有效带宽加进表里。两个版本的调用一样：`atomic_sum(x)` 返回 `out`，`[0]` 是和。
 
 ```python
 rounds.add({"atomic": lambda: atomic_sum(x)[0]})
@@ -74,7 +74,7 @@ rounds.add({"atomic": lambda: atomic_sum(x)[0]})
 
 第二轮让每组先把自己的数合成一个，再原子加：源码里的原子加从每个元素一次，变成每组一次。组里分两步合。一个 wave 里的 lane 直接交换寄存器里的数，不占 LDS，也不用 `__syncthreads()`；几个 wave 的和要放进 LDS，等这一组的 wave 都放好，再由一个线程加起来。
 
-HIP 版这两步自己写：`__shfl_down(v, d)` 取往后第 d 个 lane 的 v，d 从 wave 大小的一半开始，每步减半。Triton 版只写 `tl.sum`：Triton 3.8.0 把它编译成同样的几步，每个线程先合自己手里的几个数，再在 wave 内交换，跨 wave 时经过 LDS（[ReduceOpToLLVM.cpp](https://github.com/triton-lang/triton/blob/v3.8.0/lib/Conversion/TritonGPUToLLVM/ReduceOpToLLVM.cpp)）。
+HIP 版这两步自己写：`__shfl_down(v, d)` 取往后第 `d` 个 lane 的 `v`，`d` 从 wave 大小的一半开始，每步减半。Triton 版只写 `tl.sum`：Triton 3.8.0 把它编译成同样的几步，每个线程先合自己手里的几个数，再在 wave 内交换，跨 wave 时经过 LDS（[ReduceOpToLLVM.cpp](https://github.com/triton-lang/triton/blob/v3.8.0/lib/Conversion/TritonGPUToLLVM/ReduceOpToLLVM.cpp)）。
 
 ```hip route=hip block_sum --preset reduce_f32 --entry block_sum
 __global__ void block_sum(const float* x, float* out, int n) {
@@ -108,13 +108,13 @@ def block_sum(x, BLOCK=1024):
 rounds.add({"block": lambda: block_sum(x)[0]})
 ```
 
-看「比上一轮快」那一列：原子加少了，快了几倍？带宽离峰值还差多少？原子加还剩 ⌈n / 256⌉ 次（Triton 版 ⌈n / 1024⌉ 次），一样排在同一个地址上。
+看「比上一轮快」那一列：原子加少了，快了几倍？带宽离峰值还差多少？原子加还剩 $\lceil n / 256 \rceil$ 次（Triton 版 $\lceil n / 1024 \rceil$ 次），一样排在同一个地址上。
 
 ### 每组只交一个数
 
-第三轮不再原子加：每组把自己的和写进 out 里自己的那一格，叫 partial；第二个 kernel 再把 partial 合成一个。这就是两阶段归约。
+第三轮不再原子加：每组把自己的和写进 `out` 里自己的那一格，叫 `partial`；第二个 kernel 再把 `partial` 合成一个。这就是两阶段归约。
 
-第二阶段只派一组，用的还是同一个 kernel，要合的数就是第一阶段的 partial。所以 kernel 里加了 [2-6](https://datawhalechina.github.io/hello-gpu/forge/route-advanced/) 的循环：组数比 ⌈n / 256⌉ 少时（Triton 版 ⌈n / 1024⌉），一个线程隔一轮取一个数，先在寄存器里加起来。
+第二阶段只派一组，用的还是同一个 kernel，要合的数就是第一阶段的 `partial`。所以 kernel 里加了 [2-6](https://datawhalechina.github.io/hello-gpu/forge/route-advanced/) 的循环：组数比 $\lceil n / 256 \rceil$ 少时（Triton 版 $\lceil n / 1024 \rceil$），一个线程隔一轮取一个数，先在寄存器里加起来。
 
 ```hip route=hip partial_sum --preset reduce_f32 --entry partial_sum
 __global__ void partial_sum(const float* x, float* out, int n) {
@@ -173,7 +173,7 @@ rounds.add({
 })
 ```
 
-看表和图（图的横轴是对数）：fixed 比 two_stage 快了几倍？离 torch 还差多少？派满组时，partial 和组数一样多，第二阶段一组要合这么多个；组数定死以后，partial 只剩 4 × CU 数个，每个线程先在寄存器里加好多个数。
+看表和图（图的横轴是对数）：fixed 比 two_stage 快了几倍？离 torch 还差多少？派满组时，`partial` 和组数一样多，第二阶段一组要合这么多个；组数定死以后，`partial` 只剩 $4 \times \text{CU 数}$ 个，每个线程先在寄存器里加好多个数。
 
 ## 挑战
 
@@ -181,9 +181,9 @@ rounds.add({
 
 ### 换成求最大值
 
-求最大值和求和用同一套两阶段，只换两样：两个数怎么合成一个，从相加换成取大的那个；没有数的位置拿什么，求和拿 0，求最大值拿 -∞。加上 0 和不变，-∞ 和谁比都赢不了，这样的数叫单位元。
+求最大值和求和用同一套两阶段，只换两样：两个数怎么合成一个，从相加换成取大的那个；没有数的位置拿什么，求和拿 0，求最大值拿 $-\infty$。加上 0 和不变，$-\infty$ 和谁比都赢不了，这样的数叫单位元。
 
-`partial_max` 照着 `partial_sum` 写，改标了 TODO 的地方。HIP 版取大的那个用 `fmaxf`，-∞ 写成 `-INFINITY`；Triton 版用 `tl.maximum` 和 `tl.max`，-∞ 写成 `float("-inf")`。
+`partial_max` 照着 `partial_sum` 写，改标了 TODO 的地方。HIP 版取大的那个用 `fmaxf`，$-\infty$ 写成 `-INFINITY`；Triton 版用 `tl.maximum` 和 `tl.max`，$-\infty$ 写成 `float("-inf")`。
 
 ```hip route=hip partial_max --preset reduce_f32 --entry partial_max
 __global__ void partial_max(const float* x, float* out, int n) {
@@ -231,7 +231,7 @@ checks = hg.check(lambda v: two_stage(v - 10, groups, stage=partial_max),  # 数
 
 ### 和 torch 比
 
-★2、★3 和 torch 的 `torch.amax` 比。两边都只读一遍 x，读的字节一样多，耗时之比就是有效带宽之比。
+★2、★3 和 torch 的 `torch.amax` 比。两边都只读一遍 `x`，读的字节一样多，耗时之比就是有效带宽之比。
 
 ```python
 result = hg.compare(
@@ -251,4 +251,4 @@ metrics = result.metrics("mine")
 
 1. 原子加每次算得都一样吗？换成随机数 `y = torch.randn(n, device="cuda")`，`atomic_sum(y)[0]` 和 `two_stage(y, 4 * cus)` 各算三遍，再和按 FP64 算的 `y.double().sum()` 比。哪一种每遍都逐位相同？哪一种离 FP64 的答案近？提示：原子加谁先谁后，每次可能不一样；FP32 换个顺序加，舍入就可能不一样。
 2. 组数怎么定：`rounds.add({f"fixed_{g}": (lambda g=g: two_stage(x, groups=g * cus)) for g in (1, 2, 8, 16)})` 一次记四轮。哪个组数最快？那时一个线程要加多少个数？和 2-6 里组数只等于 CU 数的那一版比一比。
-3. 组里换个合并的办法：HIP 版把 `partial_sum` 里 wave 内交换的那两步换成 LDS 半距树：每个线程先把 v 放进 `lds[threadIdx.x]`，每轮前一半的线程加上后一半的数，每轮之后 `__syncthreads()`，最后 `lds[0]` 是这一组的和。Triton 版启动 `partial_kernel` 时多传一个 `num_warps=8`（不写是 4），一个 program 里的 wave 多了，跨 wave 合的活也多了。重做 fixed 那一轮：耗时变了多少？组里怎么合，占这一轮的多少？
+3. 组里换个合并的办法：HIP 版把 `partial_sum` 里 wave 内交换的那两步换成 LDS 半距树：每个线程先把 `v` 放进 `lds[threadIdx.x]`，每轮前一半的线程加上后一半的数，每轮之后 `__syncthreads()`，最后 `lds[0]` 是这一组的和。Triton 版启动 `partial_kernel` 时多传一个 `num_warps=8`（不写是 4），一个 program 里的 wave 多了，跨 wave 合的活也多了。重做 fixed 那一轮：耗时变了多少？组里怎么合，占这一轮的多少？

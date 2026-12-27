@@ -10,6 +10,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import { withBase } from 'vitepress'
+import RichText from '@kit/RichText.vue'
 import { archiveHref } from '@course/labArchive.ts'
 import { HARDWARE_DEVICES, formatParam } from '@course/hardware.ts'
 import { stageById } from '@course/outline.ts'
@@ -55,14 +56,14 @@ function noteOf(name: string): string {
   const found = accounts.value.find((a) => a.kernel.name === name)
   if (!found) return ''
   const { kernel: k, aFrags, bFrags, wmmas, aUses, bUses, intensity } = found
-  const reuse = wmmas === 1 ? '每份只用 1 次' : `A 每份用 ${aUses} 次、B 每份用 ${bUses} 次`
-  return `一组 ${k.BM} × ${k.BN}、${k.waves} 个 wave；一个 wave 每走 16 个 K 读 A ${aFrags} 份、B ${bFrags} 份，做 ${wmmas} 条 WMMA，${reuse}`
+  const reuse = wmmas === 1 ? '每份只用 1 次' : `$A$ 每份用 ${aUses} 次、$B$ 每份用 ${bUses} 次`
+  return `一组 ${k.BM} × ${k.BN}、${k.waves} 个 wave；一个 wave 每走 16 个 $K$ 读 $A$ ${aFrags} 份、$B$ ${bFrags} 份，做 ${wmmas} 条 WMMA，${reuse}`
     + `${k.viaLds === null ? '（读法由编译器排）' : k.viaLds ? '（经过 LDS）' : '（直接读显存）'}；算术强度 ${numText(intensity)} FLOP/字节；VGPR ${k.built.vgpr} 个`
 }
 
 const REFERENCE: Row[] = [
-  { key: 'mm16', name: 'torch.mm（FP16，4096³）', note: `${ROOF_CODE} 关参考记录（AMD Radeon RX 9070 XT）的练习 3：矩阵比 Notebook 这一段大`, tflops: MM16.tflops, reference: true },
-  { key: 'mm32', name: 'torch.mm（FP32，4096³）', note: '同一条记录：FP32 走不了 WMMA', tflops: ROOF.mm.tflops, reference: true },
+  { key: 'mm16', name: 'torch.mm（FP16，$4096^3$）', note: `${ROOF_CODE} 关参考记录（AMD Radeon RX 9070 XT）的练习 3：矩阵比 Notebook 这一段大`, tflops: MM16.tflops, reference: true },
+  { key: 'mm32', name: 'torch.mm（FP32，$4096^3$）', note: '同一条记录：FP32 走不了 WMMA', tflops: ROOF.mm.tflops, reference: true },
 ]
 
 const pasted = ref('')
@@ -139,8 +140,8 @@ function reset() {
 
     <ul class="bb__rows" :aria-label="mine ? '你贴的表，每种写法一行' : '每种写法一行'">
       <li v-for="r in rows" :key="r.key" class="bb__row" :class="{ 'is-reference': r.reference }">
-        <strong class="bb__name">{{ r.name }}</strong>
-        <span v-if="r.note" class="bb__note">{{ r.note }}</span>
+        <strong class="bb__name"><RichText :text="r.name" /></strong>
+        <span v-if="r.note" class="bb__note"><RichText :text="r.note" /></span>
         <div class="bb__line">
           <span class="bb__track" aria-hidden="true">
             <span class="bb__fill" :style="{ width: r.width }" />

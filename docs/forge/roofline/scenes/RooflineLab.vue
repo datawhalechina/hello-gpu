@@ -14,6 +14,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   ADD_N, BOUND_TEXT, FMA_TEST, MM_KS, MM_K_DEFAULT, MM_SIZE, addWork, decadeLabel, fmaWork, intensityOf, logFraction, logValueAt,
   mmIntensity, nearestK, powerText, ridgeOf, roofAt, roofAxes, roofPoint, sig, type Bound,
@@ -43,7 +44,7 @@ const ridge = computed(() => ridgeOf(peak.value))
 type PointKey = 'add' | 'mm' | 'fma'
 const rows = computed(() => [
   { key: 'add' as PointKey, name: `加法（${powerText(26)} 个数）`, ...roofPoint(peak.value, ADD_INTENSITY) },
-  { key: 'mm' as PointKey, name: `矩阵乘（k = ${k.value}）`, ...roofPoint(peak.value, mmIntensity(k.value)) },
+  { key: 'mm' as PointKey, name: `矩阵乘（$k = ${k.value}$）`, ...roofPoint(peak.value, mmIntensity(k.value)) },
   { key: 'fma' as PointKey, name: 'FMA 测试', ...roofPoint(peak.value, FMA_INTENSITY) },
 ])
 const mm = computed(() => rows.value[1])
@@ -53,16 +54,16 @@ const BOUND_SHORT: Record<Bound, string> = { bandwidth: '带宽', compute: '算�
 
 const mmText = computed(() => {
   const p = mm.value
-  const head = `矩阵乘（${MM_SIZE}×${k.value} 乘 ${k.value}×${MM_SIZE}）：算术强度 ${sig(p.intensity)} FLOP/字节，`
+  const head = `矩阵乘（$${MM_SIZE} \\times ${k.value}$ 乘 $${k.value} \\times ${MM_SIZE}$）：算术强度 ${sig(p.intensity)} FLOP/字节，`
     + `在拐点（${sig(ridge.value)}）${SIDE[p.bound]}，${BOUND_TEXT[p.bound]}。`
   return p.bound === 'bandwidth'
-    ? `${head}最快 ${sig(p.roof)} TFLOPS，就是峰值带宽 × 算术强度。k 越大，每搬 1 字节算得越多，点往右挪。`
-    : `${head}最快 ${sig(p.roof)} TFLOPS，就是峰值算力；k 再大，屋顶也不会再高。`
+    ? `${head}最快 ${sig(p.roof)} TFLOPS，就是 $\\text{峰值带宽} \\times \\text{算术强度}$。$k$ 越大，每搬 1 字节算得越多，点往右挪。`
+    : `${head}最快 ${sig(p.roof)} TFLOPS，就是峰值算力；$k$ 再大，屋顶也不会再高。`
 })
 const readout = computed(() => note.value || mmText.value)
 const sliderText = computed(() => `k = ${k.value}：算术强度 ${sig(mm.value.intensity)} FLOP/字节，${BOUND_TEXT[mm.value.bound]}`)
 
-const ADD_NOTE = '加法拖不动：每个数做 1 次加法、搬 12 字节，不管 n 多大，算术强度都是 1/12。n 只决定实测的点离屋顶多远。'
+const ADD_NOTE = '加法拖不动：每个数做 1 次加法、搬 12 字节，不管 $n$ 多大，算术强度都是 $1/12$。$n$ 只决定实测的点离屋顶多远。'
 const FMA_NOTE = `FMA 测试是量峰值算力用的：每个线程做 ${FMA_COUNT} 次 FMA，算术强度固定在 ${sig(FMA_INTENSITY)} FLOP/字节。拖方块（矩阵乘）试试。`
 
 // ── 画布 ──────────────────────────────────────────────────────────────────
@@ -200,7 +201,7 @@ function onKey(event: KeyboardEvent) {
       <strong :id="titleId" class="rl__title">这张卡的屋顶线</strong>
     </header>
     <PeakSource :peak="peak" :card="card" :has-mine="!!mine" @toggle="showReference = !showReference" />
-    <p class="rl__rules">三个点都画在各自的屋顶上，那是它们最快能到的地方。拖动方块（矩阵乘），或者在图上点一下，换中间那一维 k：A 是 {{ MM_SIZE }}×k，B 是 k×{{ MM_SIZE }}。</p>
+    <p class="rl__rules">三个点都画在各自的屋顶上，那是它们最快能到的地方。拖动方块（矩阵乘），或者在图上点一下，换中间那一维 <RichText text="$k$：" /><RichText text="$A$" /> 是 <RichText :text="`$${MM_SIZE} \\times k$，`" /><RichText text="$B$" /> 是 <RichText :text="`$k \\times ${MM_SIZE}$。`" /></p>
 
     <div class="rl__knobs">
       <Knob label="矩阵乘中间那一维" code="k" :options="K_OPTIONS" v-model="k" />
@@ -261,17 +262,17 @@ function onKey(event: KeyboardEvent) {
           >
             <circle class="rl__ring" r="13" />
             <rect class="rl__square" x="-5.5" y="-5.5" width="11" height="11" />
-            <text class="rl__label" x="-10" y="-10" text-anchor="end">k = {{ k }}</text>
+            <text class="rl__label" x="-10" y="-10" text-anchor="end"><tspan class="hg-tex-letter">k</tspan> = {{ k }}</text>
           </g>
         </svg>
       </div>
       <p class="rl__axis is-x">横轴：算术强度（FLOP/字节），对数刻度</p>
     </figure>
 
-    <p class="rl__readout" aria-live="polite">{{ readout }}</p>
+    <p class="rl__readout" aria-live="polite"><RichText :text="readout" /></p>
 
     <table class="rl__table">
-      <caption>拐点（竖虚线）：{{ sig(ridge) }} FLOP/字节，就是峰值算力 {{ sig(peak.tflops) }} TFLOPS ÷ 峰值带宽 {{ sig(peak.gbps) }} GB/s</caption>
+      <caption>拐点（竖虚线）：<RichText :text="`$\\frac{\\text{峰值算力 ${sig(peak.tflops)} TFLOPS}}{\\text{峰值带宽 ${sig(peak.gbps)} GB/s}} = ${sig(ridge)}$`" /> FLOP/字节</caption>
       <thead>
         <tr>
           <th scope="col">算子</th>
@@ -287,7 +288,7 @@ function onKey(event: KeyboardEvent) {
               <circle v-if="row.key === 'add'" class="rl__add" cx="7" cy="7" r="4.5" />
               <rect v-else-if="row.key === 'mm'" class="rl__square" x="2.5" y="2.5" width="9" height="9" />
               <path v-else class="rl__fma" :d="diamond(7, 7, 5.5)" />
-            </svg>{{ row.name }}
+            </svg><RichText :text="row.name" />
           </th>
           <td>{{ sig(row.intensity) }}</td>
           <td>{{ sig(row.roof) }}</td>

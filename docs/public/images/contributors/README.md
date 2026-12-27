@@ -1,24 +1,7 @@
-# Contributor avatars
+# 贡献者头像
 
-Public profile avatars downloaded on 2026-09-12 from GitHub and resized to at most 320 px
-WebP for local rendering. They identify the linked contributors; they are not
-generated portraits or site-owned brand assets.
+这里的头像由 `npm run docs:contributors`（`scripts/fetch-contributors.mjs`）从 GitHub 公开主页下载，缩到最多 320 px、转成 WebP，
+文件名是小写的 GitHub 账号名。头像属于各位贡献者本人，只用来在首页标明是谁，不是站点的素材。
 
-| Local file | Original public avatar | Profile |
-| --- | --- | --- |
-| `weihong-liu.webp` | https://avatars.githubusercontent.com/u/65588374?v=4 | https://github.com/Weihong-Liu |
-| `amdjiahangpan.webp` | https://avatars.githubusercontent.com/u/234142584?v=4 | https://github.com/amdjiahangpan |
-| `lucachen.webp` | https://avatars.githubusercontent.com/u/17821219?v=4 | https://github.com/LucaChen |
-| `youyoulyz.webp` | https://avatars.githubusercontent.com/u/29258210?v=4 | https://github.com/youyoulyz |
-
-The list and ordering came from all pages of
-`GET https://api.github.com/repos/datawhalechina/hello-gpu/contributors?per_page=100`.
-Four `User` accounts were returned and no bots were present. The endpoint reflects
-the repository's default branch and may lag recently merged commits. The page links
-to GitHub's current contributor view instead of presenting this snapshot as live.
-
-Display names were verified against the public `GET /users/{login}` profiles.
-刘伟鸿's name, project lead role and Datawhale membership follow the repository's
-`README.md`; other cards use the neutral label “贡献者” without invented roles,
-biographies or contribution statistics. Update `theme/contributors.ts` and these
-assets together when refreshing the snapshot.
+网站每次部署前都会重新读一次名单和头像，不用手动添加。仓库里存的是备用的一份：本地预览用它，部署时连不上 GitHub 也用它。
+名单在 `docs/.vitepress/theme/contributors.json`，手写的名字和身份在 `docs/.vitepress/theme/contributors.ts`。

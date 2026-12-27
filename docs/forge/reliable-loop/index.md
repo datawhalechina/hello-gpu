@@ -60,7 +60,7 @@ const checkpoint = [
     ],
   },
   {
-    q: '闭环的耐心是 3、预算是 6。Agent 交了 4 个候选：第 1 个收下了，第 2、3、4 个的改进都落在噪声带里。拷贝 ÷ 当前版本是 0.55。接下来闭环会怎样？',
+    q: '闭环的耐心是 3、预算是 6。Agent 交了 4 个候选：第 1 个收下了，第 2、3、4 个的改进都落在噪声带里。$\\text{拷贝} / \\text{当前版本}$ 是 0.55。接下来闭环会怎样？',
     options: [
       { label: '接着收候选：预算还剩 2 个', why: '预算只是三条规则里的一条，谁先到算谁：连续 3 个没收下，耐心先用完了。' },
       { label: '停：连续 3 个候选没收下', correct: true, why: '第 2、3、4 个连着没收下，到了耐心 3。离屋顶还远（0.55 < 0.8），这个方向却试不出东西：换个方向再开一个闭环，比在噪声里接着碰运气强。' },
@@ -79,13 +79,13 @@ const checkpoint = [
 
 {{ PREV.code }} 关把编译、校验、计时做成了工具。可工具返回的耗时每次都有出入：Agent 拿两次 bench 一比，就能「测出」加速。
 
-这一关在工具箱外面套一个闭环：Agent 只管交候选，收不收、停不停，闭环按真卡上的证据定。任务还是 {{ FUSION.code }} 关的融合 bias + GELU；起点是 Agent 的第一版，七种形状都对，GELU 那一行却按 double 算。
+这一关在工具箱外面套一个闭环：Agent 只管交候选，收不收、停不停，闭环按真卡上的证据定。任务还是 {{ FUSION.code }} 关的融合 `bias` + GELU；起点是 Agent 的第一版，七种形状都对，GELU 那一行却按 double 算。
 
 两条路线共用这一关：Agent 改的是你这条路线的源码。要一块 AMD GPU，环境在 {{ YOUR_GPU.code }} 关准备好了；没有 GPU 也能读完，挑战另有观摩模式。
 
 <Mission :stage="S" :goal="GOAL" :stars="STARS">
 
-三颗星都在实验室 Notebook 里拿：★1 看你写的裁决函数，七个样例全对；★2、★3 看闭环停下以后的复测，最终版本在你的卡上和起点比、和拷贝一遍 x 比。
+三颗星都在实验室 Notebook 里拿：★1 看你写的裁决函数，七个样例全对；★2、★3 看闭环停下以后的复测，最终版本在你的卡上和起点比、和拷贝一遍 `x` 比。
 
 </Mission>
 
@@ -136,9 +136,9 @@ Notebook 里 `loop.step(plan)` 交一个录好的候选，`loop.run(plan)` 一�
 
 <LoopStepper />
 
-模拟器里，候选 1 没过校验，不计时；候选 2 的改进落在噪声带里，不收；候选 3 快得超出噪声带一大截，收下，当前版本换成它。拷贝 ÷ 当前版本过了 {{ ROOF }}，闭环停在屋顶，候选 4 没交。
+模拟器里，候选 1 没过校验，不计时；候选 2 的改进落在噪声带里，不收；候选 3 快得超出噪声带一大截，收下，当前版本换成它。$\text{拷贝} / \text{当前版本}$ 过了 {{ ROOF }}，闭环停在屋顶，候选 4 没交。
 
-参考记录（RX 9070 XT）里，真卡上也是这样走的：候选 2 的配对改进 +0.00%，噪声带 ±0.14%，不收；候选 3 是 +91%，30 对里候选都快，收下；拷贝 ÷ 当前版本 1.07，停在屋顶。Triton 路线一样：+0.00% 不收，+91% 收下，1.05 停下。
+参考记录（RX 9070 XT）里，真卡上也是这样走的：候选 2 的配对改进 +0.00%，噪声带 ±0.14%，不收；候选 3 是 +91%，30 对里候选都快，收下；$\text{拷贝} / \text{当前版本} = 1.07$，停在屋顶。Triton 路线一样：+0.00% 不收，+91% 收下，1.05 停下。
 
 裁决换成「中位数大于 0 就收」，候选 2 收不收全看这一回碰上的数：参考记录里照这条裁决新建两次闭环，碰上 −0.02%、−0.01%，都没收；可前面的闭环在同一对版本上碰到过 +0.02%，换成这条裁决就收下了。耐心设成 2，候选 3 根本轮不到。
 
@@ -150,7 +150,7 @@ Notebook 里 `loop.step(plan)` 交一个录好的候选，`loop.run(plan)` 一�
 
 **收：两道门**。第一道是 {{ PREV.code }} 关的守门：七种形状都对。只测一种形状，挡不住只在某些形状上出错的候选，比如位与只在列数是 2 的幂时才对。第二道是配对比较：
 
-<ConceptCard term="paired-comparison" code="(当前版本 − 候选) ÷ 当前版本  # 每一对的改进">
+<ConceptCard term="paired-comparison" formula="\text{改进} = \dfrac{\text{当前版本} - \text{候选}}{\text{当前版本}}">
 
 闭环的配对：同一个进程、同一份 {{ TIMING_SHAPE }} 的数据，当前版本和候选轮流调用，谁先谁后每轮换一次，每次调用之后等 GPU 空下来。前几轮是预热，不要；测完再算一遍、再对一遍候选的结果。
 
@@ -158,7 +158,7 @@ Notebook 里 `loop.step(plan)` 交一个录好的候选，`loop.run(plan)` 一�
 
 每一对都给出一个改进。只比两个版本各自的中位数，频率、温度慢慢变的那部分会混进差值里；一对一对比，这部分在每一对里抵掉了。改进取中位数，偶尔一次很慢拉不动它（{{ TIMING.code }} 关讲过）。
 
-<ConceptCard term="noise-band" code="max(|p10|, |p90|)  # 当前版本自己和自己比的改进">
+<ConceptCard term="noise-band" formula="\text{噪声带} = \max(\lvert\text{p10}\rvert, \lvert\text{p90}\rvert)">
 
 闭环每一轮先让当前版本连着跑两次，自己和自己比。这些对的改进，p10、p90 里离 0 远的那个就是噪声带。它和候选的配对在同一轮里量，碰上的条件一样。
 
@@ -170,11 +170,11 @@ Notebook 里 `loop.step(plan)` 交一个录好的候选，`loop.run(plan)` 一�
 
 <ConceptCard term="stopping-rule" code="agentlab.Loop(tools, budget=6, patience=3, roof=0.8)">
 
-这一关的三条：当前版本贴近屋顶（拷贝一遍 x 的耗时 ÷ 当前版本的耗时 ≥ {{ ROOF }}）、连续 {{ PATIENCE }} 个候选没收下、交满 {{ BUDGET }} 个候选。
+这一关的三条：当前版本贴近屋顶（$\text{拷贝一遍 x 的耗时} / \text{当前版本的耗时} \ge {{ ROOF }}$）、连续 {{ PATIENCE }} 个候选没收下、交满 {{ BUDGET }} 个候选。
 
 </ConceptCard>
 
-贴近屋顶：这个算子读 x、bias，写 out，搬的字节和拷贝一遍 x 差不多，拷贝是它能追的上限（{{ FUSION.code }} 关、{{ PREV.code }} 关的 ★3 也拿它比）。到了 {{ ROOF }}，再改也快不了多少。耐心和预算管另一头：Agent 在一个方向上试不出东西，或者试得太多，也该停。
+贴近屋顶：这个算子读 `x`、`bias`，写 `out`，搬的字节和拷贝一遍 `x` 差不多，拷贝是它能追的上限（{{ FUSION.code }} 关、{{ PREV.code }} 关的 ★3 也拿它比）。到了 {{ ROOF }}，再改也快不了多少。耐心和预算管另一头：Agent 在一个方向上试不出东西，或者试得太多，也该停。
 
 **硬件落点**：三件事都落在真卡上。
 
@@ -185,7 +185,7 @@ Notebook 里 `loop.step(plan)` 交一个录好的候选，`loop.run(plan)` 一�
 <DeepDive title="出处：闭环的几个约定">
 
 - 闭环在 hello_gpu 的 <a :href="AGENTLAB">agentlab.py</a>：`Loop(tools)` 默认配对 {{ PAIRS }} 对、预算 {{ BUDGET }} 个、耐心 {{ PATIENCE }} 个、屋顶 {{ ROOF }}。每次裁决、复测都开一个新进程（{{ PREV.code }} 关的进程隔离）。
-- 配对计时在工作进程的 `_pair_timed` 里：每一轮先让当前版本连着跑两次，再和候选配一对；每次调用用 GPU 事件单独计时（同 {{ TIMING.code }} 关的计时函数）。预热的轮数同 `hg.bench` 的预热次数，在 <a :href="CONFIG_TOML">notebooks/config.toml</a> 里改。最后量拷贝一遍 x。
+- 配对计时在工作进程的 `_pair_timed` 里：每一轮先让当前版本连着跑两次，再和候选配一对；每次调用用 GPU 事件单独计时（同 {{ TIMING.code }} 关的计时函数）。预热的轮数同 `hg.bench` 的预热次数，在 <a :href="CONFIG_TOML">notebooks/config.toml</a> 里改。最后量拷贝一遍 `x`。
 - 裁决过的源码不重复测。裁决函数出错、返回的不是 True / False，按不收处理。起点自己不对、工具没能运行，不是候选的错：闭环停下，不记账。
 - Part 3 第 15 章的接受工具也交错配对、看中位数，门槛是固定的 1%，另要六成配对为正。这一关把门槛换成每次裁决现量的噪声带；中位数超出噪声带，已经有过半的配对为正，「六成为正」那条就不要了。
 
@@ -193,8 +193,8 @@ Notebook 里 `loop.step(plan)` 交一个录好的候选，`loop.run(plan)` 一�
 
 <DeepDive title="模拟器简化了什么">
 
-- 探索一、三的耗时是模拟器按随机数算的。各版本每次调用的耗时取自参考记录（RX 9070 XT，HIP 路线复测的中位数）：起点 {{ SIM.startMs }} ms，按 float 算的两版 {{ SIM.floatMs }} ms，拷贝一遍 x {{ SIM.copyMs }} ms。
-- 噪声的几项是设定值，比真卡上量到的大得多：每个进程的耗时整体乘上 1 + 1.5% × z（z 近似标准正态），一个进程里测着测着慢 1%，每次调用再乘上 1 + 1% × |z|，3% 的调用另外慢 5% 到 20%。
+- 探索一、三的耗时是模拟器按随机数算的。各版本每次调用的耗时取自参考记录（RX 9070 XT，HIP 路线复测的中位数）：起点 {{ SIM.startMs }} ms，按 float 算的两版 {{ SIM.floatMs }} ms，拷贝一遍 `x` {{ SIM.copyMs }} ms。
+- 噪声的几项是设定值，比真卡上量到的大得多：每个进程的耗时整体乘上 $1 + 1.5\% \times z$（$z$ 近似标准正态），一个进程里测着测着慢 1%，每次调用再乘上 $1 + 1\% \times \lvert z \rvert$，3% 的调用另外慢 5% 到 20%。
 - 候选 2、4 没减少要搬的字节，模拟器里设成和它改的那一版一样快。参考记录里，候选 2 和起点配对比 +0.00%（两条路线都是）；候选 4 要把屋顶调到 2 才交得上，和候选 3 比 −0.02%（HIP）、−0.13%（Triton），都落在噪声带里。
 - 模拟器里配对两边碰上的条件完全一样，谁先谁后不影响耗时。真卡上先跑的可能替后一个预热了缓存，所以 agentlab 每轮换一次先后。
 
@@ -206,7 +206,7 @@ Notebook 里 `loop.step(plan)` 交一个录好的候选，`loop.run(plan)` 一�
 
 <StarGoals :stage="S" :stars="STARS" :heads="['裁决写对', '收下真加速', '停在屋顶附近']" unordered note="" />
 
-**写裁决**：闭环把一个候选的证据 e 交给裁决函数。`e["pairs"]` 是 {{ PAIRS }} 对 (当前版本 ms, 候选 ms)，`e["noise"]` 是同一轮的噪声带。改标了 TODO 的两处：
+**写裁决**：闭环把一个候选的证据 `e` 交给裁决函数。`e["pairs"]` 是 {{ PAIRS }} 对 (当前版本 ms, 候选 ms)，`e["noise"]` 是同一轮的噪声带。改标了 TODO 的两处：
 
 ```python
 def decide(e):  # e["pairs"]：[(当前版本 ms, 候选 ms), …]；e["noise"]：噪声带
@@ -229,13 +229,13 @@ mine.finish()  # 复测：新进程里，最终版本和起点配对测 30 对
 metrics = mine.metrics()  # start_ms、median_ms、p10_ms、p90_ms、gbps、copy_ms
 ```
 
-复测直接拿最终版本和起点比。台账里的改进是一步一步比出来的，收错一个，后面每一步都比偏。复测也在新进程里：最终版本再过一遍七种形状，再量拷贝一遍 x。
+复测直接拿最终版本和起点比。台账里的改进是一步一步比出来的，收错一个，后面每一步都比偏。复测也在新进程里：最终版本再过一遍七种形状，再量拷贝一遍 `x`。
 
-起点 ÷ 最终不小于 1.2 拿 ★2，拷贝 ÷ 最终版本不小于 {{ ROOF }} 拿 ★3。裁决写坏了，真加速收不下，最终版本还是起点，★2 就拿不到。参考记录（RX 9070 XT）里，复测时起点要 10.06 ms，最终版本 0.8681 ms，起点 ÷ 最终 = 11.6（Triton 路线 11.3）；拷贝 ÷ 最终版本 1.06（Triton 1.06）。三颗星都拿得到。
+$\text{起点} / \text{最终} \ge 1.2$ 拿 ★2，$\text{拷贝} / \text{最终版本} \ge {{ ROOF }}$ 拿 ★3。裁决写坏了，真加速收不下，最终版本还是起点，★2 就拿不到。参考记录（RX 9070 XT）里，复测时起点要 10.06 ms，最终版本 0.8681 ms，$\text{起点} / \text{最终} = 11.6$（Triton 路线 11.3）；$\text{拷贝} / \text{最终版本}$ 是 1.06（Triton 1.06）。三颗星都拿得到。
 
 <LabCard />
 
-导入通关码以后，LabCard 列出复测的数：start_ms、copy_ms 分别是起点、拷贝一遍 x 的耗时中位数。
+导入通关码以后，LabCard 列出复测的数：start_ms、copy_ms 分别是起点、拷贝一遍 `x` 的耗时中位数。
 
 ## 你现在能……
 
@@ -254,7 +254,7 @@ metrics = mine.metrics()  # start_ms、median_ms、p10_ms、p90_ms、gbps、copy
 - 回到基础：<template v-if="FIRST_AGENT_OPEN">新手村的 <a :href="FIRST_AGENT_HREF">{{ FIRST_AGENT.code }}「{{ FIRST_AGENT.title }}」</a>：Agent 试几组配置、挑最快的那组；这一关给「挑最快」加上裁决。</template><template v-else>新手村的 {{ FIRST_AGENT.code }}「{{ FIRST_AGENT.title }}」还在建设中。</template>[{{ TIMING.code }}「{{ TIMING.title }}」](/forge/trusted-timing/)：中位数、p10、p90 怎么算，报耗时为什么写中位数。
 - 深入一层：[旧版第 15 章 15.5 接受候选需要重新配对比较](/part3-agent/chapter15/#_15-5-接受候选需要重新配对比较)：Part 3 的接受工具怎样交错配对，各对改进的中位数为什么不等于两个中位数之比。<template v-if="METHOD_OPEN">试炼场的 <a :href="METHOD_HREF">{{ METHOD.code }}「{{ METHOD.title }}」</a>：怎样证明一次优化真的有效，什么时候该停。</template><template v-else>试炼场的 {{ METHOD.code }}「{{ METHOD.title }}」还在建设中。</template>
 
-<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-reliable-loop/shared-rx-9070-xt-2026-12-23">探索一、三的耗时是模拟器按随机数算的：各版本的耗时取自参考记录复测的中位数，噪声的几项是设定值，比真卡上量到的大。候选的源码、思考来自示意轨迹：思考是教程作者写的；收不收、噪声带、起点 ÷ 最终是参考记录里在真卡上配对测出来的。探索二按下标算出位与在哪些形状上读错偏置，3×1000 那份观察在真卡上和在没有 GPU 的机器上一样：3000 个里有 2741 个不对。HIP 路线是凭证里的数，Triton 路线在同一个内核里换路线又跑了一遍，见条目末尾「附：」开头的单元。</EvidenceCard>
+<EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-reliable-loop/shared-rx-9070-xt-2026-12-23">探索一、三的耗时是模拟器按随机数算的：各版本的耗时取自参考记录复测的中位数，噪声的几项是设定值，比真卡上量到的大。候选的源码、思考来自示意轨迹：思考是教程作者写的；收不收、噪声带、<RichText text="$\text{起点} / \text{最终}$" />是参考记录里在真卡上配对测出来的。探索二按下标算出位与在哪些形状上读错偏置，3×1000 那份观察在真卡上和在没有 GPU 的机器上一样：3000 个里有 2741 个不对。HIP 路线是凭证里的数，Triton 路线在同一个内核里换路线又跑了一遍，见条目末尾「附：」开头的单元。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同新手村各关和 2-1 到 2-12 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

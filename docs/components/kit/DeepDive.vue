@@ -11,6 +11,8 @@
  *
  *   </DeepDive>
  */
+import RichText from './RichText.vue'
+
 defineProps<{
   /** 折叠条上的标题，前面会自动加「深入一点」眉标。 */
   title: string
@@ -21,7 +23,7 @@ defineProps<{
   <details class="hg-deepdive">
     <summary class="hg-deepdive__summary">
       <span class="hg-deepdive__eyebrow" aria-hidden="true">深入一点</span>
-      <span class="hg-deepdive__title">{{ title }}</span>
+      <span class="hg-deepdive__title"><RichText :text="title" /></span>
       <svg class="hg-deepdive__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
     </summary>
     <div class="hg-deepdive__body"><slot /></div>

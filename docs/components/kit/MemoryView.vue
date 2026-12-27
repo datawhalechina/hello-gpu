@@ -25,6 +25,7 @@
  * - 状态不只靠颜色：要的格子写着线程号，没人要的留白，不是这个数组的地方斜纹，越界的红色虚线框加「!」，选中的线程描一圈。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import RichText from '@kit/RichText.vue'
 import { useData } from 'vitepress'
 import type { RunResult } from '@sim/lockstep.ts'
 import { SIM_PARAMS } from '@sim/params.ts'
@@ -473,7 +474,7 @@ onBeforeUnmount(() => {
       >b{{ peer.block }}·w{{ peer.wave }}（{{ peer.transactions }} 车）</button>
     </div>
 
-    <p v-if="!src && !problem" class="hg-mem__empty">{{ emptyText }}</p>
+    <p v-if="!src && !problem" class="hg-mem__empty"><RichText :text="emptyText" /></p>
     <p v-else-if="emptyRun" class="hg-mem__empty">{{ emptyRun }}</p>
 
     <section
@@ -491,7 +492,7 @@ onBeforeUnmount(() => {
       <p class="hg-mem__score">
         <span class="hg-mem__num"><span class="hg-mem__num-label">这次搬了</span><strong>{{ t.access.transactions }}</strong> 车</span>
         <span class="hg-mem__num is-ideal"><span class="hg-mem__num-label">理想是</span><strong>{{ t.access.ideal }}</strong> 车</span>
-        <span class="hg-mem__formula">理想 = ⌈{{ t.access.elements }} 个数 × {{ elem }} B ÷ {{ lineSize }} B⌉ · 模拟</span>
+        <span class="hg-mem__formula"><RichText :text="`$\\text{理想} = \\left\\lceil \\frac{${t.access.elements} \\text{ 个数} \\times ${elem} \\text{ B}}{${lineSize} \\text{ B}} \\right\\rceil$`" /> · 模拟</span>
       </p>
       <p class="hg-mem__text">{{ addrText(t.access) }}</p>
       <p class="hg-mem__hint">

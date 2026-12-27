@@ -10,6 +10,7 @@
  */
 import { computed, ref, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   CLASS_NAMES, LANES, PER_LANE_OPTIONS, ROW, SCAN_METHODS, cumsum, scanPlan, signed, stepCounts, type ExchangeClass,
   type ScanId,
@@ -52,14 +53,14 @@ const readout = computed(() => {
   const { perLane: n, count, steps, result, values } = plan.value
   if (!frame.value) {
     return n === 1
-      ? `开始：${LANES} 个 lane 各有一个数（示意）。扫完以后，lane i 手里要是前 i + 1 个数的和。一共 ${steps.length} 步。`
-      : `开始：每个 lane 拿 ${n} 个挨着的数（lane i 拿第 ${n}i 到 ${n}i + ${n - 1} 个），一个 wave ${count} 个。格子里先写每个 lane 的第一个数。一共 ${steps.length} 步。`
+      ? `开始：${LANES} 个 lane 各有一个数（示意）。扫完以后，lane $i$ 手里要是前 $i + 1$ 个数的和。一共 ${steps.length} 步。`
+      : `开始：每个 lane 拿 ${n} 个挨着的数（lane $i$ 拿第 $${n}i$ 到 $${n}i + ${n - 1}$ 个），一个 wave ${count} 个。格子里先写每个 lane 的第一个数。一共 ${steps.length} 步。`
   }
   const head = `第 ${step.value} 步：${frame.value.title}。`
   if (step.value < steps.length) return head
   const right = result.every((v, i) => v === cumsum(values)[i])
   const check = right ? `${count} 个位置和 torch.cumsum 逐个相同` : '和 torch.cumsum 对不上'
-  if (n === 1) return `${head}扫完：lane i 手里是前 i + 1 个数的和，${check}。`
+  if (n === 1) return `${head}扫完：lane $i$ 手里是前 $i + 1$ 个数的和，${check}。`
   const last = frame.value.quads?.[LANES - 1] ?? []
   return `${head}扫完：lane ${LANES - 1} 的 ${n} 个数是 ${last.map(signed).join('、')}，${check}。`
 })
@@ -72,7 +73,7 @@ const readout = computed(() => {
       <strong :id="titleId" class="ss__title">一个 wave 里的前缀和</strong>
       <span class="ss__tag">数是示意 · 指令照 Notebook 的源码</span>
     </header>
-    <p class="ss__rules">Hillis–Steele：按跨度 d = 1、2、4、8、16 走 5 步，每步每个 lane 加上往前第 d 个 lane 手里的数，往前没有的不加。格子是每个 lane 手里的数，加了数的格子标出加的是谁（「+12」是 lane 12 的）。</p>
+    <p class="ss__rules">Hillis–Steele：按跨度 <RichText text="$d = 1$、" />2、4、8、16 走 5 步，每步每个 lane 加上往前第 <RichText text="$d$" /> 个 lane 手里的数，往前没有的不加。格子是每个 lane 手里的数，加了数的格子标出加的是谁（「+12」是 lane 12 的）。</p>
 
     <div class="ss__knobs">
       <Knob label="换法" :options="METHOD_OPTIONS" v-model="id" />
@@ -102,7 +103,7 @@ const readout = computed(() => {
       </div>
     </div>
 
-    <p class="ss__readout" aria-live="polite">{{ readout }}</p>
+    <p class="ss__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="ss__summary">{{ summary }}</p>
   </section>
 </template>

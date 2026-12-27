@@ -11,6 +11,8 @@
  *   默认插槽写它在这一关里的样子（可以不写），不要重复定义。
  *   </ConceptCard>
  *
+ * 它是一个公式时用 formula 代替 code，写 TeX：<ConceptCard term="attention" formula="O = \operatorname{softmax}(…)V">
+ *
  * term 在术语表里找不到时：开发时页面上显示红框警告，构建时直接报错。
  */
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
@@ -18,12 +20,15 @@ import { useData, withBase } from 'vitepress'
 import { GLOSSARY, termName } from '@course/glossary.ts'
 import { useProgress } from '@course/useProgress.ts'
 import { contentError } from './contentError.ts'
+import RichText from './RichText.vue'
 
 const props = defineProps<{
   /** glossary.json 里的键，例如 block、global-index。 */
   term: string
   /** 它在代码里的写法，等宽显示，例如 blockIdx.x。 */
   code?: string
+  /** 它的公式（TeX，不带 `$`）。 */
+  formula?: string
 }>()
 
 const { frontmatter, page } = useData()
@@ -83,16 +88,17 @@ onBeforeUnmount(() => observer?.disconnect())
           <span class="hg-concept__eyebrow" aria-hidden="true">NEW TERM</span>
           <strong :id="titleId" class="hg-concept__name">{{ name }}</strong>
           <code v-if="code" class="hg-concept__code">{{ code }}</code>
+          <span v-if="formula" class="hg-concept__formula"><RichText :text="`$${formula}$`" /></span>
         </p>
-        <p class="hg-concept__short">{{ entry.short }}</p>
+        <p class="hg-concept__short"><RichText :text="entry.short" /></p>
         <dl v-if="entry.analogy" class="hg-concept__analogy">
           <div>
             <dt>比喻</dt>
-            <dd>{{ entry.analogy }}</dd>
+            <dd><RichText :text="entry.analogy" /></dd>
           </div>
           <div v-if="entry.analogyLimit">
             <dt>比喻的边界</dt>
-            <dd>{{ entry.analogyLimit }}</dd>
+            <dd><RichText :text="entry.analogyLimit" /></dd>
           </div>
         </dl>
         <div v-if="$slots.default" class="hg-concept__more"><slot /></div>
@@ -158,6 +164,11 @@ onBeforeUnmount(() => observer?.disconnect())
   color: var(--hg-ink-2);
   font-family: var(--hg-font-mono);
   font-size: 13px;
+}
+
+.hg-concept__formula {
+  color: var(--hg-ink-2);
+  font-size: 15px;
 }
 
 .hg-concept__short {

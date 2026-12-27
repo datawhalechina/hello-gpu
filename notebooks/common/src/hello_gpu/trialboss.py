@@ -45,6 +45,7 @@ from . import agentlab, lab, multiagent, profiling, rocprof
 from . import boss as forge
 from .lab import CheckCase, CheckReport
 from .paths import artifact_root
+from .stars import plain
 
 #: 关卡 id：报告、通关凭证、录好的团队输出都用它。
 STAGE = "trial-boss"
@@ -1057,7 +1058,7 @@ class Task(forge.Task):
         stars = _stars()
         if stars:
             lines.append("三颗星（关卡页按报告里的数算）：")
-            lines += [f"  ★{number} {star['text']}" for number, star in enumerate(stars, 1)]
+            lines += [f"  ★{number} {plain(star['text'])}" for number, star in enumerate(stars, 1)]
         return "\n".join(lines)
 
 

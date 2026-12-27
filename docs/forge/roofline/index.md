@@ -67,25 +67,25 @@ const MM_AI = sig(mmIntensity(MM_SIZE))
 const qAdd = `按 ${HW.name} 的标称峰值，${N26} 个 FP32 数的加法最快要多久？`
 const pAdd = [
   { label: `约 ${msText(ADD.computeMs)}`, why: `这是按峰值算力做 ${ADD_COUNT}次加法的时间。三个数组一共 ${ADD_BYTES}，都要在显存里读写一遍，搬数据比做加法慢得多。` },
-  { label: `约 ${msText(READ_ONLY.ms)}`, why: `这只算了读 x、y 的 ${READ_BYTES}。结果 out 也要写回显存：三个数组一共 ${ADD_BYTES}。` },
+  { label: `约 ${msText(READ_ONLY.ms)}`, why: `这只算了读 \`x\`、\`y\` 的 ${READ_BYTES}。结果 \`out\` 也要写回显存：三个数组一共 ${ADD_BYTES}。` },
   { label: `约 ${msText(ADD.ms)}`, correct: true, why: `三个数组一共 ${ADD_BYTES}，按 ${BW} 搬一遍要 ${msText(ADD.memoryMs)}；做加法只要 ${msText(ADD.computeMs)}。两件事同时进行，慢的那件说了算：加法卡在搬数据上。` },
   { label: '我不确定', why: '不确定也没关系，探索三把「慢的那件说了算」画成一张图。' },
 ]
 
 const checkpoint = [
   {
-    q: '一个 kernel 算 y = a·x + y（FP32，n 个数）：读 x、y，把结果写回 y，每个数做一次乘加。按算法数，它的算术强度是多少？',
+    q: '一个 kernel 算 $y = a \\cdot x + y$（FP32，$n$ 个数）：读 `x`、`y`，把结果写回 `y`，每个数做一次乘加。按算法数，它的算术强度是多少？',
     options: [
-      { label: '1/12 FLOP/字节', why: '一次乘加是乘一次、加一次，记 2 次浮点运算：2n 次运算除以 12n 字节，是 1/6。' },
-      { label: '1/6 FLOP/字节', correct: true, why: '读 x、y 各 4 字节，写回 y 4 字节，每个数一共 12 字节；一次乘加记 2 次浮点运算。1/6 离拐点还差得远，它归带宽管。' },
-      { label: '1/4 FLOP/字节', why: '只数了读进来的 x、y。结果写回 y 也要搬：每个数一共 12 字节，不是 8 字节。' },
+      { label: '1/12 FLOP/字节', why: '一次乘加是乘一次、加一次，记 2 次浮点运算：$2n$ 次运算除以 $12n$ 字节，是 1/6。' },
+      { label: '1/6 FLOP/字节', correct: true, why: '读 `x`、`y` 各 4 字节，写回 `y` 4 字节，每个数一共 12 字节；一次乘加记 2 次浮点运算。1/6 离拐点还差得远，它归带宽管。' },
+      { label: '1/4 FLOP/字节', why: '只数了读进来的 `x`、`y`。结果写回 `y` 也要搬：每个数一共 12 字节，不是 8 字节。' },
     ],
   },
   {
     q: '假设一张卡实测峰值带宽 500 GB/s、峰值算力 20 TFLOPS。一个 kernel 的算术强度是 10 FLOP/字节，实测 2 TFLOPS。它离屋顶多远，先从哪下手？',
     options: [
-      { label: '占屋顶 10%，归算力管：先让计算更快', why: '拐点是 20 TFLOPS ÷ 500 GB/s = 40 FLOP/字节，10 在它左边。头顶的屋顶是 500 GB/s × 10 = 5 TFLOPS，不是 20 TFLOPS。' },
-      { label: '占屋顶 40%，归带宽管：先查数据搬得好不好', correct: true, why: '头顶的屋顶是 500 GB/s × 10 = 5 TFLOPS，2 ÷ 5 = 40%。它在拐点（40 FLOP/字节）左边：先查访存，合没合并、有没有多搬的字节。' },
+      { label: '占屋顶 10%，归算力管：先让计算更快', why: '拐点是 $\\frac{\\text{20 TFLOPS}}{\\text{500 GB/s}} = \\text{40 FLOP/字节}$，10 在它左边。头顶的屋顶是 $\\text{500 GB/s} \\times 10 = \\text{5 TFLOPS}$，不是 20 TFLOPS。' },
+      { label: '占屋顶 40%，归带宽管：先查数据搬得好不好', correct: true, why: '头顶的屋顶是 $\\text{500 GB/s} \\times 10 = \\text{5 TFLOPS}$，$2 / 5 = 40\\%$。它在拐点（40 FLOP/字节）左边：先查访存，合没合并、有没有多搬的字节。' },
       { label: '占屋顶 40%，归算力管：先换更快的指令', why: '40% 算对了。归谁管看横坐标：10 比拐点 40 小，归带宽管；算得再快，数据搬不过来也没用。' },
     ],
   },
@@ -121,7 +121,7 @@ const checkpoint = [
 
 一张卡有两个上限：显存一秒最多搬多少字节，计算单元一秒最多做多少次浮点运算。{{ HW.name }} 的产品页写着这两个标称峰值：显存带宽 {{ BW }}，FP32 算力 {{ FP32 }}。
 
-拿 {{ PREV.code }} 关的加法来算：{{ N26 }} 个数，读 x、y，写 out，每个数 4 字节。
+拿 {{ PREV.code }} 关的加法来算：<RichText :text="N26" /> 个数，读 `x`、`y`，写 `out`，每个数 4 字节。
 
 <Predict :stage="S" id="rf-p-add" :question="qAdd" :options="pAdd">
 
@@ -141,19 +141,19 @@ const checkpoint = [
 
 ## 探索二：峰值算力（FMA 测试）
 
-每个线程算得够多，量到的才是算力。FMA（fused multiply-add）一条指令算 a × b + c，记 2 次浮点运算。FMA 测试让每个线程读两个数、写一个数，中间做很多次 FMA。
+每个线程算得够多，量到的才是算力。FMA（fused multiply-add）一条指令算 $a \times b + c$，记 2 次浮点运算。FMA 测试让每个线程读两个数、写一个数，中间做很多次 FMA。
 
 做得少，搬数据的时间盖过算的时间，量到的还是带宽。改一改每个线程做几次 FMA：
 
 <FmaBalance />
 
-`hg.peak()` 的 FMA 测试启动 {{ THREADS }} 个线程，每个做 {{ FMA_TEST.chains }} 条链、每条 {{ FMA_TEST.iterations }} 次，一共 {{ FMA_COUNT }} 次 FMA：每读写 1 字节，算约 {{ FMA_AI }} 次浮点运算。链和链互不相干，GPU 可以轮流算，不用干等上一次的结果。Notebook「峰值算力：FMA 测试」一段运行 `hg.peak()`，把两个测试各做一遍。
+`hg.peak()` 的 FMA 测试启动 <RichText :text="THREADS" /> 个线程，每个做 {{ FMA_TEST.chains }} 条链、每条 {{ FMA_TEST.iterations }} 次，一共 {{ FMA_COUNT }} 次 FMA：每读写 1 字节，算约 {{ FMA_AI }} 次浮点运算。链和链互不相干，GPU 可以轮流算，不用干等上一次的结果。Notebook「峰值算力：FMA 测试」一段运行 `hg.peak()`，把两个测试各做一遍。
 
 ## 探索三：屋顶线
 
 一个算子最快多快，要看它每搬 1 字节做几次浮点运算。这个比值叫[算术强度](/handbook/#arithmetic-intensity)（arithmetic intensity），单位 FLOP/字节：加法是 1/12，FMA 测试约 {{ FMA_AI }}。
 
-算术强度低的算子，最快是峰值带宽 × 算术强度；高的，最快是峰值算力。两条上限拼起来像屋顶，叫[屋顶线](/handbook/#roofline)（roofline），斜坡和平顶交在[拐点](/handbook/#ridge-point)（ridge point）。拖动矩阵乘的点，看它归谁管：
+算术强度低的算子，最快是 $\text{峰值带宽} \times \text{算术强度}$；高的，最快是峰值算力。两条上限拼起来像屋顶，叫[屋顶线](/handbook/#roofline)（roofline），斜坡和平顶交在[拐点](/handbook/#ridge-point)（ridge point）。拖动矩阵乘的点，看它归谁管：
 
 <RooflineLab />
 
@@ -163,19 +163,19 @@ const checkpoint = [
 
 <div id="gpu-card"><DeviceCard /></div>
 
-Notebook「屋顶线」一段用 `hg.roofline` 把 {{ N26 }} 个数的加法和 {{ MM_SIZE }}×{{ MM_SIZE }} 的矩阵乘放上你的屋顶线，表里「归谁管」「占屋顶」两列，就是这里说的两件事。
+Notebook「屋顶线」一段用 `hg.roofline` 把 <RichText :text="N26" /> 个数的加法和 {{ MM_SIZE }}×{{ MM_SIZE }} 的矩阵乘放上你的屋顶线，表里「归谁管」「占屋顶」两列，就是这里说的两件事。
 
 ## 原理：离上限多远，三步算出来
 
 一个算子离这张卡的上限多远，三步算出来：
 
 1. 数工作量：浮点运算次数，和按算法要搬的字节数。前者除以后者，是算术强度。
-2. 找屋顶：算术强度为 I 的算子，最快是「峰值带宽 × I」和「峰值算力」里小的那个。I 比拐点小归带宽管，否则归算力管。
+2. 找屋顶：算术强度为 $I$ 的算子，最快是 $\min(\text{峰值带宽} \times I,\ \text{峰值算力})$，两个里小的那个。$I$ 比拐点小归带宽管，否则归算力管。
 3. 比实测：实测算力除以这一点的屋顶，就是 `hg.roofline` 表里的「占屋顶」。
 
 <ConceptCard term="arithmetic-intensity" code="flops / bytes_moved">
 
-字节数按算法数：每个要用的数从显存读一次，每个结果写一次，不算缓存替你省下的趟数。{{ N26 }} 个数的加法做 {{ ADD_COUNT }}次加法、搬 {{ ADD_BYTES }}，强度 1/12；两个 {{ MM_SIZE }}×{{ MM_SIZE }} 的矩阵相乘，每搬 1 字节做约 {{ MM_AI }} 次。
+字节数按算法数：每个要用的数从显存读一次，每个结果写一次，不算缓存替你省下的趟数。<RichText :text="N26" /> 个数的加法做 {{ ADD_COUNT }}次加法、搬 {{ ADD_BYTES }}，强度 1/12；两个 {{ MM_SIZE }}×{{ MM_SIZE }} 的矩阵相乘，每搬 1 字节做约 {{ MM_AI }} 次。
 
 </ConceptCard>
 
@@ -187,14 +187,16 @@ Notebook「屋顶线」一段用 `hg.roofline` 把 {{ N26 }} 个数的加法和 
 
 <ConceptCard term="ridge-point" code="roof.ridge">
 
-拐点 = 峰值算力 ÷ 峰值带宽（TFLOPS 先换成 GFLOPS）。按 {{ HW.name }} 的标称值，{{ FP32 }} ÷ {{ BW }} ≈ {{ RIDGE }} FLOP/字节，加法的 1/12 离它差了三个数量级。挑战的 ★3 要矩阵乘的算术强度不小于你这张卡的拐点。
+$$\text{拐点} = \frac{\text{峰值算力}}{\text{峰值带宽}}$$
+
+算的时候 TFLOPS 先换成 GFLOPS。按 {{ HW.name }} 的标称值，$\frac{\text{ {{ FP32 }} }}{\text{ {{ BW }} }} \approx {{ RIDGE }}$ FLOP/字节，加法的 $1/12$ 离它差了三个数量级。挑战的 ★3 要矩阵乘的算术强度不小于你这张卡的拐点。
 
 </ConceptCard>
 
 <DeepDive title="出处：hg.peak() 怎么测两个峰值">
 
 - 拷贝测试：两块各 512 MiB 的缓冲区之间 `copy_`（显存不到 4 GiB 时取显存的 1/8），先核对拷得对不对，再按 `hg.bench` 的流程计时、取中位数；带宽按读一遍、写一遍算，单位是十进制 GB/s（<a :href="LAB_PY">lab.py</a> 的 `_measure_peak`）。
-- FMA 测试：一个 HIP kernel，{{ THREADS }} 个线程，每个 {{ FMA_TEST.chains }} 条链、每条 {{ FMA_TEST.iterations }} 次 `fmaf`，链写成累加 `s = fmaf(a, b, s)`。结果先和公式对一遍；编译的十几秒里 GPU 空着，先连着跑 1.5 秒等频率升上来，再计时、取中位数。第一次运行要编译它，所以 Triton 路线也要 HIP 编译工具。
+- FMA 测试：一个 HIP kernel，<RichText :text="THREADS" /> 个线程，每个 {{ FMA_TEST.chains }} 条链、每条 {{ FMA_TEST.iterations }} 次 `fmaf`，链写成累加 `s = fmaf(a, b, s)`。结果先和公式对一遍；编译的十几秒里 GPU 空着，先连着跑 1.5 秒等频率升上来，再计时、取中位数。第一次运行要编译它，所以 Triton 路线也要 HIP 编译工具。
 - 两个峰值按显卡分别缓存在 artifact 目录的 `lab/peak/` 下，后面的关卡直接读；`hg.peak(refresh=True)` 重新测。`hg.device_card()` 把缓存里的峰值写进导入码，本页的「我的 GPU 卡片」读的就是它。
 
 </DeepDive>
@@ -203,7 +205,7 @@ Notebook「屋顶线」一段用 `hg.roofline` 把 {{ N26 }} 个数的加法和 
 
 - 产品页上的两个数是规格上的峰值：显存带宽写作「Up to {{ BW }}」，FP32 向量算力 {{ FP32 }}（<a :href="PRODUCT_PAGE">{{ HW.name }} 产品页</a>）。
 - 实测的峰值是这张卡在你的驱动、频率和测法下跑出来的。实验档案馆的参考记录在 {{ REF.name }} 上测：峰值带宽 566 GB/s，是它产品页上 {{ REF_BW }} 的近九成；峰值算力 48.9 TFLOPS，和产品页的 {{ REF_FP32 }} 差不多（<a :href="REF_PAGE">{{ REF.name }} 产品页</a>）。
-- 产品页的 FP32 算力按每个 lane 每个时钟周期两条 FMA 算：{{ HW.name }} 是 {{ HW.params.cuCount.value }} 个计算单元 × 每个 {{ SIMDS }} 条 SIMD × 每条 {{ LANES }} 个 lane × 2 条 FMA × 2 次浮点运算 × {{ BOOST }} ≈ {{ DUAL_TFLOPS }} TFLOPS。一个时钟周期两条靠双发射：一条 VOPD 指令装两个互不相干的运算，一起算，只能在 wave32 里用；三个数都在寄存器里的 FMA，只有累加进结果的 `v_dual_fmac_f32`（d = a × b + d）装得进去（[RDNA4 指令集手册](https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf) 7.8 节，15.3.7 节的表 100、101）。所以 FMA 测试的链写成累加，编译出来是一条条 `v_dual_fmac_f32`。
+- 产品页的 FP32 算力按每个 lane 每个时钟周期两条 FMA 算：{{ HW.name }} 是 ${{ HW.params.cuCount.value }} \text{ 个计算单元} \times {{ SIMDS }} \text{ 条 SIMD} \times {{ LANES }} \text{ 个 lane} \times 2 \text{ 条 FMA} \times 2 \text{ 次浮点运算} \times \text{ {{ BOOST }} } \approx {{ DUAL_TFLOPS }} \text{ TFLOPS}$。一个时钟周期两条靠双发射：一条 VOPD 指令装两个互不相干的运算，一起算，只能在 wave32 里用；三个数都在寄存器里的 FMA，只有累加进结果的 `v_dual_fmac_f32`（$d = a \times b + d$）装得进去（[RDNA4 指令集手册](https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf) 7.8 节，15.3.7 节的表 100、101）。所以 FMA 测试的链写成累加，编译出来是一条条 `v_dual_fmac_f32`。
 - 拷贝测试量的是显存。数据装得进缓存的算子，有效带宽可以比它高（{{ PREV.code }} 关的缓存冷热），点就冒出了带宽的屋顶；`hg.roofline` 碰到这种点会提醒你。
 
 </DeepDive>
@@ -229,7 +231,7 @@ Notebook「屋顶线」一段用 `hg.roofline` 把 {{ N26 }} 个数的加法和 
 
 <StarGoals :stage="S" :stars="STARS" :heads="['数对工作量', '左边：贴近屋顶', '右边：过了拐点']" unordered note="" />
 
-**数工作量**：`mm_cost(m, k, n)` 返回 (m×k) 乘 (k×n) 这个 FP32 矩阵乘的浮点运算次数和字节数。字节数按算法数：A、B 各读一遍，C 写一遍。你补上标了 TODO 的两行：
+**数工作量**：`mm_cost(m, k, n)` 返回 $(m \times k)$ 乘 $(k \times n)$ 这个 FP32 矩阵乘的浮点运算次数和字节数。字节数按算法数：$A$、$B$ 各读一遍，$C$ 写一遍。你补上标了 TODO 的两行：
 
 ```python
 def mm_cost(m, k, n):
@@ -249,7 +251,7 @@ n = 1 << 12  # TODO：加法的长度。改大，直到 add 的「占屋顶」�
 k = 16  # TODO：矩阵乘中间那一维。改大，直到 mm 过了拐点
 ```
 
-n 太小，一次加法太短，量到的大多是启动的开销，离屋顶很远。k 越大，矩阵乘每搬 1 字节做的运算越多，点就往右挪，探索三拖的就是它。n、k 各要多大，看你这张卡的两个峰值。参考记录（{{ REF.name }}）的拐点是 86.4 FLOP/字节：n = 2²⁴ 时加法占屋顶 105%；k 翻到 256，矩阵乘的算术强度是 114，过了拐点（k = 128 时按公式只有 60）。
+$n$ 太小，一次加法太短，量到的大多是启动的开销，离屋顶很远。$k$ 越大，矩阵乘每搬 1 字节做的运算越多，点就往右挪，探索三拖的就是它。$n$、$k$ 各要多大，看你这张卡的两个峰值。参考记录（{{ REF.name }}）的拐点是 86.4 FLOP/字节：$n = 2^{24}$ 时加法占屋顶 105%；$k$ 翻到 256，矩阵乘的算术强度是 114，过了拐点（$k = 128$ 时按公式只有 60）。
 
 <LabCard />
 

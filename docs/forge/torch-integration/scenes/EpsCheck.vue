@@ -1,14 +1,16 @@
 <script setup lang="ts">
 /**
- * 2-11 探索三「换进小模型」（关卡自己的 scenes，不用登记组件）：kernel 写死 ε = 10⁻⁵，换进去的模型要是用别的 ε，
- * 同一行的输出差多少，Notebook 换进模型那一步的校验（rtol = atol = 10⁻⁴）查不查得出来。
+ * 2-11 探索三「换进小模型」（关卡自己的 scenes，不用登记组件）：kernel 写死 ε = 1e-5，换进去的模型要是用别的 ε，
+ * 同一行的输出差多少，Notebook 换进模型那一步的校验（rtol = atol = 1e-4）查不查得出来。
  *
  * 旋钮一选原模型的 ε，旋钮二选这一行的均方根。相对差按 integration.ts 的 epsGap 用公式算，不是模拟；画在对数刻度上，
  * 标出 FP32 舍入的量级和校验的门槛（|y| 取 1 时是 atol + rtol）。默认 ε 对不上、均方根 1（同 randn）：
  * 校验照样过，看着对，其实没对上（03 第 1 节「能跑但不好」）。
  */
 import { computed, ref, useId } from 'vue'
+import { plainText } from '@course/richText.ts'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { sig } from '../../roofline/roofline.ts'
 import {
   CHECK_TOL, FP32_STEP, KERNEL_EPS, MODEL_EPS_DEFAULT, MODEL_EPS_OPTIONS, RMS_DEFAULT, RMS_OPTIONS, caughtBelow, epsGap,
@@ -16,23 +18,17 @@ import {
 } from '../integration.ts'
 
 const titleId = `${useId()}-title`
-const SUP: Readonly<Record<string, string>> = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' }
 
-/** 10 的整数次幂写成 10⁻⁵。 */
-function power(exponent: number): string {
-  return `10${String(exponent).split('').map((c) => SUP[c]).join('')}`
+/** 10 的整数次幂，写进公式里：1e-5 → 10^{-5}。 */
+function powerTex(value: number): string {
+  return `10^{${Math.round(Math.log10(value))}}`
 }
 
-/** 1e-5 → 10⁻⁵；1、0.1 这类照写。 */
-function epsText(value: number): string {
-  return power(Math.round(Math.log10(value)))
-}
-
-/** 相对差：1% 以上写百分数，更小的写成 4.5 × 10⁻⁶。 */
+/** 相对差：1% 以上写百分数，更小的写成 a × 10ⁿ 的公式。 */
 function gapText(value: number): string {
   if (value >= 0.01) return `${sig(value * 100, 2)}%`
-  const exponent = Math.floor(Math.log10(value))
-  return `${sig(value / 10 ** exponent, 2)} × ${power(exponent)}`
+  const power = 10 ** Math.floor(Math.log10(value))
+  return `$${sig(value / power, 2)} \\times ${powerTex(power)}$`
 }
 
 const TOL = CHECK_TOL.atol + CHECK_TOL.rtol
@@ -40,7 +36,7 @@ const EDGE = sig(caughtBelow(MODEL_EPS_OPTIONS[1]), 2)
 
 const epsOptions = MODEL_EPS_OPTIONS.map((value) => ({
   value,
-  label: value === KERNEL_EPS ? `${epsText(value)}（同 kernel）` : `${epsText(value)}（RMSNorm 类的默认值）`,
+  label: value === KERNEL_EPS ? `$${powerTex(value)}$（同 kernel）` : `$${powerTex(value)}$（RMSNorm 类的默认值）`,
 }))
 const rmsOptions = RMS_OPTIONS.map((value) => ({ value, label: value === 1 ? '1（同 randn）' : String(value) }))
 const modelEps = ref<number>(MODEL_EPS_DEFAULT)
@@ -51,12 +47,12 @@ const same = computed(() => modelEps.value === KERNEL_EPS)
 const passed = computed(() => passesCheck(gap.value))
 const meanSquare = computed(() => {
   const m = rms.value * rms.value
-  return m === 1 ? '1' : epsText(m)
+  return m === 1 ? '1' : powerTex(m)
 })
 
-// 对数刻度：10⁻⁸ 到 1。ε 一样时差的只是舍入，点画在 FP32 舍入那里。
+// 对数刻度：1e-8 到 1。ε 一样时差的只是舍入，点画在 FP32 舍入那里。
 const AXIS = { from: -8, to: 0 }
-const TICKS = [-8, -6, -4, -2, 0].map((e) => ({ e, text: e === 0 ? '1' : power(e) }))
+const TICKS = [-8, -6, -4, -2, 0].map((e) => ({ e, text: e === 0 ? '$1$' : `$10^{${e}}$` }))
 function at(value: number): string {
   const x = (Math.log10(value) - AXIS.from) / (AXIS.to - AXIS.from)
   return `${(Math.min(Math.max(x, 0), 1) * 100).toFixed(2)}%`
@@ -65,14 +61,14 @@ const dot = computed(() => at(same.value ? FP32_STEP : gap.value))
 
 const readout = computed(() => {
   if (same.value) {
-    return `两边的 ε 一样，算的是同一个公式，只差求平方和的先后：舍入的量级在 ${power(-7)} 上下。校验 ✓，这一次是真对上了。`
+    return '两边的 $\\varepsilon$ 一样，算的是同一个公式，只差求平方和的先后：舍入的量级在 $10^{-7}$ 上下。校验 ✓，这一次是真对上了。'
   }
   if (passed.value) {
-    return `ε 差了十倍，这一行只差 ${gapText(gap.value)}，比门槛 ${gapText(TOL)} 小得多，校验 ✓。`
+    return `$\\varepsilon$ 差了十倍，这一行只差 ${gapText(gap.value)}，比门槛 ${gapText(TOL)} 小得多，校验 ✓。`
       + `可常数确实没对上：均方根比 ${EDGE} 小的行才查得出来，randn 的均方根在 1 上下。`
   }
-  return `这一行的 mean(x²) 是 ${meanSquare.value}，ε 在它面前不再可以忽略：ε 差十倍，输出差 ${gapText(gap.value)}，校验 ✗。`
-    + '激活越小，ε 越要紧。'
+  return `这一行的 $\\operatorname{mean}(x^2)$ 是 $${meanSquare.value}$，$\\varepsilon$ 在它面前不再可以忽略：$\\varepsilon$ 差十倍，输出差 ${gapText(gap.value)}，校验 ✗。`
+    + '激活越小，$\\varepsilon$ 越要紧。'
 })
 </script>
 
@@ -80,34 +76,34 @@ const readout = computed(() => {
   <section class="ec" :aria-labelledby="titleId">
     <header class="ec__head">
       <span class="ec__eyebrow" aria-hidden="true">CHECK</span>
-      <strong :id="titleId" class="ec__title">ε 对不上，校验查得出来吗</strong>
+      <strong :id="titleId" class="ec__title"><RichText text="$\varepsilon$ 对不上，校验查得出来吗" /></strong>
       <span class="ec__tag">按公式算</span>
     </header>
     <p class="ec__rules">
-      kernel 里写死 ε = {{ epsText(KERNEL_EPS) }}。换进去的模型要是用别的 ε，同一行的输出差多少？门槛同 Notebook 换进模型那一步：rtol = atol = {{ epsText(CHECK_TOL.rtol) }}。
+      <RichText :text="`kernel 里写死 $\\varepsilon = ${powerTex(KERNEL_EPS)}$。换进去的模型要是用别的 $\\varepsilon$，同一行的输出差多少？门槛同 Notebook 换进模型那一步：rtol 和 atol 都是 $${powerTex(CHECK_TOL.rtol)}$。`" />
     </p>
 
     <div class="ec__knobs">
-      <Knob label="原模型的 ε" code="eps" :options="epsOptions" v-model="modelEps" />
-      <Knob label="这一行的均方根" code="√mean(x²)" :options="rmsOptions" v-model="rms" />
+      <Knob label="原模型的 $\varepsilon$" code="eps" :options="epsOptions" v-model="modelEps" />
+      <Knob label="这一行的均方根 $\sqrt{\operatorname{mean}(x^2)}$" :options="rmsOptions" v-model="rms" />
     </div>
 
     <dl class="ec__formula">
       <div>
         <dt>换上的 Norm</dt>
-        <dd>x ÷ √(m + {{ epsText(KERNEL_EPS) }}) · w</dd>
+        <dd><RichText :text="`$\\dfrac{x}{\\sqrt{m + ${powerTex(KERNEL_EPS)}}} \\cdot w$`" /></dd>
       </div>
       <div>
         <dt>原来的 Norm</dt>
-        <dd>x ÷ √(m + {{ epsText(modelEps) }}) · w</dd>
+        <dd><RichText :text="`$\\dfrac{x}{\\sqrt{m + ${powerTex(modelEps)}}} \\cdot w$`" /></dd>
       </div>
       <div>
         <dt>这一行</dt>
-        <dd>m = mean(x²) = {{ meanSquare }}</dd>
+        <dd><RichText :text="`$m = \\operatorname{mean}(x^2) = ${meanSquare}$`" /></dd>
       </div>
     </dl>
 
-    <figure class="ec__gauge" :aria-label="`两个输出的相对差：${same ? '只差舍入' : gapText(gap)}；校验的门槛 ${gapText(TOL)}`">
+    <figure class="ec__gauge" :aria-label="plainText(`两个输出的相对差：${same ? '只差舍入' : gapText(gap)}；校验的门槛 ${gapText(TOL)}`)">
       <div class="ec__track" aria-hidden="true">
         <span class="ec__zone" :style="{ left: at(TOL) }" />
         <span class="ec__mark is-round" :style="{ left: at(FP32_STEP) }"><span>舍入</span></span>
@@ -115,18 +111,18 @@ const readout = computed(() => {
         <span class="ec__dot" :class="{ 'is-caught': !passed }" :style="{ left: dot }" />
       </div>
       <div class="ec__ticks" aria-hidden="true">
-        <span v-for="t in TICKS" :key="t.e" :style="{ left: at(10 ** t.e) }">{{ t.text }}</span>
+        <span v-for="t in TICKS" :key="t.e" :style="{ left: at(10 ** t.e) }"><RichText :text="t.text" /></span>
       </div>
       <figcaption class="ec__caption">两个输出的相对差（对数刻度）。门槛右边是校验查得出来的。</figcaption>
     </figure>
 
     <p class="ec__result" :class="passed ? 'is-pass' : 'is-fail'">
       <span aria-hidden="true">{{ passed ? '✓' : '✗' }}</span>
-      相对差 {{ same ? '只差舍入' : gapText(gap) }}：{{ passed ? '校验过了' : '校验查得出来' }}
+      <span><RichText :text="`相对差 ${same ? '只差舍入' : gapText(gap)}：${passed ? '校验过了' : '校验查得出来'}`" /></span>
     </p>
-    <p class="ec__readout" aria-live="polite">{{ readout }}</p>
-    <p class="ec__verdict">Notebook 的校验用 randn，均方根在 1 上下：ε 差十倍也全是 ✓。换算子时，ε 这类常数照模型的配置对上，别指望校验替你查。</p>
-    <p class="ec__note">只看一个 Norm 的一行，y 的大小取 1；换进整个模型以后，差别还要经过后面几层。</p>
+    <p class="ec__readout" aria-live="polite"><RichText :text="readout" /></p>
+    <p class="ec__verdict"><RichText text="Notebook 的校验用 randn，均方根在 1 上下：$\varepsilon$ 差十倍也全是 ✓。换算子时，$\varepsilon$ 这类常数照模型的配置对上，别指望校验替你查。" /></p>
+    <p class="ec__note">只看一个 Norm 的一行，<RichText text="$y$" /> 的大小取 1；换进整个模型以后，差别还要经过后面几层。</p>
   </section>
 </template>
 
@@ -217,10 +213,8 @@ const readout = computed(() => {
 }
 
 .ec__formula dd {
-  margin: 2px 0 0;
-  font-family: var(--hg-font-mono);
-  font-size: 14px;
-  overflow-wrap: anywhere;
+  margin: 4px 0 0;
+  font-size: 16px;
 }
 
 /* ---------- 对数刻度：门槛右边的一段是「查得出来」 ---------- */
@@ -303,8 +297,7 @@ const readout = computed(() => {
   top: 0;
   transform: translateX(-50%);
   color: var(--hg-ink-3);
-  font-family: var(--hg-font-mono);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 

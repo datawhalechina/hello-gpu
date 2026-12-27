@@ -46,9 +46,9 @@ const WARM_GROUPS = 4 * HW.cus
 const WARM = coverage(N, WARM_GROUPS, HIP_BLOCK_DEFAULT, false)
 const WARM_SHARE = shareText(WARM.written, N)
 
-const qFast = `n = ${BIG}，他用自己写的计时循环测，比派满组的版本快了一大截。这么快可信吗？`
+const qFast = `$n = 2^{${N_EXPONENT}}$，他用自己写的计时循环测，比派满组的版本快了一大截。这么快可信吗？`
 const pFast = [
-  { label: '可信：组少了，派组的开销省下了', why: `${WARM_GROUPS} 组 × ${HIP_BLOCK_DEFAULT} 个线程只有 ${grouped(WARM.written)} 个线程，一个只算一个，只盖住 ${BIG} 个元素里的 ${WARM_SHARE}。省下的是没做的活。` },
+  { label: '可信：组少了，派组的开销省下了', why: `$${WARM_GROUPS} \\text{ 组} \\times ${HIP_BLOCK_DEFAULT} \\text{ 个线程}$只有 ${grouped(WARM.written)} 个线程，一个只算一个，只盖住 ${BIG} 个元素里的 ${WARM_SHARE}。省下的是没做的活。` },
   { label: '可信：kernel 没改，结果也不会变', why: `下标还是 blockIdx.x * blockDim.x + threadIdx.x。组少了，最大的下标只到 ${grouped(WARM.written - 1)}，后面的元素没有线程碰。` },
   { label: '不可信：大部分元素没人算', correct: true, why: `只有开头 ${grouped(WARM.written)} 个元素写到了，其余 ${grouped(WARM.missing)} 个还是原来的数。快是因为活少了：hg.sweep 先校验再计时，这样的配置不计时。` },
   { label: '我不确定', why: '不确定也没关系，探索三把没写到的元素画出来。' },
@@ -58,24 +58,24 @@ const checkpoint = [
   {
     q: '一张 RDNA 3 的卡有 96 个 CU。逐元素 kernel 的组数定成 96，每组 256 个线程（wave 32），循环写对了。平均每个 CU 同时住几个 wave，占它最多能住的多少？',
     options: [
-      { label: '8 个，占 1/4', correct: true, why: '256 ÷ 32 = 8 个 wave。一个 CU 有 2 条 SIMD，每条最多住 16 个，一共 32 个：8 个是四分之一。' },
+      { label: '8 个，占 1/4', correct: true, why: '$256 / 32 = 8$ 个 wave。一个 CU 有 2 条 SIMD，每条最多住 16 个，一共 32 个：8 个是四分之一。' },
       { label: '8 个，占一半', why: '一个 CU 不止 16 个位置：它有 2 条 SIMD，每条最多住 16 个，一共 32 个。' },
       { label: '256 个，住满了', why: '256 是线程数。wave 32 时，256 个线程排成 8 个 wave。' },
     ],
   },
   {
-    q: '组数定死的循环版 vector add：2 组，每组 128 个线程，n = 1000。blockIdx.x = 1、threadIdx.x = 5 的线程，依次算哪几个下标？',
+    q: '组数定死的循环版 vector add：2 组，每组 128 个线程，$n = 1000$。blockIdx.x = 1、threadIdx.x = 5 的线程，依次算哪几个下标？',
     options: [
-      { label: '133、389、645、901', correct: true, why: '起点是 1 × 128 + 5 = 133。一轮是 2 × 128 = 256 个，每次加 256，加到 1157 超过 n，停。' },
+      { label: '133、389、645、901', correct: true, why: '起点是 $1 \\times 128 + 5 = 133$。一轮是 $2 \\times 128 = 256$ 个，每次加 256，加到 1157 超过 $n$，停。' },
       { label: '133、261、389、517、645、773、901', why: '这是步长写成了 blockDim.x（128）。两组会重复算同一批下标：blockIdx.x = 0 的 5 号线程也会算到 133、261……' },
-      { label: '5、261、517、773', why: '这是 blockIdx.x = 0 的 5 号线程。起点要加上 blockIdx.x × blockDim.x。' },
+      { label: '5、261、517、773', why: '这是 blockIdx.x = 0 的 5 号线程。起点要加上 `blockIdx.x * blockDim.x`。' },
     ],
   },
   {
-    q: '两个 stream：s1 上的 kernel 写 y，s2 上的 kernel 读 y 算 z。两次启动之间什么都没写。会怎样？',
+    q: '两个 stream：s1 上的 kernel 写 `y`，s2 上的 kernel 读 `y` 算 `z`。两次启动之间什么都没写。会怎样？',
     options: [
       { label: 's2 自动等 s1：同一张卡按启动的先后做', why: '只有同一个 stream 里的活按排队的顺序做，不同 stream 之间不保证先后。' },
-      { label: 'z 可能算错：s2 可能在 y 写完之前就读', correct: true, why: '要让 s2 等 s1：HIP 用事件加 hipStreamWaitEvent，PyTorch 用 s2.wait_stream(s1)。' },
+      { label: '`z` 可能算错：s2 可能在 `y` 写完之前就读', correct: true, why: '要让 s2 等 s1：HIP 用事件加 hipStreamWaitEvent，PyTorch 用 s2.wait_stream(s1)。' },
       { label: '第二次启动时报错', why: '启动只查配置对不对，不查两个 stream 谁先谁后。这种错不报，结果时对时错。' },
     ],
   },
@@ -91,7 +91,7 @@ const checkpoint = [
 
 {{ FIRST.code }} 关的 vector add 已经算对了。这一关不改它算什么，改它怎么派：每组多大，派几组，每个线程算几个。派法决定了这张卡用不用得满。
 
-两条路线调的东西不一样：HIP 在主机端写启动配置、查错、排进 [stream](/handbook/#stream)；Triton 调 BLOCK 和 [num_warps](/handbook/#num-warps)，再让[自动调参](/handbook/#autotune)挑。配置怎样影响硬件，两条路线共用一套讲解。
+两条路线调的东西不一样：HIP 在主机端写启动配置、查错、排进 [stream](/handbook/#stream)；Triton 调 `BLOCK` 和 [`num_warps`](/handbook/#num-warps)，再让[自动调参](/handbook/#autotune)挑。配置怎样影响硬件，两条路线共用一套讲解。
 
 做这一关要一块 AMD GPU，环境在 {{ YOUR_GPU.code }} 关准备好了。没有 GPU 也能读完；挑战另有观摩模式。
 
@@ -103,7 +103,7 @@ const checkpoint = [
 
 ## 热身：组数少了，就快了？
 
-组数可以不跟着 n 走。有人把 vector add 的组数定成 CU 数的 4 倍，在本书的卡上是 {{ WARM_GROUPS }} 组，每组 {{ HIP_BLOCK_DEFAULT }} 个线程。kernel 没改，一个线程还是算一个。
+组数可以不跟着 $n$ 走。有人把 vector add 的组数定成 CU 数的 4 倍，在本书的卡上是 {{ WARM_GROUPS }} 组，每组 {{ HIP_BLOCK_DEFAULT }} 个线程。kernel 没改，一个线程还是算一个。
 
 <Predict :stage="S" id="ra-p-fast" :question="qFast" :options="pFast">
 
@@ -130,7 +130,7 @@ HIP_CHECK(hipDeviceSynchronize());                 // 等 GPU 算完；运行中
 HIP_CHECK(hipStreamDestroy(side));
 ```
 
-**排队和等待**：同一个 stream 里的活按排队的顺序做，不同 stream 之间不保证先后。side 要读默认 stream 上生成的 x、y，就得先等它：Notebook 用 `side.wait_stream(...)`，HIP 里是 `hipStreamWaitEvent`。
+**排队和等待**：同一个 stream 里的活按排队的顺序做，不同 stream 之间不保证先后。side 要读默认 stream 上生成的 `x`、`y`，就得先等它：Notebook 用 `side.wait_stream(...)`，HIP 里是 `hipStreamWaitEvent`。
 
 **配置写错了**：`HIP_CHECK` 是 HIP 文档里的写法，返回的不是 `hipSuccess` 就打印错误和行号。配置错和运行中的错，报在不同的地方：
 
@@ -171,7 +171,7 @@ def vector_add(a, b, out, BLOCK=1024, num_warps=4, programs=None):
 </RouteBlock>
 <RouteBlock route="triton">
 
-**换每组的大小**：Notebook 用 `hg.sweep` 把 BLOCK、num_warps 各试三个值。BLOCK 定一块几个元素，num_warps 定一个 program 几个 wave，两个合起来定每个线程算几个：
+**换每组的大小**：Notebook 用 `hg.sweep` 把 `BLOCK`、`num_warps` 各试三个值。`BLOCK` 定一块几个元素，`num_warps` 定一个 program 几个 wave，两个合起来定每个线程算几个：
 
 <WaveFill route="triton" />
 
@@ -200,7 +200,7 @@ def vector_add(a, b, out, BLOCK=1024, num_warps=4, programs=None):
 
 </RouteBlock>
 
-组数定死，写法就得跟着改：算完这一个，往后跳一轮再算，直到超出 n。这就是挑战里要补的[网格跨步循环](/handbook/#grid-stride-loop)。Notebook「组数定死以后」一段把组数定成 CU 数的 1、4、16、64 倍：没补循环时这四行都算错，`hg.sweep` 写明有几个元素没写到，不给它计时。
+组数定死，写法就得跟着改：算完这一个，往后跳一轮再算，直到超出 $n$。这就是挑战里要补的[网格跨步循环](/handbook/#grid-stride-loop)。Notebook「组数定死以后」一段把组数定成 CU 数的 1、4、16、64 倍：没补循环时这四行都算错，`hg.sweep` 写明有几个元素没写到，不给它计时。
 
 ## 原理：配置怎样决定硬件用不用得满
 
@@ -220,7 +220,7 @@ def vector_add(a, b, out, BLOCK=1024, num_warps=4, programs=None):
 
 <ConceptCard term="grid-stride-loop" code="i += gridDim.x * blockDim.x">
 
-组数定死以后，一个线程要算几个跟着 n 变：n 是一轮的 k 倍，就算 k 轮。同一轮里，相邻的线程仍然读相邻的地址。Triton 版一轮是 `tl.num_programs(0) * BLOCK` 个元素。
+组数定死以后，一个线程要算几个跟着 $n$ 变：$n$ 是一轮的 $k$ 倍，就算 $k$ 轮。同一轮里，相邻的线程仍然读相邻的地址。Triton 版一轮是 `tl.num_programs(0) * BLOCK` 个元素。
 
 </ConceptCard>
 
@@ -228,13 +228,13 @@ Triton 路线还有两个词：
 
 <ConceptCard term="num-warps" code="num_warps=4">
 
-一个 program 的线程数是 num_warps × wave 大小，BLOCK 个元素由这些线程分。它和 BLOCK 一样在编译时定死，必须是 2 的幂；不写时 Triton 3.8.0 在 AMD 卡上用 4。
+一个 program 的线程数是 $\mathrm{num\_warps} \times \text{wave 大小}$，`BLOCK` 个元素由这些线程分。它和 `BLOCK` 一样在编译时定死，必须是 2 的幂；不写时 Triton 3.8.0 在 AMD 卡上用 4。
 
 </ConceptCard>
 
 <ConceptCard term="autotune" code="triton.autotune(configs, key)">
 
-configs 里写几组候选（BLOCK、num_warps 等），key 里写哪些参数变了要重新挑。第一次调用时，每个候选都编译、计时，之后直接用最快的那组。
+configs 里写几组候选（`BLOCK`、`num_warps` 等），key 里写哪些参数变了要重新挑。第一次调用时，每个候选都编译、计时，之后直接用最快的那组。
 
 </ConceptCard>
 
@@ -243,11 +243,11 @@ configs 里写几组候选（BLOCK、num_warps 等），key 里写哪些参数�
 - 三尖括号和 `hipLaunchKernelGGL` 的配置依次是网格、线程块、动态 LDS 的字节数和 stream，stream 写 0 是默认的那个（[HIP 文档：Calling \_\_global\_\_ functions](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#calling-global-functions)）。
 - stream 是按顺序执行的命令队列，同一张卡上的几个 stream 之间不保证先后；`hipStreamWaitEvent` 让一个 stream 等某个事件（[HIP 文档：Streams and concurrent execution](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_runtime_api/asynchronous.html#streams-and-concurrent-execution)）。
 - 启动 kernel 不返回错误码，用 `hipGetLastError` 查；文档的例子启动后先查它，再用 `hipDeviceSynchronize` 查 kernel 运行中的错（[HIP 文档：Error handling](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_runtime_api/error_handling.html)）。
-- hello_gpu 启动前用 `hipDeviceGetAttribute` 查这张卡一组最多几个线程，按 ⌈n / block⌉ 和 `grid_limit` 定组数，用 `hipLaunchKernelGGL` 排进 PyTorch 当前的 stream，再查 `hipGetLastError`（<a :href="HIP_TEMPLATE">binary_f32.hip</a>）。
+- hello_gpu 启动前用 `hipDeviceGetAttribute` 查这张卡一组最多几个线程，按 $\lceil n / \text{block} \rceil$ 和 `grid_limit` 定组数，用 `hipLaunchKernelGGL` 排进 PyTorch 当前的 stream，再查 `hipGetLastError`（<a :href="HIP_TEMPLATE">binary_f32.hip</a>）。
 - Triton 3.8.0 的 AMD 后端：`num_warps` 不是 2 的幂就断言失败，gfx10 起按 wave 32 编译（[compiler.py](https://github.com/triton-lang/triton/blob/v3.8.0/third_party/amd/backend/compiler.py#L112-L117)）；启动排进 PyTorch 当前的 stream（[jit.py](https://github.com/triton-lang/triton/blob/v3.8.0/python/triton/runtime/jit.py#L732)、[driver.py](https://github.com/triton-lang/triton/blob/v3.8.0/python/triton/backends/driver.py#L167-L169)）。
-- 自动调参：key 里的参数一变，就把全部候选重新评估一遍（[triton.autotune](https://triton-lang.org/main/python-api/generated/triton.autotune.html)）；候选的 num_warps 默认 4（[triton.Config](https://triton-lang.org/main/python-api/generated/triton.Config.html)）。
+- 自动调参：key 里的参数一变，就把全部候选重新评估一遍（[triton.autotune](https://triton-lang.org/main/python-api/generated/triton.autotune.html)）；候选的 `num_warps` 默认 4（[triton.Config](https://triton-lang.org/main/python-api/generated/triton.Config.html)）。
 - 读到没分配的地址，ROCm 不等同步。在一块 R9700（同为 gfx1201，ROCm 10.0.0）上试过：HIP 版启动照常返回，GPU 一出错，进程就打印 `Memory access fault by GPU node-1 (Agent handle: …) on address 0x…. Reason: Page not present or supervisor privilege.`，前一行写着是哪个 kernel，随后整个进程被结束。Notebook 的内核跟着死掉，那台机器上当前目录还多出一个约 175 MB 的 GPU 转储文件 `gpucore.<进程号>.gpu`，可以删掉；Notebook 里不演示。
-- Triton 3.8.0 默认把读写编成 buffer 指令，同样的错不一定出：同一块 R9700 上偏移多加了 2³⁶ 个元素，不报错，读到的还是原来那个位置的数。设环境变量 `AMDGCN_USE_BUFFER_OPS=0` 关掉 buffer 指令，进程才和 HIP 版一样被结束。
+- Triton 3.8.0 默认把读写编成 buffer 指令，同样的错不一定出：同一块 R9700 上偏移多加了 $2^{36}$ 个元素，不报错，读到的还是原来那个位置的数。设环境变量 `AMDGCN_USE_BUFFER_OPS=0` 关掉 buffer 指令，进程才和 HIP 版一样被结束。
 
 </DeepDive>
 
@@ -257,7 +257,7 @@ configs 里写几组候选（BLOCK、num_warps 等），key 里写哪些参数�
 - RDNA 4 的指令集手册没写这个数。LLVM 的 AMDGPU 后端算占用率时，gfx10.3 起（包括 {{ HW.gfx }}）都按每条 SIMD 16 个算（[getMaxWavesPerEU](https://github.com/llvm/llvm-project/blob/llvmorg-20.1.0/llvm/lib/Target/AMDGPU/Utils/AMDGPUBaseInfo.cpp#L1002-L1009)）。参考机器（{{ REF.name }}）上，rocminfo 报每个 CU 2 条 SIMD、最多 32 个 wave（Max Waves Per CU），合每条 16 个。新手村的模拟器用的是同一套规则。
 - 一组的 wave 都住进同一个 WGP，可以分到它的 4 条 SIMD 上；一个 WGP 最多住 32 组，只有一个 wave 的组不算（[RDNA4 指令集手册](https://gpuopen.com/download/rdna4-instruction-set-architecture.pdf) 2.3 节）。一个 WGP 是两个 CU，示意图按 WGP 算出住得下几组，再平均分给两个 CU；哪一组住进哪个 CU 不固定。
 - 示意图只看 wave 的名额。真卡上每个 wave 还要占寄存器，一组还要占 LDS，用得多就住得少（[HIP 文档：Hardware implementation](https://rocm.docs.amd.com/projects/HIP/en/latest/understand/hardware_implementation.html#workgroup-manager-spi)）。导入的 GPU 卡片是 RDNA 2 起的卡时，示意图按它的 CU 数算；别的卡按本书的卡画。
-- 占用率高不一定更快：住得满只是更有机会把等待藏起来。参考记录里，组数只等于 CU 数时，HIP 版 block = 256（每个 CU 住 8 个 wave，四分之一）到 full 的 0.93，block = 512（一半）0.99，block = 1024（住满）1.00。
+- 占用率高不一定更快：住得满只是更有机会把等待藏起来。参考记录里，组数只等于 CU 数时，HIP 版 `block = 256`（每个 CU 住 8 个 wave，四分之一）到 full 的 0.93，`block = 512`（一半）0.99，`block = 1024`（住满）1.00。
 
 </DeepDive>
 
@@ -289,9 +289,9 @@ configs 里写几组候选（BLOCK、num_warps 等），key 里写哪些参数�
 
 <RouteBlock route="hip">
 
-**补上循环**：改 `add_loop` 里标了 TODO 的那一行：算完 i，i 加上一轮的线程数，直到 i ≥ n。一轮是整个网格的线程数；写成 `blockDim.x`，几组就会重复算同一批元素。
+**补上循环**：改 `add_loop` 里标了 TODO 的那一行：算完 $i$，$i$ 加上一轮的线程数，直到 $i \ge n$。一轮是整个网格的线程数；写成 `blockDim.x`，几组就会重复算同一批元素。
 
-**调每组的配置**：four 用默认的 block = 256。one 的组数只等于 CU 数，Notebook 里起始的候选只有 64、128，在 `hg.sweep` 的候选里补上更大的 block，`best` 是算对了的配置里最快的那个。补哪几个，先在下面看看各住几成：
+**调每组的配置**：four 用默认的 `block = 256`。one 的组数只等于 CU 数，Notebook 里起始的候选只有 64、128，在 `hg.sweep` 的候选里补上更大的 block，`best` 是算对了的配置里最快的那个。补哪几个，先在下面看看各住几成：
 
 <WaveFill route="hip" mode="fixed" />
 
@@ -300,21 +300,21 @@ configs 里写几组候选（BLOCK、num_warps 等），key 里写哪些参数�
 
 **补上循环**：改 `add_loop_kernel` 里标了 TODO 的那一行，写成 `for start in tl.range(这一块的开头, n, 步长):`，下面五行缩进进循环。步长是一轮的元素数 `tl.num_programs(0) * BLOCK`。
 
-**调每组的配置**：four 用默认的 BLOCK = 1024、num_warps = 4。one 的组数只等于 CU 数，Notebook 里起始的候选只有 BLOCK = 128、num_warps = 4 一个，在 `triton.autotune` 的候选里把 BLOCK 和 num_warps 都换一换，让它挑最快的。写哪几个候选，先在下面看看各住几成：
+**调每组的配置**：four 用默认的 `BLOCK = 1024`、`num_warps = 4`。one 的组数只等于 CU 数，Notebook 里起始的候选只有 `BLOCK = 128`、`num_warps = 4` 一个，在 `triton.autotune` 的候选里把 `BLOCK` 和 `num_warps` 都换一换，让它挑最快的。写哪几个候选，先在下面看看各住几成：
 
 <WaveFill route="triton" mode="fixed" />
 
 </RouteBlock>
 
-住满不是唯一的办法：一个线程一次读的数多了，同时发出去的读请求也多，住得不满也可能够用。参考记录里（{{ REF.name }}），Triton 版 program 数等于 CU 数、一个 program 只有一个 wave 时，BLOCK = 1024 也和 full 差不多快；HIP 版练习 3 让一个线程一轮算两个，block = 128 时从 full 的 0.62 涨到 0.90。
+住满不是唯一的办法：一个线程一次读的数多了，同时发出去的读请求也多，住得不满也可能够用。参考记录里（{{ REF.name }}），Triton 版 program 数等于 CU 数、一个 program 只有一个 wave 时，`BLOCK = 1024` 也和 full 差不多快；HIP 版练习 3 让一个线程一轮算两个，`block = 128` 时从 full 的 0.62 涨到 0.90。
 
-参考记录里，HIP 版 four、one（挑出 block = 1024）都是 full 的 0.99；Triton 版 four 是 0.98，one（autotune 挑出 BLOCK = 1024、num_warps = 4）是 1.00。起始的候选拿不到 ★3，两条路线都只有 full 的六成。计时的门道在 {{ TIMING.code }} 关，这里由 `hg.sweep`、`hg.compare` 负责（<a :href="LAB_PY">lab.py</a>）。
+参考记录里，HIP 版 four、one（挑出 `block = 1024`）都是 full 的 0.99；Triton 版 four 是 0.98，one（autotune 挑出 `BLOCK = 1024`、`num_warps = 4`）是 1.00。起始的候选拿不到 ★3，两条路线都只有 full 的六成。计时的门道在 {{ TIMING.code }} 关，这里由 `hg.sweep`、`hg.compare` 负责（<a :href="LAB_PY">lab.py</a>）。
 
 <LabCard />
 
 ## 你现在能……
 
-- 读懂一次启动交给 GPU 的配置：HIP 的组数、每组线程数、LDS 和 stream，Triton 的启动网格、BLOCK 和 num_warps，说出写错时在哪一步报错
+- 读懂一次启动交给 GPU 的配置：HIP 的组数、每组线程数、LDS 和 stream，Triton 的启动网格、`BLOCK` 和 `num_warps`，说出写错时在哪一步报错
 - 从组数、每组 wave 数和每个线程算几个，算出一共派出几个 wave、一个 CU 住不住得满
 - 用网格跨步循环让组数定死的 kernel 算完任意长度，再用 `hg.sweep`（HIP）或自动调参（Triton）挑出组很少时也够快的配置
 

@@ -78,25 +78,25 @@ export interface Exchange {
 /** HIP 版 exchange 的七种（Notebook 动手第一段），k 默认是 Notebook 里写的数。 */
 const HIP_EXCHANGES: readonly Exchange[] = [
   {
-    id: 'shfl_xor', label: '__shfl_xor', k: { name: '和 lane ^ k 换', min: 1, max: 31, notebook: 1 },
+    id: 'shfl_xor', label: '__shfl_xor', k: { name: '和 `lane ^ k` 换', min: 1, max: 31, notebook: 1 },
     code: (k) => `__shfl_xor(v, ${k})`, source: (lane, k) => lane ^ k, marker: '__shfl_xor(v, 1)',
   },
   {
-    id: 'shfl_up', label: '__shfl_up', k: { name: '取往前第 k 个', min: 1, max: 31, notebook: 1 },
+    id: 'shfl_up', label: '__shfl_up', k: { name: '取往前第 $k$ 个', min: 1, max: 31, notebook: 1 },
     // amd_warp_functions.h：index = self - delta，越过这一段（width = 32）的开头就拿自己的
     code: (k) => `__shfl_up(v, ${k})`, source: (lane, k) => (lane >= k ? lane - k : lane), marker: '__shfl_up(v, 1)',
   },
   {
-    id: 'shfl', label: '__shfl', k: { name: '都取 lane k', min: 0, max: 31, notebook: 0 },
+    id: 'shfl', label: '__shfl', k: { name: '都取 lane $k$', min: 0, max: 31, notebook: 0 },
     code: (k) => `__shfl(v, ${k})`, source: (_lane, k) => k, marker: '__shfl(v, 0)',
   },
   {
-    id: 'row_shr', label: 'DPP row_shr', k: { name: '同一行往前第 k 个', min: 1, max: 15, notebook: 1 },
+    id: 'row_shr', label: 'DPP row_shr', k: { name: '同一行往前第 $k$ 个', min: 1, max: 15, notebook: 1 },
     code: (k) => `__builtin_amdgcn_update_dpp(-1, v, 0x${(0x110 + k).toString(16)}, 0xf, 0xf, false)`,
     source: (lane, k) => (lane % ROW >= k ? lane - k : -1), marker: '0x111',
   },
   {
-    id: 'row_xmask', label: 'DPP row_xmask', k: { name: '同一行的 lane ^ k', min: 1, max: 15, notebook: 1 },
+    id: 'row_xmask', label: 'DPP row_xmask', k: { name: '同一行的 `lane ^ k`', min: 1, max: 15, notebook: 1 },
     code: (k) => `__builtin_amdgcn_update_dpp(-1, v, 0x${(0x160 + k).toString(16)}, 0xf, 0xf, false)`,
     source: (lane, k) => lane - (lane % ROW) + ((lane % ROW) ^ k), marker: '0x161',
   },
@@ -107,7 +107,7 @@ const HIP_EXCHANGES: readonly Exchange[] = [
     source: (lane) => lane ^ ROW, marker: 'permlanex16',
   },
   {
-    id: 'readlane', label: 'readlane', k: { name: '都读 lane k', min: 0, max: 31, notebook: 15 },
+    id: 'readlane', label: 'readlane', k: { name: '都读 lane $k$', min: 0, max: 31, notebook: 15 },
     code: (k) => `__builtin_amdgcn_readlane(v, ${k})`, source: (_lane, k) => k, marker: 'readlane',
   },
 ]
@@ -115,16 +115,16 @@ const HIP_EXCHANGES: readonly Exchange[] = [
 /** Triton 版 exchange_kernel 的四种 tl.gather（Notebook 动手第一段）。 */
 const TRITON_EXCHANGES: readonly Exchange[] = [
   {
-    id: 'gather_xor', label: 'lane ^ k', k: { name: '取 lane ^ k', min: 1, max: 31, notebook: 1 },
+    id: 'gather_xor', label: '`lane ^ k`', k: { name: '取 `lane ^ k`', min: 1, max: 31, notebook: 1 },
     code: (k) => `tl.gather(v, lane ^ ${k}, 0)`, source: (lane, k) => lane ^ k, marker: 'lane ^ 1,',
   },
   {
-    id: 'gather_prev', label: 'lane - k', k: { name: '取往前第 k 个', min: 1, max: 31, notebook: 1 },
+    id: 'gather_prev', label: '`lane - k`', k: { name: '取往前第 $k$ 个', min: 1, max: 31, notebook: 1 },
     code: (k) => `tl.gather(v, tl.maximum(lane - ${k}, 0), 0)`, source: (lane, k) => Math.max(lane - k, 0),
     marker: 'tl.maximum(lane - 1, 0)',
   },
   {
-    id: 'gather_one', label: 'lane k', k: { name: '都取 lane k', min: 0, max: 31, notebook: 0 },
+    id: 'gather_one', label: '`lane k`', k: { name: '都取 lane $k$', min: 0, max: 31, notebook: 0 },
     code: (k) => (k === 0 ? 'tl.gather(v, lane * 0, 0)' : `tl.gather(v, lane * 0 + ${k}, 0)`), source: (_lane, k) => k,
     marker: 'lane * 0',
   },
@@ -283,7 +283,7 @@ function ldsTree(values: readonly number[]): ReduceStep[] {
     for (let t = s; t < LANES; t++) lanes[t] = null
     lds.splice(0, LANES, ...next)
     steps.push({
-      title: `__syncthreads() 等整组写好，前 ${s} 个 lane（记编号为 t）各读两格（第 t 格和第 t + ${s} 格），加起来写回第 t 格`,
+      title: `__syncthreads() 等整组写好，前 ${s} 个 lane（记编号为 $t$）各读两格（第 $t$ 格和第 $t + ${s}$ 格），加起来写回第 $t$ 格`,
       ops: [...BARRIER, op('ds_load_2addr_b32', 'lds'), op('s_wait_dscnt', 'wait'), ADD, op('ds_store_b32', 'lds')],
       lanes: [...lanes], lds: [...lds], from, via: 'lds', scalar: null,
     })

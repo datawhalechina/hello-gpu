@@ -436,7 +436,7 @@ function verdictText(rule: Rule, accepted: boolean, gain: number, noise: number,
 /** 停下的理由（同 agentlab 的 _stop_text）。 */
 export function stopText(stop: StopReason, vsCopy: number | null, patience = PATIENCE): string {
   if (stop === 'roof') {
-    return `当前版本已经贴近屋顶：拷贝一遍 x 的耗时 ÷ 当前版本的耗时 = ${(vsCopy ?? 0).toFixed(2)}，不小于 ${ROOF}。这个算子归带宽管，再改也快不了多少`
+    return `当前版本已经贴近屋顶：$\\text{拷贝一遍 x 的耗时} / \\text{当前版本的耗时} = ${(vsCopy ?? 0).toFixed(2)}$，不小于 ${ROOF}。这个算子归带宽管，再改也快不了多少`
   }
   if (stop === 'patience') return `连续 ${patience} 个候选都没收下`
   return `交满了 ${BUDGET} 个候选`
@@ -446,7 +446,7 @@ export function stopText(stop: StopReason, vsCopy: number | null, patience = PAT
 export function summaryText(after: LoopStep['after'] | null, count: number, patience = PATIENCE): string {
   const taken = after?.taken ?? 0
   const misses = after?.misses ?? 0
-  const roof = after?.vsCopy != null ? `；拷贝 ÷ 当前版本 = ${after.vsCopy.toFixed(2)}` : ''
+  const roof = after?.vsCopy != null ? `；$\\text{拷贝} / \\text{当前版本} = ${after.vsCopy.toFixed(2)}$` : ''
   return `台账：交了 ${count} 个，收下 ${taken} 个，末尾连续 ${misses} 个没收下（预算 ${BUDGET} 个，耐心 ${patience} 个）${roof}`
 }
 

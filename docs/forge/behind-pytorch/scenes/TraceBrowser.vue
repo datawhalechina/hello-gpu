@@ -13,6 +13,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { formatTick } from '@course/labArchive.ts'
 import {
   LANES, busyText, gpuRows, gpuWait, laneItems, lineSummary, nearestItem, pickLine, shareText, slowestIndex, stepItem, timeTicks,
@@ -259,7 +260,7 @@ const svgLabel = computed(() => {
   <section class="tb" :aria-labelledby="titleId">
     <header class="tb__head">
       <span class="tb__eyebrow" aria-hidden="true">TRACE</span>
-      <strong :id="titleId" class="tb__title">{{ title }}</strong>
+      <strong :id="titleId" class="tb__title"><RichText :text="title" /></strong>
     </header>
     <TraceSource :source="set.source" :line="current" :entry="set.entry" :has-mine="!!mine" @toggle="showReference = !showReference" />
 
@@ -271,7 +272,7 @@ const svgLabel = computed(() => {
     <dl v-if="summary" class="tb__stats">
       <div>
         <dt>kernel 数</dt>
-        <dd>{{ summary.kernels }}<small v-if="others">（另有 {{ others }}）</small></dd>
+        <dd>{{ summary.kernels }}<small v-if="others">（另有 <RichText :text="others" />）</small></dd>
       </div>
       <div>
         <dt>GPU 忙</dt>

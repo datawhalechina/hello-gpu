@@ -10,6 +10,7 @@
 import { computed, onMounted, ref } from 'vue'
 import RobotGrid from '@kit/RobotGrid.vue'
 import Sandbox from '@kit/Sandbox.vue'
+import RichText from '@kit/RichText.vue'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
 import {
@@ -47,19 +48,19 @@ const AGAIN = VARIANTS.map((v, k) => `每组 ${v.block} 个线程、${VARIANT_SE
           <span class="vs__launch-label">启动时这样写：</span>
           <code translate="no">{{ line }}</code>
         </p>
-        <p class="vs__note">x[0]～x[{{ N - 1 }}] 一开始是 1～{{ N }}。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一共 {{ THREADS }} 个。点「运行」以后，还会换成{{ AGAIN }}，用同一份代码各跑一次（第三颗星看这两次）。</p>
+        <p class="vs__note"><code>x[0]</code>～<code>x[{{ N - 1 }}]</code> 一开始是 1～{{ N }}。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一共 {{ THREADS }} 个。点「运行」以后，还会换成{{ AGAIN }}，用同一份代码各跑一次（第三颗星看这两次）。</p>
       </div>
     </template>
     <template #result="{ result, step, runs }">
       <div class="vs__result">
-        <p v-if="result && (!step || step.index === step.count - 1)" class="vs__values">{{ valueText(result) }}</p>
+        <p v-if="result && (!step || step.index === step.count - 1)" class="vs__values"><RichText :text="valueText(result)" /></p>
         <RobotGrid
           :result="result"
           :step="step"
           :launch="runs[0]?.launch ?? LAUNCH"
           array="x"
           :controls="false"
-          empty-text="还没运行。运行以后，这里显示每个线程乘了 x 的哪一格。"
+          empty-text="还没运行。运行以后，这里显示每个线程乘了 `x` 的哪一格。"
         />
       </div>
     </template>

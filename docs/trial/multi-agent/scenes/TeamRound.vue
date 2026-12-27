@@ -12,6 +12,7 @@
  */
 import { computed, reactive, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { stageById } from '@course/outline.ts'
 import RouteSwitch from '../../../forge/agent-tools/scenes/RouteSwitch.vue'
 import { data } from '../reference.data.ts'
@@ -128,10 +129,10 @@ const views = computed(() => Object.fromEntries(ROUTES.map((route) => {
 
       <div class="tr__step">
         <p class="tr__where">{{ views[route].where }} · 第 {{ at[route] + 1 }} / {{ views[route].count }} 步</p>
-        <p class="tr__headline" aria-live="polite">{{ views[route].title }}</p>
+        <p class="tr__headline" aria-live="polite"><RichText :text="views[route].title" /></p>
 
         <p v-if="views[route].step.kind === 'baseline'" class="tr__detail">
-          起点同 {{ LOOP.code }} 关：七种形状都对，GELU 那一行却按 double 算。量起点不花预算；量出的当前版本耗时、拷贝 ÷ 当前版本、噪声带，交给技术负责人。
+          起点同 {{ LOOP.code }} 关：七种形状都对，GELU 那一行却按 double 算。量起点不花预算；量出的当前版本耗时、<RichText text="$\text{拷贝} / \text{当前版本}$、" />噪声带，交给技术负责人。
         </p>
 
         <template v-if="views[route].plan">
@@ -158,7 +159,7 @@ const views = computed(() => Object.fromEntries(ROUTES.map((route) => {
         </template>
 
         <template v-if="views[route].step.kind === 'verify'">
-          <p v-if="views[route].verify" class="tr__ref">{{ views[route].verify!.text }}</p>
+          <p v-if="views[route].verify" class="tr__ref"><RichText :text="views[route].verify!.text" /></p>
           <p class="tr__detail">收没收下照录制时的结论；Notebook 里这一步在你的卡上重新校验、重新配对测。</p>
         </template>
 
@@ -206,7 +207,7 @@ const views = computed(() => Object.fromEntries(ROUTES.map((route) => {
         <button type="button" class="tr__btn" :disabled="at[route] === 0" @click="at[route] = 0">从头再来</button>
       </div>
 
-      <p class="tr__readout" :class="{ 'is-warn': rule === 'expected' }">{{ views[route].readout }}</p>
+      <p class="tr__readout" :class="{ 'is-warn': rule === 'expected' }"><RichText :text="views[route].readout" /></p>
     </div>
   </section>
 </template>

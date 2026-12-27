@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { bytesText } from '../../trusted-timing/timing.ts'
 import { FMA_COUNTS, FMA_COUNT_DEFAULT, FMA_TEST, balance, countText, fmaWork, msText, percentText, powerText, sig } from '../roofline.ts'
 import PeakSource from './PeakSource.vue'
@@ -62,7 +63,7 @@ const readout = computed(() => {
       <span class="fb__tag">示意图</span>
     </header>
     <PeakSource :peak="peak" :card="card" :has-mine="!!mine" @toggle="showReference = !showReference" />
-    <p class="fb__rules">FMA 测试启动 {{ THREADS }} 个线程。每个线程读两个数、写一个数，一共 12 字节，中间做 m 次 FMA，一次记 2 次浮点运算。搬数据和算同时进行，慢的那件说了算。</p>
+    <p class="fb__rules">FMA 测试启动 <RichText :text="THREADS" /> 个线程。每个线程读两个数、写一个数，一共 12 字节，中间做 <RichText text="$m$" /> 次 FMA，一次记 2 次浮点运算。搬数据和算同时进行，慢的那件说了算。</p>
 
     <div class="fb__knobs">
       <Knob label="每个线程做几次 FMA" code="m" :options="OPTIONS" v-model="count" />

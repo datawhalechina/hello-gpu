@@ -10,6 +10,7 @@
  */
 import { computed, onMounted, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { stageById } from '@course/outline.ts'
 import { useProgress } from '@course/useProgress.ts'
 import { msText, percentText, powerText, sig } from '../../roofline/roofline.ts'
@@ -51,7 +52,7 @@ const OPTIONS = ROUNDS.map((name, k) => ({ value: name, label: `${k + 1} ${name}
 // 默认记到 two_stage：派满组的两阶段能跑但不好（03 第 1 节），往后记 fixed 看组数定死的样子。
 const upto = ref<RoundName>('two_stage')
 const multiple = ref<number>(FIXED_MULTIPLE_DEFAULT)
-const MULTIPLE_OPTIONS = FIXED_MULTIPLES.map((m) => ({ value: m, label: `CU × ${m}` }))
+const MULTIPLE_OPTIONS = FIXED_MULTIPLES.map((m) => ({ value: m, label: `$\\text{CU} \\times ${m}$` }))
 const uptoIndex = computed(() => ROUNDS.indexOf(upto.value))
 const fixedOn = computed(() => uptoIndex.value >= ROUNDS.indexOf('fixed'))
 
@@ -134,9 +135,9 @@ const readout = computed(() => {
     const { shape, fill } = fixedFill.value
     const crowd = shape.perCu > fill.resident ? `，同时住得下 ${sig(fill.resident)} 个` : ''
     const full = fill.ratio >= 1 ? '住满了' : `住了 ${percentText(fill.ratio)}`
-    return `第 4 轮：${cus} 个 CU × ${multiple.value} = ${count(plan.groups, UNIT.value)}，${work}。partial 只剩 ${count(plan.partials, '个')}，${tail}。每个 CU 分到 ${sig(shape.perCu)} 个 wave（${count(shape.groups, UNIT.value)} × ${shape.waves} 个 ÷ ${cus}）${crowd}：${full}（${ROUTE.code} 的算法）。`
+    return `第 4 轮：$${cus} \\text{ 个 CU} \\times ${multiple.value} = \\text{${count(plan.groups, UNIT.value)}}$，${work}。partial 只剩 ${count(plan.partials, '个')}，${tail}。每个 CU 分到 ${sig(shape.perCu)} 个 wave（$\\text{${count(shape.groups, UNIT.value)}} \\times ${shape.waves} \\text{ 个} / ${cus}$）${crowd}：${full}（${ROUTE.code} 的算法）。`
   }
-  return `第 5 轮：torch 的 x.sum() 也只读一遍 x，Notebook 拿它当参照。fixed 比 two_stage 快几倍？离 torch 还差多少？`
+  return `第 5 轮：torch 的 x.sum() 也只读一遍 \`x\`，Notebook 拿它当参照。fixed 比 two_stage 快几倍？离 torch 还差多少？`
 })
 </script>
 
@@ -148,7 +149,7 @@ const readout = computed(() => {
       <span class="rb__tag">按代码统计</span>
     </header>
     <p class="rb__rules">
-      x 是 {{ BIG }} 个 FP32，{{ X_MIB }} MiB。五轮都只读一遍 x，最快多久都一样：{{ fastest }}。Notebook 表里每一轮离它多远，就是怎么合的代价。
+      <code>x</code> 是 <RichText :text="BIG" /> 个 FP32，{{ X_MIB }} MiB。五轮都只读一遍 <code>x</code>，最快多久都一样：{{ fastest }}。Notebook 表里每一轮离它多远，就是怎么合的代价。
     </p>
 
     <div class="rb__knobs">
@@ -193,7 +194,7 @@ const readout = computed(() => {
       </li>
     </ol>
 
-    <p class="rb__readout" aria-live="polite">{{ readout }}</p>
+    <p class="rb__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="rb__note">横条的横轴取对数，从 1 到 {{ count(N, '个') }}：斜线是排在 out[0] 上的原子加，实色是交给第二阶段的 partial。partial 的字节算写一遍、读一遍。耗时和带宽在 Notebook 里测。</p>
   </section>
 </template>

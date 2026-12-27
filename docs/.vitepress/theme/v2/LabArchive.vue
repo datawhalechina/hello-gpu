@@ -341,13 +341,11 @@ watch(target, async (id) => {
 }
 
 .la-head__lead {
-  max-width: 44em;
   margin: 0;
   color: var(--hg-ink-2);
 }
 
 .la-missing {
-  max-width: 44em;
   margin: 14px 0 0;
   padding: 10px 14px;
   border: var(--hg-border-width) dashed var(--hg-amber);

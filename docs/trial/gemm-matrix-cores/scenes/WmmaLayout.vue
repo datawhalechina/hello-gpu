@@ -11,6 +11,7 @@
  */
 import { computed, ref, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { LANES, SIZE, abSlot, cSlot, kRangeText, laneHolds, type KOrder, type Route } from '../matrix.ts'
 
 const props = defineProps<{ route: Route }>()
@@ -29,8 +30,8 @@ const ORDER_OPTIONS = [
   { value: 'isa', label: 'ISA 7.12.2 节的表' },
 ]
 const ARRANGE_OPTIONS = [
-  { value: 'plain', label: '照写：A·B' },
-  { value: 'transposed', label: '对调：Bᵀ·Aᵀ' },
+  { value: 'plain', label: '照写：$A B$' },
+  { value: 'transposed', label: '对调：$B^{\\top} A^{\\top}$' },
 ]
 
 /** Triton 编出来的每个 lane 拿 K 方向连着的 8 个数（kWidth = 8），同 GPUOpen 的写法。 */
@@ -91,26 +92,26 @@ const laneText = computed(() => {
   const rows = c.map((h) => h.row)
   const cols = c.map((h) => h.col)
   const cPart = transposed.value
-    ? `C 的第 ${rows[0]} 行、第 ${Math.min(...cols)}–${Math.max(...cols)} 列：这一行上连着的 8 个数，第 e 个 VGPR 是第 ${Math.min(...cols)} + e 列`
-    : `${cName.value} 的第 ${cols[0]} 列、第 ${Math.min(...rows)}–${Math.max(...rows)} 行，第 e 个 VGPR 是第 ${Math.min(...rows)} + e 行`
-  return `lane ${lane.value} 拿 A 的第 ${i} 行、K 的${ks}，B 的第 ${b[0].col} 列、K 的${ks}；${cPart}。同一行（列）的另一半在 lane ${partner.value}。`
+    ? `$C$ 的第 ${rows[0]} 行、第 ${Math.min(...cols)}–${Math.max(...cols)} 列：这一行上连着的 8 个数，第 $e$ 个 VGPR 是第 $${Math.min(...cols)} + e$ 列`
+    : `$${cName.value}$ 的第 ${cols[0]} 列、第 ${Math.min(...rows)}–${Math.max(...rows)} 行，第 $e$ 个 VGPR 是第 $${Math.min(...rows)} + e$ 行`
+  return `lane ${lane.value} 拿 $A$ 的第 ${i} 行、$K$ 的${ks}，$B$ 的第 ${b[0].col} 列、$K$ 的${ks}；${cPart}。同一行（列）的另一半在 lane ${partner.value}。`
 })
 
 const orderText = computed(() => {
   if (props.route === 'hip') {
     return order.value === 'isa'
-      ? 'ISA 的表给 K 的编号是交错的：lane 0–15 拿第 0–3、8–11 个。A、B 都按它放，算出来的 D 和 GPUOpen 的写法一模一样：K 是求和的下标，乘的两边对上就行。D 的格子一个也没变。'
-      : 'GPUOpen 的写法：lane i 拿前 8 个 K，lane i + 16 拿后 8 个；Notebook 的 one_wmma 就这样读。换成 ISA 的表看看哪些格子变了。'
+      ? 'ISA 的表给 $K$ 的编号是交错的：lane 0–15 拿第 0–3、8–11 个。$A$、$B$ 都按它放，算出来的 $D$ 和 GPUOpen 的写法一模一样：$K$ 是求和的下标，乘的两边对上就行。$D$ 的格子一个也没变。'
+      : 'GPUOpen 的写法：lane $i$ 拿前 8 个 $K$，lane $i + 16$ 拿后 8 个；Notebook 的 `one_wmma` 就这样读。换成 ISA 的表看看哪些格子变了。'
   }
   return transposed.value
-    ? 'A、B 对调以后，指令的第一个源操作数是 B（Bᵀ），第二个是 A，算出来的是 Cᵀ。每个 lane 手里的 A、B 还是那几个数；变的是 C：一个 lane 拿一行上连着的 8 个数，转成 FP16 是 16 字节，写回去一条就够。'
-    : '照写时 C 按列分：一个 lane 拿一列上的 8 个数，在显存里相邻两个相隔 N 个，写回去要 8 次。换成「对调」看看 Triton 编出来的排法。'
+    ? '$A$、$B$ 对调以后，指令的第一个源操作数是 $B$（$B^{\\top}$），第二个是 $A$，算出来的是 $C^{\\top}$。每个 lane 手里的 $A$、$B$ 还是那几个数；变的是 $C$：一个 lane 拿一行上连着的 8 个数，转成 FP16 是 16 字节，写回去一条就够。'
+    : '照写时 $C$ 按列分：一个 lane 拿一列上的 8 个数，在显存里相邻两个相隔 $N$ 个，写回去要 8 次。换成「对调」看看 Triton 编出来的排法。'
 })
 
 const cursorText = computed(() => {
   const { r, c } = cursor.value
   const s = cSlot(transposed.value, r, c)
-  return `格子 ${cName.value}[${r}][${c}] 在 lane ${s.lane} 的 v${s.vgpr}。`
+  return `格子 \`${cName.value}[${r}][${c}]\` 在 lane ${s.lane} 的 \`v${s.vgpr}\`。`
 })
 
 // ── 操作：步进器、点格子、在 D 上用方向键走 ──
@@ -164,13 +165,13 @@ function onKey(event: KeyboardEvent) {
       <span class="wl__tag">排法照 ISA 7.12.2 节 · {{ route === 'hip' ? 'HIP 写法' : 'Triton 编出来的' }}</span>
     </header>
     <p class="wl__rules">
-      v_wmma_f32_16x16x16_f16：A、B 是 16 × 16 的 FP16，C、D 是 FP32，一个 wave 的 32 个 lane 一起算 D = A·B + C。选一个 lane，看它手里拿着哪几个数；格子里的数字是它放在这个 lane 的第几个 VGPR。
+      v_wmma_f32_16x16x16_f16：<RichText text="$A$、" /><RichText text="$B$" /> 是 16 × 16 的 FP16，<RichText text="$C$、" /><RichText text="$D$" /> 是 FP32，一个 wave 的 32 个 lane 一起算 <RichText text="$D = A B + C$。" />选一个 lane，看它手里拿着哪几个数；格子里的数字是它放在这个 lane 的第几个 VGPR。
     </p>
 
     <div class="wl__knobs">
       <Knob label="看哪个 lane" code="threadIdx.x" :min="0" :max="31" v-model="lane" />
-      <Knob v-if="route === 'hip'" label="K 怎样编号" :options="ORDER_OPTIONS" v-model="order" />
-      <Knob v-else label="谁当 A" code="isTranspose" :options="ARRANGE_OPTIONS" v-model="arrange" />
+      <Knob v-if="route === 'hip'" label="$K$ 怎样编号" :options="ORDER_OPTIONS" v-model="order" />
+      <Knob v-else label="谁当 $A$" code="isTranspose" :options="ARRANGE_OPTIONS" v-model="arrange" />
     </div>
 
     <div
@@ -182,8 +183,9 @@ function onKey(event: KeyboardEvent) {
       @keydown="onKey"
     >
       <svg :viewBox="VIEW" class="wl__svg" aria-hidden="true">
-        <text :x="M + G / 2" :y="M + G / 2 - 8" class="wl__formula">D = A·B + C</text>
-        <text :x="M + G / 2" :y="M + G / 2 + 10" class="wl__hint">{{ transposed ? '指令算的是 Cᵀ = Bᵀ·Aᵀ' : '16 × 16 × 16，4096 次乘加' }}</text>
+        <text :x="M + G / 2" :y="M + G / 2 - 8" class="wl__formula hg-tex-main"><tspan class="hg-tex-letter">D</tspan> = <tspan class="hg-tex-letter">AB</tspan> + <tspan class="hg-tex-letter">C</tspan></text>
+        <text v-if="transposed" :x="M + G / 2" :y="M + G / 2 + 12" class="wl__hint">指令算的是 <tspan class="wl__transposed"><tspan v-for="(letter, i) in ['C', 'B', 'A']" :key="letter"><tspan class="hg-tex-letter" :dy="i ? 4 : 0">{{ letter }}</tspan><tspan class="hg-tex-sup" dy="-4">⊤</tspan><tspan v-if="i === 0" class="hg-tex-main" dy="4"> = </tspan></tspan></tspan></text>
+        <text v-else :x="M + G / 2" :y="M + G / 2 + 10" class="wl__hint">16 × 16 × 16，4096 次乘加</text>
 
         <g v-for="key in KEYS" :key="key" :class="`wl__grid is-${key}`">
           <template v-for="r in IDX" :key="r">
@@ -197,9 +199,9 @@ function onKey(event: KeyboardEvent) {
         </g>
         <rect class="wl__cursor" :x="ORIGIN.c.x + cursor.c * CELL" :y="ORIGIN.c.y + cursor.r * CELL" :width="CELL" :height="CELL" />
 
-        <text :x="ORIGIN.a.x" :y="ORIGIN.a.y + G + 13" class="wl__label is-start">A（行 × K）</text>
-        <text :x="ORIGIN.b.x - 16" :y="ORIGIN.b.y + 30" class="wl__label is-end">B（K × 列）</text>
-        <text :x="ORIGIN.c.x" :y="ORIGIN.c.y + G + 13" class="wl__label is-start">{{ cName }}（行 × 列）</text>
+        <text :x="ORIGIN.a.x" :y="ORIGIN.a.y + G + 13" class="wl__label is-start"><tspan class="hg-tex-letter">A</tspan>（行 × <tspan class="hg-tex-letter">K</tspan>）</text>
+        <text :x="ORIGIN.b.x - 16" :y="ORIGIN.b.y + 30" class="wl__label is-end"><tspan class="hg-tex-letter">B</tspan>（<tspan class="hg-tex-letter">K</tspan> × 列）</text>
+        <text :x="ORIGIN.c.x" :y="ORIGIN.c.y + G + 13" class="wl__label is-start"><tspan class="hg-tex-letter">{{ cName }}</tspan>（行 × 列）</text>
         <text v-for="t in TICKS" :key="`ar${t}`" :x="M - 3" :y="ORIGIN.a.y + t * CELL + 9" class="wl__tick is-end">{{ t }}</text>
         <text v-for="t in TICKS" :key="`bc${t}`" :x="ORIGIN.b.x + t * CELL + CELL / 2" :y="M - 4" class="wl__tick">{{ t }}</text>
         <text v-for="t in TICKS" :key="`bk${t}`" :x="ORIGIN.b.x - 3" :y="ORIGIN.b.y + t * CELL + 9" class="wl__tick is-end">{{ t }}</text>
@@ -208,19 +210,19 @@ function onKey(event: KeyboardEvent) {
       <p class="wl__legend">
         <span><i class="wl__swatch is-mine" aria-hidden="true" />lane {{ lane }} 拿的（数字是第几个 VGPR）</span>
         <span><i class="wl__swatch is-theirs" aria-hidden="true" />lane {{ partner }} 拿的另一半</span>
-        <span><i class="wl__swatch is-cursor" aria-hidden="true" />{{ cName }} 上选中的格子</span>
+        <span><i class="wl__swatch is-cursor" aria-hidden="true" /><RichText :text="`$${cName}$`" /> 上选中的格子</span>
       </p>
     </div>
 
     <ul class="wl__regs" :aria-label="`lane ${lane} 的寄存器`">
       <li v-for="reg in registers" :key="reg.name" class="wl__reg">
-        <strong>{{ reg.name }}</strong><small>{{ reg.what }}</small>
+        <strong><RichText :text="`$${reg.name}$`" /></strong><small>{{ reg.what }}</small>
         <span class="wl__chips"><code v-for="item in reg.items" :key="item">{{ item }}</code></span>
       </li>
     </ul>
 
-    <p :id="readoutId" class="wl__readout" aria-live="polite">{{ cursorText }}{{ laneText }}</p>
-    <p class="wl__note">{{ orderText }}</p>
+    <p :id="readoutId" class="wl__readout" aria-live="polite"><RichText :text="cursorText + laneText" /></p>
+    <p class="wl__note"><RichText :text="orderText" /></p>
   </section>
 </template>
 

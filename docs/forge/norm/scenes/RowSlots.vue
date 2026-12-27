@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import type { Route } from '../../route-advanced/launch.ts'
 import {
   MAX_VGPRS, SLOTS, SLOT_BLOCKS, SLOT_COLS, SLOT_COLS_DEFAULT, SLOT_WARPS, hipSlots, hipThreadSlots, tritonSlots,
@@ -81,7 +82,7 @@ const readout = computed(() => {
       <span class="rs__tag">按代码数</span>
     </header>
     <p v-if="hip" class="rs__rules">
-      每个线程 16 个位置，第 k 个位置放第 t + k × block 列，一组一共 16 × block 个位置。没有数的位置填 0。
+      <RichText text="每个线程 16 个位置，第 $k$ 个位置放第 $t + k \times \mathrm{block}$ 列，一组一共 $16 \times \mathrm{block}$ 个位置。没有数的位置填 0。" />
     </p>
     <p v-else class="rs__rules">
       BLOCK 取不小于列数的 2 的幂，整行一次读进来；多出来的位置用 mask 填 0。一个 program 的线程平分这 BLOCK 个数（wave 32 的卡）。

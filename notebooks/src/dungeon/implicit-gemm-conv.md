@@ -29,7 +29,7 @@ import triton.language as tl
 
 ### 卷积就是矩阵乘
 
-数据按 NHWC 放：`x[n][h][w][c]`，同一个像素的 C 个通道在显存里挨着；卷积核 `w[k][r][s][c]` 也把通道放在最后。大小取 ResNet-50 第一组的 3 × 3 卷积：56 × 56 的图，64 个通道进、64 个通道出，一批 64 张。`F.conv2d` 认的维度顺序是 (N, C, H, W)：`permute` 只换维度的顺序，数不动（PyTorch 叫 channels_last）。
+数据按 NHWC 放：`x[n][h][w][c]`，同一个像素的 $C$ 个通道在显存里挨着；卷积核 `w[k][r][s][c]` 也把通道放在最后。大小取 ResNet-50 第一组的 3 × 3 卷积：56 × 56 的图，64 个通道进、64 个通道出，一批 64 张。`F.conv2d` 认的维度顺序是 $(N, C, H, W)$：`permute` 只换维度的顺序，数不动（PyTorch 叫 channels_last）。
 
 ```python
 x = torch.randn(64, 56, 56, 64, device="cuda").half()  # NHWC：64 张图，56 × 56，64 个通道
@@ -38,7 +38,7 @@ xc, wc = x.permute(0, 3, 1, 2), w.permute(0, 3, 1, 2)  # 同样的数，换成 F
 y = F.conv2d(xc, wc, padding=1).permute(0, 2, 3, 1)  # 结果也按 NHWC 看：64 × 56 × 56 × 64
 ```
 
-先展开：A 的第 m 行是第 m 个输出像素的 3 × 3 窗口，按 (r, s, c) 排，一行 9C 个数；B 的第 k 列是第 k 个卷积核。
+先展开：$A$ 的第 $m$ 行是第 $m$ 个输出像素的 3 × 3 窗口，按 $(r, s, c)$ 排，一行 $9C$ 个数；$B$ 的第 $k$ 列是第 $k$ 个卷积核。
 
 ```python
 def im2col(x):  # 先展开：返回 (N·H·W) × 9C 的 A
@@ -52,11 +52,11 @@ print("A：", tuple(A.shape), "，是 x 的", A.numel() // x.numel(), "倍")
 print("A @ B 和 F.conv2d 最多差：", (A @ B - y.reshape(-1, 64)).abs().max().item(), "，结果最大到", y.abs().max().item())
 ```
 
-看输出：A 是 x 的 9 倍，每个像素被抄进了 9 个窗口（图边上的像素少几个）。和结果的大小比，两种算法差得很少：算的是同一件事，只是算法和加的顺序不同。
+看输出：$A$ 是 $x$ 的 9 倍，每个像素被抄进了 9 个窗口（图边上的像素少几个）。和结果的大小比，两种算法差得很少：算的是同一件事，只是算法和加的顺序不同。
 
 ### 展开要多搬多少
 
-A 有 220.5 MiB，x 只有 24.5 MiB。先展开再乘，要多写一遍 A、矩阵乘再读一遍 A。先用 2-5 的 `hg.trace` 看两种算法各启动了哪些 kernel，再计时。
+$A$ 有 220.5 MiB，$x$ 只有 24.5 MiB。先展开再乘，要多写一遍 $A$、矩阵乘再读一遍 $A$。先用 2-5 的 `hg.trace` 看两种算法各启动了哪些 kernel，再计时。
 
 ```python
 im2col_mm = lambda: im2col(x) @ B  # 先展开、再乘
@@ -65,19 +65,19 @@ flops = 2 * A.shape[0] * 64 * A.shape[1]  # 按矩阵乘数：M × N × K 次乘
 board = hg.compare({"torch": lambda: F.conv2d(xc, wc, padding=1), "im2col": im2col_mm}, flops=flops)
 ```
 
-看两处。trace 里 im2col 那一行有好几个 kernel：补 0（`aten::pad`），把窗口抄成 A（`aten::reshape`），最后一个才是矩阵乘；对一对每个 kernel 在 GPU 上跑了多久，抄的那几个占了多少。torch 那一行，名字以 miopen 开头的那个是 MIOpen 的卷积；参考机器上它前面还有两个 PyTorch 的 elementwise kernel，看看它们占了多少时间。再看表里「相对 torch」那一列：先展开再乘，比 torch 慢了多少？
+看两处。trace 里 im2col 那一行有好几个 kernel：补 0（`aten::pad`），把窗口抄成 $A$（`aten::reshape`），最后一个才是矩阵乘；对一对每个 kernel 在 GPU 上跑了多久，抄的那几个占了多少。torch 那一行，名字以 miopen 开头的那个是 MIOpen 的卷积；参考机器上它前面还有两个 PyTorch 的 elementwise kernel，看看它们占了多少时间。再看表里「相对 torch」那一列：先展开再乘，比 torch 慢了多少？
 
 ## 挑战
 
-不展开 A，写一个 3 × 3 卷积：分块和 3-8 的矩阵乘一样，搬 A 的时候按下标现算地址。三颗星的标准在[副本页](https://datawhalechina.github.io/hello-gpu/dungeon/implicit-gemm-conv/)的任务卡上。
+不展开 $A$，写一个 3 × 3 卷积：分块和 3-8 的矩阵乘一样，搬 $A$ 的时候按下标现算地址。三颗星的标准在[副本页](https://datawhalechina.github.io/hello-gpu/dungeon/implicit-gemm-conv/)的任务卡上。
 
 ### 不展开，现算地址
 
-按矩阵乘看：输出像素 m 是行，按 n、p、q 的顺序数（同 NHWC）；输出通道 k 是列；求和的下标是 (r, s, c)，一共 9C 个。A 的第 m 行第 (r, s, c) 列就是输入里的 `x[n][p + r - 1][q + s - 1][c]`，出了图像的是补的 0。B 的第 k 列就是 `w` 的第 k 行。
+按矩阵乘看：输出像素 $m$ 是行，按 $n$、$p$、$q$ 的顺序数（同 NHWC）；输出通道 $k$ 是列；求和的下标是 $(r, s, c)$，一共 $9C$ 个。$A$ 的第 $m$ 行第 $(r, s, c)$ 列就是输入里的 `x[n][p + r - 1][q + s - 1][c]`，出了图像的是补的 0。$B$ 的第 $k$ 列就是 `w` 的第 $k$ 行。
 
-HIP 版用 `--preset conv3x3_f16`：同 3-8 的 `matmul_f16`，只是两个输入换成 x、w，kernel 是 `kernel(x, w, y, N, H, W, C, K)`，组数按 `BM`（一组几个输出像素）、`BN`（几个输出通道）排成 ceil(K / BN) × ceil(N·H·W / BM)。骨架是一个 wave 算 16 个输出像素 × 16 个输出通道，每个数都查越界，同 3-8 挑战的骨架。Triton 版一个 program 算一块 BM × BN，`tl.dot` 编成 WMMA。
+HIP 版用 `--preset conv3x3_f16`：同 3-8 的 `matmul_f16`，只是两个输入换成 $x$、$w$，kernel 是 `kernel(x, w, y, N, H, W, C, K)`，组数按 `BM`（一组几个输出像素）、`BN`（几个输出通道）排成 $\lceil K / \mathrm{BN} \rceil \times \lceil N H W / \mathrm{BM} \rceil$。骨架是一个 wave 算 16 个输出像素 × 16 个输出通道，每个数都查越界，同 3-8 挑战的骨架。Triton 版一个 program 算一块 $\mathrm{BM} \times \mathrm{BN}$，`tl.dot` 编成 WMMA。
 
-改标了 TODO 的地方：现在只读中间那一格（r = s = 1），等于 1 × 1 卷积。要读 3 × 3 窗口里的每一格，出了图像的放 0。
+改标了 TODO 的地方：现在只读中间那一格（$r = s = 1$），等于 1 × 1 卷积。要读 3 × 3 窗口里的每一格，出了图像的放 0。
 
 ```hip route=hip conv --preset conv3x3_f16 --entry conv
 constexpr int BM = 16; constexpr int BN = 16;  // 一组一个 wave：16 个输出像素 × 16 个输出通道
@@ -129,7 +129,7 @@ def conv(x, w, out=None, BM=64, BN=64, BK=32, num_warps=4, num_stages=1):  # 调
 config = {"BM": 64, "BN": 64, "BK": 32, "num_warps": 4}  # 换配置就改这里：块的边都要是 2 的幂，至少 16
 ```
 
-两个版本的调用一样：`conv(x, w, out=out)`。用七种形状校验：图只有 1 × 1 的、通道只有 3 个的（第一层的 RGB）、图只有一行的、正好整块的、哪一维都不是块的整数倍的、通道多的都有。参考答案是 `F.conv2d` 按 FP64 算，再存成 FP16；误差同 3-8，atol = 1e-2、rtol = 2e-3。`guard=True` 还查有没有写到输出外面。
+两个版本的调用一样：`conv(x, w, out=out)`。用七种形状校验：图只有 1 × 1 的、通道只有 3 个的（第一层的 RGB）、图只有一行的、正好整块的、哪一维都不是块的整数倍的、通道多的都有。参考答案是 `F.conv2d` 按 FP64 算，再存成 FP16；误差同 3-8，`atol = 1e-2`、`rtol = 2e-3`。`guard=True` 还查有没有写到输出外面。
 
 ```python
 shapes = [[(1, 1, 1, 1), (1, 3, 3, 1)], [(2, 1, 1, 70), (33, 3, 3, 70)], [(1, 5, 7, 3), (8, 3, 3, 3)],
@@ -148,7 +148,7 @@ checks = hg.check(lambda x, w, out: conv(x, w, out=out, **config), reference, sh
 
 ### 和 torch 比
 
-★2、★3 用动手里的 x、w：和先展开再乘（`im2col`）比，和 `F.conv2d` 比。三行做的乘加一样多，算力都按 `flops` 算。
+★2、★3 用动手里的 $x$、$w$：和先展开再乘（`im2col`）比，和 `F.conv2d` 比。三行做的乘加一样多，算力都按 `flops` 算。
 
 ```python route=hip
 out = torch.empty(64, 56, 56, 64, device="cuda", dtype=torch.float16)  # 结果按 NHWC：64 个输出通道
@@ -172,6 +172,6 @@ metrics = board.metrics("mine")
 
 ## 练习
 
-1. 1 × 1 卷积就是矩阵乘：TODO 原样的 kernel 只读中间那一格，算的正是一个 1 × 1 卷积（卷积核取 `w[:, 1, 1, :]`）。和 `x.reshape(-1, 64) @ w[:, 1, 1, :].t()` 比一比结果和速度：1 × 1 卷积不用展开，x 本身就是 A。
-2. 第一层只有 3 个通道（RGB）：取一批 64 张 224 × 224 × 3 的图、64 个卷积核。9 格放在外层时，每格只有 3 个通道，一圈 16 个数里 13 个是补的 0；骨架那样把 k = (r, s, c) 摊平，27 个数只要两圈。两种循环各做多少条 WMMA？各量一次。
-3. 换成 NCHW：`F.conv2d(x.permute(0, 3, 1, 2).contiguous(), w.permute(0, 3, 1, 2).contiguous(), padding=1)`，数一样，只是在显存里按 (N, C, H, W) 放。照 PyTorch 2.9 的源码，channels_last 的输入在 MIOpen 3.5（ROCm 7.0）以上按 NHWC 交给 MIOpen。用 `hg.trace` 看两种放法启动的 kernel 一样吗，再比耗时。
+1. 1 × 1 卷积就是矩阵乘：TODO 原样的 kernel 只读中间那一格，算的正是一个 1 × 1 卷积（卷积核取 `w[:, 1, 1, :]`）。和 `x.reshape(-1, 64) @ w[:, 1, 1, :].t()` 比一比结果和速度：1 × 1 卷积不用展开，$x$ 本身就是 $A$。
+2. 第一层只有 3 个通道（RGB）：取一批 64 张 224 × 224 × 3 的图、64 个卷积核。9 格放在外层时，每格只有 3 个通道，一圈 16 个数里 13 个是补的 0；骨架那样把 $k = (r, s, c)$ 摊平，27 个数只要两圈。两种循环各做多少条 WMMA？各量一次。
+3. 换成 NCHW：`F.conv2d(x.permute(0, 3, 1, 2).contiguous(), w.permute(0, 3, 1, 2).contiguous(), padding=1)`，数一样，只是在显存里按 $(N, C, H, W)$ 放。照 PyTorch 2.9 的源码，channels_last 的输入在 MIOpen 3.5（ROCm 7.0）以上按 NHWC 交给 MIOpen。用 `hg.trace` 看两种放法启动的 kernel 一样吗，再比耗时。

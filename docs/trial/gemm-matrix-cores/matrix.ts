@@ -570,29 +570,23 @@ export function numText(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(3)))
 }
 
-const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹'
-
-/** 几次方写成上标：power(-4) → 「10⁻⁴」，power(-10, 2) → 「2⁻¹⁰」。 */
-export function power(exponent: number, base = 10): string {
-  const digits = [...String(Math.abs(exponent))].map((d) => SUPERSCRIPT[Number(d)]).join('')
-  return `${base}${exponent < 0 ? '⁻' : ''}${digits}`
-}
-
-/** 存进去以后的数：最多 8 位有效数字，很大、很小的用 × 10 的几次方写（3.3895314 × 10³⁸）。 */
+/** 存进去以后的数：最多 8 位有效数字，很大、很小的写成 10 的几次方（公式，`$3.3895314 \times 10^{38}$`）。 */
 export function storedText(value: number): string {
   if (value === 0) return '0'
   if (!Number.isFinite(value)) return value > 0 ? 'inf' : '−inf'
   const a = Math.abs(value)
   if (a >= 1e7 || a < 1e-4) {
     const [m, e] = value.toExponential(7).split('e')
-    return `${String(Number(m)).replace(/^-/, '−')} × ${power(Number(e))}`
+    return `$${Number(m)} \\times 10^{${Number(e)}}$`
   }
   return String(Number(value.toPrecision(8))).replace(/^-/, '−')
 }
 
-/** 相对误差：两位有效数字的科学记数法（3.6 × 10⁻⁴）；0 写「0」。 */
-export function errorText(value: number): string {
-  if (value === 0) return '0'
+/** 两位有效数字的科学记数法，写成 TeX：`3.6 \times 10^{-4}`。 */
+export function errorTex(value: number): string {
   const [m, e] = value.toExponential(1).split('e')
-  return `${m} × ${power(Number(e))}`
+  return `${m} \\times 10^{${Number(e)}}`
 }
+
+/** 相对误差（公式，`$3.6 \times 10^{-4}$`）；0 写「0」。 */
+export const errorText = (value: number) => (value === 0 ? '0' : `$${errorTex(value)}$`)

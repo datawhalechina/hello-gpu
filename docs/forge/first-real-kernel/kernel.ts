@@ -181,8 +181,8 @@ export function hostState(step: StepId, withSync: boolean): HostState {
 
 /** Notebook「校验」一段的 7 个长度：有组大小的整数倍，也有多一点、少一点的。 */
 export const CHECK_LENGTHS = [1, 255, 256, 1000, 1024, 2 ** 20, 2 ** 20 + 1] as const
-/** 写成幂的两个长度；其余照写数字。 */
-export const LENGTH_LABELS: Readonly<Record<number, string>> = { [2 ** 20]: '2²⁰', [2 ** 20 + 1]: '2²⁰ + 1' }
+/** 写成幂的两个长度（公式）；其余照写数字。 */
+export const LENGTH_LABELS: Readonly<Record<number, string>> = { [2 ** 20]: '$2^{20}$', [2 ** 20 + 1]: '$2^{20} + 1$' }
 /** 默认 1000：热身那道题的长度。 */
 export const LENGTH_DEFAULT = 1000
 /** hg.check(guard=True) 在输出前后各留的护栏（hello_gpu lab.py 的 GUARD_ELEMENTS = 1 << 16）。 */

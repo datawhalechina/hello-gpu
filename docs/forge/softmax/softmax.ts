@@ -22,7 +22,7 @@ export const STAGE_ID = 'forge-softmax'
 
 // ── FP32 ──────────────────────────────────────────────────────────────────
 
-/** FP32 最大的有限数：(2 − 2⁻²³) × 2¹²⁷ ≈ 3.40 × 10³⁸。 */
+/** FP32 最大的有限数：(2 − 2^-23) × 2^127，约 3.40e38。 */
 export const FP32_MAX = (2 - 2 ** -23) * 2 ** 127
 /** e^x 超过 FP32 最大的数时 x 的界：ln(FP32 最大的数) ≈ 88.7。 */
 export const EXP_LIMIT = Math.log(FP32_MAX)
@@ -69,20 +69,11 @@ export function rowOutcome(trace: Pick<SoftmaxTrace, 'exps' | 'sum'>): RowOutcom
 
 // ── 写法 ──────────────────────────────────────────────────────────────────
 
-const SUP: Readonly<Record<string, string>> = {
-  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻',
-}
-
-/** 数字写成上标：38 → ³⁸，−998 → ⁻⁹⁹⁸。页面写 10 和 e 的几次方都用它。 */
-export function superscript(value: number): string {
-  return String(value).split('').map((c) => SUP[c] ?? c).join('')
-}
-
 /**
- * 一个 FP32 结果怎样显示：inf、nan 照 PyTorch 打印的写；0.001 到 1000 之间写三位有效数字（0.0900、1.00）；
- * 更大、更小的写成 a × 10ⁿ（6.08 × 10³⁷）。
+ * 一个 FP32 结果写进公式：0.001 到 1000 之间写三位有效数字（0.0900、1.00），更大、更小的写成 6.08 \times 10^{37}。
+ * inf、nan 照 PyTorch 打印的写（只用在 valueText 里）。
  */
-export function valueText(value: number): string {
+export function valueTex(value: number): string {
   if (Number.isNaN(value)) return 'nan'
   if (value === Infinity) return 'inf'
   if (value === -Infinity) return '-inf'
@@ -95,7 +86,13 @@ export function valueText(value: number): string {
     mantissa /= 10
     exponent += 1
   }
-  return `${mantissa.toFixed(2)} × 10${superscript(exponent)}`
+  return `${mantissa.toFixed(2)} \\times 10^{${exponent}}`
+}
+
+/** 同一个数写在句子里、表格里（RichText）：只有写成 10 的几次方时才是公式。 */
+export function valueText(value: number): string {
+  const tex = valueTex(value)
+  return tex.includes('\\') ? `$${tex}$` : tex
 }
 
 /** 整行加的数写成带符号的：+80、0、−1000（负号用减号）。 */

@@ -9,6 +9,7 @@
  * 可以撤销、重来；合完了还不是最少的轮数，可以看一棵 3 轮的树（探索环节，不影响星级）。不存草稿（同前几关的探索）。
  */
 import { computed, nextTick, ref, shallowRef, useId } from 'vue'
+import RichText from '@kit/RichText.vue'
 import {
   TREE_THREADS, TREE_VALUES, bestTree, joinCount, joinNodes, joinStory, plantTree, roundsNeeded, treeDone, treeRounds, treeText,
   undoJoin, type SumNode,
@@ -202,7 +203,7 @@ function onDragEnd() {
       </li>
     </ol>
 
-    <p class="st__status" :class="{ 'is-done': done }" aria-live="polite">{{ status }}</p>
+    <p class="st__status" :class="{ 'is-done': done }" aria-live="polite"><RichText :text="status" /></p>
 
     <div class="st__actions">
       <button type="button" class="st__button" :disabled="!joins" @click="undo">撤销一步</button>

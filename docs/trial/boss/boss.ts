@@ -301,7 +301,7 @@ export function implTraffic(impl: Impl, shape: NormShape = X_SHAPE): ImplTraffic
     return { impl, kernels, total: steps.total, least: steps.least }
   }
   if (impl === 'start') {
-    return { impl, kernels: [{ code: 'rms_norm(x, w, out)', op: '起点：x 读两遍', read: 2 * x + w, write: x, maybeCached: x }], total: 3 * x + w, least: steps.least }
+    return { impl, kernels: [{ code: 'rms_norm(x, w, out)', op: '起点：`x` 读两遍', read: 2 * x + w, write: x, maybeCached: x }], total: 3 * x + w, least: steps.least }
   }
   const rstd = ELEMENT_BYTES * shape.rows
   return { impl, kernels: [{ code: 'F.rms_norm(x, (1024,), w, eps)', op: 'aten::_fused_rms_norm', read: x + w, write: x + rstd, maybeCached: 0 }], total: 2 * x + w + rstd, least: steps.least }

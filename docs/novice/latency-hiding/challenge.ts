@@ -313,7 +313,7 @@ export const CYCLES_BY_VGPRS: Readonly<Record<number, number>> = { 32: 527, 64: 
 /** 住得下几支、为什么：「1024 ÷ 128 = 8，寄存器只够住 8 支」。 */
 export function seatsText(seats: Seats): string {
   if (seats.limiter === 'slots') return `寄存器够住 ${seats.byRegisters} 支，可名额只有 ${seats.slots} 个`
-  const split = `${LANE_VGPRS} ÷ ${seats.vgprs} = ${seats.byRegisters}`
+  const split = `$${LANE_VGPRS} / ${seats.vgprs} = ${seats.byRegisters}$`
   if (seats.limiter === 'both') return `${split}，寄存器正好够住 ${seats.byRegisters} 支，名额也正好用完`
   return `${split}，寄存器只够住 ${seats.byRegisters} 支`
 }
@@ -368,7 +368,7 @@ export function coverText(plan: Plan): string {
   const taken = threads * plan.each
   const head = `一共 ${threads} 个线程，每人加 ${plan.each} 个：`
   if (taken === PART_N) return `${head}正好拿 ${PART_N} 个数。`
-  if (taken > PART_N) return `${head}要拿 ${taken} 个数，可 a 只有 ${PART_N} 个。`
+  if (taken > PART_N) return `${head}要拿 ${taken} 个数，可 \`a\` 只有 ${PART_N} 个。`
   return `${head}只拿 ${taken} 个数，还有 ${PART_N - taken} 个没人加。`
 }
 
@@ -378,7 +378,7 @@ export const TARGET_CYCLES = 1000
 export const BEST_CYCLES = CYCLES_BY_WAVES[16]
 
 export const STAR_LABELS = [
-  `${PART_N} 个数都加进 part，每个数只加一次`,
+  `${PART_N} 个数都加进 \`part\`，每个数只加一次`,
   `用时降到 ${TARGET_CYCLES} 个周期以内（模拟）`,
   `用时最短（${BEST_CYCLES} 个周期，模拟）：派的小队一起住下，名额一个不空`,
 ] as const
@@ -386,7 +386,7 @@ export const STAR_LABELS = [
 /** 提示只在 ★1 没过时解锁（useChallenge），所以先帮读者把数分对，再指向快慢。 */
 export const HINTS: Hints = {
   direction: `派的线程多了，每人就要少加几个：一共要正好拿 ${PART_N} 个数。分对以后再想想：只派 1 组时，那支小队去仓库等数据，流水线在干什么？`,
-  location: `组数 × ${WAVE} × 每人加几个，要正好是 ${PART_N}：派 16 组时每人加 4 个。每个线程的寄存器用得多，一条流水线就住不下这么多小队。`,
+  location: `$\\text{组数} \\times ${WAVE} \\times \\text{每人加几个}$，要正好是 ${PART_N}：派 16 组时每人加 4 个。每个线程的寄存器用得多，一条流水线就住不下这么多小队。`,
   answer: `派 16 组、每人加 4 个，每个线程 64 个寄存器（32 个也行）：16 支小队一起住下，名额一个不空，用时 ${BEST_CYCLES} 个周期（模拟）。`,
 }
 
@@ -402,10 +402,10 @@ export function partProblem(plan: Plan, result: RunResult): ChallengeError | nul
   const p = normalizePlan(plan)
   const threads = p.waves * WAVE
   const taken = threads * p.each
-  const fix = `每人加的个数要跟着派的线程改：${PART_N} ÷ ${threads} = ${PART_N / threads} 个。`
+  const fix = `每人加的个数要跟着派的线程改：$${PART_N} / ${threads} = ${PART_N / threads}$ 个。`
   if (result.diagnostics.some((d) => d.kind === 'oob-read' && d.array === 'a')) {
     return {
-      symptom: `有线程读到了 a 外面：a 只有 ${PART_N} 个数。`,
+      symptom: `有线程读到了 \`a\` 外面：\`a\` 只有 ${PART_N} 个数。`,
       cause: `派了 ${threads} 个线程，每人加 ${p.each} 个，一共要拿 ${taken} 个数。`,
       fix,
     }
@@ -413,7 +413,7 @@ export function partProblem(plan: Plan, result: RunResult): ChallengeError | nul
   const sum = (result.arrays.part ?? []).reduce((total, v) => total + v, 0)
   if (sum !== PART_TOTAL) {
     return {
-      symptom: `part 加起来是 ${sum}，应该是 ${PART_TOTAL}：有 ${PART_N - taken} 个数没人加。`,
+      symptom: `\`part\` 加起来是 ${sum}，应该是 ${PART_TOTAL}：有 ${PART_N - taken} 个数没人加。`,
       cause: `派了 ${threads} 个线程，每人只加 ${p.each} 个，一共只拿了 ${taken} 个数。`,
       fix,
     }

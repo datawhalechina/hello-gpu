@@ -46,7 +46,7 @@ const pReports = [
 
 const checkpoint = [
   {
-    q: '一段计时代码：看表，启动 add，再看表，然后把 c 拷回 CPU。拷回要等 GPU 把 c 算完。两次看表之间量到的是什么？',
+    q: '一段计时代码：看表，启动 add，再看表，然后把 `c` 拷回 CPU。拷回要等 GPU 把 `c` 算完。两次看表之间量到的是什么？',
     options: [
       { label: 'add 在 GPU 上算的时间：拷回的时候已经等过 GPU 了', why: '等是等了，可那是在第二次看表之后。表已经停了，后面等多久都不算。' },
       { label: '只是交出工作单的那一下', correct: true, why: '两次看表之间只有启动那一行，交出去就往下走。要量 add，同步得写在第二次看表之前。' },
@@ -62,11 +62,11 @@ const checkpoint = [
     ],
   },
   {
-    q: '向量缩放 y[i] = 2 * x[i]，n 个 float，量准了用时 t。有效带宽怎么算？',
+    q: '向量缩放 `y[i] = 2 * x[i]`，`n` 个 float，量准了用时 `t`。有效带宽怎么算？',
     options: [
-      { label: 'n × 4 ÷ t：只读了 x', why: 'y 算完要写回显存，写的字节也得算上。' },
-      { label: '2 × n × 4 ÷ t：读 x、写 y', correct: true, why: '每个数读一次 x、写一次 y，各 4 字节。系数 2 写在工作单里，不用去显存读。' },
-      { label: '3 × n × 4 ÷ t：和向量加法一样', why: '向量加法读两排、写一排；向量缩放只读一排、写一排。字节数要数这份活自己读写了什么。' },
+      { label: '$n \\times 4 / t$：只读了 `x`', why: '`y` 算完要写回显存，写的字节也得算上。' },
+      { label: '$2 \\times n \\times 4 / t$：读 `x`、写 `y`', correct: true, why: '每个数读一次 `x`、写一次 `y`，各 4 字节。系数 2 写在工作单里，不用去显存读。' },
+      { label: '$3 \\times n \\times 4 / t$：和向量加法一样', why: '向量加法读两排、写一排；向量缩放只读一排、写一排。字节数要数这份活自己读写了什么。' },
     ],
   },
 ]
@@ -127,15 +127,17 @@ const checkpoint = [
 
 ## 探索三：算出有效带宽
 
-用时量准了，还要换成能和别的 kernel 比的数：有效带宽 = 这份活该读写的字节数 ÷ 用时。
+用时量准了，还要换成能和别的 kernel 比的数：
 
-向量加法每算一个数，都要读 a[i]、b[i]，写 c[i]，一个 float 是 4 字节。字节数怎么数，下面换着数一数。
+$$\text{有效带宽} = \frac{\text{这份活该读写的字节数}}{\text{用时}}$$
+
+向量加法每算一个数，都要读 `a[i]`、`b[i]`，写 `c[i]`，一个 float 是 4 字节。字节数怎么数，下面换着数一数。
 
 <BandwidthLab />
 
-a、b 从显存读进来，c 写回显存，一共 3 × {{ ADD_N }} × 4 = {{ ADD_TOTAL_BYTES }} 字节。车里白搬的不算：有效带宽看的是该搬的那些，搬得有多快。
+`a`、`b` 从显存读进来，`c` 写回显存，一共 $3 \times {{ ADD_N }} \times 4 = {{ ADD_TOTAL_BYTES }}$ 字节。车里白搬的不算：有效带宽看的是该搬的那些，搬得有多快。
 
-拿甲量到的 {{ FAKE.cycles }} 个周期来算：{{ ADD_TOTAL_BYTES }} ÷ {{ FAKE.cycles }} = {{ FAKE.bandwidth }} 字节/周期，是模拟器上限的 {{ FAKE.overCap }} 倍。模拟器里一车 {{ LINE_BYTES }} 字节要 {{ LINE_CYCLES }} 个周期，算出来超过上限，一定是量错了。
+拿甲量到的 {{ FAKE.cycles }} 个周期来算：${{ ADD_TOTAL_BYTES }} / {{ FAKE.cycles }} = {{ FAKE.bandwidth }}$ 字节/周期，是模拟器上限的 {{ FAKE.overCap }} 倍。模拟器里一车 {{ LINE_BYTES }} 字节要 {{ LINE_CYCLES }} 个周期，算出来超过上限，一定是量错了。
 
 ## 原理：异步启动、预热和有效带宽
 
@@ -155,7 +157,7 @@ a、b 从显存读进来，c 写回显存，一共 3 × {{ ADD_N }} × 4 = {{ AD
 
 <ConceptCard term="bandwidth" code="bytes / (t1 - t0)">
 
-向量加法 n 个数，读 a、b，写 c：3 × n × 4 字节。真卡上用时按秒算，有效带宽写成 GB/s：字节数 ÷ 秒数 ÷ 10⁹。
+向量加法 `n` 个数，读 `a`、`b`，写 `c`：$3 \times n \times 4$ 字节。真卡上用时按秒算，有效带宽写成 GB/s：$\frac{\text{字节数}}{\text{秒数} \times 10^9}$。
 
 </ConceptCard>
 
@@ -197,7 +199,7 @@ t1 = time.perf_counter()
 - HIP 文档：kernel 是异步启动的，GPU 算的时候，CPU 可以接着执行别的代码（[Concurrent execution between host and device](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_runtime_api/asynchronous.html#concurrent-execution-between-host-and-device)）。`hipDeviceSynchronize()` 让 CPU 等着，直到当前设备上所有队列里的活都做完（[Device management](https://rocm.docs.amd.com/projects/HIP/en/latest/reference/hip_runtime_api/modules/device_management.html#_CPPv420hipDeviceSynchronizev)）。
 - PyTorch 文档：GPU 上的操作默认是异步的，不同步就计时，量不准，要先调用 `torch.cuda.synchronize()`（[Asynchronous execution](https://docs.pytorch.org/docs/stable/notes/cuda.html#asynchronous-execution)）。ROCm 版的 PyTorch 也用 `torch.cuda` 这套接口（[HIP (ROCm) semantics](https://docs.pytorch.org/docs/stable/notes/hip.html#hip-interfaces-reuse-the-cuda-interfaces)）。
 - 第一次为什么慢：HIP 运行时在第一次调用 HIP API 时才初始化（[Initialize the HIP runtime](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_runtime_api/initialization.html#initialize-the-hip-runtime)）；HIP 默认等到第一次启动 kernel，才把 GPU 代码装进去（[ROCgdb 手册：AMD GPU Restrictions](https://rocm.docs.amd.com/projects/ROCgdb/en/latest/ROCgdb/gdb/doc/gdb/AMD-GPU.html#AMD-GPU-Restrictions)）。PyTorch 的计时工具 `torch.utils.benchmark.Timer` 会先预热，因为 PyTorch 有些东西用到时才初始化（[Benchmark Utils](https://docs.pytorch.org/docs/stable/benchmark_utils.html#torch.utils.benchmark.Timer)）。
-- 有效带宽：AMD 的 ROCm 博客把它写成「理论上要读的字节 + 要写的字节」÷ kernel 的平均用时，并说明这样数没管访存粒度、假设缓存无限大，算出来的字节是真正搬运量的下限（[Laplacian part 1 的 Performance 一节](https://rocm.blogs.amd.com/high-performance-computing/finite-difference/laplacian-part1/README.html#performance)）。
+- 有效带宽：AMD 的 ROCm 博客把它写成 $\frac{\text{理论上要读的字节} + \text{要写的字节}}{\text{kernel 的平均用时}}$，并说明这样数没管访存粒度、假设缓存无限大，算出来的字节是真正搬运量的下限（[Laplacian part 1 的 Performance 一节](https://rocm.blogs.amd.com/high-performance-computing/finite-difference/laplacian-part1/README.html#performance)）。
 - Python 的 `time.perf_counter()` 是量一小段时间用的时钟，只有两次读数的差有意义（[time.perf_counter](https://docs.python.org/3/library/time.html#time.perf_counter)）。
 
 </DeepDive>
@@ -209,7 +211,7 @@ t1 = time.perf_counter()
 - GPU 上算多少个周期，是 L4 示意计时照工作单估的：所有 wave 的活加起来，一条 SIMD 一刻不停地算。真卡上很多条 SIMD 一起算（第 {{ PANORAMA.code }} 关数过），用时、带宽都不是这个数。
 - 同样的代码，模拟器每次量到的数都一样。真卡上每次都有点不同，要多量几次再报；怎么报，铸造城第 {{ TRUSTED.code }} 关「{{ TRUSTED.title }}」在真卡上讲。
 - 上限 {{ BANDWIDTH_CAP }} 字节/周期只在模拟器里成立：模拟器没有缓存，每次读写都去显存搬车。真卡上数据装得进缓存时，算出来的有效带宽可能超过显存的标称带宽（旧版第 5 章 5.5.3 量到过）。
-- 真卡上数组很小时，启动、提交的开销可能成了大头（旧版第 4 章 4.4.3）。所以在真卡上测带宽，数组要大得多，比如 2²⁴ 个数。
+- 真卡上数组很小时，启动、提交的开销可能成了大头（旧版第 4 章 4.4.3）。所以在真卡上测带宽，数组要大得多，比如 $2^{24}$ 个数。
 
 </DeepDive>
 
@@ -217,7 +219,7 @@ t1 = time.perf_counter()
 
 第 {{ PREV.code }} 关结尾问过：轮数少了、队排短了，真的变快了吗？现在量一量。
 
-改前，每个线程都把自己那一格原子加进 out[0]，排 128 次队；改后，先在货架上搭树，每组只派线程 0 原子加一次。同一份计时代码把两版各量一次，再算出改后的有效带宽。
+改前，每个线程都把自己那一格原子加进 `out[0]`，排 128 次队；改后，先在货架上搭树，每组只派线程 0 原子加一次。同一份计时代码把两版各量一次，再算出改后的有效带宽。
 
 <StarGoals :stage="S" :stars="STAR_LABELS" :heads="['停表前同步', '先预热', '算出带宽']" />
 
@@ -235,7 +237,7 @@ Agent 调参，靠的是工具交回来的数（第 {{ COALESCING.code }} 关的
 
 - 说出为什么要等 GPU 算完再看表：启动是异步的，CPU 不等 GPU
 - 先空跑一次再计时，看出没同步、没预热的报告错在哪
-- 数出一份 kernel 该读写的字节，用「字节数 ÷ 用时」算出有效带宽
+- 数出一份 kernel 该读写的字节，用 $\text{字节数} / \text{用时}$ 算出有效带宽
 
 ## 检查点
 
@@ -248,7 +250,7 @@ Agent 调参，靠的是工具交回来的数（第 {{ COALESCING.code }} 关的
 - 回到基础：[旧版第 4 章 4.4.2 从时间算出有效带宽](/part0-intro/chapter4/#_4-4-2-从时间算出有效带宽)，同样是向量加法，从「读两次、写一次」推出 12N 字节，再除以量到的时间。
 - 深入一层：[旧版第 5 章 5.3 从准备数据到记录一个样本](/part1-profiling/chapter5/#_5-3-从准备数据到记录一个样本)，固定输入、先预热，再用一对 GPU 事件记下多次时间。
 
-<EvidenceCard kind="simulated">这一关的用时都是模拟器的周期数，不是实测。kernel 在 GPU 上算多少个周期，是 L4 示意计时照工作单的事件流估的；交出工作单 {{ LAUNCH_CYCLES }} 个周期、第一次启动的准备 {{ FIRST_LAUNCH_CYCLES }} 个周期是设定值，只为让几种量法的差别一眼看得出来。有效带宽的上限 {{ BANDWIDTH_CAP }} 字节/周期，由一车 {{ LINE_BYTES }} 字节、{{ LINE_CYCLES }} 个周期这两个示意值算出。真卡上启动一次要多久、第一次多花多少，写在「模拟器简化了什么？」里。同一次测量里，2²⁴ 个数的向量加法用 {{ REAL.launch.addMs }} ms，有效带宽 {{ REAL.launch.gbps }} GB/s（{{ REAL.where }}）。</EvidenceCard>
+<EvidenceCard kind="simulated">这一关的用时都是模拟器的周期数，不是实测。kernel 在 GPU 上算多少个周期，是 L4 示意计时照工作单的事件流估的；交出工作单 {{ LAUNCH_CYCLES }} 个周期、第一次启动的准备 {{ FIRST_LAUNCH_CYCLES }} 个周期是设定值，只为让几种量法的差别一眼看得出来。有效带宽的上限 {{ BANDWIDTH_CAP }} 字节/周期，由一车 {{ LINE_BYTES }} 字节、{{ LINE_CYCLES }} 个周期这两个示意值算出。真卡上启动一次要多久、第一次多花多少，写在「模拟器简化了什么？」里。同一次测量里，<RichText text="$2^{24}$" /> 个数的向量加法用 {{ REAL.launch.addMs }} ms，有效带宽 {{ REAL.launch.gbps }} GB/s（{{ REAL.where }}）。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同 1-1～1-10 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

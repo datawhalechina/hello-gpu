@@ -14,6 +14,7 @@ import {
   PART_CODE, PART_LAUNCH, PART_TOTAL, PART_VARIANTS, SPLIT_LAUNCH, SPLIT_M, STRIDES, STRIDE_CODE, WAVE, agentSideDone,
   countCars, coverageOf, judge, labArgs, labCars, labExpected, partCars, splitCode, splitText, strideLaunch, strideText,
 } from '../../docs/novice/coalescing/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 1-8 排好队一起取。实验台：步长越大，小队一次读写搬的车越多；每人做好几道时，隔着分一车不多搬。
@@ -103,7 +104,7 @@ test('挑战 ★1：初始写法（连着拿）每个数都加一次，可每轮
   assert.deepEqual(coverageOf(main).repeated, [])
   assert.deepEqual(partCars(main.events), { read: 16, write: 1, transactions: 17, ideal: BEST_CARS, firstRead: 4, gap: 4 })
   assert.deepEqual(verdict.earned, [true, false, false])
-  assert.match(verdict.next, /^一共搬了 17 车，理想 5 车（模拟）：读 a 16 车，写 part 1 车。第 0 轮，小队要的 32 个数，相邻两个隔 4 个，散在 4 车里。/)
+  assert.match(textOf(verdict.next), /^一共搬了 17 车，理想 5 车（模拟）：读 a 16 车，写 part 1 车。第 0 轮，小队要的 32 个数，相邻两个隔 4 个，散在 4 车里。/)
 })
 
 test('挑战 ★2：把 32 写死（或写成 blockDim.x）一组时降到最少，换成 2 组就有数重了、有数没人加，没有 ★3', () => {
@@ -114,7 +115,7 @@ test('挑战 ★2：把 32 写死（或写成 blockDim.x）一组时降到最少
     assert.deepEqual(coverageOf(variant).repeated, Array.from({ length: 32 }, (_, k) => 32 + k))
     assert.deepEqual(coverageOf(variant).missing, Array.from({ length: 32 }, (_, k) => 96 + k))
     assert.match(verdict.next, /换成 2 组、每组 32 个线程、每人加 2 个再跑一次：a\[32\]～a\[63\] 加了不止一次，a\[96\]～a\[127\] 没人加。/)
-    assert.match(verdict.next, /现在一共 64 个线程，第 1 轮该从 a\[64\] 拿起。一共几个线程，工作单里写在 T 里。$/)
+    assert.match(textOf(verdict.next), /现在一共 64 个线程，第 1 轮该从 a\[64\] 拿起。一共几个线程，工作单里写在 T 里。$/)
   }
 })
 
@@ -135,13 +136,13 @@ test('挑战：没加对时一颗星都没有，写清哪些数重了、哪些�
   // 每一轮只往后挪 m 个：几轮拿的数叠在一起
   const overlap = challenge('k * m + t').verdict
   assert.deepEqual(overlap.earned, [false, false, false])
-  assert.match(overlap.error.symptom, /^84 个数没人加，36 个数加了不止一次：比如 a\[44\]～a\[127\] 没人加，a\[4\] 加了 2 次/)
+  assert.match(textOf(overlap.error.symptom), /^84 个数没人加，36 个数加了不止一次：比如 a\[44\]～a\[127\] 没人加，a\[4\] 加了 2 次/)
   assert.match(overlap.error.cause, /一共只拿 128 次，正好够每个数拿一次/)
   assert.match(overlap.error.raw, /^运行后 part 加起来是 2880，应该是 1 \+ 2 \+ … \+ 128 = 8256\n/)
   // 跳的是线程数、往后挪的却是轮数：4 号线程就到了 a 外面
   const outside = challenge('t * T + k').verdict
   assert.deepEqual(outside.earned, [false, false, false])
-  assert.match(outside.error.symptom, /^有 112 次读到了 a 外面：比如 4 号线程要了 a\[128\]/)
+  assert.match(textOf(outside.error.symptom), /^有 112 次读到了 a 外面：比如 4 号线程要了 a\[128\]/)
   // 代码写错：语法错误照样一颗星都没有，说清第几行
   for (const lang of LANGS) {
     const result = run(buildRequest(source(lang, 'k * T +'), lang, PART_LAUNCH, PART_ARGS))

@@ -9,6 +9,7 @@
 import { computed, ref, useId } from 'vue'
 import { withBase } from 'vitepress'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { archiveHref } from '@course/labArchive.ts'
 import { stageById } from '@course/outline.ts'
 import { ratioText, trafficBytes } from '../../../forge/fusion/fusion.ts'
@@ -26,7 +27,7 @@ const STAGE_HREF = withBase(archiveHref(REF.entries[REF.profileRoute]))
 
 const IMPL_OPTIONS = [
   { value: 'model', label: '模型里的写法' },
-  { value: 'start', label: '读两遍 x 的起点' },
+  { value: 'start', label: '读两遍 `x` 的起点' },
   { value: 'torch', label: 'torch 的融合版' },
 ]
 const MODE_OPTIONS = [
@@ -71,7 +72,7 @@ const sum = computed(() => {
   const t = traffic.value
   const kernels = `每次调用 ${t.kernels.length} 个 kernel，按算法读写 ${trafficBytes(t.total)}，是最少要搬的 ${ratioText(ratio.value)} 倍`
   if (!cached.value) return `${kernels}。`
-  return `${kernels}；第二遍读 x 落在缓存里时，从显存搬的只剩 ${trafficBytes(t.total - cached.value)}（${ratioText((t.total - cached.value) / t.least)} 倍）。`
+  return `${kernels}；第二遍读 \`x\` 落在缓存里时，从显存搬的只剩 ${trafficBytes(t.total - cached.value)}（${ratioText((t.total - cached.value) / t.least)} 倍）。`
 })
 
 /** 一份激活（x 那么大）的字节：读到这么多的 kernel，是把整块数据过了一遍。 */
@@ -110,11 +111,11 @@ const readout = computed(() => {
       <li v-for="(k, i) in traffic.kernels" :key="i" class="cw__kernel">
         <span class="cw__index" aria-hidden="true">{{ i + 1 }}</span>
         <code class="cw__code">{{ k.code }}</code>
-        <span class="cw__op">{{ k.op }}</span>
+        <span class="cw__op"><RichText :text="k.op" /></span>
         <span class="cw__bytes">读 {{ trafficBytes(k.read) }} · 写 {{ trafficBytes(k.write) }}</span>
       </li>
     </ol>
-    <p class="cw__sum" aria-live="polite">{{ sum }}</p>
+    <p class="cw__sum" aria-live="polite"><RichText :text="sum" /></p>
     <p class="cw__sum" aria-live="polite">{{ measured }}</p>
 
     <dl class="cw__counters">

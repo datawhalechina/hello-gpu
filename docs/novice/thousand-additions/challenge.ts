@@ -202,7 +202,7 @@ export const JOBS: readonly Job[] = [
   {
     id: 'add-1000',
     title: '1000 对数逐个相加',
-    detail: 'c 的每一格 = a 的这一格 + b 的这一格。',
+    detail: '`c` 的每一格 = `a` 的这一格 + `b` 的这一格。',
     n: 1000,
     dependent: false,
     arrays: ['a', 'b', 'c'],
@@ -214,10 +214,10 @@ export const JOBS: readonly Job[] = [
   {
     id: 'sum-1000',
     title: '把 1000 个数加成一个总和',
-    detail: 's 从 0 开始，把 a 里的数一个一个加进去。',
+    detail: '`s` 从 0 开始，把 `a` 里的数一个一个加进去。',
     n: 1000,
     dependent: true,
-    splitResult: '1000 个学徒拿到的 s 都还是 0，各自只加了自己那一个数，交上来的总和只是其中一个数。',
+    splitResult: '1000 个学徒拿到的 `s` 都还是 0，各自只加了自己那一个数，交上来的总和只是其中一个数。',
     arrays: ['a'],
     code: {
       hip: 'float s = 0;\nfor (int i = 0; i < 1000; i++) {\n    s = s + a[i];\n}',
@@ -239,7 +239,7 @@ export const JOBS: readonly Job[] = [
   {
     id: 'neighbor',
     title: '每个数加上它后面那个数',
-    detail: 'd 的每一格 = a 的这一格 + a 的下一格，一共 1000 格。',
+    detail: '`d` 的每一格 = `a` 的这一格 + `a` 的下一格，一共 1000 格。',
     n: 1000,
     dependent: false,
     arrays: ['a', 'd'],
@@ -251,10 +251,10 @@ export const JOBS: readonly Job[] = [
   {
     id: 'running',
     title: '算累计和',
-    detail: 'p 的下一格 = p 的这一格 + a 的这一格，一共 1000 格。',
+    detail: '`p` 的下一格 = `p` 的这一格 + `a` 的这一格，一共 1000 格。',
     n: 1000,
     dependent: true,
-    splitResult: '每个学徒拿到的「p 的这一格」还没人算好，除了第一格，加出来的都不是累计和。',
+    splitResult: '每个学徒拿到的「`p` 的这一格」还没人算好，除了第一格，加出来的都不是累计和。',
     arrays: ['a', 'p'],
     code: {
       hip: 'for (int i = 0; i < 1000; i++) {\n    p[i + 1] = p[i] + a[i];\n}',

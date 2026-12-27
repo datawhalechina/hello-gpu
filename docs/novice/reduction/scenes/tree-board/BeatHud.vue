@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** 第 0 层：本拍状态（阶段、配对跨度 s、while 判断、if 筛了几个人、第几轮）和一句讲解。 */
+import RichText from '@kit/RichText.vue'
 import type { BlockStepDetail } from '../../stepDetail.ts'
 import type { GateView } from './views.ts'
 
@@ -54,7 +55,7 @@ defineProps<{
       </div>
     </div>
 
-    <p class="tb__hud-narration">{{ detail.phaseKind === 'barrier-release' && gate ? gate.text : detail.narration }}</p>
+    <p class="tb__hud-narration"><RichText :text="detail.phaseKind === 'barrier-release' && gate ? gate.text : detail.narration" /></p>
   </section>
 </template>
 

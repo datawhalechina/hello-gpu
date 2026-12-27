@@ -26,7 +26,7 @@ export const KIND_INFO: Record<Kind, { prefix: string; what: string; isa: string
   向量运算: { prefix: 'v_ 开头', what: '每个 lane 算一份，读写 VGPR，也能直接读 SGPR；v_dual_ 开头的一条装两个运算', isa: '第 7 章' },
   向量访存: { prefix: 'global_、buffer_ 等', what: '每个 lane 读写自己的地址；读数据用 s_wait_loadcnt 等待', isa: '第 9、11 章' },
   LDS: { prefix: 'ds_ 开头', what: '读写 LDS，用 s_wait_dscnt 等待', isa: '第 12 章' },
-  等访存: { prefix: 's_wait_*cnt', what: '等到这类访存还在路上的不超过 N 条', isa: '5.7 节' },
+  等访存: { prefix: 's_wait_*cnt', what: '等到这类访存还在路上的不超过 $N$ 条', isa: '5.7 节' },
   调度: { prefix: 's_delay_alu、s_wait_alu、s_clause', what: '不做运算也不访存：告诉硬件依赖哪一条、等运算写好 SGPR、几条访存连着发', isa: '5.3、5.7、5.8 节' },
   程序控制: { prefix: 's_branch、s_cbranch_*、s_endpgm', what: '跳转、结束、同步', isa: '5.1 节' },
   其他: { prefix: '—', what: '认不出来的指令（计算 kernel 里一般没有）', isa: '—' },

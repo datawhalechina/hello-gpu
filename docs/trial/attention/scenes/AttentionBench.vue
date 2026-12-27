@@ -8,6 +8,7 @@
  * 画的就是自己卡上的数，名字对得上的行接着写账。只在这一页的内存里，不存、不上传。
  */
 import { computed, ref, useId } from 'vue'
+import RichText from '@kit/RichText.vue'
 import {
   HANDS_ON, HERE, OTHER_NOTES, TableError, benchLines, parsePastedTable, speedText, timesText, type PastedRound, type Route,
 } from '../attention.ts'
@@ -63,11 +64,11 @@ const readout = computed(() => {
   const torch = by('torch')
   if (naive && row) {
     parts.push(row.ms < naive.ms
-      ? `row 比 naive 快 ${timesText(naive.ms / row.ms)}：省下中间矩阵的读写，盖过了每个 query 各读一遍 K、V 的代价。`
-      : `row 是 naive 的 ${timesText(row.ms / naive.ms)}：中间矩阵一个数也没进显存，还是更慢。每个 query 各读一遍 K、V，乘加也用不上矩阵指令。`)
+      ? `row 比 naive 快 ${timesText(naive.ms / row.ms)}：省下中间矩阵的读写，盖过了每个 query 各读一遍 $K$、$V$ 的代价。`
+      : `row 是 naive 的 ${timesText(row.ms / naive.ms)}：中间矩阵一个数也没进显存，还是更慢。每个 query 各读一遍 $K$、$V$，乘加也用不上矩阵指令。`)
   }
   if (tile && row) parts.push(`${tile.name} 比 row 快 ${timesText(row.ms / tile.ms)}：读进来的每个 key 给一组 query 用，乘法换成了 WMMA。`)
-  if (tile && torch) parts.push(`${tile.name} 的速度是 torch 的 ${speedText(torch.ms, tile.ms)} 倍（torch 的耗时 ÷ 它的）。`)
+  if (tile && torch) parts.push(`${tile.name} 的速度是 torch 的 ${speedText(torch.ms, tile.ms)} 倍（$\\text{torch 的耗时} / \\text{它的耗时}$）。`)
   return parts.join('')
 })
 
@@ -96,7 +97,7 @@ function reset() {
       <span class="ab__tag">{{ mine ? '你的实测' : '账是算的 · 参考机器上测的' }}</span>
     </header>
     <p class="ab__rules">
-      Notebook 动手第二、三段的 hg.rounds 表：{{ HANDS_ON.heads }} 个 head，N = L = {{ HANDS_ON.N }}，d = {{ HANDS_ON.d }}，FP16，每一行先和参考答案比，对了再计时。上面是这一行的账，下面是中位数，横条按最慢的那一行画满。
+      Notebook 动手第二、三段的 hg.rounds 表：{{ HANDS_ON.heads }} 个 head，<RichText :text="`$N = L = ${HANDS_ON.N}$，$d = ${HANDS_ON.d}$，`" />FP16，每一行先和参考答案比，对了再计时。上面是这一行的账，下面是中位数，横条按最慢的那一行画满。
     </p>
 
     <ul class="ab__rows" :aria-label="mine ? '你贴的表，每种写法一行' : '每种写法一行'">
@@ -105,7 +106,7 @@ function reset() {
           <strong class="ab__name" translate="no">{{ r.name }}</strong>
           <span v-for="tag in r.tags" :key="tag" class="ab__chip">{{ tag }}</span>
         </div>
-        <span v-if="r.note" class="ab__note">{{ r.note }}</span>
+        <span v-if="r.note" class="ab__note"><RichText :text="r.note" /></span>
         <div class="ab__line">
           <span class="ab__track" aria-hidden="true"><span v-if="r.ms !== null" class="ab__fill" :style="{ width: r.width }" /></span>
           <span class="ab__num">{{ r.text }}</span>
@@ -114,7 +115,7 @@ function reset() {
       </li>
     </ul>
 
-    <p class="ab__readout" aria-live="polite">{{ readout }}</p>
+    <p class="ab__readout" aria-live="polite"><RichText :text="readout" /></p>
 
     <details class="ab__mine">
       <summary>换成你自己卡上的数据</summary>

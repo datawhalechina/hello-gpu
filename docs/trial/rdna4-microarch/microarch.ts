@@ -145,14 +145,14 @@ export const PARTS: readonly Part[] = [
     role: `芯片按着色器引擎分成 ${N.shaderEngines} 块，每块里排着一组 WGP（HC2025 第 16 页），还带着光栅化、渲染后端这些画图用的部件（第 3 页），本书用不到。`,
     instrs: [],
     params: ['shaderEngines'],
-    derived: [{ label: '每个着色器引擎的 WGP', text: `${N.wgpsPerEngine} 个`, how: `${N.wgps} 个 WGP ÷ ${N.shaderEngines} 个着色器引擎` }],
+    derived: [{ label: '每个着色器引擎的 WGP', text: `${N.wgpsPerEngine} 个`, how: `$${N.wgps} \\text{ 个 WGP} / ${N.shaderEngines} \\text{ 个着色器引擎}$` }],
   },
   {
     id: 'wgp', level: 'chip', kind: 'group', name: 'WGP', en: 'Work-Group Processor',
     role: '计算的基本单位：标量和向量 ALU、存储，还有 LDS 和标量缓存，都在里面；也叫「双 CU」（ISA 1.1 节表 2：Double Compute Unit）。一个 work-group 的 wave 全都派到同一个 WGP 上（ISA 2.3 节）。',
     instrs: [],
     params: ['cusPerWgp', 'cuCount'],
-    derived: [{ label: 'WGP 个数', text: `${N.wgps} 个`, how: `${N.cus} 个 CU ÷ 每个 WGP ${N.cusPerWgp} 个` }],
+    derived: [{ label: 'WGP 个数', text: `${N.wgps} 个`, how: `$${N.cus} \\text{ 个 CU} / \\text{每个 WGP } ${N.cusPerWgp} \\text{ 个}$` }],
     zoom: 'wgp',
   },
   {
@@ -199,7 +199,7 @@ export const PARTS: readonly Part[] = [
     role: `这个 CU 的 ${N.simdsPerCu} 条 SIMD 读写显存都先经过它（HC2025 第 5 页：每个 CU 一块）。`,
     instrs: ['global_load_b32', 'buffer_load_b32'],
     params: ['l0PerCu', 'l0Total'],
-    derived: [{ label: '全部 CU 的 L0 加起来', text: `${N.l0Sum} ${unit('l0PerCu')}`, how: `${N.cus} 个 CU × ${v('l0PerCu')}，和 HC2025 第 3 页的 ${v('l0Total')} 对得上` }],
+    derived: [{ label: '全部 CU 的 L0 加起来', text: `${N.l0Sum} ${unit('l0PerCu')}`, how: `$${N.cus} \\text{ 个 CU} \\times \\text{${v('l0PerCu')}}$，和 HC2025 第 3 页的 ${v('l0Total')} 对得上` }],
   },
   {
     id: 'icache', level: 'wgp', kind: 'memory', name: '指令缓存', en: 'Shader Instruction Cache',
@@ -234,8 +234,8 @@ export const PARTS: readonly Part[] = [
     instrs: ['v_add_f32', 'global_load_b32'],
     params: ['vgprPerSimd', 'vgprsPerThread', 'vgprFile'],
     derived: [
-      { label: '一条 SIMD 的 VGPR 行数', text: `${N.vgprRows} 行`, how: `${v('vgprPerSimd')} ÷（${N.lanes} 个 lane × ${BYTES_PER_REGISTER} 字节）；ISA 3.3.2.1 节也提到，有的设备每条 SIMD 有 ${N.vgprRows} 个 VGPR` },
-      { label: '一个 WGP 的 VGPR 加起来', text: `${N.vgprPerWgp} ${unit('vgprPerSimd')}`, how: `${N.simdsPerWgp} 条 SIMD × ${v('vgprPerSimd')}，和规格表的 ${v('vgprFile')} 对得上` },
+      { label: '一条 SIMD 的 VGPR 行数', text: `${N.vgprRows} 行`, how: `$\\frac{\\text{${v('vgprPerSimd')}}}{${N.lanes} \\text{ 个 lane} \\times ${BYTES_PER_REGISTER} \\text{ 字节}}$；ISA 3.3.2.1 节也提到，有的设备每条 SIMD 有 ${N.vgprRows} 个 VGPR` },
+      { label: '一个 WGP 的 VGPR 加起来', text: `${N.vgprPerWgp} ${unit('vgprPerSimd')}`, how: `$${N.simdsPerWgp} \\text{ 条 SIMD} \\times \\text{${v('vgprPerSimd')}}$，和规格表的 ${v('vgprFile')} 对得上` },
     ],
     more: 'trial-occupancy',
   },
@@ -253,7 +253,7 @@ export const PARTS: readonly Part[] = [
     derived: [{
       label: '按两排算的 FP32 峰值',
       text: `${N.peakTflops.toFixed(1)} TFLOPS`,
-      how: `${N.cus} 个 CU × ${N.simdsPerCu} 条 SIMD × ${N.fmaPerSimd} 次 FMA × ${FLOPS_PER_FMA} 次浮点运算 × ${v('boostClock')}，和产品页的 ${v('peakFp32')} 对得上`,
+      how: `$${N.cus} \\text{ 个 CU} \\times ${N.simdsPerCu} \\text{ 条 SIMD} \\times ${N.fmaPerSimd} \\text{ 次 FMA} \\times ${FLOPS_PER_FMA} \\text{ 次浮点运算} \\times \\text{${v('boostClock')}}$，和产品页的 ${v('peakFp32')} 对得上`,
     }],
   },
   {
@@ -275,7 +275,7 @@ export const PARTS: readonly Part[] = [
     instrs: ['s_load_b128', 's_add_co_u32'],
     params: ['sgprPerSimd', 'sgprsPerWave', 'sgprFile'],
     derived: [
-      { label: '一个 WGP 的 SGPR 加起来', text: `${N.sgprPerWgp} ${unit('sgprPerSimd')}`, how: `${N.simdsPerWgp} 条 SIMD × ${v('sgprPerSimd')}，和规格表的 ${v('sgprFile')} 对得上` },
+      { label: '一个 WGP 的 SGPR 加起来', text: `${N.sgprPerWgp} ${unit('sgprPerSimd')}`, how: `$${N.simdsPerWgp} \\text{ 条 SIMD} \\times \\text{${v('sgprPerSimd')}}$，和规格表的 ${v('sgprFile')} 对得上` },
     ],
   },
   {

@@ -13,6 +13,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } f
 import Knob from '@kit/Knob.vue'
 import ThreadBot from '@kit/ThreadBot.vue'
 import { buildRequest, type Launch } from '@kit/sandbox/run.ts'
+import RichText from '@kit/RichText.vue'
 import { createSimClient, type SimClient } from '@sim/client.ts'
 import { useProgress } from '@course/useProgress.ts'
 import { LOOP_CODE, LOOP_N, LOOP_THREADS, addArgs, loopRounds, loopTotals, type LoopRound } from '../challenge.ts'
@@ -106,12 +107,12 @@ const CELL_TEXT = { now: '正在算', done: '算过了', todo: '还没算' } as 
 
 const caption = computed(() => {
   if (!count.value) return '模拟器准备中……'
-  if (!step.value) return `${threads.value} 个线程都拿到了工作单，都从 i = 0 开始。点「开工」。`
+  if (!step.value) return `${threads.value} 个线程都拿到了工作单，都从 \`i = 0\` 开始。点「开工」。`
   if (over.value) {
     return `做完了：${threads.value} 个线程，每个都做了 ${LOOP_N} 格，一共算了 ${totals.value.total} 次。其实只要算 ${LOOP_N} 次。`
   }
   const i = column.value
-  return `i = ${i}：${threads.value} 个线程同时算 c[${i}] = a[${i}] + b[${i}]，c[${i}] 被算了 ${totals.value.byCell[i ?? 0]} 遍。`
+  return `\`i = ${i}\`：${threads.value} 个线程同时算 \`c[${i}] = a[${i}] + b[${i}]\`，\`c[${i}]\` 被算了 ${totals.value.byCell[i ?? 0]} 遍。`
 })
 
 const root = ref<HTMLElement | null>(null)
@@ -161,7 +162,7 @@ onBeforeUnmount(() => {
       <button type="button" class="ss__button" :disabled="!count || over" @click="go(end)">看结果</button>
     </div>
 
-    <p class="ss__caption" :aria-live="playing ? 'off' : 'polite'">{{ caption }}</p>
+    <p class="ss__caption" :aria-live="playing ? 'off' : 'polite'"><RichText :text="caption" /></p>
 
     <table class="ss__table">
       <thead>

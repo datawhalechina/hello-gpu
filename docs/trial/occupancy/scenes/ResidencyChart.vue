@@ -11,6 +11,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { archiveHref } from '@course/labArchive.ts'
 import {
   ENOUGH, LANES, RESIDENCY, bytesText, enoughOf, percentText, simdInflight, wavesText,
@@ -153,7 +154,7 @@ const figureLabel = computed(() => `${data.value.series.map((s) => `${s.name}：
       <strong :id="titleId" class="rc__title">派几个 wave 才够</strong>
       <span class="rc__tag">实测</span>
     </header>
-    <p class="rc__rules">2-6 关的<a :href="href">参考记录</a>（AMD Radeon RX 9070 XT，FP32，n = 2²⁶）：{{ data.launch }}。每个 kernel 都循环着算完全部元素，派得少也算得对。</p>
+    <p class="rc__rules">2-6 关的<a :href="href">参考记录</a>（AMD Radeon RX 9070 XT，FP32，<RichText text="$n = 2^{26}$）：" />{{ data.launch }}。每个 kernel 都循环着算完全部元素，派得少也算得对。</p>
 
     <div class="rc__knobs">
       <Knob label="横轴" :options="AXES" v-model="axis" />
@@ -211,7 +212,7 @@ const figureLabel = computed(() => `${data.value.series.map((s) => `${s.name}：
 
     <p class="rc__readout" aria-live="polite">{{ readout }}</p>
     <p class="rc__summary">{{ summary }}</p>
-    <p class="rc__note">耗时和带宽是实测（每个配置一行，hg.sweep 的中位数）；派几个 wave 按组数 × 每组 wave ÷ 128 条 SIMD 算，假定平均分到每条 SIMD；每个 lane 在路上的读是从参考机器上编出的汇编里数的。</p>
+    <p class="rc__note">耗时和带宽是实测（每个配置一行，hg.sweep 的中位数）；派几个 wave 按 <RichText text="$\frac{\text{组数} \times \text{每组 wave}}{128 \text{ 条 SIMD}}$" /> 算，假定平均分到每条 SIMD；每个 lane 在路上的读是从参考机器上编出的汇编里数的。</p>
   </section>
 </template>
 

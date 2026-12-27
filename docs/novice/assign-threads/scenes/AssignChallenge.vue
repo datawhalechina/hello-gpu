@@ -68,7 +68,7 @@ onMounted(() => {
           <code translate="no">{{ line }}</code>
         </p>
         <p class="ac__note">
-          1 是派 1 组（分组下一关再讲），后面是这一组派几个线程；n 是数据的个数，这次是 {{ CHALLENGE_N }}。
+          1 是派 1 组（分组下一关再讲），后面是这一组派几个线程；<code>n</code> 是数据的个数，这次是 {{ CHALLENGE_N }}。
         </p>
       </div>
     </template>
@@ -81,7 +81,7 @@ onMounted(() => {
         index-name="i"
         basics
         :controls="false"
-        empty-text="还没运行：机器人按上面选的人数排好了，补好 i 再点「运行」。"
+        empty-text="还没运行：机器人按上面选的人数排好了，补好 `i` 再点「运行」。"
       />
     </template>
   </Sandbox>

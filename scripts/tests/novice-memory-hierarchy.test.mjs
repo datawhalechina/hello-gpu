@@ -10,6 +10,7 @@ import {
   SUM_CODE, SUM_LAUNCH, SUM_M, SUM_N, TARGET_COST, costOf, expectedSums, judge, normalizePlacement, placeVerdict,
   placementSummary, rowsArgs, tripsOf,
 } from '../../docs/novice/memory-hierarchy/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 1-7 数据住在哪。地图上越近越快、越小；四个数各有一处最合适的住处；挑战补两个空：循环里把和加在哪、
@@ -111,12 +112,12 @@ test('挑战 ★2：和放货架、或者放工具台却多读一趟 out[t]，�
   assert.deepEqual(tripsOf(lds.result.events), { vram: { load: SUM_M, store: 1 }, lds: { load: SUM_M + 1, store: SUM_M } })
   assert.equal(costOf(tripsOf(lds.result.events)), 590)
   assert.deepEqual(lds.verdict.earned, [true, true, false])
-  assert.match(lds.verdict.next, /货架比仓库近，可 s 只有自己用：放工具台/)
+  assert.match(textOf(lds.verdict.next), /货架比仓库近，可 s 只有自己用：放工具台/)
 
   const extra = challenge({ add: ADD.register, save: SAVE.plusS })
   assert.equal(costOf(tripsOf(extra.result.events)), 600)
   assert.deepEqual(extra.verdict.earned, [true, true, false])
-  assert.match(extra.verdict.next, /最后一行还去仓库取了一趟 out\[t\]/)
+  assert.match(textOf(extra.verdict.next), /最后一行还去仓库取了一趟 out\[t\]/)
 })
 
 test('挑战 ★3：和放在工具台的 s 上，4 个数各取一趟、和存一趟，往返代价最少', () => {
@@ -133,15 +134,15 @@ test('挑战：没算对时一颗星都没有，说清和加在哪、最后存�
   // 每轮把 s 换成新取来的数：只剩第 4 排
   const replace = challenge({ add: ADD.replace, save: SAVE.s }).verdict
   assert.deepEqual(replace.earned, [false, false, false])
-  assert.equal(replace.error.symptom, `${SUM_N} 个和不对：out[0] 应该是 196，算出来是 97。`)
+  assert.equal(textOf(replace.error.symptom), `${SUM_N} 个和不对：out[0] 应该是 196，算出来是 97。`)
   assert.match(replace.error.cause, /没有加上去，最后只剩第 4 排的数/)
   // 加在仓库的 out[t] 上，最后又用 s 盖掉
   const covered = challenge({ add: ADD.vram, save: SAVE.s }).verdict
   assert.deepEqual(covered.earned, [false, false, false])
-  assert.equal(covered.error.cause, '循环把和加在仓库里的 out[t] 上，最后一行却用工具台的 s 把它盖掉了：s 一直是 0。')
+  assert.equal(textOf(covered.error.cause), '循环把和加在仓库里的 out[t] 上，最后一行却用工具台的 s 把它盖掉了：s 一直是 0。')
   // 加在 s 上，最后存的却是货架上的 box
   const wrongShelf = challenge({ add: ADD.register, save: SAVE.box }).verdict
-  assert.equal(wrongShelf.error.cause, '循环把和加在工具台的 s 上，最后存进 out[t] 的却是货架上的 box：box 上没放过数。')
+  assert.equal(textOf(wrongShelf.error.cause), '循环把和加在工具台的 s 上，最后存进 out[t] 的却是货架上的 box：box 上没放过数。')
   assert.match(wrongShelf.error.raw, /^运行后 out = \[0, 0, 0, 0, 0, 0, 0, 0, …\]\n应该是 \[196, 200, 204/)
 })
 

@@ -8,6 +8,7 @@ import {
   BLOCK_DIMS, CHALLENGE_LAUNCH, CHALLENGE_N, GRID_MAX, KERNEL, SPLIT_THREADS, STEP_THREADS, WAVE, WIDE,
   addArgs, judge, normalizeLaunch, seatsAt, splitText, squadReport, squadText, wideLaunch,
 } from '../../docs/novice/wavefront/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 1-5 一起行动的小队。工作单写死（1-4 的全局下标 + 边界检查），读者改的是派法：
@@ -88,7 +89,7 @@ test('挑战 ★1：线程不够时一颗星都没有，说清哪几格没人算
   const { verdict, runs } = challenge({ grid: 2, block: 48 })
   assert.deepEqual(verdict.earned, [false, false, false])
   assert.equal(verdict.error.symptom, '32 个数没人算：c[96]～c[127]。')
-  assert.equal(verdict.error.cause, '一共只派出 96 个线程（2 组 × 每组 48 个），比 128 个数少。')
+  assert.equal(textOf(verdict.error.cause), '一共只派出 96 个线程（2 组 × 每组 48 个），比 128 个数少。')
   assert.equal(verdict.error.fix, '组数要向上取整：每组 48 个，至少要派 3 组。')
   assert.equal(verdict.error.raw, `运行后 c = [${runs[0].result.arrays.c.join(', ')}]`)
   // 小队板照样画出来：线程不够时不说「正好最少」
@@ -112,14 +113,14 @@ test('挑战 ★2：默认派法算对了，可有坐不满的 wave，还有一�
   assert.deepEqual(narrow.squads.map((s) => s.steps), [3, 3, 3, 3, 3, 2])
   // 下一步只说怎么改；哪几支没坐满、哪一支没算数，写在小队板上
   assert.equal(start.verdict.next, '32 人一队排成了 6 支小队，最少只要 4 支：每组线程数取 32 的整数倍，组数取刚好够用。')
-  assert.equal(boardText(start.runs[0]), '32 人一队：排成 6 支小队，最少只要 4 支；每组 48 个线程，每组最后一支只坐了 16 人，'
+  assert.equal(textOf(boardText(start.runs[0])), '32 人一队：排成 6 支小队，最少只要 4 支；每组 48 个线程，每组最后一支只坐了 16 人，'
     + '3 支没坐满的小队一共空着 48 个工位；有 1 支小队的线程全被 if (i < n) 拦下，一个数也没算，照样占着流水线。')
 
   // 多派了一组：wave 都坐满，可多出来的那个一个数也没算，改法只说组数
   const extra = challenge({ grid: 5, block: 32 })
   assert.deepEqual(extra.verdict.earned, [true, false, false])
   assert.equal(extra.verdict.next, '32 人一队排成了 5 支小队，最少只要 4 支：组数取刚好够用。')
-  assert.equal(boardText(extra.runs[0]), '32 人一队：排成 5 支小队，最少只要 4 支；有 1 支小队的线程全被 if (i < n) 拦下，一个数也没算，照样占着流水线。')
+  assert.equal(textOf(boardText(extra.runs[0])), '32 人一队：排成 5 支小队，最少只要 4 支；有 1 支小队的线程全被 if (i < n) 拦下，一个数也没算，照样占着流水线。')
   // 每组不到 32 个：一个 wave 也坐不满，改法只说每组线程数
   const small = challenge({ grid: 8, block: 16 })
   assert.deepEqual(small.verdict.earned, [true, false, false])

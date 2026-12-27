@@ -11,6 +11,8 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
+import { plainText } from '@course/richText.ts'
 import { useProgress } from '@course/useProgress.ts'
 import {
   LAUNCH_CYCLES, SPOT_GPU, SPOT_ID, SPOT_OPTIONS, SPOT_REPORT, SPOT_SKIPPED, lockSpot, spotCode, spotLines, spotSession,
@@ -110,8 +112,8 @@ const ticks = computed(() => (['t0', 't1', 't2'] as const).map((name) => {
 const timelineLabel = computed(() => {
   const s = session.value
   const gpuEnd = s.segments.filter((x) => x.lane === 'gpu').reduce((m, x) => Math.max(m, x.to), 0)
-  return `时间线（模拟）：t0 = ${s.t0} 看表；CPU 交出改前那张（${LAUNCH_CYCLES} 个周期），GPU 算 ${SPOT_GPU.before} 个周期，CPU 同步等它算完，t1 = ${s.t1}；`
-    + `CPU 交出改后那张（${LAUNCH_CYCLES} 个周期）${sync.value ? '，同步等 GPU 算完' : '就看表'}，t2 = ${s.t2}；GPU 算改后那张，到第 ${gpuEnd} 个周期才做完。`
+  return `时间线（模拟）：\`t0 = ${s.t0}\` 看表；CPU 交出改前那张（${LAUNCH_CYCLES} 个周期），GPU 算 ${SPOT_GPU.before} 个周期，CPU 同步等它算完，\`t1 = ${s.t1}\`；`
+    + `CPU 交出改后那张（${LAUNCH_CYCLES} 个周期）${sync.value ? '，同步等 GPU 算完' : '就看表'}，\`t2 = ${s.t2}\`；GPU 算改后那张，到第 ${gpuEnd} 个周期才做完。`
 })
 </script>
 
@@ -126,7 +128,7 @@ const timelineLabel = computed(() => {
     <div class="sr__report">
       <p class="sr__report-title">提速报告：第三张改好了</p>
       <p class="sr__report-body">
-        改前 t1 − t0 = <strong>{{ SPOT_REPORT.before }}</strong> 个周期，改后 t2 − t1 = <strong>{{ SPOT_REPORT.after }}</strong> 个周期：
+        改前 <code>t1 - t0</code> = <strong>{{ SPOT_REPORT.before }}</strong> 个周期，改后 <code>t2 - t1</code> = <strong>{{ SPOT_REPORT.after }}</strong> 个周期：
         快了 <strong>{{ times(SPOT_REPORT.before, SPOT_REPORT.after) }}</strong> 倍。下面是计时代码，<code>now()</code> 看一眼时钟。
       </p>
     </div>
@@ -173,7 +175,7 @@ const timelineLabel = computed(() => {
     <div v-if="locked" class="sr__lab">
       <Knob v-model="mode" label="改后那一次" :options="SYNC_OPTIONS" />
 
-      <div class="sr__timeline" role="img" :aria-label="timelineLabel">
+      <div class="sr__timeline" role="img" :aria-label="plainText(timelineLabel)">
         <div v-for="lane in lanes" :key="lane.lane" class="sr__lane">
           <span class="sr__lane-name" aria-hidden="true">{{ lane.name }}</span>
           <div class="sr__track" aria-hidden="true">
@@ -189,9 +191,9 @@ const timelineLabel = computed(() => {
       </div>
 
       <p class="sr__readings">
-        改前 t1 − t0 = {{ session.before }}，改后 t2 − t1 = {{ session.after }} 个周期：快了 {{ times(session.before, session.after) }} 倍（模拟）。
+        改前 <code>t1 - t0 = {{ session.before }}</code>，改后 <code>t2 - t1 = {{ session.after }}</code> 个周期：快了 {{ times(session.before, session.after) }} 倍（模拟）。
       </p>
-      <p class="sr__text" aria-live="polite">{{ spotText(sync) }}</p>
+      <p class="sr__text" aria-live="polite"><RichText :text="spotText(sync)" /></p>
     </div>
   </section>
 </template>

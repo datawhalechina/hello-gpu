@@ -41,11 +41,11 @@ b = torch.randn(4096, device="cuda")  # 偏置：每列一个数
 one = hg.traffic({"bias_gelu": lambda: F.gelu(x + b)}, plot=False)
 ```
 
-看表里「写中间结果」「读中间结果」两列：`x + b` 的结果先写回显存，`gelu` 再把它读回来。「最少要搬」是 x、b 各读一遍、结果写一遍，一个 kernel 一次算完只搬这么多。这一行搬了最少的 2 倍。
+看表里「写中间结果」「读中间结果」两列：`x + b` 的结果先写回显存，`gelu` 再把它读回来。「最少要搬」是 $x$、$b$ 各读一遍、结果写一遍，一个 kernel 一次算完只搬这么多。这一行搬了最少的 2 倍。
 
 ### 耗时跟着字节走
 
-再数四行，这次画出来：拷贝一遍 x、只做 GELU、bias + GELU、照 tanh 近似公式一步一步写的 GELU（2-5 的 `gelu_steps`，前面先加偏置）。拷贝不做计算，GELU 每个数要算一次 erf，分步写法每一步是一个算子。
+再数四行，这次画出来：拷贝一遍 $x$、只做 GELU、bias + GELU、照 tanh 近似公式一步一步写的 GELU（2-5 的 `gelu_steps`，前面先加偏置）。拷贝不做计算，GELU 每个数要算一次 erf，分步写法每一步是一个算子。
 
 ```python
 def gelu_steps(v):  # 2-5 里照 tanh 近似公式一步一步写的 GELU：8 个算子
@@ -65,7 +65,7 @@ lines = hg.traffic({
 
 ### 自己加偏置
 
-挑战要写一个融合 kernel，先把加偏置这一步写成自己的 kernel。x 在显存里一行接一行排：第 i 个元素在第 i % cols 列（cols = 4096），加的是 `bias[i % cols]`。HIP 版用 `%%hip` 的 `bias_f32` 写法，kernel 多一个参数 cols，hello_gpu 先查偏置的长度等于 x 的列数；Triton 版启动时多传一个 cols。
+挑战要写一个融合 kernel，先把加偏置这一步写成自己的 kernel。$x$ 在显存里一行接一行排：第 `i` 个元素在第 `i % cols` 列（`cols = 4096`），加的是 `bias[i % cols]`。HIP 版用 `%%hip` 的 `bias_f32` 写法，kernel 多一个参数 `cols`，hello_gpu 先查偏置的长度等于 $x$ 的列数；Triton 版启动时多传一个 `cols`。
 
 ```hip route=hip bias_add --preset bias_f32 --entry bias_add
 __global__ void bias_add(const float* x, const float* bias, float* out, int n, int cols) {
@@ -96,7 +96,7 @@ def bias_add(x, b, out=None, BLOCK=1024):
 torch.equal(bias_add(x, b), x + b)
 ```
 
-看输出里的 True：和 `x + b` 逐位相同。这个 kernel 读 x、读偏置、写 out 各一遍，搬的字节和 torch 的 `x + b` 一样多。
+看输出里的 True：和 `x + b` 逐位相同。这个 kernel 读 $x$、读偏置、写 `out` 各一遍，搬的字节和 torch 的 `x + b` 一样多。
 
 ## 挑战
 
@@ -104,7 +104,7 @@ torch.equal(bias_add(x, b), x + b)
 
 ### 把 GELU 也放进来
 
-`bias_gelu` 照着 `bias_add` 写，改标了 TODO 的那一行：加完偏置的 v 不写回显存，接着算 GELU，再写 out。`F.gelu` 默认的公式是 GELU(v) = 0.5 · v · (1 + erf(v / √2))。
+`bias_gelu` 照着 `bias_add` 写，改标了 TODO 的那一行：加完偏置的 `v` 不写回显存，接着算 GELU，再写 `out`。`F.gelu` 默认的公式是 $\operatorname{GELU}(v) = \frac{v}{2} \left(1 + \operatorname{erf}\left(\frac{v}{\sqrt{2}}\right)\right)$。
 
 ```hip route=hip bias_gelu --preset bias_f32 --entry bias_gelu
 __global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {
@@ -144,7 +144,7 @@ checks = hg.check(bias_gelu, lambda x, b: F.gelu(x + b), shapes, guard=True)
 
 ### 和分步写法比
 
-★2 和 torch 的分步写法比耗时；★3 和拷贝一遍 x 比。拷贝读一遍、写一遍，搬的字节和融合 kernel 差不多，又不做计算，是融合 kernel 能追的参照。有效带宽都按计数器数出的「最少要搬」算。
+★2 和 torch 的分步写法比耗时；★3 和拷贝一遍 $x$ 比。拷贝读一遍、写一遍，搬的字节和融合 kernel 差不多，又不做计算，是融合 kernel 能追的参照。有效带宽都按计数器数出的「最少要搬」算。
 
 ```python
 out = torch.empty_like(x)
@@ -157,7 +157,7 @@ result = hg.compare(
 metrics = result.metrics("mine")
 ```
 
-看「相对 steps」那一列：mine 那一行不小于 1.5 才有 ★2。再看「带宽 GB/s」那一列：mine 至少是 copy 的 80% 才有 ★3。HIP 版不够快时，先看 TODO 那一行有没有 double：不带 f 的常数（0.5、0.7071）是 double，float 和它一乘就变成 double，拿它当参数的 erf 也按 double 算。
+看「相对 steps」那一列：mine 那一行不小于 1.5 才有 ★2。再看「带宽 GB/s」那一列：mine 至少是 copy 的 80% 才有 ★3。HIP 版不够快时，先看 TODO 那一行有没有 double：不带 `f` 的常数（`0.5`、`0.7071`）是 double，float 和它一乘就变成 double，拿它当参数的 erf 也按 double 算。
 
 ## 交成绩
 
@@ -166,5 +166,5 @@ metrics = result.metrics("mine")
 ## 练习
 
 1. 把自己的 `bias_add` 换进分步写法：`hg.traffic({"own_add": lambda: F.gelu(bias_add(x, b)), "steps": lambda: F.gelu(x + b)})`。计数器看不见自己写的 kernel，会把 own_add 标出来。照 `bias_add` 的代码数一数它搬了多少字节，加上 gelu 那一步，和 steps 比一共搬的一样吗？耗时呢？只换成自己写的 kernel，这一行会变快吗？
-2. 让 GELU 按 double 算：HIP 版把 TODO 那一行写成 `out[i] = 0.5 * v * (1.0 + erf(v * 0.7071067811865476));`，常数都不带 f；Triton 版在算 GELU 之前加一行 `v = v.to(tl.float64)`。重新运行改过的单元和比一比的单元：mine 的耗时变了吗？按 2-4 的屋顶线，它还归带宽管吗？
+2. 让 GELU 按 double 算：HIP 版把 TODO 那一行写成 `out[i] = 0.5 * v * (1.0 + erf(v * 0.7071067811865476));`，常数都不带 `f`；Triton 版在算 GELU 之前加一行 `v = v.to(tl.float64)`。重新运行改过的单元和比一比的单元：mine 的耗时变了吗？按 2-4 的屋顶线，它还归带宽管吗？
 3. 原地运算能少搬吗：`hg.traffic({"new": lambda: (x + b) * 2, "inplace": lambda: (x + b).mul_(2)})`。`mul_` 直接改写 `x + b` 的结果，少占一块显存。两行各搬了多少字节？要少搬，靠的是什么？

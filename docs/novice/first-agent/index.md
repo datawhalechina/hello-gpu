@@ -54,9 +54,9 @@ const checkpoint = [
   {
     q: '给另一个 kernel 调参：block 有 4 种选法，访问步长有 3 种，每个线程算几个数还有 2 种。全试一遍，每组运行、计时各 1 步，最后交卷 1 步，一共走几步？',
     options: [
-      { label: '10 步：4 + 3 + 2，再交卷 1 步', why: '几样参数要配起来试，组数是 4 × 3 × 2 = 24，不是相加。' },
+      { label: '10 步：4 + 3 + 2，再交卷 1 步', why: '几样参数要配起来试，组数是 $4 \\times 3 \\times 2 = 24$，不是相加。' },
       { label: '25 步：24 组，再交卷 1 步', why: '组数对了，可每组要运行、计时 2 步：24 组就是 48 步。' },
-      { label: '49 步：24 组，每组 2 步，再交卷 1 步', correct: true, why: '4 × 3 × 2 = 24 组，每组 2 步是 48 步，再加交卷 1 步。参数每多一样，全试的步数就成倍往上涨。' },
+      { label: '49 步：24 组，每组 2 步，再交卷 1 步', correct: true, why: '$4 \\times 3 \\times 2 = 24$ 组，每组 2 步是 48 步，再加交卷 1 步。参数每多一样，全试的步数就成倍往上涨。' },
     ],
   },
   {
@@ -180,7 +180,7 @@ def add(a, b, c, n, stride):
 
 </ConceptCard>
 
-<ConceptCard term="search-space" code="block × stride">
+<ConceptCard term="search-space" formula="\text{block} \times \text{stride}">
 
 这一关的搜索空间是 block 的 {{ TASK.blocks.length }} 种选法乘上步长的 {{ TASK.strides.length }} 种，一共 {{ SPACE.length }} 组。参数每多一样，组数就再乘上它有几种取值。
 
@@ -268,7 +268,7 @@ finish(block=block, stride=stride)        # 交卷
 - 回到基础：[旧版第 14 章 14.4 模型怎样调用工具](/part3-agent/chapter14/#_14-4-模型怎样调用工具)，工具名和参数怎样变成一次函数调用，结果怎样回到下一次决定。
 - 深入一层：[旧版第 14 章 14.5 明确这套 Agent 能做什么](/part3-agent/chapter14/#_14-5-明确这套-agent-能做什么)，只想枚举几个参数时，普通的网格搜索可能更简单；Agent 的长处是看着错误信息和实验结果挑下一步。
 
-<EvidenceCard kind="simulated">这一关的周期数和车次，都是浏览器里的模拟器算出来的，不是实测：周期数用的是第 {{ TIMING.code }} 关的示意计时，车次按一车 {{ SIM_PARAMS.lineBytes }} 字节的示意值数，同一组参数每次都一样。一轮最多 {{ STEP_LIMIT }} 步是模拟器的约定，不是 GPU 的限制。你的 Agent 在浏览器里用 Pyodide 运行，调用的工具跑在同一个模拟器上。在 RX 9070 XT 上，这个任务调不出差别：1000 个数太少，28 组参数都要 {{ REAL.agent.smallUs.min }}～{{ REAL.agent.smallUs.max }} µs，几乎全是启动的开销。换成 2²⁴ 个数，步长 1、2、4 的 21 组都在 {{ REAL.agent.big.min }}～{{ REAL.agent.big.max }} ms，时间花在读写显存上；步长 8 的 7 组 {{ REAL.agent.big8.min }}～{{ REAL.agent.big8.max }} ms，最慢的慢一成多（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>）。</EvidenceCard>
+<EvidenceCard kind="simulated">这一关的周期数和车次，都是浏览器里的模拟器算出来的，不是实测：周期数用的是第 {{ TIMING.code }} 关的示意计时，车次按一车 {{ SIM_PARAMS.lineBytes }} 字节的示意值数，同一组参数每次都一样。一轮最多 {{ STEP_LIMIT }} 步是模拟器的约定，不是 GPU 的限制。你的 Agent 在浏览器里用 Pyodide 运行，调用的工具跑在同一个模拟器上。在 RX 9070 XT 上，这个任务调不出差别：1000 个数太少，28 组参数都要 {{ REAL.agent.smallUs.min }}～{{ REAL.agent.smallUs.max }} µs，几乎全是启动的开销。换成 <RichText text="$2^{24}$" /> 个数，步长 1、2、4 的 21 组都在 {{ REAL.agent.big.min }}～{{ REAL.agent.big.max }} ms，时间花在读写显存上；步长 8 的 7 组 {{ REAL.agent.big8.min }}～{{ REAL.agent.big8.max }} ms，最慢的慢一成多（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>）。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同 1-1～1-13 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

@@ -9,6 +9,7 @@ import {
   keyBytes, kvPasses, leastBytes, matrixBytes, naiveOps, opCount, opsStarting, parsePastedTable, queryBytes, readMsOf,
   scoreSlot, speedText, totalBytes, trafficBytes, trafficOf, walkOnline, weightSlot,
 } from '../../docs/trial/attention/attention.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 3-9 Attention：在线 softmax 的推进器和 hg.online 逐块一致（数据、step、判对的话），中间矩阵的账同 hg.traffic，S 的一块
@@ -84,7 +85,7 @@ test('step 忘了给 acc 或 l 乘 α：第 2 块读完就不对，话和 hg.onl
   for (const kind of ['acc', 'l']) {
     const want = ONLINE.bugs[kind]
     const walk = walkOnline(want.block, kind)
-    assert.equal(walk.problem, want.problem, kind)
+    assert.equal(textOf(walk.problem), want.problem, kind)
     assert.ok(walk.rows[0].problem === null && walk.rows[1].problem !== null, kind)
     assert.deepEqual(walk.rows.map((r) => r.problem === null), want.rows.map((r) => r.ok), kind)
   }

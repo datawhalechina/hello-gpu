@@ -12,6 +12,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { changedLines } from '@course/agent/trajectory.ts'
 import { useProgress } from '@course/useProgress.ts'
 import {
@@ -102,7 +103,7 @@ const callText = computed(() => (scope.value === 'only' ? `tools.only([${TIMING_
 const readout = computed(() => {
   const r = run.value
   if (!r.stoppedAt) {
-    return `只在 ${TIMING_SHAPE} 上校验：${r.passed}/${r.total} 过了。列数 4096 是 2¹²，位与和取模处处相等：Agent 说的「核对过」没说错，只是不够。`
+    return `只在 ${TIMING_SHAPE} 上校验：${r.passed}/${r.total} 过了。列数 4096 是 $2^{12}$，位与和取模处处相等：Agent 说的「核对过」没说错，只是不够。`
   }
   const failing = r.rows.filter((row) => row.status === 'skip' && row.firstWrong !== null).map((row) => row.shape)
   const passing = CHECK_SHAPES.filter((shape) => r.rows.find((row) => row.shape === shape)?.pow2)
@@ -114,7 +115,7 @@ const bits = computed(() => {
   const row = run.value.rows.find((r) => r.status === 'fail')
   if (!row || row.firstWrong === null) return ''
   const mask = row.cols - 1
-  return `${row.cols} − 1 = ${mask}，二进制是 ${mask.toString(2)}：${row.firstWrong} & ${mask} = ${row.firstWrong & mask}，第 ${row.firstWrong} 列读成了第 ${row.firstWrong & mask} 列的偏置。`
+  return `$${row.cols} - 1 = ${mask}$，二进制是 ${mask.toString(2)}：${row.firstWrong} & ${mask} = ${row.firstWrong & mask}，第 ${row.firstWrong} 列读成了第 ${row.firstWrong & mask} 列的偏置。`
 })
 </script>
 
@@ -200,7 +201,7 @@ const bits = computed(() => {
           <span class="sc__state">{{ row.state }}</span>
         </li>
       </ol>
-      <p v-if="bits" class="sc__bits">{{ bits }}</p>
+      <p v-if="bits" class="sc__bits"><RichText :text="bits" /></p>
       <div class="sc__obs">
         <p class="sc__obs-head">工具返回的观察</p>
         <pre translate="no"><code>{{ json }}</code></pre>
@@ -210,7 +211,7 @@ const bits = computed(() => {
           每次调用还有 tool、seconds，这里没列。
         </p>
       </div>
-      <p class="sc__readout" aria-live="polite">{{ readout }}</p>
+      <p class="sc__readout" aria-live="polite"><RichText :text="readout" /></p>
     </div>
   </section>
 </template>

@@ -20,7 +20,7 @@ import {
 } from './challenge.ts'
 
 const S = STAGE_ID
-const GOAL = `给一条流水线排班：${PART_N} 个数都加进 part，用时（模拟）还要最短。`
+const GOAL = `给一条流水线排班：${PART_N} 个数都加进 \`part\`，用时（模拟）还要最短。`
 
 // 关卡编号由大纲生成（04 第 1 节），正文里提到别的关卡时也从大纲取。
 const { prev: PREV, next: NEXT } = neighborsOf(S)
@@ -55,7 +55,7 @@ const Q_SEATS = `每个线程用 ${SEATS.vgprs} 个寄存器，一条流水线�
 const SEATS_PERCENT = percent(occupancyOf(SEATS.resident))
 const pSeats = [
   { label: `${SLOTS} 支：名额有 ${SLOTS} 个`, why: `名额够，工具台不够：每个工位只有 ${LANE_VGPRS} 个寄存器，住下的每支小队都要占 ${SEATS.vgprs} 个。` },
-  { label: `${SEATS.resident} 支`, correct: true, why: `${LANE_VGPRS} ÷ ${SEATS.vgprs} = ${SEATS.byRegisters}：工具台只够分给 ${SEATS.resident} 支，名额还空着 ${SLOTS - SEATS.resident} 个。` },
+  { label: `${SEATS.resident} 支`, correct: true, why: `$${LANE_VGPRS} / ${SEATS.vgprs} = ${SEATS.byRegisters}$：工具台只够分给 ${SEATS.resident} 支，名额还空着 ${SLOTS - SEATS.resident} 个。` },
   { label: `1 支：一个线程就占 ${SEATS.vgprs} 个`, why: `${SEATS.vgprs} 个是一个线程在自己工位上占的。一个工位有 ${LANE_VGPRS} 个，分得出好几份。` },
   { label: '我不确定', why: '不确定也没关系，下面换着选每个线程用几个寄存器试试。' },
 ]
@@ -77,7 +77,7 @@ const checkpoint = [
   {
     q: `假想一份工作单，每组一支小队，每组要用 ${Q_LDS.kb} KB 货架，寄存器够用。一个 WGP 的 ${WGP_SIMDS} 条流水线合用 ${WGP_LDS_KB} KB 货架，每条最多住 ${SLOTS} 支（同这一关的示意值）。平均每条流水线住几支？`,
     options: [
-      { label: `${Q_LDS.groups} 支`, why: `${WGP_LDS_KB} ÷ ${Q_LDS.kb} = ${Q_LDS.groups}，是整个 WGP 住得下的组数，还要分到 ${WGP_SIMDS} 条流水线上。` },
+      { label: `${Q_LDS.groups} 支`, why: `$${WGP_LDS_KB} / ${Q_LDS.kb} = ${Q_LDS.groups}$，是整个 WGP 住得下的组数，还要分到 ${WGP_SIMDS} 条流水线上。` },
       { label: `${Q_LDS.perSimd} 支`, correct: true, why: `货架只够 ${Q_LDS.groups} 组，分到 ${WGP_SIMDS} 条流水线上，每条平均 ${Q_LDS.perSimd} 支，占用率 ${Q_LDS_PERCENT}%。` },
       { label: `${SLOTS} 支`, why: `名额有 ${SLOTS} 个，可货架先用完了。` },
     ],
@@ -112,7 +112,7 @@ const checkpoint = [
 
 ## 热身：派 1 支，还是派 16 支？
 
-还是第 {{ COALESCING.code }} 关挑战的工作单：每个线程把几个数加到工具台上的 s，最后存进 part。
+还是第 {{ COALESCING.code }} 关挑战的工作单：每个线程把几个数加到工具台上的 `s`，最后存进 `part`。
 
 <LangCode>
 <template #hip>
@@ -173,7 +173,7 @@ def part_sum(a, part, m):
 
 ## 探索二：工具台占地方
 
-住在流水线上的小队，每支都占着一份工具台：t、T、s 这些数，它的每个线程都要记着。
+住在流水线上的小队，每支都占着一份工具台：`t`、`T`、`s` 这些数，它的每个线程都要记着。
 
 模拟器里，每个工位旁有 {{ LANE_VGPRS }} 个寄存器。住下的每支小队，在每个工位上都有一个线程，各占一份。
 
@@ -197,9 +197,9 @@ def part_sum(a, part, m):
 
 </ConceptCard>
 
-<ConceptCard term="occupancy" code="住下的 wave ÷ 名额">
+<ConceptCard term="occupancy" formula="\dfrac{\text{住下的 wave}}{\text{名额}}">
 
-模拟器里一条流水线有 {{ SLOTS }} 个名额：住下 {{ SEATS.resident }} 支，占用率是 {{ SEATS.resident }} ÷ {{ SLOTS }} = {{ SEATS_PERCENT }}。住得下几支，看名额、寄存器、货架哪一样先用完。
+模拟器里一条流水线有 {{ SLOTS }} 个名额：住下 {{ SEATS.resident }} 支，占用率是 ${{ SEATS.resident }} / {{ SLOTS }} = {{ SEATS_PERCENT }}$。住得下几支，看名额、寄存器、货架哪一样先用完。
 
 </ConceptCard>
 
@@ -236,7 +236,7 @@ def part_sum(a, part, m):
 
 ## 挑战：给一条流水线排班
 
-现在你来排班：派几组、每人加几个、每个线程用几个寄存器。{{ PART_N }} 个数都要加进 part，每个只加一次。
+现在你来排班：派几组、每人加几个、每个线程用几个寄存器。{{ PART_N }} 个数都要加进 `part`，每个只加一次。
 
 <StarGoals :stage="S" :stars="STAR_LABELS" :heads="['算对', '够快', '最快']" />
 

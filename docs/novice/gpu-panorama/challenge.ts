@@ -194,7 +194,7 @@ export const BEST_PLAN: Readonly<Plan> = ALL_PLANS.find((p) => runPlan(p).correc
 export const TARGET_COPIES = 5
 
 export const STAR_LABELS = [
-  'CPU 拿到正确的 out',
+  'CPU 拿到正确的 `out`',
   `拷贝不超过 ${TARGET_COPIES} 次`,
   '拷贝次数最少',
 ] as const
@@ -248,14 +248,14 @@ export function judge(plan: Plan): Verdict {
     const fixes: string[] = []
     if (trip.missing.length) {
       const names = trip.missing.join('、')
-      symptoms.push(`启动的时候，显存里没有 ${names}，算出来的 out 不对。`)
+      symptoms.push(`启动的时候，显存里没有 ${names}，算出来的 \`out\` 不对。`)
       causes.push('GPU 干活只从显存里取数据。没拷进去的那排，GPU 读到的是显存里原来留下的数。')
       fixes.push(`把 ${names} 拷进显存。`)
     }
     if (!trip.delivered) {
-      symptoms.push('CPU 没拿到 out：结果还留在显存里，CPU 的内存里那排 out 是空的。')
+      symptoms.push('CPU 没拿到 `out`：结果还留在显存里，CPU 的内存里那排 `out` 是空的。')
       causes.push('GPU 算完的结果写在显存里，不会自己回到 CPU 那边。')
-      fixes.push('最后把 out 拷回 CPU。')
+      fixes.push('最后把 `out` 拷回 CPU。')
     }
     const error: Problem = { symptom: symptoms.join(''), cause: causes.join(''), fix: fixes.join('') }
     return { earned: [false, false, false], next: error.fix, error }
@@ -264,20 +264,20 @@ export function judge(plan: Plan): Verdict {
   const total = `拷贝 ${trip.copies} 次，一共 ${trip.bytes} 字节`
   if (trip.copies > TARGET_COPIES) {
     const why = p.t === 'roundtrip'
-      ? `t 从显存拷回 CPU、又拷进显存，来回搬了 ${ARRAY_BYTES * 2} 字节。它本来就在显存里，第二次启动可以直接用。`
+      ? `\`t\` 从显存拷回 CPU、又拷进显存，来回搬了 ${ARRAY_BYTES * 2} 字节。它本来就在显存里，第二次启动可以直接用。`
       : ''
     return { earned: [true, false, false], next: `${total}，目标是不超过 ${TARGET_COPIES} 次。${why}` }
   }
 
   if (trip.copies > BEST_COPIES) {
     const why = p.t === 'back'
-      ? 't 拷回 CPU 这一次用不上：CPU 只要 out，第二次启动读的是显存里的 t。'
+      ? '`t` 拷回 CPU 这一次用不上：CPU 只要 `out`，第二次启动读的是显存里的 `t`。'
       : ''
     return { earned: [true, true, false], next: `${total}，还能少 ${trip.copies - BEST_COPIES} 次。${why}` }
   }
 
   return {
     earned: [true, true, true],
-    next: `${total}：要用的拷进去，要看的拷回来，中间结果 t 一直留在显存里。`,
+    next: `${total}：要用的拷进去，要看的拷回来，中间结果 \`t\` 一直留在显存里。`,
   }
 }

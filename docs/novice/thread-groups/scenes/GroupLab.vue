@@ -9,6 +9,7 @@
  * 这是试点 LaunchLab「只开放旋钮」的两种用法；要读者写规则的那两处换成了代码沙盒（GroupSandbox）。
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
+import RichText from '@kit/RichText.vue'
 import Knob from '@kit/Knob.vue'
 import LangCode from '@kit/LangCode.vue'
 import RobotGrid from '@kit/RobotGrid.vue'
@@ -94,7 +95,7 @@ onBeforeUnmount(() => client?.dispose())
     <header class="gl__head">
       <span class="gl__eyebrow" aria-hidden="true">LAB</span>
       <strong :id="titleId" class="gl__title">
-        {{ collide ? '每个线程都按 i = threadIdx.x 拿数' : '多出来的线程：加不加边界检查' }}
+        <RichText :text="collide ? '每个线程都按 `i = threadIdx.x` 拿数' : '多出来的线程：加不加边界检查'" />
       </strong>
       <span class="gl__tag">模拟</span>
     </header>

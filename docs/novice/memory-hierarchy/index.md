@@ -29,9 +29,9 @@ const LDS_SYNC = stageById('novice-lds-sync')
 const C = FETCH_CYCLES
 
 const pTrips = [
-  { label: '1 趟：一行代码，去一次', why: '这一行有三个数住在显存：a[i]、b[i] 要取过来，算好的和还要存回 c[i]。' },
-  { label: '2 趟：取 a[i]、取 b[i]', why: '还差一趟：算好的和要存回显存里的 c[i]。' },
-  { label: '3 趟', correct: true, why: '取 a[i]、取 b[i]，再把和存回 c[i]。i 不用跑：它是线程自己算出来的，就在手边。' },
+  { label: '1 趟：一行代码，去一次', why: '这一行有三个数住在显存：`a[i]`、`b[i]` 要取过来，算好的和还要存回 `c[i]`。' },
+  { label: '2 趟：取 `a[i]`、取 `b[i]`', why: '还差一趟：算好的和要存回显存里的 `c[i]`。' },
+  { label: '3 趟', correct: true, why: '取 `a[i]`、取 `b[i]`，再把和存回 `c[i]`。`i` 不用跑：它是线程自己算出来的，就在手边。' },
   { label: '我不确定', why: '不确定也没关系，挑战里模拟器会替你一趟一趟地数。' },
 ]
 
@@ -93,7 +93,7 @@ const checkpoint = [
 
 ## 热身：一行代码，跑几趟仓库？
 
-还是第 {{ GROUPS.code }} 关的工作单，每个线程算一格。a、b、c 都住在显存里，第 {{ PANORAMA.code }} 关把它们拷了进来。
+还是第 {{ GROUPS.code }} 关的工作单，每个线程算一格。`a`、`b`、`c` 都住在显存里，第 {{ PANORAMA.code }} 关把它们拷了进来。
 
 <LangCode>
 <template #hip>
@@ -121,7 +121,7 @@ def add(a, b, c, n):
 </template>
 </LangCode>
 
-<Predict :stage="S" id="mh-p-trips" question="c[i] = a[i] + b[i] 这一行，每个线程要跑几趟显存？" :options="pTrips">
+<Predict :stage="S" id="mh-p-trips" question="`c[i] = a[i] + b[i]` 这一行，每个线程要跑几趟显存？" :options="pTrips">
 
 取一个数要跑一趟，存一个数也要跑一趟。一趟要等多久？下面的地图上取一取。
 
@@ -163,7 +163,7 @@ GPU 存数据的地方分成好几层，叫存储层级：离工位越近，取�
 
 <ConceptCard term="register" code="float s = 0;">
 
-工作单里的局部变量，比如挑战里的 s，默认放在寄存器里。每个线程最多 {{ VGPRS }}寄存器；用得太多，放不下的值会被挪到显存，取一趟就慢多了。
+工作单里的局部变量，比如挑战里的 `s`，默认放在寄存器里。每个线程最多 {{ VGPRS }}寄存器；用得太多，放不下的值会被挪到显存，取一趟就慢多了。
 
 </ConceptCard>
 
@@ -194,7 +194,7 @@ LDS 不在这条路上。货架上的数，是工作单自己放上去的；怎�
 - 每趟等几个周期是示意值：工具台 {{ C.register }}、货架 {{ C.lds }}、缓存 {{ C.cache }}、仓库 {{ C.vram }}，只排出远近，不是哪块卡的实测。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），只派一个线程、读到上一个才知道下一个在哪：寄存器里的数接着算一步约 {{ REAL.ns.fma }} ns；读一个数，LDS 约 {{ REAL.ns.lds }} ns，L0 约 {{ REAL.ns.l0 }} ns，L2 约 {{ REAL.ns.l2 }}～{{ REAL.ns.l2Far }} ns，Infinity Cache 约 {{ REAL.ns.infinity }} ns，显存约 {{ REAL.ns.vram }} ns。最近的那层缓存 L0 和货架差不多快；可缓存里留着什么由硬件定，货架由你定。
 - 真卡上的缓存分好几层：指令集手册里有 L0、L1、L2 三层（L 后面的数越大，离工位越远），产品页上还有 Infinity Cache。地图把它们画成了一层。
 - 模拟器把趟数一趟一趟地加。真卡上，互不相干的几趟可以一起在路上，等的时间会叠在一起：每个 wave 记着哪些读写还没回来，要用结果时才停下来等（指令集手册 5.7 节）。
-- 挑战里不模拟缓存，每一趟都按仓库算。模拟器照着代码一行一行地跑：写了 out[t]，就真去一趟仓库。真实的编译器会自己安排寄存器，趟数不一定和代码一一对应。
+- 挑战里不模拟缓存，每一趟都按仓库算。模拟器照着代码一行一行地跑：写了 `out[t]`，就真去一趟仓库。真实的编译器会自己安排寄存器，趟数不一定和代码一一对应。
 - 模拟器里，货架一开始是 0。真卡上货架不会自动清零，读到的是之前留下的数。
 - HIP 也有让 GPU 直接用 CPU 那边数据的写法，比如托管内存（managed memory）：用到时再自动搬过去（[HIP 性能指南](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/performance_guidelines.html#minimizing-memory-thrashing)）。这一关不讲。
 
@@ -204,9 +204,9 @@ LDS 不在这条路上。货架上的数，是工作单自己放上去的；怎�
 
 ## 挑战：把数加到哪
 
-第 {{ PANORAMA.code }} 关把三排数加起来，启动了两次。这次一张工作单就够：a 里有 {{ SUM_M }} 排数，第 t 个线程把每排的第 t 个数加起来，存进 out[t]。
+第 {{ PANORAMA.code }} 关把三排数加起来，启动了两次。这次一张工作单就够：`a` 里有 {{ SUM_M }} 排数，第 `t` 个线程把每排的第 `t` 个数加起来，存进 `out[t]`。
 
-这些数要在循环里一个一个加上去。工作单里备好了三个地方：工具台上的 s、货架上的 box、仓库里的 out。你来定：循环里加在哪，最后把哪里的和存进 out[t]。
+这些数要在循环里一个一个加上去。工作单里备好了三个地方：工具台上的 `s`、货架上的 `box`、仓库里的 `out`。你来定：循环里加在哪，最后把哪里的和存进 `out[t]`。
 
 <StarGoals :stage="S" :stars="STAR_LABELS" :heads="['算对', '少跑路', '跑得最少']" />
 

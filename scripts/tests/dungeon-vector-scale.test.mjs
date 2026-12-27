@@ -7,6 +7,7 @@ import { fillTemplate, parseTemplate } from '../../docs/components/kit/sandbox/t
 import {
   ARGS, BEST_GUARD, BLANKS, CODE, GLOBAL_INDEX, K, LAUNCH, N, THREADS, VARIANTS, checkScale, judge, valueText,
 } from '../../docs/dungeon/vector-scale/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 副本「向量缩放」：200 个数原地乘以 10，派 4 组、每组 64 个线程。读者补下标 i 和写入前的条件。
@@ -57,8 +58,8 @@ test('原样运行：4 组都从 x[0] 乘起，x[0]～x[63] 各被 4 个线程�
   assert.deepEqual(c.writers[0], [0, 1, 2, 3].map((block) => ({ block, thread: 0 })))
   assert.equal(c.values[0], K ** 4)
   // 现象写出乘错的那一格和没人乘的那一段，原因点名碰到同一格的线程
-  assert.match(verdict.error.symptom, /x\[0\] 应该是 10，运行后是 10000；x\[64\]～x\[199\] 没人乘/)
-  assert.match(verdict.error.cause, /x\[0\] 被 4 个线程各乘了一次（block 0 的 0 号、block 1 的 0 号、block 2 的 0 号 等线程）/)
+  assert.match(textOf(verdict.error.symptom), /x\[0\] 应该是 10，运行后是 10000；x\[64\]～x\[199\] 没人乘/)
+  assert.match(textOf(verdict.error.cause), /x\[0\] 被 4 个线程各乘了一次（block 0 的 0 号、block 1 的 0 号、block 2 的 0 号 等线程）/)
   assert.match(valueText(runs[0].result), /64 个乘了不止一次，136 个还是原来的数/)
 })
 
@@ -69,7 +70,7 @@ test('★1 成立、★2 不成立：条件差一个（i <= n）时只有 i = 20
   assert.equal(c.correct, true)
   assert.deepEqual(c.oobWrites, [{ block: 3, thread: 8, index: N }])
   assert.deepEqual(c.oobReads.map((d) => [d.block, d.thread, d.index]), [[3, 8, N]])
-  assert.match(offByOne.verdict.next, /block 3 的 8 号线程算出 i = 200.*条件差了一个/)
+  assert.match(textOf(offByOne.verdict.next), /block 3 的 8 号线程算出 i = 200.*条件差了一个/)
 
   const open = attempt({ hip: { i: GLOBAL_INDEX, guard: 'true' }, python: { i: GLOBAL_INDEX, guard: 'True' } })
   assert.deepEqual(open.verdict.earned, [true, false, false])
@@ -102,7 +103,7 @@ test('参考解三颗星：三种派法下每一格都正好被一个线程乘�
     assert.ok(c.writers.every((w) => w.length === 1))
     assert.deepEqual(r.result.arrays.x, Array.from({ length: c.n }, (_, j) => K * (j + 1)))
   }
-  assert.match(valueText(runs[0].result), /都成了原来的 10 倍：x\[0\] = 10，x\[199\] = 2000/)
+  assert.match(textOf(valueText(runs[0].result)), /都成了原来的 10 倍：x\[0\] = 10，x\[199\] = 2000/)
 })
 
 test('代码写错：语法错误照样一颗星都没有，说清第几行', () => {

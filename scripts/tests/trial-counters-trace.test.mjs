@@ -6,6 +6,7 @@ import {
   ASM_NAMES, COUNTERS, HERE, HIP_FILE, KINDS, RUN, StatsError, TRACE, asmOf, countKind, cyclesText, kindOf, loopSpan, median,
   parseStats, referenceOf, runsAt, sourceLabel, sourceLine, summarize, verdictOf,
 } from '../../docs/trial/counters-trace/trace.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 3-3 硬件计数器与指令追踪：三个交互用的数据和规则（06 第 7 节；星级规则在 outline.json 的 lab.stars，求值器的样例在
@@ -151,7 +152,7 @@ test('核对规则同 hg.counters：wave 数对启动配置，不可能是 0 的
   assert.equal(verdictOf('GL2C_HIT_sum', 0, launch, { GL2C_HIT_sum: 0, GL2C_MISS_sum: 500 }), 'none', '全没命中是可能的')
   assert.equal(verdictOf('GRBM_GUI_ACTIVE', 529299, launch), 'none')
   assert.match(referenceOf('FetchSize', launch), /^a、b 各读一遍：8192 KB（8 MiB）/)
-  assert.equal(referenceOf('SQ_INSTS_VALU', launch, 11), '汇编里每个 wave 11 条向量运算，× 32768 个 wave = 360448 条')
+  assert.equal(textOf(referenceOf('SQ_INSTS_VALU', launch, 11)), '汇编里每个 wave 11 条向量运算：11 × 32768 个 wave = 360448 条')
   assert.equal(referenceOf('SQ_INSTS_VALU', launch), '', '不知道汇编里几条时没有对照')
 })
 

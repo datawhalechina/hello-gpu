@@ -28,7 +28,7 @@ export const W_ROW: readonly number[] = [0.8, -0.5, 1.2, 0.3, -1.1, 0.65]
 export type Mode = 'row' | 'whole'
 export const MODES: readonly { value: Mode; label: string }[] = [
   { value: 'row', label: '每行一个 scale' },
-  { value: 'whole', label: '整个 x 一个 scale' },
+  { value: 'whole', label: '整个 $x$ 一个 scale' },
 ]
 
 const absMax = (values: readonly number[]) => Math.max(...values.map(Math.abs))

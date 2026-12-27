@@ -31,16 +31,46 @@ html:has(.hg-stage) {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  position: relative;
+  /* 自成一层：柔光和首页的 3D 画面用 z-index: -1 垫在内容下面、底色上面。 */
+  isolation: isolate;
   background-color: var(--hg-bg);
-  background-image: var(--hg-dot-pattern);
-  background-size: var(--hg-dot-gap) var(--hg-dot-gap);
   color: var(--hg-ink);
   font-family: var(--hg-font-body);
 }
 
-/* 简洁模式（01 第 4 节、04 第 8 节）：收起点阵底纹。 */
-.hg-shell.is-plain {
-  background-image: none;
+/* 页面顶上的一层柔光，两种颜色跟着区域（tokens.css 的 --hg-light-*），往下很快散掉，不影响正文。 */
+.hg-shell::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 560px;
+  background:
+    radial-gradient(54% 100% at 8% 0, color-mix(in srgb, var(--hg-light-1) 24%, transparent), color-mix(in srgb, var(--hg-light-1) 11%, transparent) 42%, color-mix(in srgb, var(--hg-light-1) 3%, transparent) 74%, transparent),
+    radial-gradient(48% 92% at 94% 0, color-mix(in srgb, var(--hg-light-2) 22%, transparent), color-mix(in srgb, var(--hg-light-2) 10%, transparent) 42%, color-mix(in srgb, var(--hg-light-2) 3%, transparent) 74%, transparent);
+  pointer-events: none;
+}
+
+/* 简洁模式（01 第 4 节、04 第 8 节）收起柔光；首页的首屏有自己的背景，也不用它。 */
+.hg-shell.is-plain::before,
+.hg-shell.is-immersive:not(.is-plain)::before {
+  content: none;
+}
+
+/*
+ * frontmatter 写 immersive: true 的页面（首页）：正文不限宽、不留白，由页面自己排；
+ * 停在最上面时顶栏透明，露出伸到它后面的画面，往下滚或打开菜单就恢复。
+ */
+.hg-shell.is-immersive .hg-main {
+  max-width: none;
+  padding: 0;
+}
+
+.hg-shell.is-immersive.is-top .hg-top:not(:has(.hg-top__panel)) {
+  border-color: transparent;
+  background: transparent;
+  backdrop-filter: none;
 }
 
 .hg-shell .hg-skip {

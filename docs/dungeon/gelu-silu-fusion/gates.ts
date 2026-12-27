@@ -26,7 +26,7 @@ export type Indexing = 'row' | 'flat'
 
 export const INDEXINGS: readonly { value: Indexing; label: string }[] = [
   { value: 'row', label: '按行算' },
-  { value: 'flat', label: '只看 i' },
+  { value: 'flat', label: '只看 $i$' },
 ]
 
 /** h 里的一格：一维数组里第几格、在第几行第几列，是 g 还是 u，在它那一半里是第几列。 */

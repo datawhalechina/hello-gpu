@@ -11,7 +11,9 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { DEFAULT_DEVICE_ID, HARDWARE_DEVICES } from '@course/hardware.ts'
+import { plainText } from '@course/richText.ts'
 import {
   CACHE_EXPONENTS, CACHE_EXPONENT_DEFAULT, FLUSH_BYTES, RULER,
   bookCaches, bytesText, cacheCase, rulerPercent, type CacheKey, type CacheLevel,
@@ -20,10 +22,7 @@ import {
 const titleId = `${useId()}-title`
 const HW_NAME = HARDWARE_DEVICES[DEFAULT_DEVICE_ID].name
 
-const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹'
-/** 指数写成上标：26 → ²⁶。 */
-const sup = (k: number) => String(k).split('').map((d) => SUP[Number(d)]).join('')
-const OPTIONS = CACHE_EXPONENTS.map((e) => ({ value: e, label: `2${sup(e)}` }))
+const OPTIONS = CACHE_EXPONENTS.map((e) => ({ value: e, label: `$2^{${e}}$` }))
 
 const caches = bookCaches()
 /** 本书那张卡的一级缓存。下面的句子按 L2、Infinity Cache 两级写，hardware.json 里查不到就直接报错。 */
@@ -84,7 +83,7 @@ const FIT_TEXT: Record<Source, string> = {
   vram: '两级缓存都装不下。冷热都从显存读，差不多快：冷热分不开。',
 }
 const readout = computed(() =>
-  `长度 2${sup(exponent.value)}（${fit.value.n} 个数）：三个数组一共 ${bytesText(fit.value.bytes)}，${FIT_TEXT[fit.value.warmFrom]}`)
+  `长度 $2^{${exponent.value}}$（${fit.value.n} 个数）：三个数组一共 ${bytesText(fit.value.bytes)}，${FIT_TEXT[fit.value.warmFrom]}`)
 </script>
 
 <template>
@@ -94,13 +93,13 @@ const readout = computed(() =>
       <strong :id="titleId" class="cf__title">装不装得进缓存</strong>
       <span class="cf__tag">示意图</span>
     </header>
-    <p class="cf__rules">加法读 x、y，写 out，n 个数一共 12n 字节。条的长短按 2 的幂画，往右一格翻一倍；缓存是 {{ HW_NAME }} 的。</p>
+    <p class="cf__rules">加法读 <code>x</code>、<code>y</code>，写 <code>out</code>，<RichText text="$n$" /> 个数一共 <RichText text="$12n$" /> 字节。条的长短按 2 的幂画，往右一格翻一倍；缓存是 {{ HW_NAME }} 的。</p>
 
     <div class="cf__knobs">
       <Knob label="数组长度" code="n" :options="OPTIONS" v-model="exponent" />
     </div>
 
-    <div class="cf__bars" role="img" :aria-label="readout">
+    <div class="cf__bars" role="img" :aria-label="plainText(readout)">
       <div v-for="bar in bars" :key="bar.key" class="cf__bar" :class="`is-${bar.kind}`">
         <div class="cf__line">
           <span class="cf__name">{{ bar.name }}</span>
@@ -129,7 +128,7 @@ const readout = computed(() =>
       </div>
     </dl>
 
-    <p class="cf__readout" aria-live="polite">{{ readout }}</p>
+    <p class="cf__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="cf__verdict">装得下，热缓存那一次才从缓存读；装不下，冷热都从显存读。</p>
     <p class="cf__note">缓存大小出自 AMD 产品页（Infinity Cache）和 ROCm 的 GPU 规格表（L2），你的卡可能不一样。</p>
   </section>

@@ -9,6 +9,7 @@
  */
 import { computed, onMounted, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { useProgress } from '@course/useProgress.ts'
 import { FIXED_GROUP_ELEMENTS, FIXED_MULTIPLES, N, N_EXPONENT, coverage, grouped, launchDevice, shareText, type Route } from '../launch.ts'
 
@@ -28,7 +29,7 @@ const source = computed(() => {
 })
 
 const FULL = 'full'
-const OPTIONS = [...FIXED_MULTIPLES.map((m) => ({ value: m, label: `CU 数 × ${m}` })), { value: FULL, label: '派满' }]
+const OPTIONS = [...FIXED_MULTIPLES.map((m) => ({ value: m, label: `$\\text{CU 数} \\times ${m}$` })), { value: FULL, label: '派满' }]
 const multiple = ref<number | string>(4)
 const looped = ref(false)
 
@@ -60,7 +61,7 @@ const barWidth = computed(() => {
 })
 const barLabel = computed(() => (cov.value.missing
   ? `n 个元素里写到 ${grouped(cov.value.written)} 个，${grouped(cov.value.missing)} 个没写到`
-  : `n 个元素全部写到`))
+  : 'n 个元素全部写到'))
 
 const who = computed(() => (hip.value ? `每组 ${perGroup.value} 个线程` : `每块 ${perGroup.value} 个元素`))
 const readout = computed(() => {
@@ -68,11 +69,11 @@ const readout = computed(() => {
   const g = `${grouped(groups.value)} ${unit.value}`
   const round = `一轮盖住 ${grouped(c.perRound)} 个元素`
   if (multiple.value === FULL) {
-    return `派满：${g}，${who.value}，${round}，正好盖住 n。组数跟着 n 走：n 变大，组数也跟着变多。`
+    return `派满：${g}，${who.value}，${round}，正好盖住 $n$。组数跟着 $n$ 走：$n$ 变大，组数也跟着变多。`
   }
   if (!looped.value) {
     const one = hip.value ? '一个线程只算一个' : '一个 program 只算一块'
-    return `${g}，${who.value}：${round}，是 n 的 ${shareText(c.perRound, N)}。${one}，后面 ${grouped(c.missing)} 个没人算；hg.sweep 报「有 ${c.missing}/${N} 个元素没写到」，不给它计时。`
+    return `${g}，${who.value}：${round}，是 $n$ 的 ${shareText(c.perRound, N)}。${one}，后面 ${grouped(c.missing)} 个没人算；hg.sweep 报「有 ${c.missing}/${N} 个元素没写到」，不给它计时。`
   }
   const step = hip.value ? '一个线程算完一个' : '一个 program 算完一块'
   return `补上循环：${step}，往后跳一轮（${grouped(c.perRound)} 个）再算，最多算 ${grouped(c.rounds)} 轮，${grouped(N)} 个全部写到。`
@@ -87,7 +88,7 @@ const readout = computed(() => {
       <span class="gs__tag">示意图</span>
     </header>
     <p class="gs__rules">
-      n = 2<sup>{{ N_EXPONENT }}</sup>，{{ who }}。一轮是整个网格一次盖住的元素：组数 × {{ hip ? '每组线程数' : 'BLOCK' }}。
+      <RichText :text="`$n = 2^{${N_EXPONENT}}$，`" />{{ who }}。一轮是整个网格一次盖住的元素：<RichText :text="`$\\text{组数} \\times ${hip ? '\\text{每组线程数}' : '\\mathrm{BLOCK}'}$。`" />
     </p>
 
     <div class="gs__knobs">
@@ -107,9 +108,9 @@ const readout = computed(() => {
     <div class="gs__bar" role="img" :aria-label="barLabel">
       <span class="gs__written" :style="{ width: barWidth }" />
     </div>
-    <p class="gs__scale">按比例：整条是 n，实色是写到的部分。</p>
+    <p class="gs__scale">按比例：整条是 <RichText text="$n$，" />实色是写到的部分。</p>
 
-    <p class="gs__readout" aria-live="polite">{{ readout }}</p>
+    <p class="gs__readout" aria-live="polite"><RichText :text="readout" /></p>
   </section>
 </template>
 

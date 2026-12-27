@@ -11,6 +11,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { archiveHref } from '@course/labArchive.ts'
 import { stageById } from '@course/outline.ts'
 import { data } from '../evidence.data.ts'
@@ -160,7 +161,7 @@ const readout = computed(() => {
       <span class="sf__tag">参考机器上测的 · 实验档案馆</span>
     </header>
     <p class="sf__rules">
-      每张表是一关参考运行的末尾：几种写法在两个形状上各测一遍，数是基线的耗时 ÷ 这一行的，越大越快。斜线图左右两列各是一个形状，一条线是一种写法（纵轴是对数刻度，虚线是 1，和基线一样快）；线交叉，排名就换了。
+      每张表是一关参考运行的末尾：几种写法在两个形状上各测一遍，数是 <RichText text="$\text{基线的耗时} / \text{这一行的耗时}$，" />越大越快。斜线图左右两列各是一个形状，一条线是一种写法（纵轴是对数刻度，虚线是 1，和基线一样快）；线交叉，排名就换了。
     </p>
 
     <div class="sf__controls">
@@ -169,7 +170,7 @@ const readout = computed(() => {
     </div>
 
     <p class="sf__about">
-      <strong>{{ tableName(table) }}</strong>：{{ table.about }}。{{ table.shapes[0].name }} {{ table.shapes[0].note }}，{{ table.shapes[1].name }} {{ table.shapes[1].note }}；基线是 <code translate="no">{{ table.baseline }}</code>。
+      <strong>{{ tableName(table) }}</strong>：<RichText :text="table.about" />。{{ table.shapes[0].name }} <RichText :text="table.shapes[0].note" />，{{ table.shapes[1].name }} <RichText :text="table.shapes[1].note" />；基线是 <code translate="no">{{ table.baseline }}</code>。
       <a :href="href">档案原文</a>
     </p>
 

@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { MODES, NOTEBOOK, QMAX, W_ROW, X, dotOf, largestSum, quantizeRows, type Mode } from '../quant.ts'
 
 const titleId = `${useId()}-title`
@@ -31,19 +32,19 @@ const rows = computed(() => quantizeRows(X, mode.value).map((row, i) => ({
 })))
 
 const dot = computed(() => dotOf(pick.value, mode.value))
-const terms = computed(() => dot.value.q.map((q, k) => {
-  const r = dot.value.r[k]
-  return `${q < 0 ? `(${num(q)})` : q} × ${r < 0 ? `(${num(r)})` : r}`
-}).join(' + '))
+const signed = (v: number) => (v < 0 ? `(${v})` : `${v}`)
+/** 点积的两步：整数相乘再相加，最后乘一次两边的 scale。 */
+const sumTex = computed(() => `$\\sum q \\cdot r = ${dot.value.q.map((q, k) => `${signed(q)} \\times ${signed(dot.value.r[k])}`).join(' + ')} = ${dot.value.sum}$`)
+const scaledTex = computed(() => `$${dot.value.sum} \\times ${sig(dot.value.sx)} \\times ${sig(dot.value.sw)} = ${num(dot.value.scaled).replace('−', '-')}$`)
 const drift = computed(() => Math.abs(dot.value.scaled - dot.value.exact) / Math.abs(dot.value.exact))
 
 const readout = computed(() => {
   const row = rows.value[pick.value]
   const how = mode.value === 'row'
-    ? `第 ${pick.value} 行自己的最大绝对值 ÷ ${QMAX}`
-    : `整个 x 的最大绝对值 ÷ ${QMAX}，被第 2 行撑大了`
+    ? `$\\text{第 ${pick.value} 行自己的最大绝对值} / ${QMAX}$`
+    : `$\\text{整个 } x \\text{ 的最大绝对值} / ${QMAX}$，被第 2 行撑大了`
   return `第 ${pick.value} 行的 scale 是 ${row.scale}（${how}），量化成的整数在 ${num(row.low)}～${num(row.high)} 之间，还原回来最多差这一行最大值的 ${row.error}。`
-    + `和 w 的点积：6 对整数相乘再相加，INT32 的和是 ${dot.value.sum}，没有舍入；最后乘一次 sx · sw，得 ${num(dot.value.scaled)}。`
+    + `和 $w$ 的点积：6 对整数相乘再相加，INT32 的和是 ${dot.value.sum}，没有舍入；最后乘一次 $s_x \\cdot s_w$，得 ${num(dot.value.scaled)}。`
     + `不量化是 ${num(dot.value.exact)}，差 ${(drift.value * 100).toFixed(2)}%。`
 })
 
@@ -57,7 +58,7 @@ const tableLabel = computed(() => rows.value.map((row) => `第 ${row.i} 行，sc
       <strong :id="titleId" class="sr__title">每行一个 scale</strong>
       <span class="sr__tag">示意</span>
     </header>
-    <p class="sr__rules">x 有 3 行（3 个 token），每行 6 个数，第 2 行整行大 20 倍。量化：scale 取最大的绝对值 ÷ {{ QMAX }}，每个数除以 scale、四舍五入成 −{{ QMAX }}～{{ QMAX }} 的整数。格里上面是 x，下面是存下来的 INT8。</p>
+    <p class="sr__rules"><RichText text="$x$" /> 有 3 行（3 个 token），每行 6 个数，第 2 行整行大 20 倍。量化：scale 取 <RichText :text="`$\\frac{\\text{最大的绝对值}}{${QMAX}}$，`" />每个数除以 scale、四舍五入成 −{{ QMAX }}～{{ QMAX }} 的整数。格里上面是 <RichText text="$x$，" />下面是存下来的 INT8。</p>
 
     <div class="sr__knobs">
       <Knob label="scale 怎么取" :options="MODES" v-model="mode" />
@@ -76,13 +77,13 @@ const tableLabel = computed(() => rows.value.map((row) => `第 ${row.i} 行，sc
     </div>
 
     <div class="sr__dot">
-      <p class="sr__step">w 的那一行 {{ W_ROW.map(num).join('、') }}，也量化成 {{ dot.r.map(num).join('、') }}（scale {{ sig(dot.sw) }}）</p>
-      <p class="sr__sum"><code>Σ q × r = {{ terms }} = {{ num(dot.sum) }}</code></p>
-      <p class="sr__sum"><code>{{ num(dot.sum) }} × {{ sig(dot.sx) }} × {{ sig(dot.sw) }} = {{ num(dot.scaled) }}</code>（不量化：{{ num(dot.exact) }}）</p>
+      <p class="sr__step"><RichText text="$w$" /> 的那一行 {{ W_ROW.map(num).join('、') }}，也量化成 {{ dot.r.map(num).join('、') }}（scale {{ sig(dot.sw) }}）</p>
+      <p class="sr__sum"><RichText :text="sumTex" /></p>
+      <p class="sr__sum"><RichText :text="scaledTex" />（不量化：{{ num(dot.exact) }}）</p>
     </div>
 
-    <p class="sr__readout" aria-live="polite">{{ readout }}</p>
-    <p class="sr__note">示意：一行 6 个数。Notebook 里 x、w 都是 {{ NOTEBOOK.M }} × {{ NOTEBOOK.K }}，一个和要加 {{ NOTEBOOK.K }} 项：整数和最多 {{ NOTEBOOK.K }} × {{ QMAX }} × {{ QMAX }} = {{ largestSum() }}，INT32 装得下（最大约 21.5 亿）。</p>
+    <p class="sr__readout" aria-live="polite"><RichText :text="readout" /></p>
+    <p class="sr__note">示意：一行 6 个数。Notebook 里 <RichText text="$x$、" /><RichText text="$w$" /> 都是 {{ NOTEBOOK.M }} × {{ NOTEBOOK.K }}，一个和要加 {{ NOTEBOOK.K }} 项：整数和最多 <RichText :text="`$${NOTEBOOK.K} \\times ${QMAX} \\times ${QMAX} = ${largestSum()}$，`" />INT32 装得下（最大约 21.5 亿）。</p>
   </section>
 </template>
 

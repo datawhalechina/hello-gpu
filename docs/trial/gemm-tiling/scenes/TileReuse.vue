@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   BIG, HANDS_ON, ROOF, SMALL, bytesText, computeMsOf, flopsOf, intensityOf, minReadBytesOf, msText, numText, readBytesOf,
   readMsOf,
@@ -73,7 +74,7 @@ const widthOf = (ms: number) => `${Math.max(2, ((Math.log10(ms) - LOG_MIN) / (LO
 const bars = computed(() => {
   const list = [
     { key: 'read', label: '一共读的全从显存读一遍', ms: r.value.readMs, how: `按 ${ROOF.gbps} GB/s 推算` },
-    { key: 'compute', label: `做完 2·${r.value.size}³ 次浮点运算`, ms: r.value.computeMs, how: `按 ${ROOF.tflops} TFLOPS 推算` },
+    { key: 'compute', label: `做完 $2 \\cdot ${r.value.size}^3$ 次浮点运算`, ms: r.value.computeMs, how: `按 ${ROOF.tflops} TFLOPS 推算` },
   ]
   if (r.value.size === ROOF.mm.n) list.push({ key: 'torch', label: 'torch.mm', ms: ROOF.mm.ms, how: '参考记录里实测' })
   return list.map((bar) => ({ ...bar, width: widthOf(bar.ms) }))
@@ -83,8 +84,8 @@ const blockText = computed(() => (r.value.b === 1 ? '不分块（一个线程算
 
 const reuseText = computed(() => {
   const { b, size } = r.value
-  if (b === 1) return `每做一次乘加读 A、B 各一个数，读进来的数只用一次。A 的每个数被同一行的 ${size} 个线程各读一遍。`
-  return `一组把 A 的 ${b} 行、B 的 ${b} 列一圈一圈读进 LDS：读进来的 A 的每个数和这一块的 ${b} 列各乘一次，用 ${b} 次；B 的也用 ${b} 次。A 的每一行被同一行的 ${size / b} 组各读一遍。`
+  if (b === 1) return `每做一次乘加读 $A$、$B$ 各一个数，读进来的数只用一次。$A$ 的每个数被同一行的 ${size} 个线程各读一遍。`
+  return `一组把 $A$ 的 ${b} 行、$B$ 的 ${b} 列一圈一圈读进 LDS：读进来的 $A$ 的每个数和这一块的 ${b} 列各乘一次，用 ${b} 次；$B$ 的也用 ${b} 次。$A$ 的每一行被同一行的 ${size / b} 组各读一遍。`
 })
 
 const readout = computed(() => {
@@ -104,11 +105,11 @@ const readout = computed(() => {
       <strong :id="titleId" class="tr__title">一个数读一次，用几次</strong>
       <span class="tr__tag">账是算的 · 时间按实测峰值推算</span>
     </header>
-    <p class="tr__rules">C = A @ B，三个矩阵都是 {{ r.size }} × {{ r.size }}、FP32。一组算 C 的一块；块越大，读进来的数用的次数越多。</p>
+    <p class="tr__rules"><RichText text="$C = A B$，" />三个矩阵都是 {{ r.size }} × {{ r.size }}、FP32。一组算 <RichText text="$C$" /> 的一块；块越大，读进来的数用的次数越多。</p>
 
     <div class="tr__knobs">
-      <Knob label="块多大" code="BM × BN" :options="BLOCK_OPTIONS" v-model="block" />
-      <Knob label="矩阵多大" code="M = N = K" :options="SIZE_OPTIONS" v-model="n" />
+      <Knob label="块多大 $\mathrm{BM} \times \mathrm{BN}$" :options="BLOCK_OPTIONS" v-model="block" />
+      <Knob label="矩阵多大 $M = N = K$" :options="SIZE_OPTIONS" v-model="n" />
     </div>
 
     <div class="tr__body">
@@ -120,11 +121,11 @@ const readout = computed(() => {
           <rect v-bind="fig.aStrip" class="tr__strip" />
           <rect v-bind="fig.bStrip" class="tr__strip" />
           <rect v-bind="fig.tile" class="tr__tile" />
-          <text :x="fig.a.width / 2" :y="fig.a.y - 3" class="tr__label">A</text>
-          <text :x="fig.b.x - 4" :y="fig.b.height / 2 + 4" class="tr__label is-end">B</text>
-          <text :x="fig.c.x + fig.c.width - 4" :y="fig.c.y + fig.c.height - 6" class="tr__label is-end">C</text>
+          <text :x="fig.a.width / 2" :y="fig.a.y - 3" class="tr__label hg-tex-letter">A</text>
+          <text :x="fig.b.x - 4" :y="fig.b.height / 2 + 4" class="tr__label is-end hg-tex-letter">B</text>
+          <text :x="fig.c.x + fig.c.width - 4" :y="fig.c.y + fig.c.height - 6" class="tr__label is-end hg-tex-letter">C</text>
         </svg>
-        <figcaption class="tr__caption">示意，不按比例：深色是一组算的那一块，浅色是它要读的 A 的几行、B 的几列。</figcaption>
+        <figcaption class="tr__caption">示意，不按比例：深色是一组算的那一块，浅色是它要读的 <RichText text="$A$" /> 的几行、<RichText text="$B$" /> 的几列。</figcaption>
       </figure>
 
       <dl class="tr__facts">
@@ -134,22 +135,22 @@ const readout = computed(() => {
         </div>
         <div class="tr__fact">
           <dt>读一次用几次</dt>
-          <dd>{{ reuseText }}</dd>
+          <dd><RichText :text="reuseText" /></dd>
         </div>
         <div class="tr__fact">
           <dt>算术强度</dt>
-          <dd><strong>{{ numText(r.intensity) }}</strong> FLOP/字节：BM·BN ÷ (2·(BM + BN))</dd>
+          <dd><strong>{{ numText(r.intensity) }}</strong> FLOP/字节：<RichText text="$\frac{\mathrm{BM} \cdot \mathrm{BN}}{2\,(\mathrm{BM} + \mathrm{BN})}$" /></dd>
         </div>
         <div class="tr__fact">
           <dt>一共读</dt>
-          <dd><strong>{{ bytesText(r.read) }}</strong>，最少的 {{ numText(r.times) }} 倍（最少是 A、B 各读一遍，{{ bytesText(r.min) }}）</dd>
+          <dd><strong>{{ bytesText(r.read) }}</strong>，最少的 {{ numText(r.times) }} 倍（最少是 <RichText text="$A$、" /><RichText text="$B$" /> 各读一遍，{{ bytesText(r.min) }}）</dd>
         </div>
       </dl>
     </div>
 
     <ul class="tr__bars" aria-label="三样时间，对数刻度">
       <li v-for="bar in bars" :key="bar.key" class="tr__bar" :class="`is-${bar.key}`">
-        <span class="tr__bar-label">{{ bar.label }}<small>{{ bar.how }}</small></span>
+        <span class="tr__bar-label"><RichText :text="bar.label" /><small>{{ bar.how }}</small></span>
         <span class="tr__track" aria-hidden="true"><span class="tr__fill" :style="{ width: bar.width }" /></span>
         <span class="tr__num">{{ msText(bar.ms) }}</span>
       </li>

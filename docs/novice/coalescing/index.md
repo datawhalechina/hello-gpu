@@ -34,8 +34,8 @@ const SPLIT_CARS = (WAVE * SPLIT_M) / PER_LINE
 const SPLIT_Q = `${LAB_N} 道加法，每人 ${SPLIT_M} 道。哪种分法，小队搬的车少？`
 
 const pCars = [
-  { label: `1 车：${WAVE} 个数，一车正好装下`, why: `一车装的是挨着的 ${PER_LINE} 个：a[0]～a[${PER_LINE - 1}]。隔 ${DEFAULT_STRIDE} 个要一个，${WAVE - 1} 号要的 a[${LAST}] 已经在第 ${CARS - 1} 车。` },
-  { label: `${CARS} 车`, correct: true, why: `要的数从 a[0] 到 a[${LAST}]，散在第 0～${CARS - 1} 车里。每车只用上 ${USED} 个，剩下的跟着白搬。` },
+  { label: `1 车：${WAVE} 个数，一车正好装下`, why: `一车装的是挨着的 ${PER_LINE} 个：\`a[0]\`～\`a[${PER_LINE - 1}]\`。隔 ${DEFAULT_STRIDE} 个要一个，${WAVE - 1} 号要的 \`a[${LAST}]\` 已经在第 ${CARS - 1} 车。` },
+  { label: `${CARS} 车`, correct: true, why: `要的数从 \`a[0]\` 到 \`a[${LAST}]\`，散在第 0～${CARS - 1} 车里。每车只用上 ${USED} 个，剩下的跟着白搬。` },
   { label: `${WAVE} 车：一人一车`, why: `同一车里要的数，一趟一起搬回来：0 号到 ${USED - 1} 号要的数都在第 0 车，搬一车就够。` },
   { label: '我不确定', why: '不确定也没关系，下面调一调步长就看到了。' },
 ]
@@ -53,26 +53,26 @@ const EACH = 8
 
 const checkpoint = [
   {
-    q: `小队 ${WAVE} 个线程挨着读，可第 t 个线程读的是 a[t + ${OFFSET}]。要搬几车？`,
+    q: `小队 ${WAVE} 个线程挨着读，可第 \`t\` 个线程读的是 \`a[t + ${OFFSET}]\`。要搬几车？`,
     options: [
-      { label: `1 车：${WAVE} 个数挨在一起`, why: `挨着，可没从车头开始：a[${OFFSET}]～a[${PER_LINE - 1}] 在第 0 车，a[${PER_LINE}]～a[${WAVE - 1 + OFFSET}] 在第 1 车。` },
+      { label: `1 车：${WAVE} 个数挨在一起`, why: `挨着，可没从车头开始：\`a[${OFFSET}]\`～\`a[${PER_LINE - 1}]\` 在第 0 车，\`a[${PER_LINE}]\`～\`a[${WAVE - 1 + OFFSET}]\` 在第 1 车。` },
       { label: '2 车', correct: true, why: `${WAVE} 个数跨了两车：第 0 车用上 ${PER_LINE - OFFSET} 个，第 1 车用上 ${OFFSET} 个。挨着读，最好还从一车的开头读起。` },
-      { label: `${OFFSET + 1} 车：多出来的 ${OFFSET} 个，一个一车`, why: `多出来的 a[${PER_LINE}]～a[${WAVE - 1 + OFFSET}] 挨在一起，都在第 1 车，搬一车就够。` },
+      { label: `${OFFSET + 1} 车：多出来的 ${OFFSET} 个，一个一车`, why: `多出来的 \`a[${PER_LINE}]\`～\`a[${WAVE - 1 + OFFSET}]\` 挨在一起，都在第 1 车，搬一车就够。` },
     ],
   },
   {
-    q: `小队 ${WAVE} 个线程都要读 a[0]，比如大家都要乘同一个系数。要搬几车？`,
+    q: `小队 ${WAVE} 个线程都要读 \`a[0]\`，比如大家都要乘同一个系数。要搬几车？`,
     options: [
       { label: `${WAVE} 车：一人一车`, why: `${WAVE} 个线程要的是同一个数，它在第 0 车。搬一车回来，大家一起用。` },
-      { label: '1 车', correct: true, why: `a[0] 在第 0 车：搬一车，${WAVE} 个线程都拿到了。这一车只用上一个数，可也只搬了 1 车。` },
-      { label: '不用搬：大家要的一样，硬件记得住', why: `硬件不会凭空知道 a[0] 是多少，至少要搬一车回来；搬回来以后，${WAVE} 个线程一起用。` },
+      { label: '1 车', correct: true, why: `\`a[0]\` 在第 0 车：搬一车，${WAVE} 个线程都拿到了。这一车只用上一个数，可也只搬了 1 车。` },
+      { label: '不用搬：大家要的一样，硬件记得住', why: `硬件不会凭空知道 \`a[0]\` 是多少，至少要搬一车回来；搬回来以后，${WAVE} 个线程一起用。` },
     ],
   },
   {
-    q: `第 t 个线程连着算 ${EACH} 个数，第 k 轮读 a[t * ${EACH} + k]。每个线程自己读的数都挨着，小队每一轮要搬几车？`,
+    q: `第 \`t\` 个线程连着算 ${EACH} 个数，第 \`k\` 轮读 \`a[t * ${EACH} + k]\`。每个线程自己读的数都挨着，小队每一轮要搬几车？`,
     options: [
-      { label: '1 车：每个线程读的数都挨着', why: `要看同一轮里相邻线程隔几个：0 号读 a[k]，1 号读 a[${EACH} + k]，隔 ${EACH} 个。一个线程自己挨着读，帮不上小队。` },
-      { label: `${(WAVE * EACH) / PER_LINE} 车`, correct: true, why: `同一轮里相邻线程隔 ${EACH} 个数，${WAVE} 个数从 a[k] 一直到 a[${(WAVE - 1) * EACH} + k]，散在 ${(WAVE * EACH) / PER_LINE} 车里，每车只用上 ${PER_LINE / EACH} 个。` },
+      { label: '1 车：每个线程读的数都挨着', why: `要看同一轮里相邻线程隔几个：0 号读 \`a[k]\`，1 号读 \`a[${EACH} + k]\`，隔 ${EACH} 个。一个线程自己挨着读，帮不上小队。` },
+      { label: `${(WAVE * EACH) / PER_LINE} 车`, correct: true, why: `同一轮里相邻线程隔 ${EACH} 个数，${WAVE} 个数从 \`a[k]\` 一直到 \`a[${(WAVE - 1) * EACH} + k]\`，散在 ${(WAVE * EACH) / PER_LINE} 车里，每车只用上 ${PER_LINE / EACH} 个。` },
       { label: `${WAVE} 车：一人一车`, why: `隔 ${EACH} 个，一车里还有 ${PER_LINE / EACH} 个要的数，不用一人一车。隔 ${PER_LINE} 个以上，才是一人一车。` },
     ],
   },
@@ -98,9 +98,9 @@ const checkpoint = [
 
 ## 热身：隔着要，搬几车？
 
-a 在仓库里从一车的开头放起：a[0]～a[{{ PER_LINE - 1 }}] 是第 0 车，a[{{ PER_LINE }}]～a[{{ 2 * PER_LINE - 1 }}] 是第 1 车，依此类推。
+`a` 在仓库里从一车的开头放起：`a[0]`～`a[{{ PER_LINE - 1 }}]` 是第 0 车，`a[{{ PER_LINE }}]`～`a[{{ 2 * PER_LINE - 1 }}]` 是第 1 车，依此类推。
 
-第 {{ WAVEFRONT.code }} 关说过，小队 {{ WAVE }} 个线程同一步做同一件事，读 a 也是一起读。这一次，0 号要 a[0]，1 号要 a[{{ DEFAULT_STRIDE }}]，2 号要 a[{{ 2 * DEFAULT_STRIDE }}]……每人隔 {{ DEFAULT_STRIDE }} 个要一个。
+第 {{ WAVEFRONT.code }} 关说过，小队 {{ WAVE }} 个线程同一步做同一件事，读 `a` 也是一起读。这一次，0 号要 `a[0]`，1 号要 `a[{{ DEFAULT_STRIDE }}]`，2 号要 `a[{{ 2 * DEFAULT_STRIDE }}]`……每人隔 {{ DEFAULT_STRIDE }} 个要一个。
 
 <Predict :stage="S" id="co-p-cars" question="这一下，小队要从仓库搬几车？" :options="pCars">
 
@@ -145,13 +145,13 @@ a 在仓库里从一车的开头放起：a[0]～a[{{ PER_LINE - 1 }}] 是第 0 �
 
 <ConceptCard term="cache-line">
 
-模拟器里一车 {{ LINE_BYTES }} 字节，装 {{ PER_LINE }} 个 float。数组从一车的开头放起：a[0]～a[{{ PER_LINE - 1 }}] 在第 0 车。
+模拟器里一车 {{ LINE_BYTES }} 字节，装 {{ PER_LINE }} 个 float。数组从一车的开头放起：`a[0]`～`a[{{ PER_LINE - 1 }}]` 在第 0 车。
 
 </ConceptCard>
 
 <ConceptCard term="coalescing">
 
-小队同一步读 a，{{ WAVE }} 个线程各报一个地址。硬件把这些地址并起来，按车去搬：碰到几车，就搬几车。
+小队同一步读 `a`，{{ WAVE }} 个线程各报一个地址。硬件把这些地址并起来，按车去搬：碰到几车，就搬几车。
 
 </ConceptCard>
 
@@ -184,9 +184,9 @@ a 在仓库里从一车的开头放起：a[0]～a[{{ PER_LINE - 1 }}] 是第 0 �
 
 ## 挑战：每人先加一段
 
-求和要先分段：每个线程先把几个数加成一个部分和，存进 part。第 {{ REDUCTION.code }} 关再把 part 合起来。
+求和要先分段：每个线程先把几个数加成一个部分和，存进 `part`。第 {{ REDUCTION.code }} 关再把 `part` 合起来。
 
-哪个数给哪个线程都行，只要每个数正好加一次。工作单里，第 k 轮、第 t 个线程拿第 i 个数，i 由你来写；T 是一共几个线程。
+哪个数给哪个线程都行，只要每个数正好加一次。工作单里，第 `k` 轮、第 `t` 个线程拿第 `i` 个数，`i` 由你来写；`T` 是一共几个线程。
 
 <StarGoals :stage="S" :stars="STAR_LABELS" :heads="['算对', '不多搬', '换个派法也行']" />
 
@@ -204,7 +204,7 @@ Agent 看不到上面的车厢图。它只会调用工具：运行一次、计�
 
 - 说出显存怎样搬数：按车（cache line）成块搬，只要一个数也搬一整车
 - 看同一步里相邻线程隔几个数（访问步长），数出小队一次读写要搬几车
-- 每个线程要算好几个数时隔着分：第 k 轮拿第 k × T + t 个，让小队一直挨着拿
+- 每个线程要算好几个数时隔着分：第 `k` 轮拿第 $k \times T + t$ 个，让小队一直挨着拿
 
 ## 检查点
 

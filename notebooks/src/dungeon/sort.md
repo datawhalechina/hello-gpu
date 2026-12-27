@@ -24,11 +24,11 @@ import triton.language as tl
 
 ## 动手
 
-把 x 的每一行从小到大排好，同 `torch.sort(x, dim=1).values`。两段：先在 torch 里把双调排序一步一步做一遍，再看 `torch.sort` 在这一关的数据上有多快、启动了哪几个 kernel。题目和思路在[副本页](https://datawhalechina.github.io/hello-gpu/dungeon/sort/)。
+把 $x$ 的每一行从小到大排好，同 `torch.sort(x, dim=1).values`。两段：先在 torch 里把双调排序一步一步做一遍，再看 `torch.sort` 在这一关的数据上有多快、启动了哪几个 kernel。题目和思路在[副本页](https://datawhalechina.github.io/hello-gpu/dungeon/sort/)。
 
 ### 双调排序：一步一步比
 
-双调排序（bitonic sort）每一步都是同一个动作：第 i 个数和第 i ^ j 个比，比完一个留小的、一个留大的。k 从 2 翻倍到一行的长度，每个 k 里 j 从 k / 2 减半到 1；i & k 是 0 的那几段从小到大排，别的段从大到小。这些步是固定的，和数据无关。
+双调排序（bitonic sort）每一步都是同一个动作：第 $i$ 个数和第 $i \oplus j$ 个比，比完一个留小的、一个留大的。$k$ 从 2 翻倍到一行的长度，每个 $k$ 里 $j$ 从 $k / 2$ 减半到 1；`i & k` 是 0 的那几段从小到大排，别的段从大到小。这些步是固定的，和数据无关。
 
 ```python
 def bitonic(v):  # v 的每一行有 2 的幂个数：照双调排序一步一步比，返回排好的 v 和走了几步
@@ -65,7 +65,7 @@ board = hg.compare({"torch": lambda: torch.sort(x, dim=1), "copy": lambda: copie
 trace = hg.trace({"torch.sort": lambda: torch.sort(x, dim=1)}, plot=False)
 ```
 
-看两处。表里 torch 那一行比 copy 慢几倍？trace 里 `torch.sort` 启动了几个 kernel：按 PyTorch 2.9.0 的源码，它先把 x 拷进 values，再给 indices 填上 0、1、2……，然后连 values 带 indices 原地排。它总要交出每个数原来的位置（int64），一个数至少搬 40 字节；你的 kernel 只排数，一个数 8 字节。
+看两处。表里 torch 那一行比 copy 慢几倍？trace 里 `torch.sort` 启动了几个 kernel：按 PyTorch 2.9.0 的源码，它先把 $x$ 拷进 values，再给 indices 填上 0、1、2……，然后连 values 带 indices 原地排。它总要交出每个数原来的位置（int64），一个数至少搬 40 字节；你的 kernel 只排数，一个数 8 字节。
 
 ## 挑战
 
@@ -73,9 +73,9 @@ trace = hg.trace({"torch.sort": lambda: torch.sort(x, dim=1)}, plot=False)
 
 ### 一个 wave 排一行
 
-HIP 版用 2-9 的 `rows_f32` 写法：派 rows 组，第 g 组排第 g 行，out 和 x 一样大；一组一个 wave，`config` 的 block 是 32。第 r 个寄存器放这一行的第 32r + lane 个数，一行不满 256 个时，补的位置放 +∞，排完都在最后，不写回去。j ≥ 32 的几步，另一个数就在这个 lane 的第 r ^ (j / 32) 个寄存器里；j < 32 的几步，它在 lane ^ j 的同一个寄存器里。
+HIP 版用 2-9 的 `rows_f32` 写法：派 rows 组，第 $g$ 组排第 $g$ 行，`out` 和 $x$ 一样大；一组一个 wave，`config` 的 block 是 32。第 $r$ 个寄存器放这一行的第 $32r + \text{lane}$ 个数，一行不满 256 个时，补的位置放 $+\infty$，排完都在最后，不写回去。$j \ge 32$ 的几步，另一个数就在这个 lane 的第 $r \oplus (j / 32)$ 个寄存器里；$j < 32$ 的几步，它在 `lane ^ j` 的同一个寄存器里。
 
-Triton 版一个 program 排一行：一行读进来补到 BLOCK = 256 个（补的放 +∞），`tl.static_range` 让编译器把每一步都展开；第 i 个数的另一个是第 i ^ 2^t 个。
+Triton 版一个 program 排一行：一行读进来补到 `BLOCK = 256` 个（补的放 $+\infty$），`tl.static_range` 让编译器把每一步都展开；第 $i$ 个数的另一个是第 $i \oplus 2^t$ 个。
 
 改标了 TODO 的那一行：现在 `other` 拿的是自己，跨 lane 的那几步（HIP 版）、每一步（Triton 版）都等于没比。
 
@@ -123,7 +123,7 @@ def sort_rows(x, out=None, num_warps=1):  # 调用方式同 HIP 版：一个 pro
 config = {"num_warps": 1}  # 一个 program 几个 wave；校验和比较都用它
 ```
 
-用七种形状校验：一行只有一个数的、不满一个 wave 的（3 个、31 个）、正好 32 个的、不是 2 的幂的（100 个、255 个）、正好 256 个的都有。排序只挪动数，参考答案 `torch.sort` 的结果要逐位相同，atol、rtol 都是 0；`guard=True` 还查有没有写到输出外面。
+用七种形状校验：一行只有一个数的、不满一个 wave 的（3 个、31 个）、正好 32 个的、不是 2 的幂的（100 个、255 个）、正好 256 个的都有。排序只挪动数，参考答案 `torch.sort` 的结果要逐位相同，`atol`、`rtol` 都是 0；`guard=True` 还查有没有写到输出外面。
 
 ```python
 shapes = [(1, 1), (1000, 3), (7, 31), (33, 32), (64, 100), (300, 255), (2049, 256)]
@@ -135,7 +135,7 @@ checks = hg.check(lambda x, out: sort_rows(x, out=out, **config), lambda x: torc
 
 ### 和 torch 比
 
-★2、★3 用动手里的 x：131072 × 256。
+★2、★3 用动手里的 $x$：131072 × 256。
 
 ```python route=hip
 board = hg.compare({"torch": lambda: torch.sort(x, dim=1), "copy": lambda: copied.copy_(x),
@@ -154,7 +154,7 @@ moves = hg.exchanges(compiled)  # 跨 lane 换数的指令（3-6）
 
 看 mine 那一行：「相对 torch」不小于 1，才有 ★2；「带宽 GB/s」不小于 copy 那一行的八成，才有 ★3。再看换数的指令：
 
-- HIP 版：TODO 改好以后是 `__shfl_xor`，编出来是 `ds_bpermute_b32`，每条都要等 LDS 的硬件送回来。k、j 两层循环编译器没有展开，汇编里只写了一份，36 步里跨 lane 的 30 步各走一遍。
+- HIP 版：TODO 改好以后是 `__shfl_xor`，编出来是 `ds_bpermute_b32`，每条都要等 LDS 的硬件送回来。$k$、$j$ 两层循环编译器没有展开，汇编里只写了一份，36 步里跨 lane 的 30 步各走一遍。
 - Triton 版：`tl.gather` 不知道另一个数在不在同一个 lane 里，每一步每个数都是一条 `ds_bpermute_b32`。
 
 两个方向，可以只做一个，也可以都做：跨 lane 那一步换成 DPP 和 `v_permlanex16_b32`（3-6 的 `row_xmask`）；换一种放法，让一个 lane 拿几个挨着的数，跨 lane 的步数就少了（副本页的图）。Triton 版先看 `tl.sort`：它也是双调排序，换数用的是哪几条指令？改完，校验和这个单元都重新运行。
@@ -165,6 +165,6 @@ moves = hg.exchanges(compiled)  # 跨 lane 换数的指令（3-6）
 
 ## 练习
 
-1. 一行 1024 个数：一组 4 个 wave，每个 lane 还是 8 个。j < 256 的几步都在一个 wave 里；j ≥ 256 的两步，另一个数在别的 wave 上，要放进 LDS、`__syncthreads()` 以后再读。HIP 版的 `config` 改成 block 128；Triton 版 BLOCK = 1024、LOG = 10，再试 num_warps 1 和 4。和 `torch.sort` 比，差距变了吗？
-2. 带上位置：`torch.sort` 还交出每个数原来在第几列。照 `torch.sort(x, dim=1).indices` 写一个 `argsort`：每个数带着它的列号一起换、一起比（列号用 FP32 存，256 以内的整数 FP32 存得下），out 里写列号。一对里两个数一样大时，留哪个列号都算对。换数的指令多了几条？
-3. 一共几步要跨 lane：HIP 版改成一个 lane 拿 8 个挨着的数（第 r 个寄存器是第 8 · lane + r 个），哪几步不用跨 lane 了？先照副本页的图数一数，再用 `hg.exchanges` 对一对。Triton 版把 `tl.sort` 用的 num_warps 从 1 改成 2、4，读写 LDS 和 barrier 从哪一步开始出现？
+1. 一行 1024 个数：一组 4 个 wave，每个 lane 还是 8 个。$j < 256$ 的几步都在一个 wave 里；$j \ge 256$ 的两步，另一个数在别的 wave 上，要放进 LDS、`__syncthreads()` 以后再读。HIP 版的 `config` 改成 block 128；Triton 版 `BLOCK = 1024`、`LOG = 10`，再试 `num_warps` 1 和 4。和 `torch.sort` 比，差距变了吗？
+2. 带上位置：`torch.sort` 还交出每个数原来在第几列。照 `torch.sort(x, dim=1).indices` 写一个 `argsort`：每个数带着它的列号一起换、一起比（列号用 FP32 存，256 以内的整数 FP32 存得下），`out` 里写列号。一对里两个数一样大时，留哪个列号都算对。换数的指令多了几条？
+3. 一共几步要跨 lane：HIP 版改成一个 lane 拿 8 个挨着的数（第 $r$ 个寄存器是第 $8 \times \text{lane} + r$ 个），哪几步不用跨 lane 了？先照副本页的图数一数，再用 `hg.exchanges` 对一对。Triton 版把 `tl.sort` 用的 `num_warps` 从 1 改成 2、4，读写 LDS 和 barrier 从哪一步开始出现？

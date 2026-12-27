@@ -11,6 +11,7 @@
  */
 import { computed, onMounted, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { useProgress } from '@course/useProgress.ts'
 import { TRITON_NUM_WARPS } from '../../first-real-kernel/kernel.ts'
 import {
@@ -87,8 +88,8 @@ const readout = computed(() => {
   }
   const tail = `每个线程要算 ${countOf(s.perThread)} 个元素。`
   if (f.times > 1) return `每个 CU 派 ${multiple.value} 组，一次只住得下 ${f.groupsAtOnce} 组：住满了，剩下的组排队，等前面的做完。${tail}`
-  if (f.ratio >= 1) return `每个 CU ${multiple.value} 组 × ${s.waves} 个 wave = ${countOf(f.resident)} 个，正好住满。${tail}`
-  return `每个 CU ${multiple.value} 组 × ${s.waves} 个 wave，只住了 ${countOf(f.resident)} 个，占 ${shareText(f.resident, perCu)}：空着的位置，一个 wave 等数据时没人顶上。${tail}`
+  if (f.ratio >= 1) return `每个 CU $${multiple.value} \\text{ 组} \\times ${s.waves} \\text{ 个 wave} = \\text{${countOf(f.resident)} 个}$，正好住满。${tail}`
+  return `每个 CU $${multiple.value} \\text{ 组} \\times ${s.waves} \\text{ 个 wave}$，只住了 ${countOf(f.resident)} 个，占 ${shareText(f.resident, perCu)}：空着的位置，一个 wave 等数据时没人顶上。${tail}`
 })
 </script>
 
@@ -100,7 +101,7 @@ const readout = computed(() => {
       <span class="wf__tag">示意图</span>
     </header>
     <p class="wf__rules">
-      n = 2<sup>{{ N_EXPONENT }}</sup>（{{ grouped(N) }} 个元素）。一格是一个 wave 的名额，一行是一条 SIMD，按每条最多住 {{ SLOTS_PER_SIMD }} 个算；只看 wave 的名额，寄存器、LDS 也会让它住得更少。
+      <RichText :text="`$n = 2^{${N_EXPONENT}}$`" />（{{ grouped(N) }} 个元素）。一格是一个 wave 的名额，一行是一条 SIMD，按每条最多住 {{ SLOTS_PER_SIMD }} 个算；只看 wave 的名额，寄存器、LDS 也会让它住得更少。
     </p>
 
     <div class="wf__knobs">
@@ -110,7 +111,7 @@ const readout = computed(() => {
         <Knob label="每块元素数" code="BLOCK" :options="[...TRITON_BLOCKS]" v-model="BLOCK" />
         <Knob label="每个 program 几个 wave" code="num_warps" :options="warpOptions" v-model="warps" />
       </template>
-      <p class="wf__source">{{ source }}</p>
+      <p class="wf__source"><RichText :text="source" /></p>
     </div>
 
     <div class="wf__cu" role="img" :aria-label="cuLabel">
@@ -134,7 +135,7 @@ const readout = computed(() => {
       </div>
     </dl>
 
-    <p class="wf__readout" aria-live="polite">{{ readout }}</p>
+    <p class="wf__readout" aria-live="polite"><RichText :text="readout" /></p>
   </section>
 </template>
 

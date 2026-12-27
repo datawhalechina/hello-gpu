@@ -382,7 +382,7 @@ export function checkupRows(part: FixPart): CheckRow[] {
   const { n } = FIXES[part]
   const numbers = part === 'fork' ? `${n} 个和、${n} 个差` : `${n} 个数`
   const away = c.outsideWrites
-    ? `，可有 ${c.outsideWrites} 个线程写到了 c 外面，还读到数组外面 ${c.oobReads} 次`
+    ? `，可有 ${c.outsideWrites} 个线程写到了 \`c\` 外面，还读到数组外面 ${c.oobReads} 次`
     : '，没有越界'
   return [
     { tool: 'run_kernel', name: '运行', text: `${numbers}都对${away}。`, bad: c.outsideWrites + c.oobReads > 0 },
@@ -395,7 +395,7 @@ export function checkupRows(part: FixPart): CheckRow[] {
 export function checkupText(part: FixPart): string {
   const c = CHECKUPS[part]
   if (part === 'oob') {
-    return `数都对，毛病在数组外面：c 只有 ${FIXES.oob.n} 格，派了 ${FIXES.oob.launch.grid * FIXES.oob.launch.block} 个线程，条件 i <= n 放过了 i 等于 ${FIXES.oob.n} 的那一个，它把和写进了 c[${FIXES.oob.n}]。这是第 ${STAGE_CODES.groups} 关的边界检查。`
+    return `数都对，毛病在数组外面：\`c\` 只有 ${FIXES.oob.n} 格，派了 ${FIXES.oob.launch.grid * FIXES.oob.launch.block} 个线程，条件 \`i <= n\` 放过了 \`i\` 等于 ${FIXES.oob.n} 的那一个，它把和写进了 \`c[${FIXES.oob.n}]\`。这是第 ${STAGE_CODES.groups} 关的边界检查。`
   }
   if (part === 'fork') {
     return `数都对，毛病在计时：每组 ${WAVE} 个线程正好一支小队，前一半算和、后一半算差，每支小队都在岔路口分成两拨，lane 利用率只有 ${percent(c.laneUse)}。两拨还要各读写一遍显存，所以读写了 ${c.accesses} 次。这是第 ${STAGE_CODES.divergence} 关的分支发散。`
@@ -414,19 +414,19 @@ export interface FixRecord {
 /** 修复题的提示：没过第 2、4、6 次依次解锁（03 第 4 节）。 */
 export const FIX_HINTS: Readonly<Record<FixPart, Hints>> = {
   oob: {
-    direction: '数都对，可运行结果里写着越界：看是哪个线程写到了外面，它的 i 是多少。',
-    location: `看 if 后面的条件：c 有 n 格，最后一格是 c[n − 1]。i 等于 n 的那个线程，该不该放过去？`,
-    answer: '条件写成 i < n。',
+    direction: '数都对，可运行结果里写着越界：看是哪个线程写到了外面，它的 `i` 是多少。',
+    location: `看 if 后面的条件：\`c\` 有 \`n\` 格，最后一格是 \`c[n - 1]\`。\`i\` 等于 \`n\` 的那个线程，该不该放过去？`,
+    answer: '条件写成 `i < n`。',
   },
   fork: {
     direction: `先数一数：一支小队 ${WAVE} 个线程，这次一组也是 ${WAVE} 个线程，一组正好是一支小队。`,
-    location: '看 k 和 if 后面的条件：按组里的前一半、后一半分活，同一支小队就分成了两拨。改成按全局下标 t 分：前 n 个线程算和，后 n 个算差。',
-    answer: 'k 写成 t % n，条件写成 t < n。',
+    location: '看 `k` 和 if 后面的条件：按组里的前一半、后一半分活，同一支小队就分成了两拨。改成按全局下标 `t` 分：前 `n` 个线程算和，后 `n` 个算差。',
+    answer: '`k` 写成 `t % n`，条件写成 `t < n`。',
   },
   stride: {
     direction: '数都对，可搬的车比理想多：看一支小队里相邻两个线程拿的数隔几个。',
-    location: '看算 i 的那一行：线程号乘上了组数，相邻线程隔 gridDim.x 个数。',
-    answer: `i 写成 ${GLOBAL_INDEX}。`,
+    location: '看算 `i` 的那一行：线程号乘上了组数，相邻线程隔 `gridDim.x` 个数。',
+    answer: `\`i\` 写成 \`${GLOBAL_INDEX}\`。`,
   },
 }
 
@@ -465,35 +465,35 @@ function correctError(part: FixPart, run: SandboxRun, check: RunCheck, variant: 
     return {
       symptom,
       cause: part === 'oob'
-        ? `原来的数据只多派了 ${FIXES.oob.launch.grid * FIXES.oob.launch.block - FIXES.oob.n} 个线程，拦住 i 等于 ${FIXES.oob.n} 的那一个就够了；换成 ${OOB_VARIANT_N} 个数，多出来 ${FIXES.oob.launch.grid * FIXES.oob.launch.block - OOB_VARIANT_N} 个线程。条件里写死具体的数、或者只拦 i 等于 n，都会放过 i 比 n 大的线程。`
+        ? `原来的数据只多派了 ${FIXES.oob.launch.grid * FIXES.oob.launch.block - FIXES.oob.n} 个线程，拦住 \`i\` 等于 ${FIXES.oob.n} 的那一个就够了；换成 ${OOB_VARIANT_N} 个数，多出来 ${FIXES.oob.launch.grid * FIXES.oob.launch.block - OOB_VARIANT_N} 个线程。条件里写死具体的数、或者只拦 \`i\` 等于 \`n\`，都会放过 \`i\` 比 \`n\` 大的线程。`
         : part === 'fork'
           ? '分活的界线写死了具体的数（或者组号）：换一批数据、少派两组，界线就对不上了。'
           : `下标里写死了每组 ${WAVE} 个线程：换成每组 ${2 * WAVE} 个，相邻两组算的格子就叠在一起了。`,
-      fix: part === 'oob' ? '条件写成 i < n：i 不小于 n 的线程一个都不放过。' : part === 'fork' ? '条件和 k 都用 t 和 n 来写。' : `用 blockDim.x，不要写死 ${WAVE}：${GLOBAL_INDEX}。`,
+      fix: part === 'oob' ? '条件写成 `i < n`：`i` 不小于 `n` 的线程一个都不放过。' : part === 'fork' ? '条件和 `k` 都用 `t` 和 `n` 来写。' : `用 \`blockDim.x\`，不要写死 ${WAVE}：\`${GLOBAL_INDEX}\`。`,
       raw,
     }
   }
   if (part === 'oob' && check.outsideWrites + check.oobReads > 0 && !wrongText(check)) {
     return {
       symptom,
-      cause: `c 只有 ${setup.n} 格，最后一格是 c[${setup.n - 1}]。派了 ${setup.launch.grid * setup.launch.block} 个线程，条件放过了 i 不小于 n 的线程，它照着工作单写 c[i]，就写到了外面。`,
-      fix: '条件要拦住 i 不小于 n 的线程：写成 i < n。',
+      cause: `\`c\` 只有 ${setup.n} 格，最后一格是 \`c[${setup.n - 1}]\`。派了 ${setup.launch.grid * setup.launch.block} 个线程，条件放过了 \`i\` 不小于 \`n\` 的线程，它照着工作单写 \`c[i]\`，就写到了外面。`,
+      fix: '条件要拦住 `i` 不小于 `n` 的线程：写成 `i < n`。',
       raw,
     }
   }
   if (part === 'oob') {
     return {
       symptom,
-      cause: '条件把该算的线程也拦在了外面：i 是 0～n − 1 的线程都要算。',
-      fix: '条件写成 i < n：i 是 0～n − 1 的线程都过，i 等于 n 和更大的都拦住。',
+      cause: '条件把该算的线程也拦在了外面：`i` 是 0～`n - 1` 的线程都要算。',
+      fix: '条件写成 `i < n`：`i` 是 0～`n - 1` 的线程都过，`i` 等于 `n` 和更大的都拦住。',
       raw,
     }
   }
   if (part === 'fork') {
     return {
       symptom,
-      cause: '每个线程正好算一格：算和的线程要把 c 的 n 格各算一次，算差的把 d 的 n 格各算一次。k 和条件要配得上：条件成立的线程，k 从 0 数到 n − 1；不成立的也一样。',
-      fix: '条件写成 t < n（前 n 个线程算和），k 写成 t % n（后 n 个线程的 k 也从 0 数起）。',
+      cause: '每个线程正好算一格：算和的线程要把 `c` 的 `n` 格各算一次，算差的把 `d` 的 `n` 格各算一次。`k` 和条件要配得上：条件成立的线程，`k` 从 0 数到 `n - 1`；不成立的也一样。',
+      fix: '条件写成 `t < n`（前 `n` 个线程算和），`k` 写成 `t % n`（后 `n` 个线程的 `k` 也从 0 数起）。',
       raw,
     }
   }
@@ -515,7 +515,7 @@ function forkWaste(runs: readonly SandboxRun[]): ChallengeError | null {
     return {
       symptom: `${lead}和、差都对，可 ${squads} 支小队在岔路口分成了两拨：有的 lane 算和、有的算差，lane 利用率 ${percent(rate)}（模拟）。`,
       cause: `同一支小队里有的线程走 if、有的走 else：两条路只能先后各走一遍，走一条的时候另一拨 lane 空等（第 ${STAGE_CODES.divergence} 关）。这次每组 ${WAVE} 个线程，一组正好一支小队。`,
-      fix: '让整支小队走同一边：前 n 个线程都算和、后 n 个都算差，界线落在两支小队中间；k 跟着改成这个线程算第几格。',
+      fix: '让整支小队走同一边：前 `n` 个线程都算和、后 `n` 个都算差，界线落在两支小队中间；`k` 跟着改成这个线程算第几格。',
     }
   }
   return null
@@ -531,7 +531,7 @@ function strideWaste(runs: readonly SandboxRun[]): ChallengeError | null {
     return {
       symptom: `${lead}数都对，可读写显存搬了 ${cars.transactions} 车，理想只要 ${cars.ideal} 车（模拟）。`,
       cause: `一支小队里相邻两个线程拿的数${gap === null ? '离得远' : `隔 ${gap} 个`}：一车装 ${WAVE} 个挨着的数，这支小队要的数散在好几车里（第 ${STAGE_CODES.coalescing} 关）。`,
-      fix: `让相邻的线程拿相邻的数：组号 × 每组线程数 + 线程号，也就是全局下标 ${GLOBAL_INDEX}（第 ${STAGE_CODES.groups} 关）。`,
+      fix: `让相邻的线程拿相邻的数：$\\text{组号} \\times \\text{每组线程数} + \\text{线程号}$，也就是全局下标 ${GLOBAL_INDEX}（第 ${STAGE_CODES.groups} 关）。`,
     }
   }
   return null
@@ -594,7 +594,7 @@ export function judgeFix(part: FixPart, runs: readonly SandboxRun[]): AttemptRes
   }
   return {
     earned: [true, false, false],
-    next: `${setup.n} 个数都对，没有越界：i 等于 ${setup.n} 的那个线程被条件拦住了。${setup.variantText}也一样。`,
+    next: `${setup.n} 个数都对，没有越界：\`i\` 等于 ${setup.n} 的那个线程被条件拦住了。${setup.variantText}也一样。`,
   }
 }
 
@@ -717,9 +717,9 @@ export function lockSpot(store: SpotStore, choice: number): string[] {
 export function spotText(sync: boolean): string {
   const s = sync ? SPOT_FIXED : SPOT_REPORT
   if (!sync) {
-    return `改后那次交出工作单就看表：t2 − t1 = ${s.after} 个周期，可 GPU 还要再算 ${SPOT_GPU.after} 个周期才做完。算出来快了 ${times(s.before, s.after)} 倍，这是假的（模拟）。`
+    return `改后那次交出工作单就看表：\`t2 - t1 = ${s.after}\` 个周期，可 GPU 还要再算 ${SPOT_GPU.after} 个周期才做完。算出来快了 ${times(s.before, s.after)} 倍，这是假的（模拟）。`
   }
-  return `补上同步，t2 落在 GPU 算完的那一刻：改后 ${s.after} 个周期，改前 ${s.before} 个周期，快了 ${times(s.before, s.after)} 倍（模拟）。少搬车是真的变快了，只是没有 ${times(SPOT_REPORT.before, SPOT_REPORT.after)} 倍。`
+  return `补上同步，\`t2\` 落在 GPU 算完的那一刻：改后 ${s.after} 个周期，改前 ${s.before} 个周期，快了 ${times(s.before, s.after)} 倍（模拟）。少搬车是真的变快了，只是没有 ${times(SPOT_REPORT.before, SPOT_REPORT.after)} 倍。`
 }
 
 /** 计时代码的一行：mark 是补上的那一行（补同步以后标出来）。 */

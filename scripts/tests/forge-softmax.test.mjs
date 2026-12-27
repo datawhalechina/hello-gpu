@@ -6,6 +6,7 @@ import {
   PASS_READS, ROW_GROUP_THREADS, ROW_LENGTHS, STAGE_ID, TEAM_ROW, TEAM_SIZE, TEAM_STEPS, WAVE, X_BYTES, onlineSteps,
   orderedRow, rowFit, rowOutcome, softmaxRow, teamCols, teamLedger, teamPlan, twoPass, valueText,
 } from '../../docs/forge/softmax/softmax.ts'
+import { textOf } from './textOf.mjs'
 
 /** 2-9 Softmax：FP32 下的溢出、一组分一行的三遍、边读边换基准、一行交给谁。 */
 
@@ -62,10 +63,10 @@ test('数的写法：inf、nan 照 PyTorch 打印；很大、很小的写成 a �
   assert.equal(valueText(Number.NaN), 'nan')
   assert.equal(valueText(0), '0')
   assert.equal(valueText(0.09003057), '0.0900')
-  assert.equal(valueText(6.076e37), '6.08 × 10³⁷')
-  assert.equal(valueText(9.996e37), '1.00 × 10³⁸')
-  assert.equal(valueText(1e-4), '1.00 × 10⁻⁴')
-  assert.equal(valueText(FP32_MAX), '3.40 × 10³⁸')
+  assert.equal(textOf(valueText(6.076e37)), '6.08 × 10³⁷')
+  assert.equal(textOf(valueText(9.996e37)), '1.00 × 10³⁸')
+  assert.equal(textOf(valueText(1e-4)), '1.00 × 10⁻⁴')
+  assert.equal(textOf(valueText(FP32_MAX)), '3.40 × 10³⁸')
 })
 
 // ── 一行交给一组 ──────────────────────────────────────────────────────────

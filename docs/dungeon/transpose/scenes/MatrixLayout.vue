@@ -25,14 +25,14 @@ const flatLabel = (name: string, list: number[]) => `显存里的 ${name}：${li
   <figure class="ml">
     <div class="ml__pair">
       <div class="ml__matrix">
-        <p class="ml__name">a：{{ ROWS }} 行 {{ COLS }} 列</p>
+        <p class="ml__name"><code>a</code>：{{ ROWS }} 行 {{ COLS }} 列</p>
         <div class="ml__grid" :style="{ '--cols': COLS }" role="img" :aria-label="A_LABEL">
           <span v-for="v in A" :key="v" class="ml__cell" :class="`is-row${rowOf(v)}`" aria-hidden="true">{{ v }}</span>
         </div>
       </div>
       <span class="ml__arrow" aria-hidden="true">转置 →</span>
       <div class="ml__matrix">
-        <p class="ml__name">b：{{ COLS }} 行 {{ ROWS }} 列</p>
+        <p class="ml__name"><code>b</code>：{{ COLS }} 行 {{ ROWS }} 列</p>
         <div class="ml__grid" :style="{ '--cols': ROWS }" role="img" :aria-label="B_LABEL">
           <span v-for="v in B" :key="v" class="ml__cell" :class="`is-row${rowOf(v)}`" aria-hidden="true">{{ v }}</span>
         </div>
@@ -40,14 +40,14 @@ const flatLabel = (name: string, list: number[]) => `显存里的 ${name}：${li
     </div>
 
     <div class="ml__flat">
-      <p class="ml__name">显存里的 a，一行接一行</p>
+      <p class="ml__name">显存里的 <code>a</code>，一行接一行</p>
       <ol class="ml__line" role="img" :aria-label="flatLabel('a', A)">
         <li v-for="(v, k) in A" :key="k" aria-hidden="true">
           <span class="ml__cell" :class="`is-row${rowOf(v)}`">{{ v }}</span>
           <span class="ml__index">a[{{ k }}]</span>
         </li>
       </ol>
-      <p class="ml__name">显存里的 b，一行接一行</p>
+      <p class="ml__name">显存里的 <code>b</code>，一行接一行</p>
       <ol class="ml__line" role="img" :aria-label="flatLabel('b', B)">
         <li v-for="(v, k) in B" :key="k" aria-hidden="true">
           <span class="ml__cell" :class="`is-row${rowOf(v)}`">{{ v }}</span>
@@ -57,9 +57,9 @@ const flatLabel = (name: string, list: number[]) => `显存里的 ${name}：${li
     </div>
 
     <figcaption class="ml__caption">
-      <span class="ml__key"><span class="ml__swatch is-row0" aria-hidden="true" />a 的第 0 行</span>
-      <span class="ml__key"><span class="ml__swatch is-row1" aria-hidden="true" />a 的第 1 行</span>
-      <span>a 的一行在显存里挨着放；转置以后变成 b 的一列，在 b 里隔 {{ ROWS }} 格放一个。</span>
+      <span class="ml__key"><span class="ml__swatch is-row0" aria-hidden="true" /><code>a</code> 的第 0 行</span>
+      <span class="ml__key"><span class="ml__swatch is-row1" aria-hidden="true" /><code>a</code> 的第 1 行</span>
+      <span><code>a</code> 的一行在显存里挨着放；转置以后变成 <code>b</code> 的一列，在 <code>b</code> 里隔 {{ ROWS }} 格放一个。</span>
     </figcaption>
   </figure>
 </template>

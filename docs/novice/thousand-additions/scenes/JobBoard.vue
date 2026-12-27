@@ -14,6 +14,7 @@ import HintLadder from '@kit/HintLadder.vue'
 import Knob from '@kit/Knob.vue'
 import LangCode from '@kit/LangCode.vue'
 import { highlight, type Tone } from '@kit/sandbox/highlight.ts'
+import RichText from '@kit/RichText.vue'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
 import {
@@ -29,7 +30,7 @@ const challenge = useChallenge({
   id: 'dispatch',
   hints: {
     direction: '先找拆不开的单子：哪几张的每一步，要用到上一步刚算出来的数？',
-    location: '看单子 2 的 s 和单子 5 的 p：它们一边算，一边被自己用到。单子 4 只读 a，不读自己算出来的 d。',
+    location: '看单子 2 的 `s` 和单子 5 的 `p`：它们一边算，一边被自己用到。单子 4 只读 `a`，不读自己算出来的 `d`。',
     answer: '单子 1、4 拆给学徒；单子 2、5 交给教授；单子 3 只有 2 道，也交给教授：教授 2 拍，学徒一道就要 4 拍。',
   },
 })
@@ -112,7 +113,7 @@ const WHO_TEXT = Object.fromEntries(WHO_OPTIONS.map((o) => [o.value, o.label])) 
       <li v-for="(card, i) in cards" :key="card.job.id" class="ta-job">
         <div class="ta-job__main">
           <p class="ta-job__title"><span class="ta-job__no">{{ card.label }}</span>{{ card.job.title }}</p>
-          <p class="ta-job__detail">{{ card.job.detail }}</p>
+          <p class="ta-job__detail"><RichText :text="card.job.detail" /></p>
           <LangCode>
             <template #hip>
               <div class="language-cpp"><span class="lang">cpp</span><pre><code><span v-for="(seg, k) in card.hip" :key="k" :class="seg.tone ? `is-${seg.tone}` : undefined">{{ seg.text }}</span></code></pre></div>
@@ -130,7 +131,7 @@ const WHO_TEXT = Object.fromEntries(WHO_OPTIONS.map((o) => [o.value, o.label])) 
       <button type="button" class="ta-button is-primary" @click="run">开工</button>
       <button type="button" class="ta-button" @click="reset">重置分配</button>
     </div>
-    <p class="ta-board__status" role="status">{{ status }}</p>
+    <p class="ta-board__status" role="status"><RichText :text="status" /></p>
 
     <table v-if="lastRun" class="ta-result">
       <caption>这次开工的结果（拍数是模拟）</caption>

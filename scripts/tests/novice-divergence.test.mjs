@@ -9,6 +9,7 @@ import {
   CHALLENGE_BLANKS, CHALLENGE_CODE, CHALLENGE_LAUNCH, CHALLENGE_N, FORK_CODE, FORK_LAUNCH, FORK_TEMPLATE, STEP_LAUNCH,
   VARIANTS, WAVE, WIDE_N, forkRows, forkText, jobArgs, judge, judgeFork, laneRate,
 } from '../../docs/novice/divergence/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 1-6 分岔路口。两张工作单都是「条件成立的线程做加法（写 c），不成立的做减法（写 d）」：
@@ -150,13 +151,13 @@ test('挑战 ★1：和、差没算对时一颗星都没有，按条件、k 越�
   const halfK = challenge({ k: PARITY.k, job: 't < n' }).verdict
   assert.deepEqual(halfK.earned, [false, false, false])
   assert.equal(halfK.error.symptom, '16 个和没人算：c[16]～c[31]；16 个差没人算：d[0]～d[15]。')
-  assert.equal(halfK.error.cause, '做加法的 32 个线程算出的 k 只有 16 种（0～15）：有的格子几个线程都算，有的格子没人算。')
-  assert.equal(halfK.next, '改 k：让做加法的 32 个线程正好分到 c[0]～c[31]，一人一格。')
+  assert.equal(textOf(halfK.error.cause), '做加法的 32 个线程算出的 k 只有 16 种（0～15）：有的格子几个线程都算，有的格子没人算。')
+  assert.equal(textOf(halfK.next), '改 k：让做加法的 32 个线程正好分到 c[0]～c[31]，一人一格。')
   // k = t：做减法的线程写到 d 外面
   const raw = challenge({ k: 't', job: 't < n' }).verdict
   assert.deepEqual(raw.earned, [false, false, false])
-  assert.equal(raw.error.symptom, '32 个差没人算：d[0]～d[31]；有 32 次写到了 c、d 外面。')
-  assert.equal(raw.error.cause, '做减法的线程算出的 k 是 32～63，可 d 只有 32 格（d[0]～d[31]）。')
+  assert.equal(textOf(raw.error.symptom), '32 个差没人算：d[0]～d[31]；有 32 次写到了 c、d 外面。')
+  assert.equal(textOf(raw.error.cause), '做减法的线程算出的 k 是 32～63，可 d 只有 32 格（d[0]～d[31]）。')
   // 做加法的人数不对：先改条件
   const few = challenge({ k: 't % 32', job: 't < 16' }).verdict
   assert.deepEqual(few.earned, [false, false, false])
@@ -174,7 +175,7 @@ test('挑战 ★2：默认写法算对了，可两支小队都在岔路口分成
   // 每支小队：算 t、算 k、判断、加法 16 个、减法 16 个，一共 5 步
   assert.deepEqual(forkRows(runs[0]).map((r) => [r.adds, r.subs, r.steps, r.split]), [[16, 16, 5, true], [16, 16, 5, true]])
   assert.equal(laneRate(runs[0]), 0.8)
-  assert.equal(verdict.next, '2 支小队都在岔路口分成了两拨，lane 利用率 80%（模拟）。让同一支小队的线程做同一种活：岔路口要落在两支小队的交界上。改了条件，k 也要跟着改。')
+  assert.equal(textOf(verdict.next), '2 支小队都在岔路口分成了两拨，lane 利用率 80%（模拟）。让同一支小队的线程做同一种活：岔路口要落在两支小队的交界上。改了条件，k 也要跟着改。')
 })
 
 test('挑战 ★3：真的换成 64 个和、64 个差再跑一次；写死了 32 的只到两颗星', () => {
@@ -182,7 +183,7 @@ test('挑战 ★3：真的换成 64 个和、64 个差再跑一次；写死了 3
   assert.deepEqual(fixed.runs.map((r) => r.launch), [CHALLENGE_LAUNCH, { grid: 1, block: 2 * WIDE_N }])
   assert.deepEqual(fixed.verdict.earned, [true, true, false])
   assert.match(fixed.verdict.next, /^换成 64 个和、64 个差就不对了：32 个和没人算：c\[32\]～c\[63\]；32 个差没人算：d\[32\]～d\[63\]。/)
-  assert.match(fixed.verdict.next, /多半是哪里写死了 32：换成 n。$/)
+  assert.match(textOf(fixed.verdict.next), /多半是哪里写死了 32：换成 n。$/)
   // 没有换数据那一次，判不了 ★3
   assert.deepEqual(judge(fixed.runs.slice(0, 1)).earned, [true, true, false])
   for (const values of [HALVES, { k: 't % n', job: 't >= n' }]) {

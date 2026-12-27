@@ -10,6 +10,7 @@
 import { computed, onMounted, ref } from 'vue'
 import MemoryView from '@kit/MemoryView.vue'
 import Sandbox from '@kit/Sandbox.vue'
+import RichText from '@kit/RichText.vue'
 import type { RunResult } from '@sim/lockstep.ts'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
@@ -32,11 +33,11 @@ onMounted(() => {
 /** 结果上面那一行：part 加起来是多少，对不对。 */
 function totalText(result: RunResult | null): string {
   if (!result) return ''
-  if (!result.ok) return '程序没有跑完，part 还没加起来。'
+  if (!result.ok) return '程序没有跑完，`part` 还没加起来。'
   const total = (result.arrays.part ?? []).reduce((sum, v) => sum + v, 0)
   return total === PART_TOTAL
-    ? `part 加起来是 ${total}，和 1 + 2 + … + ${PART_N} 一样。`
-    : `part 加起来是 ${total}，应该是 ${PART_TOTAL}。`
+    ? `\`part\` 加起来是 ${total}，和 $1 + 2 + \\cdots + ${PART_N}$ 一样。`
+    : `\`part\` 加起来是 ${total}，应该是 ${PART_TOTAL}。`
 }
 </script>
 
@@ -58,12 +59,12 @@ function totalText(result: RunResult | null): string {
           <span class="ps__launch-label">启动时这样写：</span>
           <code translate="no">{{ line }}</code>
         </p>
-        <p class="ps__note">a 里 {{ PART_N }} 个数，a[j] = j + 1。派 1 组 {{ PART_LAUNCH.block }} 个线程，每人加 {{ PART_M }} 个，部分和存进 <code translate="no">part[t]</code>。点「运行」以后，同一份代码还会换成 {{ VARIANT_LAUNCH.grid }} 组、每组 {{ VARIANT_LAUNCH.block }} 个线程、每人加 {{ VARIANT_M }} 个，再跑一次（第三颗星看它）。</p>
+        <p class="ps__note"><code>a</code> 里 {{ PART_N }} 个数，<code>a[j] = j + 1</code>。派 1 组 {{ PART_LAUNCH.block }} 个线程，每人加 {{ PART_M }} 个，部分和存进 <code translate="no">part[t]</code>。点「运行」以后，同一份代码还会换成 {{ VARIANT_LAUNCH.grid }} 组、每组 {{ VARIANT_LAUNCH.block }} 个线程、每人加 {{ VARIANT_M }} 个，再跑一次（第三颗星看它）。</p>
       </div>
     </template>
     <template #result="{ result, step, runs }">
       <div class="ps__result">
-        <p v-if="result && (!step || step.index === step.count - 1)" class="ps__total">{{ totalText(result) }}</p>
+        <p v-if="result && (!step || step.index === step.count - 1)" class="ps__total"><RichText :text="totalText(result)" /></p>
         <MemoryView
           :result="result"
           :step="step"

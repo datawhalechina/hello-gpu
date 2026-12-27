@@ -21,6 +21,7 @@ import {
   agentValues, boardRows, checkRun, checkupRows, fixRecord, judge, judgeAgent, judgeFix, lockSpot, normalizeState, spotLines,
   spotSession, times,
 } from '../../docs/novice/boss/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 新手村 Boss 毕业考。三张坏工作单的体检单拿模拟器把两种写法都核对一遍；三道修复题（分题）的判定，
@@ -148,7 +149,7 @@ test('修复题：初始写法没过，现象 / 原因 / 怎么改指向这张�
   const oob = fix('oob')
   assertFailed(oob.verdict, 'oob')
   assert.match(oob.verdict.error.symptom, /1 个线程写到了数组外面（c\[63\]），读到 a、b 外面 2 次/)
-  assert.match(oob.verdict.error.cause, /c 只有 63 格，最后一格是 c\[62\]/)
+  assert.match(textOf(oob.verdict.error.cause), /c 只有 63 格，最后一格是 c\[62\]/)
   assert.match(oob.verdict.error.fix, /i < n/)
 
   const fork = fix('fork')
@@ -182,7 +183,7 @@ test('修复题：别的修法也认（只看结果），写死的数在换数�
     assertFailed(verdict, label)
     assert.deepEqual(record, { correct: false, passed: false }, label)
     assert.match(verdict.error.symptom, symptom, label)
-    assert.match(verdict.error.cause, cause, label)
+    assert.match(textOf(verdict.error.cause), cause, label)
   }
 })
 

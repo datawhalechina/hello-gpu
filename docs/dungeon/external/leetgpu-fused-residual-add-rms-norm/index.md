@@ -23,23 +23,23 @@ const stage = (id) => {
 
 ## 思路
 
-结论：一行交给一个块，读两遍、写一遍，中间结果 z = x + residual 不写回显存。
+结论：一行交给一个块，读两遍、写一遍，中间结果 $z = x + \mathrm{residual}$ 不写回显存。
 
-- 第一遍：块里的线程跨步走完这一行，边读 x 和 residual 边算 z，把 z² 加在寄存器里；块内求和得到平方和，0 号线程算出 1/rms，放进 [LDS](/handbook/#lds) 给全块用。
-- 第二遍：再读一次 x 和 residual，重新算出 z，乘上 1/rms 和 weight，写出结果。
+- 第一遍：块里的线程跨步走完这一行，边读 `x` 和 `residual` 边算 $z$，把 $z^2$ 加在寄存器里；块内求和得到平方和，0 号线程算出 $1 / \mathrm{rms}$，放进 [LDS](/handbook/#lds) 给全块用。
+- 第二遍：再读一次 `x` 和 `residual`，重新算出 $z$，乘上 $1 / \mathrm{rms}$ 和 `weight`，写出结果。
 
-z 为什么不存下来：存进显存就是一写一读；存进 LDS 要看一行有多长，行太长就放不下。重算 z 只多一次加法；多读的那一遍是刚读过的数据，有机会在缓存里命中。
+$z$ 为什么不存下来：存进显存就是一写一读；存进 LDS 要看一行有多长，行太长就放不下。重算 $z$ 只多一次加法；多读的那一遍是刚读过的数据，有机会在缓存里命中。
 
-数一数显存流量，就知道融合能省多少。把 x 的大小（行数 × 列数 × 4 字节）记作 1 份；weight 只有一行，几种写法都要读，不算进去。
+数一数显存流量，就知道融合能省多少。把 `x` 的大小（$\text{行数} \times \text{列数} \times 4$ 字节）记作 1 份；`weight` 只有一行，几种写法都要读，不算进去。
 
 | 写法 | 第二遍重读没命中缓存 | 第二遍重读都命中缓存 |
 | --- | --- | --- |
-| 分开写：先做加法，再做两遍读的 RMSNorm | 读 4 份 + 写 2 份 = 6 份 | 读 3 份 + 写 2 份 = 5 份 |
-| 融合（本题解） | 读 4 份 + 写 1 份 = 5 份 | 读 2 份 + 写 1 份 = 3 份 |
+| 分开写：先做加法，再做两遍读的 RMSNorm | $4 \text{ 份读} + 2 \text{ 份写} = 6 \text{ 份}$ | $3 \text{ 份读} + 2 \text{ 份写} = 5 \text{ 份}$ |
+| 融合（本题解） | $4 \text{ 份读} + 1 \text{ 份写} = 5 \text{ 份}$ | $2 \text{ 份读} + 1 \text{ 份写} = 3 \text{ 份}$ |
 
-融合以后，z 不再写回显存，也不再读回来；代价是第二遍要重读 x 和 residual。重读都命中缓存时省 2 份，都没命中时只省 1 份。
+融合以后，$z$ 不再写回显存，也不再读回来；代价是第二遍要重读 `x` 和 `residual`。重读都命中缓存时省 2 份，都没命中时只省 1 份。
 
-一组刚读过的一行马上再读一遍，基本都从缓存里拿：{{ stage('forge-norm') }}的参考记录（RX 9070 XT）里，读两遍 x 的 two_pass 是 0.9334 ms，只读一遍的 one_read 是 0.9271 ms，差不到 1%（16384 × 4096，一行 16 KB）。这道题第二遍要重读两行；行更长、一组要重读的数据更多时，在你的卡上量一量。
+一组刚读过的一行马上再读一遍，基本都从缓存里拿：{{ stage('forge-norm') }}的参考记录（RX 9070 XT）里，读两遍 `x` 的 two_pass 是 0.9334 ms，只读一遍的 one_read 是 0.9271 ms，差不到 1%（16384 × 4096，一行 16 KB）。这道题第二遍要重读两行；行更长、一组要重读的数据更多时，在你的卡上量一量。
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-norm/hip-rx-9070-xt-2026-12-23">two_pass、one_read 的耗时来自 {{ stage('forge-norm') }} HIP 路线的参考记录（逐轮记录本里的两轮）。那是另一个 kernel：一组管一行的 RMSNorm，没有 residual；这道题的 kernel 没有进实验档案馆。</EvidenceCard>
 
@@ -112,7 +112,7 @@ def add_rmsnorm_f32(x, residual, weight, out, rows: int, cols: int, eps: float):
 
 ## 容易写错的地方
 
-- 行的起点用 64 位算：行数 × 列数在大矩阵上会超过 int 能表示的 2³¹ − 1。HIP 版先转成 `size_t`，Triton 版先转成 `tl.int64`。
+- 行的起点用 64 位算：$\text{行数} \times \text{列数}$ 在大矩阵上会超过 `int` 能表示的 $2^{31} - 1$。HIP 版先转成 `size_t`，Triton 版先转成 `tl.int64`。
 - weight 按列取（`w[j]`），所有行共用一份。
 - HIP 版里 0 号线程算出的 1/rms 要放进 LDS，再等一次 `__syncthreads()`，别的线程才能读。
 - eps 加在哪、weight 怎么乘，照原题的公式来。
@@ -136,7 +136,7 @@ def add_rmsnorm_f32(x, residual, weight, out, rows: int, cols: int, eps: float):
 
 ## 验证状态
 
-这页的代码在 AMD 真卡上跑过：一块 AMD Radeon RX 9070 XT（gfx1201，wave 大小 32）。HIP 代码原样从页面上抽出来，前面放上 Reduction 题解的 `block_sum`，用 hipcc 编译；Triton 代码原样运行。形状从 1 行 1 列到 1 行 100000 列（含 255～257、1025 列这些块的边界），另有 300 行 300 列、64 行 4096 列、7 行 333 列，eps 取 10⁻⁵；和双精度算出的参考值比，每个输出的误差都没超过 10⁻⁶ + 10⁻⁶ × |参考值|，两条路线全部通过。
+这页的代码在 AMD 真卡上跑过：一块 AMD Radeon RX 9070 XT（gfx1201，wave 大小 32）。HIP 代码原样从页面上抽出来，前面放上 Reduction 题解的 `block_sum`，用 hipcc 编译；Triton 代码原样运行。形状从 1 行 1 列到 1 行 100000 列（含 255～257、1025 列这些块的边界），另有 300 行 300 列、64 行 4096 列、7 行 333 列，`eps` 取 $10^{-5}$；和双精度算出的参考值比，每个输出的误差都没超过 $10^{-6} + 10^{-6} \times \lvert\text{参考值}\rvert$，两条路线全部通过。
 
 在 CPU 上也核对过：HIP 代码用 HIP-CPU 按 wave 大小 64 和 32 各跑一遍，Triton 代码用 Triton 的解释器模式跑，误差的标准同上。耗时以原站为准：原站在 NVIDIA GPU 上判题。
 

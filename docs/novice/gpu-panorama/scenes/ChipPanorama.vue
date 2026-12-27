@@ -16,6 +16,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { withBase } from 'vitepress'
 import { stageById } from '@course/outline.ts'
 import { useProgress } from '@course/useProgress.ts'
+import RichText from '@kit/RichText.vue'
 import {
   DEFAULT_SPEC, START, clampPath, countsOf, crumbsOf, describe, indexAt, layoutOf, levelsOf, normalizeSpec,
   sizeText, specFromCard, zoomFrame, zoomIn, zoomOutTo, type Box, type ChipSpec, type Level, type Mode, type Path, type Unit,
@@ -441,7 +442,7 @@ const zoomVars = computed(() => ({
         <div class="pz__read" aria-live="polite">
           <p class="pz__read-title">{{ reading.title }}</p>
           <ul>
-            <li v-for="(line, i) in reading.lines" :key="i">{{ line }}</li>
+            <li v-for="(line, i) in reading.lines" :key="i"><RichText :text="line" /></li>
           </ul>
           <p class="pz__next">{{ reading.next }}</p>
         </div>

@@ -10,8 +10,10 @@
  */
 import { computed, ref, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
+import { texNumber } from '@course/richText.ts'
 import {
-  BLOCKS, BLOCK_DEFAULT, ONLINE_D, ONLINE_KEYS, STEP_KINDS, g4, tinyText, walkOnline, type StepKind,
+  BLOCKS, BLOCK_DEFAULT, ONLINE_D, ONLINE_KEYS, STEP_KINDS, g4, tinyTex, walkOnline, type StepKind,
 } from '../attention.ts'
 
 const uid = useId()
@@ -53,44 +55,52 @@ const after = computed(() => row.value?.after ?? before.value)
 const accCells = computed(() => after.value.acc.map((x, i) => ({ i, now: g4(x), was: g4(before.value.acc[i]) })))
 
 const alphaText = computed(() => (row.value?.alpha == null ? '—' : g4(row.value.alpha)))
+const alphaTex = computed(() => (row.value?.alpha == null ? '\\text{—}' : tex(row.value.alpha)))
+/** 四位有效数字的数，写进公式。 */
+const tex = (value: number) => texNumber(g4(value))
 
-/** 这一步的算式（照 step 的写法）：m′、α、l′；acc 的式子写在 acc 那一格。 */
-const formula = computed(() => {
+/** 这一步的算式（照 step 的写法）：m′、α、l′ 各一行；acc 的式子写在 acc 那一格。 */
+const formulas = computed(() => {
   const r = row.value
-  if (!r) return 'm = -∞，l = 0，acc = 0（8 个数）'
-  const sum = g4(r.weights.reduce((a, b) => a + b, 0))
-  const l = kind.value === 'l'
-    ? `l′ = ${g4(r.before.l)} + Σp = ${g4(r.before.l)} + ${sum} = ${g4(r.after.l)}`
-    : `l′ = l·α + Σp = ${g4(r.before.l)} × ${alphaText.value} + ${sum} = ${g4(r.after.l)}`
-  return `m′ = max(${g4(r.before.m)}, ${g4(r.blockMax)}) = ${g4(r.after.m)}；α = e^(m − m′) = ${alphaText.value}；${l}`
+  if (!r) return ['$m = -\\infty$，$l = 0$，$\\mathrm{acc} = 0$（8 个数）']
+  const sum = tex(r.weights.reduce((a, b) => a + b, 0))
+  return [
+    `$m' = \\max(${tex(r.before.m)},\\ ${tex(r.blockMax)}) = ${tex(r.after.m)}$`,
+    `$\\alpha = e^{m-m'} = ${alphaTex.value}$`,
+    kind.value === 'l'
+      ? `$l' = l + \\sum p = ${tex(r.before.l)} + ${sum} = ${tex(r.after.l)}$（没乘 $\\alpha$）`
+      : `$l' = l\\alpha + \\sum p = ${tex(r.before.l)} \\times ${alphaTex.value} + ${sum} = ${tex(r.after.l)}$`,
+  ]
 })
-const accFormula = computed(() => (kind.value === 'acc' ? 'acc′ = acc + p·V（没乘 α）' : 'acc′ = acc·α + p·V'))
+const accFormula = computed(() => (kind.value === 'acc' ? "$\\mathrm{acc}' = \\mathrm{acc} + pV$（没乘 $\\alpha$）" : "$\\mathrm{acc}' = \\mathrm{acc}\\,\\alpha + pV$"))
 
 const tableRows = computed(() => walk.value.rows.slice(0, read.value).map((r) => ({
   index: r.index, keys: r.keys, max: g4(r.blockMax), m: g4(r.after.m), alpha: r.alpha == null ? '—' : g4(r.alpha),
   l: g4(r.after.l), ok: r.problem === null,
 })))
 
+/** 照定义一次算完。 */
+const DIRECT = '$\\operatorname{softmax}(qK^\\top/\\sqrt{d})\\,V$'
 const readout = computed(() => {
   const r = row.value
   if (!r) {
-    return `m 从 -∞ 起，l 从 0 起，acc 是 ${ONLINE_D} 个 0。按「读下一块」读进第 1 块（key ${walk.value.rows[0].keys}）。`
+    return `$m$ 从 $-\\infty$ 起，$l$ 从 0 起，$\\mathrm{acc}$ 是 ${ONLINE_D} 个 0。按「读下一块」读进第 1 块（key ${walk.value.rows[0].keys}）。`
   }
   let text: string
   if (r.index === 1) {
-    text = `第 1 块的最大分数是 ${g4(r.blockMax)}，m 从 -∞ 换成它；α = e^(-∞) = 0，旧的 l、acc 本来就是 0。`
+    text = `第 1 块的最大分数是 ${g4(r.blockMax)}，$m$ 从 $-\\infty$ 换成它；$\\alpha = e^{-\\infty} = 0$，旧的 $l$、$\\mathrm{acc}$ 本来就是 0。`
   } else if (r.after.m > r.before.m) {
     const should = kind.value === 'right' ? '都要乘' : '本该都乘'
-    text = `第 ${r.index} 块的最大分数 ${g4(r.blockMax)} 比 m = ${g4(r.before.m)} 大：m 换成 ${g4(r.after.m)}，旧的 l、acc 是按 ${g4(r.before.m)} 算的，${should} α = ${alphaText.value} 换到新的基准上，再加上这一块的。`
+    text = `第 ${r.index} 块的最大分数 ${g4(r.blockMax)} 比 $m = ${tex(r.before.m)}$ 大：$m$ 换成 ${g4(r.after.m)}，旧的 $l$、$\\mathrm{acc}$ 是按 ${g4(r.before.m)} 算的，${should} $\\alpha = ${alphaTex.value}$ 换到新的基准上，再加上这一块的。`
   } else {
-    text = `第 ${r.index} 块的最大分数 ${g4(r.blockMax)} 不比 m = ${g4(r.before.m)} 大：基准不变，α = 1，l、acc 直接加上这一块的。`
+    text = `第 ${r.index} 块的最大分数 ${g4(r.blockMax)} 不比 $m = ${tex(r.before.m)}$ 大：基准不变，$\\alpha = 1$，$l$、$\\mathrm{acc}$ 直接加上这一块的。`
   }
-  text += r.problem ? ` ✗ ${r.problem}。` : ' ✓ m 是见过的最大分数，l、acc 和按这个 m 照定义算的一样。'
+  text += r.problem ? ` ✗ ${r.problem}。` : ' ✓ $m$ 是见过的最大分数，$l$、$\\mathrm{acc}$ 和按这个 $m$ 照定义算的一样。'
   if (done.value) {
     const w = walk.value
     text += w.problem
-      ? ` 读完了，O = acc / l 和 softmax(q·Kᵀ/√d)·V 差 ${g4(w.error)}：从第一处 ✗ 开始就错了。`
-      : ` 读完了：O = acc / l，和 softmax(q·Kᵀ/√d)·V 最多差 ${tinyText(w.error)}。一直只记着 m、l 两个数和 acc 的 ${ONLINE_D} 个数；先算出整行分数再 softmax，要先存下 ${ONLINE_KEYS} 个分数。`
+      ? ` 读完了，$o = \\mathrm{acc}/l$ 和 ${DIRECT} 差 ${g4(w.error)}：从第一处 ✗ 开始就错了。`
+      : ` 读完了：$o = \\mathrm{acc}/l$，和 ${DIRECT} 最多差 $${tinyTex(w.error)}$。一直只记着 $m$、$l$ 两个数和 $\\mathrm{acc}$ 的 ${ONLINE_D} 个数；先算出整行分数再 softmax，要先存下 ${ONLINE_KEYS} 个分数。`
   }
   return text
 })
@@ -112,7 +122,7 @@ function back() {
       <span class="ol__tag">数据同 Notebook 动手第一段 · FP64</span>
     </header>
     <p class="ol__rules">
-      一个 query 对 {{ ONLINE_KEYS }} 个 key，d = {{ ONLINE_D }}，分数 s = q·k / √d。每读一块，step 先更新 m，再把旧的 l、acc 换到新的基准上，加上这一块的。
+      <RichText :text="`一个 query 对 ${ONLINE_KEYS} 个 key，$d = ${ONLINE_D}$，分数 $s = q \\cdot k / \\sqrt{d}$。每读一块，\`step\` 先更新 $m$，再把旧的 $l$、$\\mathrm{acc}$ 换到新的基准上，加上这一块的。`" />
     </p>
 
     <div class="ol__knobs">
@@ -138,35 +148,35 @@ function back() {
 
     <div class="ol__state">
       <p class="ol__box">
-        <span>m：见过的最大分数</span>
+        <span><RichText text="$m$：见过的最大分数" /></span>
         <b>{{ g4(after.m) }}</b>
         <small v-if="row">读这一块之前 {{ g4(before.m) }}</small>
       </p>
       <p class="ol__box">
-        <span>α = e^(m − m′)</span>
+        <span><RichText text="$\alpha = e^{m-m'}$" /></span>
         <b>{{ row ? alphaText : '—' }}</b>
-        <small>旧的 l、acc 乘它</small>
+        <small><RichText text="旧的 $l$、$\mathrm{acc}$ 乘它" /></small>
       </p>
       <p class="ol__box">
-        <span>l = Σ e^(s − m)</span>
+        <span><RichText text="$l = \sum e^{s-m}$" /></span>
         <b>{{ g4(after.l) }}</b>
         <small v-if="row">读这一块之前 {{ g4(before.l) }}</small>
       </p>
     </div>
     <div class="ol__acc">
-      <span class="ol__acc-name">acc = Σ e^(s − m)·v（{{ ONLINE_D }} 个数）<i>{{ accFormula }}</i></span>
+      <span class="ol__acc-name"><span><RichText :text="`$\\mathrm{acc} = \\sum e^{s-m}\\,v$（${ONLINE_D} 个数）`" /></span><i><RichText :text="accFormula" /></i></span>
       <ol class="ol__acc-list" aria-label="acc 的每个数">
         <li v-for="c in accCells" :key="c.i"><small>[{{ c.i }}]</small><b>{{ c.now }}</b></li>
       </ol>
     </div>
-    <p class="ol__formula" translate="no">{{ formula }}</p>
+    <p class="ol__formula" translate="no"><span v-for="(f, i) in formulas" :key="i"><RichText :text="f" /></span></p>
 
-    <p :id="readoutId" class="ol__readout" aria-live="polite">{{ readout }}</p>
+    <p :id="readoutId" class="ol__readout" aria-live="polite"><RichText :text="readout" /></p>
 
     <table v-if="tableRows.length" class="ol__table">
       <caption>到目前为止 hg.online 打印的表</caption>
       <thead>
-        <tr><th scope="col">块</th><th scope="col">key</th><th scope="col">这块最大</th><th scope="col">m</th><th scope="col">α</th><th scope="col">l</th><th scope="col"><span class="ol__sr">对不对</span></th></tr>
+        <tr><th scope="col">块</th><th scope="col">key</th><th scope="col">这块最大</th><th scope="col"><RichText text="$m$" /></th><th scope="col"><RichText text="$\alpha$" /></th><th scope="col"><RichText text="$l$" /></th><th scope="col"><span class="ol__sr">对不对</span></th></tr>
       </thead>
       <tbody>
         <tr v-for="r in tableRows" :key="r.index" :class="{ 'is-bad': !r.ok }">
@@ -377,7 +387,11 @@ function back() {
   background: var(--hg-surface-2);
 }
 
-.ol__box span,
+.ol__box span {
+  color: var(--hg-ink-2);
+  font-size: 15px;
+}
+
 .ol__box small {
   color: var(--hg-ink-3);
   font-size: 12px;
@@ -398,13 +412,14 @@ function back() {
 }
 
 .ol__acc-name {
-  color: var(--hg-ink-3);
-  font-size: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  color: var(--hg-ink-2);
+  font-size: 15px;
 }
 
 .ol__acc-name i {
-  margin-left: 8px;
-  font-family: var(--hg-font-mono);
   font-style: normal;
 }
 
@@ -435,15 +450,15 @@ function back() {
   font-size: 13px;
 }
 
-/* 这一步的算式：等宽字，不套行内代码的框。 */
+/* 这一步的算式：一行一个式子。 */
 .ol__formula {
+  display: grid;
+  gap: 4px;
   margin: 0;
-  padding: 8px 12px;
+  padding: 10px 14px;
   border-left: 3px solid var(--hg-accent);
   background: var(--hg-surface-2);
-  font-family: var(--hg-font-mono);
-  font-size: 13px;
-  overflow-wrap: anywhere;
+  font-size: 16px;
 }
 
 .ol__readout {

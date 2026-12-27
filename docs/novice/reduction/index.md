@@ -17,7 +17,7 @@ import {
 } from './challenge.ts'
 
 const S = STAGE_ID
-const GOAL = `派 ${SUM_LAUNCH.grid} 组线程，把 ${SUM_N} 个数加进 out[0]：结果要对，out[0] 前的队要短。`
+const GOAL = `派 ${SUM_LAUNCH.grid} 组线程，把 ${SUM_N} 个数加进 \`out[0]\`：结果要对，\`out[0]\` 前的队要短。`
 
 // 关卡编号由大纲生成（04 第 1 节），正文里提到别的关卡时也从大纲取。
 const { prev: PREV, next: NEXT } = neighborsOf(S)
@@ -49,7 +49,7 @@ const checkpoint = [
     ],
   },
   {
-    q: '数负数：每个线程查自己的 a[i]，是负数就 count[0] += 1，用的是普通加。count[0] 最后会怎样？',
+    q: '数负数：每个线程查自己的 `a[i]`，是负数就 `count[0] += 1`，用的是普通加。`count[0]` 最后会怎样？',
     options: [
       { label: '正好是负数的个数', why: 'count[0] += 1 也是读出来、加 1、写回去。好几个线程同时读到同一个旧值，各加 1 写回去，就少算了。' },
       { label: '可能比负数的个数少', correct: true, why: '同时读到同一个旧值的线程，写回去时互相盖掉。改成原子加，或者先在组里数好，每组只加一次。' },
@@ -60,7 +60,7 @@ const checkpoint = [
     q: '不想再启动一次：让 block 0 的线程 0 写一行同步，等别的组都把和写进 part，再把 part 加起来。行吗？',
     options: [
       { label: '行：同步就是用来等人的', why: '同步只等得齐同一组的线程。别的组也许还没开始，也许早就做完了，block 0 等不到它们。' },
-      { label: '不行：同步只管同一组，组和组之间等不齐', correct: true, why: '要等所有组都写完，只能等这次 kernel 做完、再启动一次；或者每组直接用原子加，把和加进 out[0]。' },
+      { label: '不行：同步只管同一组，组和组之间等不齐', correct: true, why: '要等所有组都写完，只能等这次 kernel 做完、再启动一次；或者每组直接用原子加，把和加进 `out[0]`。' },
       { label: '行，只要几组都落在同一个 WGP 里', why: `落在同一个 WGP，也是各开各的货架格子、各等各的同步（第 ${PREV.code} 关）。` },
     ],
   },
@@ -120,11 +120,11 @@ const checkpoint = [
 
 ## 探索三：大家往同一格加
 
-一组的和在第 0 格。派了好几组，每组一个和，怎么合成一个？先看最直接的写法：每个线程都往 out[0] 上加。
+一组的和在第 0 格。派了好几组，每组一个和，怎么合成一个？先看最直接的写法：每个线程都往 `out[0]` 上加。
 
 <AtomicLab />
 
-普通加 `out[0] += a[i]` 要做三件事：读出 out[0]、加上 a[i]、写回去。同一支小队的线程同时读到同一个旧值，写回去时互相盖掉。
+普通加 `out[0] += a[i]` 要做三件事：读出 `out[0]`、加上 `a[i]`、写回去。同一支小队的线程同时读到同一个旧值，写回去时互相盖掉。
 
 换成原子加，{{ ADD_N }} 个数一个都不丢。可大家都往同一格加，只能一个一个来，排成一条长队。
 
@@ -148,7 +148,7 @@ const checkpoint = [
 
 组和组之间要合起来，有两个办法：
 
-- 原子加：每组先在货架上加好，只派线程 0 把这一组的和原子加进 out[0]。几组就排几次队。
+- 原子加：每组先在货架上加好，只派线程 0 把这一组的和原子加进 `out[0]`。几组就排几次队。
 - 再启动一次：每组把和写进自己的格子 part[b]。这次 kernel 全部做完，再启动一次，让一组线程把 part 加起来。
 
 <LangCode>
@@ -179,7 +179,7 @@ sum_part[1, 64](d_part, d_out)
 
 <DeepDive title="出处：求和树、原子操作和再启动一次">
 
-- HIP 文档的 Reduction 教程：每个线程先把一个数放进共享内存，同步，再一轮一轮两两合并，每一轮之后同步。它的第一种写法正是 `tid % (2 * i) == 0` 的线程把隔 i 格的数加过来，i 每轮翻倍；各块的结果写进各自的位置，再启动同一个 kernel 接着合，直到剩一个数（[Naive shared reduction](https://rocm.docs.amd.com/projects/HIP/en/latest/tutorial/reduction.html#naive-shared-reduction)）。同一页还说，让整个 GPU 上的线程一起同步代价很高，能不同步就让各块各自往前走（[Reduction on GPUs](https://rocm.docs.amd.com/projects/HIP/en/latest/tutorial/reduction.html#reduction-on-gpus)）。
+- HIP 文档的 Reduction 教程：每个线程先把一个数放进共享内存，同步，再一轮一轮两两合并，每一轮之后同步。它的第一种写法正是 `tid % (2 * i) == 0` 的线程把隔 `i` 格的数加过来，`i` 每轮翻倍；各块的结果写进各自的位置，再启动同一个 kernel 接着合，直到剩一个数（[Naive shared reduction](https://rocm.docs.amd.com/projects/HIP/en/latest/tutorial/reduction.html#naive-shared-reduction)）。同一页还说，让整个 GPU 上的线程一起同步代价很高，能不同步就让各块各自往前走（[Reduction on GPUs](https://rocm.docs.amd.com/projects/HIP/en/latest/tutorial/reduction.html#reduction-on-gpus)）。
 - HIP 文档：原子函数是「读出、修改、写回」一次做完的操作；好几个线程对同一个位置做原子操作时，按不确定的先后一个一个来（[Atomic functions](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#atomic-functions)）。
 - HIP 文档：stream 是一条按顺序执行的命令队列（[Streams and concurrent execution](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_runtime_api/asynchronous.html#streams-and-concurrent-execution)）。同一条队列里，第二次启动的 kernel 等第一次的做完才开工。
 - 旧版第 9 章用同样的 {{ N }} 个数画过求和树，也在 RX 9070 XT 上比过「各块原子加」和「写进 partial 再启动一次」两种合并办法（见下面的「深入一层」）。那些数还没收进实验档案馆，这一关不引用。
@@ -189,7 +189,7 @@ sum_part[1, 64](d_part, d_out)
 <DeepDive title="模拟器简化了什么？">
 
 - 一组里的小队按编号轮流走：走到同步或者走完，才换下一支。所以删掉同步时，每次都是小队 0 先走、取早。真卡上几支小队交错着走。
-- 组一个接一个跑。所以线程 0 用普通加把组和加进 out[0]，模拟器里两组的和都加上了，只记下一处数据竞争；真卡上几组同时跑，可能丢掉一组的和。
+- 组一个接一个跑。所以线程 0 用普通加把组和加进 `out[0]`，模拟器里两组的和都加上了，只记下一处数据竞争；真卡上几组同时跑，可能丢掉一组的和。
 - 一支小队同一步往同一格写，模拟器留下最后一个线程的；真卡上留下哪一个说不准。
 - 「排几次队」只数原子加的次数，不算时间：排一次队要等多久，这一关没有模拟。
 - 模拟器按双精度算，这一关的数又都是整数，换个顺序加，和一点不差。真卡上用 float，换个顺序加，最后几位可能不一样。
@@ -200,9 +200,9 @@ sum_part[1, 64](d_part, d_out)
 
 ## 挑战：两组一起求和
 
-现在派 {{ SUM_LAUNCH.grid }} 组，每组 {{ SUM_LAUNCH.block }} 个线程，把 {{ SUM_N }} 个数加进 out[0]。工作单先照探索三的办法：搭树的循环写好了，可终点写的是 1，一轮都不搭；每个线程把自己那一格原子加进 out[0]。
+现在派 {{ SUM_LAUNCH.grid }} 组，每组 {{ SUM_LAUNCH.block }} 个线程，把 {{ SUM_N }} 个数加进 `out[0]`。工作单先照探索三的办法：搭树的循环写好了，可终点写的是 1，一轮都不搭；每个线程把自己那一格原子加进 `out[0]`。
 
-三个虚线框由你来改：循环搭到哪为止，每一轮之后等不等，最后那一行谁把什么加进 out[0]。
+三个虚线框由你来改：循环搭到哪为止，每一轮之后等不等，最后那一行谁把什么加进 `out[0]`。
 
 <StarGoals :stage="S" :stars="STAR_LABELS" :heads="['算对', '少排队', '换个派法也行']" />
 
@@ -225,7 +225,7 @@ sum_part[1, 64](d_part, d_out)
 - 回到基础：[旧版第 9 章 9.2 串行求和与并行求和树](/part2-kernels/chapter9/#reduction-tree)，同样的 {{ N }} 个数，一张表列出每一轮加了什么、留下什么。
 - 深入一层：[旧版第 9 章 9.4.1 HIP 基线：每个 block 提交一个和](/part2-kernels/chapter9/#ch9-hip)，在 RX 9070 XT 上比「各块原子加」和「写进 partial 再启动一次」，看哪一种更快。
 
-<EvidenceCard kind="simulated">这一关的结果来自浏览器里的模拟器和一条规则：求和树的轮数，按「新加出来的数放在它的两个数里晚的那一轮 + 1」数出来；货架上每一格的数、out[0] 对不对、几处数据竞争、out[0] 前排了几次队，都是模拟器照着工作单跑出来的，不计时，也不是实测。删掉同步时总是小队 0 先走、组一个接一个跑，是模拟器为了每次都看到同样的错而定的规则；真卡上先后不确定。</EvidenceCard>
+<EvidenceCard kind="simulated">这一关的结果来自浏览器里的模拟器和一条规则：求和树的轮数，按「新加出来的数放在它的两个数里晚的那一轮 + 1」数出来；货架上每一格的数、<code>out[0]</code> 对不对、几处数据竞争、<code>out[0]</code> 前排了几次队，都是模拟器照着工作单跑出来的，不计时，也不是实测。删掉同步时总是小队 0 先走、组一个接一个跑，是模拟器为了每次都看到同样的错而定的规则；真卡上先后不确定。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同 1-1～1-9 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

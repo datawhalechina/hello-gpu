@@ -13,6 +13,7 @@ import { computed, onMounted, ref } from 'vue'
 // 沙盒和三种可视化按需加载、滚到附近才接管（kit/lazy.ts）：跟着页面一起加载，这一关的首屏 JS 要多 30 多 KB（09 第 6 节）。
 import { MemoryView, RobotGrid, Sandbox, WaveView } from '@kit/lazy.ts'
 import type { SandboxOutcome, SandboxRun } from '@kit/sandbox/run.ts'
+import RichText from '@kit/RichText.vue'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
 import { FIX_HINTS, FIX_NAMES, FIXES, STAGE_ID, WAVE, fixRecord, judgeFix, launchLine, type FixPart } from '../challenge.ts'
@@ -28,21 +29,21 @@ const setup = FIXES[props.part]
 const challenge = useChallenge({ stage: STAGE_ID, id: `fix-${props.part}`, kind: 'part', hints: FIX_HINTS[props.part] })
 
 const TITLES: Readonly<Record<FixPart, string>> = {
-  oob: '别让线程写到 c 外面',
+  oob: '别让线程写到 `c` 外面',
   fork: '让每支小队整队走一边',
   stride: '让相邻的线程拿相邻的数',
 }
 const title = `${FIX_NAMES[props.part]}：${TITLES[props.part]}`
 const threads = setup.launch.grid * setup.launch.block
 const NOTES: Readonly<Record<FixPart, string>> = {
-  oob: `c 有 ${setup.n} 格，派 ${setup.launch.grid} 组、每组 ${setup.launch.block} 个线程，一共 ${threads} 个。`,
-  fork: `c、d 各 ${setup.n} 格，派 ${setup.launch.grid} 组、每组 ${setup.launch.block} 个线程：一组正好一支小队。空里可以用 t、n、half、blockIdx.x、threadIdx.x 和整数。`,
+  oob: `\`c\` 有 ${setup.n} 格，派 ${setup.launch.grid} 组、每组 ${setup.launch.block} 个线程，一共 ${threads} 个。`,
+  fork: `\`c\`、\`d\` 各 ${setup.n} 格，派 ${setup.launch.grid} 组、每组 ${setup.launch.block} 个线程：一组正好一支小队。空里可以用 \`t\`、\`n\`、\`half\`、\`blockIdx.x\`、\`threadIdx.x\` 和整数。`,
   stride: `${setup.n} 个数，派 ${setup.launch.grid} 组、每组 ${setup.launch.block} 个线程，一个线程算一个数。`,
 }
 const note = `${NOTES[props.part]}点「运行」以后，同一份代码还会${setup.variantText}再跑一次。`
 const EMPTY: Readonly<Record<FixPart, string>> = {
-  oob: '还没运行：改好条件，点「运行」。这里显示每个线程写了 c 的哪一格，写到外面的放进越界区。',
-  fork: `还没运行：补好 k 和条件，点「运行」。这里一步一步显示每支小队的 ${WAVE} 个 lane 哪些在干活。`,
+  oob: '还没运行：改好条件，点「运行」。这里显示每个线程写了 `c` 的哪一格，写到外面的放进越界区。',
+  fork: `还没运行：补好 \`k\` 和条件，点「运行」。这里一步一步显示每支小队的 ${WAVE} 个 lane 哪些在干活。`,
   stride: '还没运行：改好下标，点「运行」。这里显示一支小队每次读写显存要哪些地址、搬几车。',
 }
 
@@ -81,7 +82,7 @@ function onResult(outcome: SandboxOutcome) {
           <span class="fx__launch-label">启动时这样写：</span>
           <code translate="no">{{ line }}</code>
         </p>
-        <p class="fx__note">{{ note }}</p>
+        <p class="fx__note"><RichText :text="note" /></p>
       </div>
     </template>
     <template #result="{ result, step, runs, source, lang: ran }">

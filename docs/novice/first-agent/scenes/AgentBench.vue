@@ -12,6 +12,7 @@
  */
 import { computed, ref, shallowRef, useId } from 'vue'
 import HintLadder from '@kit/HintLadder.vue'
+import RichText from '@kit/RichText.vue'
 import { starText } from '@course/agent/react.ts'
 import { configKey, describeConfig, sameConfig } from '@course/agent/tasks.ts'
 import { useChallenge } from '@course/useChallenge.ts'
@@ -112,7 +113,7 @@ const summary = computed(() => {
 
     <AgentCode v-model:values="values" :start="START" :variants="VARIANTS" @result="onResult" @fallback="onFallback" />
 
-    <p class="ab__status" role="status">{{ status }}</p>
+    <p class="ab__status" role="status"><RichText :text="status" /></p>
 
     <div v-if="last" class="ab__space">
       <p class="ab__summary">{{ summary }}</p>

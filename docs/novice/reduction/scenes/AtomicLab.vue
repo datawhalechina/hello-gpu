@@ -11,6 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } f
 import Knob from '@kit/Knob.vue'
 import { buildRequest } from '@kit/sandbox/run.ts'
 import { codeLines } from '@kit/sandbox/template.ts'
+import RichText from '@kit/RichText.vue'
 import { createSimClient, type SimClient } from '@sim/client.ts'
 import type { RunResult } from '@sim/lockstep.ts'
 import type { Lang } from '@sim/syntax/ast.ts'
@@ -107,8 +108,8 @@ const rows = computed(() => {
       }
     })
     const text = w.op === 'store'
-      ? `${w.lanes} 个线程不排队同时读到旧值 out[0] = ${w.seen}，同时写回时 31 个结果被盖掉，只留下 t=${w.kept} 的 ${w.seen} + ${aData[w.block * ADD_LAUNCH.block + (w.kept ?? 0)] ?? 0} = ${w.after}。`
-      : `${w.lanes} 个线程在原子闸口排成 #${idx * 32 + 1}～#${idx * 32 + w.lanes} 一个接一个加：out[0] 从 ${w.before} 逐次跳到 ${w.after}。`
+      ? `${w.lanes} 个线程不排队同时读到旧值 \`out[0] = ${w.seen}\`，同时写回时 31 个结果被盖掉，只留下 \`t = ${w.kept}\` 的 $${w.seen} + ${aData[w.block * ADD_LAUNCH.block + (w.kept ?? 0)] ?? 0} = ${w.after}$。`
+      : `${w.lanes} 个线程在原子闸口排成 #${idx * 32 + 1}～#${idx * 32 + w.lanes} 一个接一个加：\`out[0]\` 从 ${w.before} 逐次跳到 ${w.after}。`
     return {
       idx,
       key: `${w.block}:${w.wave}`,
@@ -302,10 +303,10 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? ADD_TOTAL) !== AD
       <strong :id="titleId" class="al__title">大家往同一格加：同时撞车 vs 一个一个排队</strong>
       <span class="al__tag">模拟</span>
     </header>
-    <p class="al__rules">派 {{ ADD_LAUNCH.grid }} 组、每组 {{ ADD_LAUNCH.block }} 个线程，a 里一共 {{ ADD_LAUNCH.grid * ADD_LAUNCH.block }} 个数，a[j] = j + 1。切换下面的选项对比「不排队一窝蜂写回」与「原子闸口一个接一个加」。</p>
+    <p class="al__rules">派 {{ ADD_LAUNCH.grid }} 组、每组 {{ ADD_LAUNCH.block }} 个线程，<code>a</code> 里一共 {{ ADD_LAUNCH.grid * ADD_LAUNCH.block }} 个数，<code>a[j] = j + 1</code>。切换下面的选项对比「不排队一窝蜂写回」与「原子闸口一个接一个加」。</p>
 
     <div class="al__knobs">
-      <Knob label="往 out[0] 上加" :options="MODE_OPTIONS" v-model="mode" />
+      <Knob label="往 `out[0]` 上加" :options="MODE_OPTIONS" v-model="mode" />
     </div>
 
     <div class="al__code" data-hg-theme="dark" role="group" :aria-label="`${fileName} 的代码`">
@@ -386,7 +387,7 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? ADD_TOTAL) !== AD
         </div>
 
         <div class="al__target" :class="wrong ? 'is-wrong' : 'is-right'">
-          <span class="al__target-lbl">显存 out[0]</span>
+          <span class="al__target-lbl">显存 <code>out[0]</code></span>
           <strong :key="`al-out-${shownOut}`" class="al__target-val">{{ shownOut }}</strong>
           <span class="al__target-sub">
             <template v-if="curRow && curRow.op === 'atomic' && curTickItem">
@@ -442,7 +443,7 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? ADD_TOTAL) !== AD
           </div>
         </div>
 
-        <p class="al__micro-desc">{{ curRow.text }}</p>
+        <p class="al__micro-desc"><RichText :text="curRow.text" /></p>
       </section>
 
       <!-- 4 队的一句话列表只在「看 4 队总览」时出现；选中某一队时，那一队的说明已经写在上面格子下面，不再重复 -->
@@ -454,10 +455,10 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? ADD_TOTAL) !== AD
           @click="pickSquad(row.idx)"
         >
           <span class="al__who">{{ row.who }}</span>
-          <span>{{ row.text }}</span>
+          <span><RichText :text="row.text" /></span>
         </li>
       </ol>
-      <p class="al__readout" :class="{ 'is-wrong': wrong }" aria-live="polite">{{ readout }}</p>
+      <p class="al__readout" :class="{ 'is-wrong': wrong }" aria-live="polite"><RichText :text="readout" /></p>
       <p v-if="wrong" class="al__note">模拟器让小队一支接一支走，同一步写同一格时留下最后一个线程的。真卡上留下哪一个、几支小队谁先谁后，都说不准，可总有数被盖掉。</p>
     </template>
   </section>

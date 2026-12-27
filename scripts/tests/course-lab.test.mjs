@@ -11,6 +11,7 @@ import {
 } from '../../docs/course/lab.ts'
 import { CLOUD_PLATFORMS, platformLink, stepParts } from '../../docs/course/labPlatforms.ts'
 import { EXERCISE_LIST, STAGES, exerciseById, isPublished } from '../../docs/course/outline.ts'
+import { plainText } from '../../docs/course/richText.ts'
 import { memoryStorage } from '../../docs/course/storage.ts'
 import { missingErrorParts } from '../../docs/course/useChallenge.ts'
 
@@ -75,6 +76,11 @@ test('共享样例：星级求值和 hello_gpu.stars 的结果一致，凭证里
 test('共享样例：写错的规则两边都报错', () => {
   const ok = { checks: { passed: 1, total: 1 }, metrics: { median_ms: 1 } }
   for (const c of fixtures.invalid) assert.throws(() => evaluateStars(c.stars, ok), Error, c.name)
+})
+
+test('共享样例：星级说明去掉标记以后的文字，网页和 Notebook 的终端一样；大纲里的每一条都去得干净', () => {
+  for (const c of fixtures.texts) assert.equal(plainText(c.text), c.plain, c.name)
+  for (const [id, lab] of LAB_ITEMS) for (const star of lab.stars) assert.doesNotMatch(plainText(star.text), /[$`\\{}]/, id)
 })
 
 test('共享样例：Python 和 Node 编的码，网页都能解开、内容一样；网页编的码也能解回来', async () => {

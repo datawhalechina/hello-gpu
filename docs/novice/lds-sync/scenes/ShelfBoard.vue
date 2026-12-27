@@ -11,6 +11,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ParallelSwimlane from '@kit/ParallelSwimlane.vue'
 import type { Launch, SandboxStep } from '@kit/sandbox/run.ts'
 import { buildBlockTimeline, type TimelineEpoch } from '@kit/wave-view/swimlane.ts'
+import RichText from '@kit/RichText.vue'
 import type { RunResult } from '@sim/lockstep.ts'
 import { SHELF, WAVE, shelfBoard, spanText } from '../challenge.ts'
 
@@ -135,8 +136,8 @@ const halves = computed(() => {
   const slots = board.value?.slots ?? []
   if (!slots.length) return []
   return [
-    { squad: 0, title: '左半区 s[0..31]（小队 0 放）', slots: slots.slice(0, 32) },
-    { squad: 1, title: wavesInBlock.value > 1 ? '右半区 s[32..63]（小队 1 放）' : '右半区 s[32..63]（本组仅 32 线程，未用）', slots: slots.slice(32, 64) },
+    { squad: 0, title: '左半区 `s[0..31]`（小队 0 放）', slots: slots.slice(0, 32) },
+    { squad: 1, title: wavesInBlock.value > 1 ? '右半区 `s[32..63]`（小队 1 放）' : '右半区 `s[32..63]`（本组仅 32 线程，未用）', slots: slots.slice(32, 64) },
   ]
 })
 
@@ -145,7 +146,7 @@ const outHalves = computed(() => {
   const res: { label: string; cells: typeof out }[] = []
   for (let k = 0; k < out.length; k += WAVE) {
     const slice = out.slice(k, k + WAVE)
-    res.push({ label: `out[${slice[0].index}..${slice[slice.length - 1].index}]（小队 ${k / WAVE} 写）`, cells: slice })
+    res.push({ label: `\`out[${slice[0].index}..${slice[slice.length - 1].index}]\`（小队 ${k / WAVE} 写）`, cells: slice })
   }
   return res
 })
@@ -277,7 +278,7 @@ onBeforeUnmount(() => resizeObs?.disconnect())
 
 <template>
   <div ref="root" class="sb" :style="groupStyle">
-    <p v-if="!result" class="sb__empty">{{ emptyText }}</p>
+    <p v-if="!result" class="sb__empty"><RichText :text="emptyText" /></p>
 
     <template v-else-if="board">
       <div v-if="many" class="sb__pick" role="group" aria-label="看哪一组的货架">
@@ -308,7 +309,7 @@ onBeforeUnmount(() => resizeObs?.disconnect())
         <p class="sb__stat">{{ shelfStat }}</p>
 
         <div class="sb__half-hdrs">
-          <span v-for="h in halves" :key="h.squad" class="sb__half-lbl">{{ h.title }}</span>
+          <span v-for="h in halves" :key="h.squad" class="sb__half-lbl"><RichText :text="h.title" /></span>
         </div>
 
         <div class="sb__stage" data-sb-stage>
@@ -349,7 +350,7 @@ onBeforeUnmount(() => resizeObs?.disconnect())
         <p class="sb__stat">{{ outStat }}</p>
         <div class="sb__out-halves" :style="{ '--out-cols': outHalves.length }" aria-hidden="true">
           <div v-for="(part, k) in outHalves" :key="k" class="sb__out-col">
-            <span class="sb__half-lbl">{{ part.label }}</span>
+            <span class="sb__half-lbl"><RichText :text="part.label" /></span>
             <div class="sb__cells" :class="{ 'is-wide': wide }">
               <span v-for="c in part.cells" :key="c.index" class="sb__cell" :class="[`is-${c.state}`, { 'is-now': c.now }]">{{ c.value ?? '' }}</span>
             </div>

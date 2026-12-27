@@ -7,7 +7,7 @@
         "id": "novice-two-jobs", "kind": "estimate", "stages": ["novice-thousand-additions"],
         "q": "两张单子各 600 道题：甲单的题互不相关，乙单每道题都要用上一道的得数。教授做一道要 1 秒，学徒做一道要 5 秒。每张单子交给 1 位教授快，还是交给 600 个学徒快？",
         "options": [
-          { "label": "两张都是学徒快：人多", "why": "乙单只能一道接一道做，600 个学徒也只能轮流动笔：600 × 5 = 3000 秒，教授只要 600 秒。" },
+          { "label": "两张都是学徒快：人多", "why": "乙单只能一道接一道做，600 个学徒也只能轮流动笔：$600 \\times 5 = 3000$ 秒，教授只要 600 秒。" },
           { "label": "两张都是教授快：他算得快", "why": "甲单的题互不相关，600 个学徒同时动笔，5 秒就做完；教授一道接一道，要 600 秒。" },
           { "label": "甲单学徒快，乙单教授快", "correct": true, "why": "甲单拆得开：学徒 5 秒，教授 600 秒。乙单每道都要等上一道，拆不开：学徒 3000 秒，教授 600 秒。" },
           { "label": "两张一样快：题目一样多", "why": "题目一样多，能不能同时做却不一样：甲单拆得开，乙单每一步都要等上一步。" }
@@ -25,7 +25,7 @@
       },
       {
         "id": "novice-who-writes", "kind": "code", "stages": ["novice-assign-threads", "novice-thread-groups"],
-        "q": "n = 10，每组 4 个线程（blockDim.x = 4），派了 3 组。第 2 组（blockIdx.x = 2）里排第 3 的线程（threadIdx.x = 3）做什么？",
+        "q": "$n = 10$，每组 4 个线程（`blockDim.x = 4`），派了 3 组。第 2 组（`blockIdx.x = 2`）里排第 3 的线程（`threadIdx.x = 3`）做什么？",
         "code": {
           "hip": [
             "__global__ void twice(float* a, float* c, int n) {",
@@ -44,15 +44,15 @@
           ]
         },
         "options": [
-          { "label": "写 c[3]", "why": "这是只拿 threadIdx.x 当下标。每组都从 0 数起，3 组里排第 3 的线程会去抢同一格。" },
-          { "label": "写 c[5]", "why": "这是 blockIdx.x + threadIdx.x，少乘了每组的线程数。" },
-          { "label": "写 c[11]", "why": "全局下标确实是 2 × 4 + 3 = 11，可 c 只有 10 格，边界检查 i < n 不让它写。" },
-          { "label": "什么都不做", "correct": true, "why": "全局下标是 2 × 4 + 3 = 11，不小于 n = 10，边界检查让它什么都不写。" }
+          { "label": "写 `c[3]`", "why": "这是只拿 `threadIdx.x` 当下标。每组都从 0 数起，3 组里排第 3 的线程会去抢同一格。" },
+          { "label": "写 `c[5]`", "why": "这是 `blockIdx.x + threadIdx.x`，少乘了每组的线程数。" },
+          { "label": "写 `c[11]`", "why": "全局下标确实是 $2 \\times 4 + 3 = 11$，可 `c` 只有 10 格，边界检查 `i < n` 不让它写。" },
+          { "label": "什么都不做", "correct": true, "why": "全局下标是 $2 \\times 4 + 3 = 11$，不小于 $n = 10$，边界检查让它什么都不写。" }
         ]
       },
       {
         "id": "novice-split-path", "kind": "code", "stages": ["novice-wavefront", "novice-divergence"],
-        "q": "每组 64 个线程，相邻的 32 个线程编成一个 wavefront，同一时刻执行同一行。把条件 t % 2 == 0 换成 t < 32，每个 wavefront 花在 if、else 两段上的步数会怎样？按一行一步算。",
+        "q": "每组 64 个线程，相邻的 32 个线程编成一个 wavefront，同一时刻执行同一行。把条件 `t % 2 == 0` 换成 `t < 32`，每个 wavefront 花在 if、else 两段上的步数会怎样？按一行一步算。",
         "code": {
           "hip": [
             "__global__ void k(float* a) {",
@@ -79,9 +79,9 @@
           ]
         },
         "options": [
-          { "label": "减半：每个 wavefront 只走一段", "correct": true, "why": "换成 t < 32 以后，t = 0～31 这个 wavefront 整队走 if，t = 32～63 整队走 else，各走 2 步。原来每个 wavefront 里两种线程都有，两段都要走，共 4 步。" },
-          { "label": "不变：两种条件都是一半线程走 if", "why": "一半对一半没错，可 wavefront 是 32 个相邻的线程。t % 2 == 0 让每个 wavefront 里两种线程都有，两段都要走。" },
-          { "label": "翻倍：后一个 wavefront 要等前一个走完", "why": "两个 wavefront 各走各的，不互相等。t < 32 让每个 wavefront 里的线程意见一致，只走一段。" },
+          { "label": "减半：每个 wavefront 只走一段", "correct": true, "why": "换成 `t < 32` 以后，$t$ 从 0 到 31 的这个 wavefront 整队走 if，32 到 63 的整队走 else，各走 2 步。原来每个 wavefront 里两种线程都有，两段都要走，共 4 步。" },
+          { "label": "不变：两种条件都是一半线程走 if", "why": "一半对一半没错，可 wavefront 是 32 个相邻的线程。`t % 2 == 0` 让每个 wavefront 里两种线程都有，两段都要走。" },
+          { "label": "翻倍：后一个 wavefront 要等前一个走完", "why": "两个 wavefront 各走各的，不互相等。`t < 32` 让每个 wavefront 里的线程意见一致，只走一段。" },
           { "label": "不变：GPU 会把走同一段的线程自动凑成一队", "why": "wavefront 在开工前就按 threadIdx.x 排好了，每 32 个相邻线程一队，不会按分支重新凑。" }
         ]
       },
@@ -99,18 +99,18 @@
         "id": "novice-block-sum", "kind": "choice", "stages": ["novice-lds-sync", "novice-reduction"],
         "q": "一组 256 个线程，要把这一组的 256 个数加起来。哪种做法又对又快？",
         "options": [
-          { "label": "每个线程直接 out[0] = out[0] + a[t]", "why": "好几个线程同时读到同一个旧的 out[0]，各加各的再写回，有人加的数被盖掉。这是数据竞争。" },
+          { "label": "每个线程直接 `out[0] = out[0] + a[t]`", "why": "好几个线程同时读到同一个旧的 `out[0]`，各加各的再写回，有人加的数被盖掉。这是数据竞争。" },
           { "label": "让 0 号线程一个人从头加到尾", "why": "结果对，可 255 次加法一个接一个做，其余 255 个线程都闲着。" },
-          { "label": "每个线程用原子操作把 a[t] 加到 out[0] 上", "why": "结果对，可同一个地址上的原子加只能一个一个排队，256 次就排 256 个。" },
+          { "label": "每个线程用原子操作把 `a[t]` 加到 `out[0]` 上", "why": "结果对，可同一个地址上的原子加只能一个一个排队，256 次就排 256 个。" },
           { "label": "放进 LDS 两两相加，每轮参与的线程减半，每轮结束全组同步一次", "correct": true, "why": "8 轮就加完（256 → 128 → … → 1）。同步保证下一轮读到的都是上一轮加好的数。" },
           { "label": "放进 LDS 两两相加，每轮参与的线程减半，轮与轮之间不同步，省时间", "why": "不同步时，有的线程可能先跑进下一轮，读到还没加好的数，结果时对时错。" }
         ]
       },
       {
         "id": "novice-too-fast", "kind": "estimate", "stages": ["novice-timing"],
-        "q": "vector add 处理 1 亿个 float：读 a、b，写 c，一共要搬 1.2 GB。程序记下时间，启动 kernel，马上再记一次时间，相差 0.02 ms。假设这张卡的显存每秒最多搬 600 GB。这个 0.02 ms 能信吗？",
+        "q": "vector add 处理 1 亿个 float：读 $a$、$b$，写 $c$，一共要搬 1.2 GB。程序记下时间，启动 kernel，马上再记一次时间，相差 0.02 ms。假设这张卡的显存每秒最多搬 600 GB。这个 0.02 ms 能信吗？",
         "options": [
-          { "label": "能信：GPU 线程多，1 亿个数一下就算完", "why": "按 0.02 ms 算，有效带宽是 1.2 GB ÷ 0.02 ms = 6 万 GB/s，是显存最快速度的 100 倍，搬不了这么快。" },
+          { "label": "能信：GPU 线程多，1 亿个数一下就算完", "why": "按 0.02 ms 算，有效带宽是 $\\text{1.2 GB} / \\text{0.02 ms} = \\text{6 万 GB/s}$，是显存最快速度的 100 倍，搬不了这么快。" },
           { "label": "不能信：CPU 启动 kernel 后不等它算完", "correct": true, "why": "kernel 是异步启动的，测到的只是把它交出去的时间。第二次记时间之前先等 GPU 算完（同步），测到的才是 kernel 的时间。" },
           { "label": "能信：数据都在缓存里，读缓存比读显存快", "why": "1.2 GB 比缓存大得多，装不下；何况这是第一次运行，数据还在显存里。" },
           { "label": "不能信：第一次运行要预热，多跑几次取平均就准了", "why": "预热能排掉只发生一次的开销，可这里的毛病是没等 GPU 算完。不同步，跑多少次测到的都只是启动。" }
@@ -140,7 +140,7 @@
       },
       {
         "id": "forge-accept-or-not", "kind": "choice", "stages": ["forge-first-real-kernel", "forge-reliable-loop"],
-        "q": "Agent 交来一个候选 kernel：在 n = 4096 上和 torch 的结果一致，比旧版快 3%。同一个版本反复测，耗时上下波动约 5%。该接受吗？",
+        "q": "Agent 交来一个候选 kernel：在 $n = 4096$ 上和 torch 的结果一致，比旧版快 3%。同一个版本反复测，耗时上下波动约 5%。该接受吗？",
         "options": [
           { "label": "接受：结果和 torch 一致，又快了 3%", "why": "3% 落在 5% 的波动里，可能只是噪声。只测了 4096 一个长度，凑不成整组的长度没有校验。" },
           { "label": "接受：再测一次，如果还是更快就行", "why": "再测一次也只多一个样本，波动照样能让它看起来快。要新旧两版交替测很多轮再比。" },
@@ -177,32 +177,32 @@
       },
       {
         "id": "forge-three-kernels", "kind": "estimate", "stages": ["forge-behind-pytorch", "forge-fusion"],
-        "q": "x 是显存里的 1 亿个 float32（0.4 GB）。y = torch.relu(x * 2 + 1) 照常一个算子一个算子地执行，GPU 一共要读写多少字节？写成一个融合 kernel 呢？",
+        "q": "`x` 是显存里的 1 亿个 float32（0.4 GB）。`y = torch.relu(x * 2 + 1)` 照常一个算子一个算子地执行，GPU 一共要读写多少字节？写成一个融合 kernel 呢？",
         "options": [
-          { "label": "两种都是 0.8 GB：都只读 x、写 y", "why": "照常执行时，x * 2 和 + 1 的结果都要先写进显存，下一个 kernel 再读出来。" },
+          { "label": "两种都是 0.8 GB：都只读 `x`、写 `y`", "why": "照常执行时，`x * 2` 和 `+ 1` 的结果都要先写进显存，下一个 kernel 再读出来。" },
           { "label": "照常 1.2 GB，融合后 0.4 GB", "why": "这是只数了读、没数写。每个 kernel 都要读一遍、写一遍。" },
-          { "label": "照常 2.4 GB，融合后 0.8 GB", "correct": true, "why": "照常是三个 kernel：乘、加、relu，每个读 0.4 GB、写 0.4 GB，中间结果写进显存又读出来。融合后只读一遍 x、写一遍 y。" },
+          { "label": "照常 2.4 GB，融合后 0.8 GB", "correct": true, "why": "照常是三个 kernel：乘、加、relu，每个读 0.4 GB、写 0.4 GB，中间结果写进显存又读出来。融合后只读一遍 `x`、写一遍 `y`。" },
           { "label": "两种都是 2.4 GB：融合只省了启动次数", "why": "融合省掉的主要是中间结果的读写。逐元素运算受访存限制，字节少了三分之二，耗时也跟着降。" }
         ]
       },
       {
         "id": "forge-rmsnorm-plan", "kind": "choice", "stages": ["forge-reduction-practice", "forge-norm"],
-        "q": "RMSNorm：y = x ÷ sqrt(mean(x²) + ε) × w。每行 4096 个数，交给一个 256 线程的 block。哪种写法最快？",
+        "q": "RMSNorm：$y = x / \\sqrt{\\operatorname{mean}(x^2) + \\varepsilon} \\cdot w$。每行 4096 个数，交给一个 256 线程的 block。哪种写法最快？",
         "options": [
-          { "label": "三个 kernel：先算 x²，再求每行的均值，最后算 y", "why": "x² 和均值都要写进显存再读回来，x 也要读两遍。这个算子受访存限制，多搬的就是多花的时间。" },
-          { "label": "一个 kernel：x 读进寄存器，块内归约出平方和，再算 y", "correct": true, "why": "x 只从显存读一遍，y 写一遍。归约在 block 里做完（wave 内先合，再经 LDS 合），不用等别的 block。" },
-          { "label": "两个 kernel：先把每个数的 x² 原子加到这一行的和上，再算 y", "why": "同一个地址上的原子加只能排队做；第二个 kernel 还要把 x 从显存再读一遍。" },
-          { "label": "一个 kernel，只让 0 号线程循环算平方和，再算整行的 y", "why": "4096 个数一个接一个加，block 里其余 255 个线程都闲着。" }
+          { "label": "三个 kernel：先算 $x^2$，再求每行的均值，最后算 $y$", "why": "$x^2$ 和均值都要写进显存再读回来，$x$ 也要读两遍。这个算子受访存限制，多搬的就是多花的时间。" },
+          { "label": "一个 kernel：$x$ 读进寄存器，块内归约出平方和，再算 $y$", "correct": true, "why": "$x$ 只从显存读一遍，$y$ 写一遍。归约在 block 里做完（wave 内先合，再经 LDS 合），不用等别的 block。" },
+          { "label": "两个 kernel：先把每个数的 $x^2$ 原子加到这一行的和上，再算 $y$", "why": "同一个地址上的原子加只能排队做；第二个 kernel 还要把 $x$ 从显存再读一遍。" },
+          { "label": "一个 kernel，只让 0 号线程循环算平方和，再算整行的 $y$", "why": "4096 个数一个接一个加，block 里其余 255 个线程都闲着。" }
         ]
       },
       {
         "id": "forge-softmax-overflow", "kind": "estimate", "stages": ["forge-softmax"],
-        "q": "一行 logits 是 [80, 90, 100]，用 float32 直接算 exp(x) ÷ sum(exp(x))，不先减最大值。float32 能表示的最大数约 3.4 × 10³⁸。算出来是什么？",
+        "q": "一行 logits 是 [80, 90, 100]，用 float32 直接算 $e^{x_i} / \\sum_j e^{x_j}$，不先减最大值。float32 能表示的最大数约 $3.4 \\times 10^{38}$。算出来是什么？",
         "options": [
-          { "label": "约 [0, 0.00005, 0.99995]，和先减最大值一样", "why": "exp(90) 约 1.2 × 10³⁹，已经超过 float32 的上限，变成了 inf。先减最大值时算的是 exp(−20)、exp(−10)、exp(0)，不会溢出。" },
+          { "label": "约 [0, 0.00005, 0.99995]，和先减最大值一样", "why": "$e^{90}$ 约 $1.2 \\times 10^{39}$，已经超过 float32 的上限，变成了 inf。先减最大值时算的是 $e^{-20}$、$e^{-10}$、$e^0$，不会溢出。" },
           { "label": "程序报错停下", "why": "浮点溢出不报错，安安静静地变成 inf，再传成 NaN。所以要先减最大值，再用各种输入校验。" },
           { "label": "[0, 0, 1]：太大的数被压成最大值", "why": "溢出得到的是 inf，不是最大的有限数。inf 再参与除法，得到的是 NaN，不是 1。" },
-          { "label": "[0, NaN, NaN]", "correct": true, "why": "exp(80) 约 5.5 × 10³⁴，还表示得了；exp(90)、exp(100) 溢出成 inf，和也是 inf。有限数 ÷ inf 得 0，inf ÷ inf 得 NaN。" }
+          { "label": "[0, NaN, NaN]", "correct": true, "why": "$e^{80}$ 约 $5.5 \\times 10^{34}$，还表示得了；$e^{90}$、$e^{100}$ 溢出成 inf，和也是 inf。$\\text{有限数} / \\text{inf}$ 得 0，$\\text{inf} / \\text{inf}$ 得 NaN。" }
         ]
       },
       {
@@ -219,7 +219,7 @@
     { "zone": "trial", "questions": [
       {
         "id": "trial-scalar-vector", "kind": "code", "stages": ["trial-rdna4-microarch", "trial-read-isa"],
-        "q": "下面是一段示意的 RDNA 汇编，算全局下标 i = blockIdx.x × blockDim.x + threadIdx.x。s15 里是 blockIdx.x，s2 里是 blockDim.x，v0 里是 threadIdx.x，结果放在 v1。为什么乘法用 s_ 开头的指令，加法用 v_ 开头的指令？",
+        "q": "下面是一段示意的 RDNA 汇编，算全局下标 `i = blockIdx.x * blockDim.x + threadIdx.x`。`s15` 里是 `blockIdx.x`，`s2` 里是 `blockDim.x`，`v0` 里是 `threadIdx.x`，结果放在 `v1`。为什么乘法用 `s_` 开头的指令，加法用 `v_` 开头的指令？",
         "code": {
           "asm": [
             "s_mul_i32     s2, s15, s2    ; blockIdx.x × blockDim.x",
@@ -245,22 +245,22 @@
       },
       {
         "id": "trial-bank-conflict", "kind": "estimate", "stages": ["trial-memory-advanced"],
-        "q": "假设 LDS 有 32 个 bank，每个 4 字节宽，相邻的 4 字节依次落在相邻的 bank 上。一个 32 × 32 的 float 矩阵按行存在 LDS 里，wave32 的第 k 个 lane 读第 k 行第 0 列。这次读要分几轮？每行末尾多留一个空位（每行 33 个 float）以后呢？",
+        "q": "假设 LDS 有 32 个 bank，每个 4 字节宽，相邻的 4 字节依次落在相邻的 bank 上。一个 32 × 32 的 float 矩阵按行存在 LDS 里，wave32 的第 $k$ 个 lane 读第 $k$ 行第 0 列。这次读要分几轮？每行末尾多留一个空位（每行 33 个 float）以后呢？",
         "options": [
           { "label": "1 轮；留空位后还是 1 轮", "why": "32 个 lane 读的地址各不相同，可都落在同一个 bank 上，一个 bank 一轮只能读一个字。" },
-          { "label": "32 轮；留空位后还是 32 轮", "why": "多一个空位，第 k 行的开头就往后错开 k 个 bank，32 行的第 0 列正好铺满 32 个 bank。" },
+          { "label": "32 轮；留空位后还是 32 轮", "why": "多一个空位，第 $k$ 行的开头就往后错开 $k$ 个 bank，32 行的第 0 列正好铺满 32 个 bank。" },
           { "label": "2 轮；留空位后 1 轮", "why": "冲突的路数等于挤在同一个 bank 上的 lane 数，这里 32 个 lane 全在一个 bank 上。" },
-          { "label": "32 轮；留空位后 1 轮", "correct": true, "why": "每行 128 字节，正好绕 32 个 bank 一圈，第 0 列全落在同一个 bank，只能分 32 轮。每行 33 个以后，第 k 行第 0 列落在第 k 个 bank，一轮读完。" }
+          { "label": "32 轮；留空位后 1 轮", "correct": true, "why": "每行 128 字节，正好绕 32 个 bank 一圈，第 0 列全落在同一个 bank，只能分 32 轮。每行 33 个以后，第 $k$ 行第 0 列落在第 $k$ 个 bank，一轮读完。" }
         ]
       },
       {
         "id": "trial-wave-sum", "kind": "estimate", "stages": ["trial-wave-cooperation"],
-        "q": "一个 wave32 要把 32 个 lane 各自的数加起来，用跨 lane 操作，不经过 LDS：每一步，每个 lane 从隔 d 个的 lane 取一个数加上，d 从 16 开始每步减半。要几步？中间要不要 barrier？",
+        "q": "一个 wave32 要把 32 个 lane 各自的数加起来，用跨 lane 操作，不经过 LDS：每一步，每个 lane 从隔 $d$ 个的 lane 取一个数加上，$d$ 从 16 开始每步减半。要几步？中间要不要 barrier？",
         "options": [
           { "label": "31 步，不要 barrier", "why": "31 次是一个接一个加的次数。这里每一步 32 个 lane 同时加，要合的数每步减半。" },
-          { "label": "5 步，不要 barrier", "correct": true, "why": "d = 16、8、4、2、1，5 步合完。同一个 wave 的 lane 一起执行同一条指令，跨 lane 操作直接交换数据，不用等别的 wave。" },
+          { "label": "5 步，不要 barrier", "correct": true, "why": "$d$ 依次取 16、8、4、2、1，5 步合完。同一个 wave 的 lane 一起执行同一条指令，跨 lane 操作直接交换数据，不用等别的 wave。" },
           { "label": "5 步，每步之后都要 barrier", "why": "barrier 是让一个 block 里的几个 wave 等齐用的。这里只有一个 wave，它的 lane 本来就一起执行。" },
-          { "label": "16 步：每步合并一对数", "why": "每一步所有 lane 一起加，不是一对一对地来。数的个数每步减半，log₂32 = 5 步。" }
+          { "label": "16 步：每步合并一对数", "why": "每一步所有 lane 一起加，不是一对一对地来。数的个数每步减半，$\\log_2 32 = 5$ 步。" }
         ]
       },
       {
@@ -275,12 +275,12 @@
       },
       {
         "id": "trial-online-softmax", "kind": "estimate", "stages": ["trial-attention"],
-        "q": "在线 softmax 一块一块地读一行。读完前两块时，最大值 m = 5，指数和 l = Σ exp(x − 5) = 3.0。第三块只有一个数：8。更新以后 l 约等于多少？",
+        "q": "在线 softmax 一块一块地读一行。读完前两块时，最大值 $m = 5$，指数和 $l = \\sum e^{x-5} = 3.0$。第三块只有一个数：8。更新以后 $l$ 约等于多少？",
         "options": [
-          { "label": "约 1.15", "correct": true, "why": "最大值变成 8，旧的和要乘 exp(5 − 8) ≈ 0.05 换算到新的基准：3.0 × 0.05 + exp(8 − 8) ≈ 0.15 + 1 = 1.15。前两块不用重读。" },
-          { "label": "4.0", "why": "这是直接 3.0 + exp(8 − 8)。旧的和是按 m = 5 算的，基准变了，要先乘 exp(5 − 8)。" },
-          { "label": "约 61.3", "why": "换算方向反了：旧的和要乘 exp(旧最大值 − 新最大值) = exp(−3)，不是 exp(3)。" },
-          { "label": "约 0.15", "why": "只换算了旧的和，忘了加上第三块的 exp(8 − 8) = 1。" }
+          { "label": "约 1.15", "correct": true, "why": "最大值变成 8，旧的和要乘 $e^{5-8} \\approx 0.05$ 换算到新的基准：$3.0 \\times 0.05 + e^{8-8} \\approx 0.15 + 1 = 1.15$。前两块不用重读。" },
+          { "label": "4.0", "why": "这是直接 $3.0 + e^{8-8}$。旧的和是按 $m = 5$ 算的，基准变了，要先乘 $e^{5-8}$。" },
+          { "label": "约 61.3", "why": "换算方向反了：旧的和要乘 $e^{5-8} = e^{-3}$（指数是旧最大值减新最大值），不是 $e^3$。" },
+          { "label": "约 0.15", "why": "只换算了旧的和，忘了加上第三块的 $e^{8-8} = 1$。" }
         ]
       },
       {

@@ -8,6 +8,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { SPEC_PEAK, msText, powerText, sig } from '../../roofline/roofline.ts'
 import { bytesText } from '../../trusted-timing/timing.ts'
 import { GELU_OUTPUT, GELU_STEPS, KERNEL_COUNTS, KERNEL_COUNT_DEFAULT, STEPS_N, fusePlan, moveUs, passTotals } from '../trace.ts'
@@ -32,7 +33,7 @@ const readout = computed(() => {
     + `按 ${SPEC_PEAK.gbps} GB/s 算，最快 ${msText(ms)}`
   return middle.length
     ? `${head}，是一个 kernel 算完（${msText(BEST_MS)}）的 ${sig(passes / BEST.passes)} 倍。写回显存、又读回来的中间结果：${middle.join('、')}。`
-    : `${head}。中间结果都留在 kernel 里，显存只读 x、只写 y。`
+    : `${head}。中间结果都留在 kernel 里，显存只读 \`x\`、只写 \`y\`。`
 })
 </script>
 
@@ -43,7 +44,7 @@ const readout = computed(() => {
       <strong :id="titleId" class="pc__title">GELU 拆成几个 kernel</strong>
     </header>
     <p class="pc__rules">
-      x 是 {{ powerText(26) }} 个 FP32 数（{{ bytesText(ARRAY_BYTES) }}），每个中间结果也这么大。每个 kernel 从显存读进它要的数组，算完把后面还要用的写回去。
+      <code>x</code> 是 <RichText :text="powerText(26)" /> 个 FP32 数（{{ bytesText(ARRAY_BYTES) }}），每个中间结果也这么大。每个 kernel 从显存读进它要的数组，算完把后面还要用的写回去。
     </p>
 
     <div class="pc__knobs">
@@ -84,7 +85,7 @@ const readout = computed(() => {
       </template>
     </div>
 
-    <p class="pc__readout" aria-live="polite">{{ readout }}</p>
+    <p class="pc__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="pc__verdict">每切开一刀，切口上的中间结果就要写回显存、再读出来一遍。这几步都归带宽管，遍数多几倍，耗时也差不多多几倍。</p>
     <p class="pc__note">实心方块是读、空心是写，每块 {{ bytesText(ARRAY_BYTES) }}。耗时是示意：按 {{ SPEC_PEAK.device }} 的标称带宽算最快多久，真卡上的数看 Notebook 里的 trace。</p>
   </section>

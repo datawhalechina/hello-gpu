@@ -8,6 +8,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { K, LANES, ROW, roundsOf, type Pair } from '../rounds.ts'
 
 const titleId = `${useId()}-title`
@@ -67,7 +68,7 @@ const rowLabel = computed(() => `这一行：${ROW.map((v, c) => `第 ${c} 列 $
       <strong :id="titleId" class="kr__title">一行找 {{ K }} 轮</strong>
       <span class="kr__tag">示意</span>
     </header>
-    <p class="kr__rules">一组 {{ LANES }} 个线程，线程 t 手里是第 t、t + {{ LANES }}、t + {{ 2 * LANES }} 列。每一轮先在自己手里找最大的，带上列号；再两两合，数大的赢，一样大时列号小的赢；最后敲掉找到的那一个。</p>
+    <p class="kr__rules">一组 {{ LANES }} 个线程，线程 <RichText text="$t$" /> 手里是第 <RichText :text="`$t$、$t + ${LANES}$、$t + ${2 * LANES}$`" /> 列。每一轮先在自己手里找最大的，带上列号；再两两合，数大的赢，一样大时列号小的赢；最后敲掉找到的那一个。</p>
 
     <div class="kr__knobs">
       <Knob label="第几轮" :min="1" :max="K" unit="轮" v-model="round" />

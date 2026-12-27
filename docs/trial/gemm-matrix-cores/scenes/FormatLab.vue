@@ -10,10 +10,11 @@
 import { computed, ref, useId } from 'vue'
 import { withBase } from 'vitepress'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { archiveHref } from '@course/labArchive.ts'
 import { HARDWARE_DEVICES, formatParam } from '@course/hardware.ts'
 import {
-  FORMATS, HERE, PER_CLOCK, STORE_CHOICES, errorText, formatById, maxOf, minSubnormalOf, numText, peakOf, power, roundTo,
+  FORMATS, HERE, PER_CLOCK, STORE_CHOICES, errorText, formatById, maxOf, minSubnormalOf, numText, peakOf, errorTex, roundTo,
   spacingAtOne, speedText, storedText, type Format,
 } from '../matrix.ts'
 
@@ -45,7 +46,7 @@ const rows = computed(() => FORMATS.map((f) => {
   const stored = f.bits ? roundTo(f, value.value) : null
   const max = f.bits ? storedText(maxOf(f)) : '127'
   let storedLine: string
-  if (!stored) storedLine = '要先缩放：hg.formats 按绝对值最大的数缩放到 127 再取整'
+  if (!stored) storedLine = '要先缩放：`hg.formats` 按绝对值最大的数缩放到 127 再取整'
   else if (stored.value === null) storedLine = `存不下：超出最大的 ${max}（没有 inf）`
   else if (stored.overflow) storedLine = `inf：超出最大的 ${max}`
   else if (stored.underflow) storedLine = `0：比最小的次正规数（${storedText(minSubnormalOf(f))}）的一半还小`
@@ -60,7 +61,7 @@ const rows = computed(() => FORMATS.map((f) => {
     bits: f.bits,
     max,
     // 1 和比它大的下一个数差 2 的「负尾数位数」次方
-    spacing: f.bits ? `${power(-f.bits.man, 2)} ≈ ${spacingAtOne(f) < 0.001 ? errorText(spacingAtOne(f)) : numText(spacingAtOne(f))}` : '1',
+    spacing: f.bits ? `$2^{${-f.bits.man}} \\approx ${spacingAtOne(f) < 0.001 ? errorTex(spacingAtOne(f)) : numText(spacingAtOne(f))}$` : '1',
     storedLine,
     error: errorText(run.error),
     time: f.id === 'FP32' ? `${run.ms} ms` : `${run.ms} ms（速度是 FP32 的 ${speedText(FP32_MS, run.ms)} 倍）`,
@@ -91,7 +92,7 @@ const readout = computed(() => {
       <strong :id="titleId" class="fl__title">六种格式：位数、范围、误差和速度</strong>
       <span class="fl__tag">存数是算的 · 峰值出自产品页 · 误差和耗时是参考机器上测的</span>
     </header>
-    <p class="fl__rules">每一行一种格式：A、B 用它存，一个数存进去再读出来是几；参考机器上矩阵乘的误差、耗时和产品页的峰值写在后面。WMMA 的累加都用 FP32（INT8 用 32 位整数）。</p>
+    <p class="fl__rules">每一行一种格式：<RichText text="$A$、" /><RichText text="$B$" /> 用它存，一个数存进去再读出来是几；参考机器上矩阵乘的误差、耗时和产品页的峰值写在后面。WMMA 的累加都用 FP32（INT8 用 32 位整数）。</p>
 
     <div class="fl__knobs">
       <Knob label="存哪个数" :options="VALUE_OPTIONS" v-model="value" />
@@ -112,11 +113,11 @@ const readout = computed(() => {
           <span class="fl__seg is-int" :style="{ flexGrow: 8 }" aria-hidden="true">8 位整数</span>
         </div>
         <dl class="fl__facts">
-          <div><dt>最大</dt><dd>{{ r.max }}</dd></div>
-          <div><dt>1 附近的间隔</dt><dd>{{ r.spacing }}</dd></div>
-          <div class="is-wide"><dt>存 {{ value }}</dt><dd>{{ r.storedLine }}</dd></div>
-          <div><dt>矩阵乘的误差</dt><dd>{{ r.error }}</dd></div>
-          <div class="is-wide"><dt>{{ N }}³ 的耗时</dt><dd>{{ r.time }}</dd></div>
+          <div><dt>最大</dt><dd><RichText :text="r.max" /></dd></div>
+          <div><dt>1 附近的间隔</dt><dd><RichText :text="r.spacing" /></dd></div>
+          <div class="is-wide"><dt>存 {{ value }}</dt><dd><RichText :text="r.storedLine" /></dd></div>
+          <div><dt>矩阵乘的误差</dt><dd><RichText :text="r.error" /></dd></div>
+          <div class="is-wide"><dt><RichText :text="`$${N}^3$`" /> 的耗时</dt><dd>{{ r.time }}</dd></div>
           <div class="is-wide">
             <dt>峰值</dt>
             <dd class="fl__peak">
@@ -128,7 +129,7 @@ const readout = computed(() => {
       </li>
     </ul>
 
-    <p class="fl__readout" aria-live="polite">{{ readout }}</p>
+    <p class="fl__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="fl__note">
       位数和范围按 ISA 7.5 节和 IEEE 754；存数先存成 FP32，再就近舍入（一样近取偶数），同 PyTorch 的 .to()。「矩阵乘的误差」和耗时出自这一关的<a :href="RUN_HREF">参考记录</a>（{{ REF_NAME }}，HIP 版；Triton 版跑的是同一段 hg.formats）：两个 {{ N }} × {{ N }} 的标准正态矩阵，误差和按 FP64 乘的结果比，FP8、BF8、INT8 先按绝对值最大的数缩放；你的卡上以 Notebook 打印的为准。峰值是 RX 9070 XT 产品页的标称值，BF16 按 GPUOpen 的每时钟吞吐（和 FP16 一样）推算。
     </p>

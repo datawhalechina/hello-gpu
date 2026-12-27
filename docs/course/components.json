@@ -74,6 +74,11 @@
       "behavior": "默认折叠"
     },
     {
+      "name": "RichText",
+      "use": "一句话里的公式和代码：`$…$`、`$$…$$` 按 LaTeX 渲染，反引号里的按代码显示",
+      "behavior": "正文 Markdown 直接写公式，不用它；组件里的字符串、Markdown 里的 HTML 标签内用它"
+    },
+    {
       "name": "LangCode",
       "use": "新手村按写法偏好显示 HIP / Python 代码块",
       "behavior": "—"

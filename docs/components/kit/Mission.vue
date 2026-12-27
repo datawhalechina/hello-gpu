@@ -18,7 +18,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { MAX_STARS_AFTER_ANSWER } from '@course/progress.ts'
 import { exerciseById } from '@course/outline.ts'
+import { plainText } from '@course/richText.ts'
 import { useProgress } from '@course/useProgress.ts'
+import RichText from './RichText.vue'
 
 const props = withDefaults(defineProps<{
   /** 关卡 id（outline.json 里的那个），用它从存档里读已经拿到的星；副本页写副本 id（dungeon-…）。 */
@@ -45,7 +47,7 @@ const rows = computed(() => props.stars.map((label, index) => ({
 })))
 
 const summary = computed(
-  () => `${scope.value}任务：${props.goal} 星级标准 ${props.stars.length} 条，已获得 ${earned.value.length} 颗星。`,
+  () => `${scope.value}任务：${plainText(props.goal)} 星级标准 ${props.stars.length} 条，已获得 ${earned.value.length} 颗星。`,
 )
 
 /**
@@ -71,7 +73,7 @@ onMounted(() => {
 <template>
   <section class="hg-mission" :aria-label="summary">
     <span class="hg-mission__eyebrow" aria-hidden="true">MISSION</span>
-    <p class="hg-mission__goal">{{ goal }}</p>
+    <p class="hg-mission__goal"><RichText :text="goal" /></p>
 
     <ul v-if="rows.length" class="hg-mission__stars">
       <li
@@ -82,7 +84,7 @@ onMounted(() => {
         :style="{ '--hg-star-delay': `${row.index * 150}ms` }"
       >
         <span class="hg-mission__star" aria-hidden="true">{{ row.earned ? '★' : '☆' }}</span>
-        <span class="hg-mission__label">{{ row.label }}</span>
+        <span class="hg-mission__label"><RichText :text="row.label" /></span>
         <span class="hg-mission__state">{{ row.earned ? '已获得' : '未获得' }}</span>
       </li>
     </ul>

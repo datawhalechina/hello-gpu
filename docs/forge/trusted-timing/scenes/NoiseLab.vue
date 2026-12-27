@@ -10,6 +10,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   BASE_MS,
   FIRST_CALL_EXTRA_MS,
@@ -76,7 +77,7 @@ const ROWS: { label: string; key: Exclude<keyof RunStats, 'samples'>; digits: nu
   { label: '中位数', key: 'median', digits: 3 },
   { label: 'p10', key: 'p10', digits: 3 },
   { label: 'p90', key: 'p90', digits: 3 },
-  { label: 'p10 ÷ p90', key: 'spread', digits: 2 },
+  { label: '$\\mathrm{p10} / \\mathrm{p90}$', key: 'spread', digits: 2 },
 ]
 const table = computed(() => ROWS.map((row) => ({ ...row, values: runs.value.map((r) => r[row.key].toFixed(row.digits)) })))
 
@@ -106,7 +107,7 @@ const readout = computed(() => {
   return [
     `只测一次：两轮的第一个样本差 ${pct(gapFirst)}。测 ${repeat.value} 次取中位数：两轮差 ${pct(gapMed)}。`,
     whyText(a, gapFirst, gapMed),
-    `p10 ÷ p90：第一轮 ${a.spread.toFixed(2)}，第二轮 ${b.spread.toFixed(2)}；越接近 1 越稳，挑战的 ★2 要它不小于 0.9。`,
+    `$\\mathrm{p10} / \\mathrm{p90}$：第一轮 ${a.spread.toFixed(2)}，第二轮 ${b.spread.toFixed(2)}；越接近 1 越稳，挑战的 ★2 要它不小于 0.9。`,
   ]
 })
 </script>
@@ -166,14 +167,14 @@ const readout = computed(() => {
       </thead>
       <tbody>
         <tr v-for="row in table" :key="row.key" :class="{ 'is-median': row.key === 'median' }">
-          <th scope="row">{{ row.label }}</th>
+          <th scope="row"><RichText :text="row.label" /></th>
           <td v-for="(value, k) in row.values" :key="k">{{ value }}</td>
         </tr>
       </tbody>
     </table>
 
     <p class="nl__readout" aria-live="polite">
-      <span v-for="(line, i) in readout" :key="i">{{ line }}</span>
+      <span v-for="(line, i) in readout" :key="i"><RichText :text="line" /></span>
     </p>
 
     <ul class="nl__legend" aria-label="图例">

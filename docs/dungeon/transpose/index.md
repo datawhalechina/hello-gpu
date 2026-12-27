@@ -19,28 +19,28 @@ const GROUPS = stageById('novice-thread-groups')
 const COALESCING = stageById('novice-coalescing')
 const LDS = stageById('novice-lds-sync')
 const WIDE = VARIANT_SHAPES[0]
-const GOAL = `派 ${LAUNCH.grid} 组、每组 ${LAUNCH.block} 个线程，把 ${ROWS} 行 ${COLS} 列的 a 转置进 b：每个数都搬到对的位置，谁都不能读写到 a、b 外面。`
+const GOAL = `派 ${LAUNCH.grid} 组、每组 ${LAUNCH.block} 个线程，把 ${ROWS} 行 ${COLS} 列的 \`a\` 转置进 \`b\`：每个数都搬到对的位置，谁都不能读写到 \`a\`、\`b\` 外面。`
 </script>
 
 # 矩阵转置
 
-矩阵 a 有 R 行 C 列。转置就是行列互换：a 的第 r 行第 c 列，搬到 b 的第 c 行第 r 列。b 有 C 行 R 列。
+矩阵 `a` 有 `R` 行 `C` 列。转置就是行列互换：`a` 的第 `r` 行第 `c` 列，搬到 `b` 的第 `c` 行第 `r` 列。`b` 有 `C` 行 `R` 列。
 
 显存里没有「行」：矩阵一行接一行，排成一个一维数组。下面是 2 行 3 列的小例子。
 
 <MatrixLayout />
 
-所以 a 的第 r 行第 c 列存在 a[r * C + c]。b 一行有 R 个数，它的第 c 行第 r 列存在 b[c * R + r]。
+所以 `a` 的第 `r` 行第 `c` 列存在 `a[r * C + c]`。`b` 一行有 `R` 个数，它的第 `c` 行第 `r` 列存在 `b[c * R + r]`。
 
-这道题的 a 有 {{ ROWS }} 行 {{ COLS }} 列，一共 {{ SIZE }} 个数，每个线程搬一个。线程先照第 {{ GROUPS.code }} 关算出编号 g，再用除法和取余换算成行 r、列 c。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一共 {{ THREADS }} 个，比 {{ SIZE }} 个数多 {{ THREADS - SIZE }} 个。
+这道题的 `a` 有 {{ ROWS }} 行 {{ COLS }} 列，一共 {{ SIZE }} 个数，每个线程搬一个。线程先照第 {{ GROUPS.code }} 关算出编号 `g`，再用除法和取余换算成行 `r`、列 `c`。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一共 {{ THREADS }} 个，比 {{ SIZE }} 个数多 {{ THREADS - SIZE }} 个。
 
 <Mission :stage="EXERCISE_ID" :goal="GOAL" :stars="STAR_LABELS" />
 
 ## 挑战
 
-补三个空：r、c 和写入前的条件。搬的那一行已经写好：`b[c * R + r] = a[r * C + c]`。
+补三个空：`r`、`c` 和写入前的条件。搬的那一行已经写好：`b[c * R + r] = a[r * C + c]`。
 
-运行以后，访存视图写着小队每次读 a、写 b 搬了几车（模拟），车就是第 {{ COALESCING.code }} 关的车。
+运行以后，访存视图写着小队每次读 `a`、写 `b` 搬了几车（模拟），车就是第 {{ COALESCING.code }} 关的车。
 
 <StarGoals :stage="EXERCISE_ID" :stars="STAR_LABELS" :heads="['转置对了', '不越界', '换个形状也行']" note="没过不扣分：没过 2 次给方向，4 次给位置，6 次可以看答案。" />
 
@@ -50,7 +50,7 @@ const GOAL = `派 ${LAUNCH.grid} 组、每组 ${LAUNCH.block} 个线程，把 ${
 
 <Solution>
 
-第 g 个数在 a 的哪一行、哪一列？a 一行有 C 个数：g 前面有 g / C 整行，它在这一行排第 g % C 个。
+第 `g` 个数在 `a` 的哪一行、哪一列？`a` 一行有 `C` 个数：`g` 前面有 `g / C` 整行，它在这一行排第 `g % C` 个。
 
 <LangCode>
 <template #hip>
@@ -84,15 +84,15 @@ def transpose(a, b, R, C):
 
 为什么这样写：
 
-- **除以列数 C，不是行数 R。** 一行有几个数，就除以几。写成 g / R、g % R，只有方阵才碰巧对：这道题 R = {{ ROWS }}，r 会算出 {{ ROWS }} 以上的数，可 a 只有 {{ ROWS }} 行。
-- **条件看 g。** 编号 0～R × C − 1 正好一个线程一个数，多派的 {{ THREADS - SIZE }} 个线程编号从 {{ SIZE }} 起。不拦，它们算出 r = {{ ROWS }}，读到 a 外面，还把读到的数写进 b，盖掉放对的数。
-- **R、C 都用参数。** 不写死 {{ ROWS }} 和 {{ COLS }}，换成 {{ WIDE.rows }} 行 {{ WIDE.cols }} 列的矩阵照样对。
+- **除以列数 `C`，不是行数 `R`。** 一行有几个数，就除以几。写成 `g / R`、`g % R`，只有方阵才碰巧对：这道题 `R = {{ ROWS }}`，`r` 会算出 {{ ROWS }} 以上的数，可 `a` 只有 {{ ROWS }} 行。
+- **条件看 `g`。** 编号 0～$R \times C - 1$ 正好一个线程一个数，多派的 {{ THREADS - SIZE }} 个线程编号从 {{ SIZE }} 起。不拦，它们算出 `r = {{ ROWS }}`，读到 `a` 外面，还把读到的数写进 `b`，盖掉放对的数。
+- **`R`、`C` 都用参数。** 不写死 {{ ROWS }} 和 {{ COLS }}，换成 {{ WIDE.rows }} 行 {{ WIDE.cols }} 列的矩阵照样对。
 
 ### 读和写，哪一侧跨行
 
-一支小队 {{ WAVE }} 个线程，编号挨着。上面的写法里，它们读的是 a 的同一行：a[0]～a[{{ WAVE - 1 }}]，正好一车。可 b 一行只有 {{ ROWS }} 个数，它们写 b 时隔 {{ ROWS }} 个写一个，{{ WAVE }} 个数散在 {{ CARS.across }} 车里（模拟）。
+一支小队 {{ WAVE }} 个线程，编号挨着。上面的写法里，它们读的是 `a` 的同一行：`a[0]`～`a[{{ WAVE - 1 }}]`，正好一车。可 `b` 一行只有 {{ ROWS }} 个数，它们写 `b` 时隔 {{ ROWS }} 个写一个，{{ WAVE }} 个数散在 {{ CARS.across }} 车里（模拟）。
 
-换一种排法，让第 g 个线程写 b[g]：r = g % R，c = g / R。写 b 挨着了，读 a 又要跨 {{ ROWS }} 行。下面切换两种排法，比一比。
+换一种排法，让第 `g` 个线程写 `b[g]`：`r = g % R`，`c = g / R`。写 `b` 挨着了，读 `a` 又要跨 {{ ROWS }} 行。下面切换两种排法，比一比。
 
 <TransposeCompare />
 
@@ -106,10 +106,10 @@ def transpose(a, b, R, C):
 - 同一篇教程的改法：每组先把一块数顺着读进 LDS，同步以后，再从 LDS 里换个方向取、顺着写回显存，读和写就都能合并。
 - 模拟器只数车，不模拟缓存：上一支小队搬来的车，不会留给下一支用。真卡上跨行读的那一侧，搬来的车可能还在缓存里。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），谁快要看形状，每组 64 个线程：
 
-| 形状 | 顺着 a 排 | 顺着 b 排 |
+| 形状 | 顺着 `a` 排 | 顺着 `b` 排 |
 | --- | --- | --- |
-| 9 行 2²⁰ 列 | {{ REAL.transpose.alu.flat.a }}～{{ REAL.transpose.memory.flat.a }} ms | {{ REAL.transpose.alu.flat.b }}～{{ REAL.transpose.memory.flat.b }} ms |
-| 2²⁰ 行 9 列 | {{ REAL.transpose.alu.tall.a }}～{{ REAL.transpose.memory.tall.a }} ms | {{ REAL.transpose.alu.tall.b }}～{{ REAL.transpose.memory.tall.b }} ms |
+| 9 行 $2^{20}$ 列 | {{ REAL.transpose.alu.flat.a }}～{{ REAL.transpose.memory.flat.a }} ms | {{ REAL.transpose.alu.flat.b }}～{{ REAL.transpose.memory.flat.b }} ms |
+| $2^{20}$ 行 9 列 | {{ REAL.transpose.alu.tall.a }}～{{ REAL.transpose.memory.tall.a }} ms | {{ REAL.transpose.alu.tall.b }}～{{ REAL.transpose.memory.tall.b }} ms |
 | 4000 行 4000 列 | {{ REAL.transpose.alu.square.a }}～{{ REAL.transpose.memory.square.a }} ms | {{ REAL.transpose.alu.square.b }}～{{ REAL.transpose.memory.square.b }} ms |
 | 4096 行 4096 列 | {{ REAL.transpose.alu.power.a }}～{{ REAL.transpose.memory.power.a }} ms | {{ REAL.transpose.memory.power.b }}～{{ REAL.transpose.alu.power.b }} ms |
 

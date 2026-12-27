@@ -10,6 +10,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import Sandbox from '@kit/Sandbox.vue'
+import RichText from '@kit/RichText.vue'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
 import ScanBoard from './ScanBoard.vue'
@@ -46,20 +47,20 @@ const TOTAL = prefixOf(LAUNCH.block)[LAUNCH.block - 1]
           <span class="sn__launch-label">启动时这样写：</span>
           <code translate="no">{{ line }}</code>
         </p>
-        <p class="sn__note">a 里 {{ LAUNCH.block }} 个零件，合格 1、不合格 0，一共 {{ TOTAL }} 个合格；out 一开始全是 0。派 1 组 {{ LAUNCH.block }} 个线程（两支小队）。点「运行」以后，同一份代码还会换成每组 {{ VARIANT_BLOCKS[0] }} 个、{{ VARIANT_BLOCKS[1] }} 个线程，各跑一次（第三颗星看它们）。</p>
+        <p class="sn__note"><code>a</code> 里 {{ LAUNCH.block }} 个零件，合格 1、不合格 0，一共 {{ TOTAL }} 个合格；<code>out</code> 一开始全是 0。派 1 组 {{ LAUNCH.block }} 个线程（两支小队）。点「运行」以后，同一份代码还会换成每组 {{ VARIANT_BLOCKS[0] }} 个、{{ VARIANT_BLOCKS[1] }} 个线程，各跑一次（第三颗星看它们）。</p>
       </div>
     </template>
     <template #result="{ result, step, runs }">
       <div class="sn__result">
         <ul v-if="runs.length && (!step || step.index === step.count - 1)" class="sn__runs">
-          <li v-for="(run, k) in runs" :key="k">{{ runSummary(run) }}<span v-if="k > 0" class="sn__runs-tag">（第三颗星看这一次）</span></li>
+          <li v-for="(run, k) in runs" :key="k"><RichText :text="runSummary(run)" /><span v-if="k > 0" class="sn__runs-tag">（第三颗星看这一次）</span></li>
         </ul>
         <ScanBoard
           :result="result"
           :step="step"
           :launch="runs[0]?.launch ?? LAUNCH"
           :args="ARGS"
-          empty-text="还没运行：补好三个空，点「运行」。这里画出货架上的 64 格和 out：每一格现在是几，谁取到了这一轮已经加过的数。"
+          empty-text="还没运行：补好三个空，点「运行」。这里画出货架上的 64 格和 `out`：每一格现在是几，谁取到了这一轮已经加过的数。"
         />
       </div>
     </template>

@@ -5,6 +5,7 @@
  * 挂载以后才读草稿和存档：服务端渲染时按一道都没做画，水合前后一致。
  */
 import { computed, useId } from 'vue'
+import RichText from '@kit/RichText.vue'
 import { useProgress } from '@course/useProgress.ts'
 import { STAGE_ID, STAR_LABELS, boardRows, judge } from '../challenge.ts'
 import type { Boss } from './useBoss.ts'
@@ -53,7 +54,7 @@ const stars = computed(() => STAR_LABELS.map((label, i) => {
       </li>
     </ol>
 
-    <p class="bb__next" aria-live="polite">{{ verdict.next }}</p>
+    <p class="bb__next" aria-live="polite"><RichText :text="verdict.next" /></p>
   </section>
 </template>
 

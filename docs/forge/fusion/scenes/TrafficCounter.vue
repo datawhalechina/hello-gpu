@@ -8,6 +8,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   BIAS, COUNTER_LINES, INPUTS, LINES, NOTEBOOK_SHAPE, OUTPUT, TRAFFIC_KINDS, countTraffic, ratioText, tensorBytes, trafficBytes,
   type LineName, type OpTraffic,
@@ -16,9 +17,9 @@ import {
 const titleId = `${useId()}-title`
 
 const NAMES: Record<string, string> = {
-  bias_gelu: 'F.gelu(x + b)',
-  steps: 'gelu_steps(x + b)',
-  mine: '融合：bias_gelu(x, b)',
+  bias_gelu: '`F.gelu(x + b)`',
+  steps: '`gelu_steps(x + b)`',
+  mine: '融合：`bias_gelu(x, b)`',
 }
 const OPTIONS = COUNTER_LINES.map((name) => ({ value: name, label: NAMES[name] }))
 const chosen = ref<LineName>('bias_gelu')
@@ -78,7 +79,7 @@ const readout = computed(() => {
   const total = trafficBytes(t.total)
   const least = trafficBytes(t.least)
   if (t.line.own) {
-    return `融合版是你要写的 kernel：加完偏置的 v 留在寄存器里，接着算 GELU。只读 x、b，只写 y，一共 ${total}，正好是最少要搬的。`
+    return `融合版是你要写的 kernel：加完偏置的 \`v\` 留在寄存器里，接着算 GELU。只读 $x$、$b$，只写 $y$，一共 ${total}，正好是最少要搬的。`
       + 'hg.traffic 看不见自己写的 kernel，这一行照代码数。'
   }
   const temps = t.ops.filter((row) => row.write_temp > 0).map((row) => row.op.out)
@@ -86,7 +87,7 @@ const readout = computed(() => {
   const story = temps.length === 1
     ? `中间结果 ${temps[0]} 写回显存一遍，下一步再把它读回来`
     : `${temps.length} 个中间结果各写回显存一遍${most && most[1] > 1 ? `，${most[0]} 被后面 ${most[1]} 步各读一遍` : ''}`
-  return `${t.line.code} 是 ${t.ops.length} 个算子：${story}。中间结果进出一共 ${trafficBytes(t.temp)}；`
+  return `\`${t.line.code}\` 是 ${t.ops.length} 个算子：${story}。中间结果进出一共 ${trafficBytes(t.temp)}；`
     + `这一行一共 ${total}，是最少要搬（${least}）的 ${ratioText(t.ratio)} 倍。`
 })
 </script>
@@ -99,7 +100,7 @@ const readout = computed(() => {
       <span class="tc__tag">按算法数</span>
     </header>
     <p class="tc__rules">
-      x 是 {{ SHAPE }} 的 FP32（{{ trafficBytes(X_BYTES) }}），偏置 b 每列一个数（{{ trafficBytes(B_BYTES) }}）。每个算子把它读的 Tensor 读一遍、把结果写一遍，和 <code translate="no">hg.traffic</code> 一样，分四类记账。
+      <RichText text="$x$" /> 是 {{ SHAPE }} 的 FP32（{{ trafficBytes(X_BYTES) }}），偏置 <RichText text="$b$" /> 每列一个数（{{ trafficBytes(B_BYTES) }}）。每个算子把它读的 Tensor 读一遍、把结果写一遍，和 <code translate="no">hg.traffic</code> 一样，分四类记账。
     </p>
 
     <div class="tc__knobs">
@@ -130,7 +131,7 @@ const readout = computed(() => {
       <div><dt>一共搬</dt><dd>{{ trafficBytes(traffic.total) }}</dd></div>
       <div><dt>其中中间结果</dt><dd>{{ traffic.temp ? trafficBytes(traffic.temp) : '—' }}</dd></div>
       <div><dt>最少要搬</dt><dd>{{ trafficBytes(traffic.least) }}</dd></div>
-      <div><dt>一共 ÷ 最少</dt><dd>{{ ratioText(traffic.ratio) }}×</dd></div>
+      <div><dt><RichText text="$\text{一共} / \text{最少}$" /></dt><dd>{{ ratioText(traffic.ratio) }}×</dd></div>
     </dl>
 
     <div class="tc__bars" aria-hidden="true">
@@ -145,7 +146,7 @@ const readout = computed(() => {
       </span>
     </div>
 
-    <p class="tc__readout" aria-live="polite">{{ readout }}</p>
+    <p class="tc__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="tc__verdict">最少要搬只看输入和结果：读到的每个输入读一遍，结果写一遍。多出来的全是中间结果，每个都要写回显存、再读出来。</p>
     <p class="tc__note">实心块是读、空心块是写；带斜线的是中间结果，每块 {{ trafficBytes(X_BYTES) }}，偏置画成小块。横条按 gelu_steps 那一行的一共定长短，斜线那段是多搬的。</p>
   </section>

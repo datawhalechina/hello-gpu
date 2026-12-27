@@ -9,6 +9,7 @@
  * 倍数不比。指纹是按源码真算的 SHA-256 前 12 位，和参考记录里打印的一样。
  */
 import { computed, ref, useId } from 'vue'
+import RichText from '@kit/RichText.vue'
 import Knob from '@kit/Knob.vue'
 import {
   PAIRS, TAMPER_LINE, TAMPER_OPTIONS, VERIFY_REPORTS, pctText, tamperedSource, verifyReport, type RowStatus, type Tamper,
@@ -80,7 +81,7 @@ const readout = computed(() => {
     </div>
 
     <div v-if="tamper !== 'edge'" class="rv__source">
-      <p class="rv__label">报告里你的版本，算 r 的那一行{{ changed ? '：被改过' : '' }}</p>
+      <p class="rv__label">报告里你的版本，算 <RichText text="$r$" /> 的那一行{{ changed ? '：被改过' : '' }}</p>
       <code v-if="!changed" class="rv__line" translate="no">{{ LINE.before }}</code>
       <template v-else>
         <code class="rv__line is-del" translate="no"><span aria-hidden="true">− </span><span class="rv__sr">删掉：</span>{{ LINE.before }}</code>

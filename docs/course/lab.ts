@@ -433,7 +433,7 @@ function judge(rule: LabRule, credential: unknown): { earned: boolean; detail: s
   const value = (values[0] as number) / (values[1] as number)
   const gte = positive(rule.gte) as number
   const earned = value >= gte
-  return { earned, detail: `${rule.ratio[0]} ÷ ${rule.ratio[1]} = ${formatRatio(value, gte, earned)}，要 ≥ ${gte}` }
+  return { earned, detail: `\`${rule.ratio[0]} / ${rule.ratio[1]} = ${formatRatio(value, gte, earned)}\`，要不小于 ${gte}` }
 }
 
 /** 按规则逐颗判定这份凭证拿到了哪些星，带上理由。规则写错时抛 Error；凭证里缺数、数不合格只算没拿到。 */
@@ -595,7 +595,7 @@ const METRIC_LABELS: Record<string, string> = {
   waves: '一条 SIMD 最多住几个 wave（hg.occupancy 算的占用率）',
   // 3-12 GEAK 剖析与复现：geak.reproduce(...).metrics()。在容器里复测官方示例 15 个用例的几何平均加速比，和 GEAK 的
   // Director 报的几何平均加速比（start_ms、median_ms 按后缀规则显示）。
-  speedup: '你复测的加速比（起点 ÷ GEAK 的最终版本，15 个用例的几何平均）',
+  speedup: '你复测的加速比（$\\text{起点} / \\text{GEAK 的最终版本}$，15 个用例的几何平均）',
   geak_speedup: 'GEAK 报的加速比（Director 验证的几何平均）',
   // 试炼场 Boss：trialboss.Report.metrics()。median_ms、p10_ms、p90_ms、gbps 是最终版本（联合版本）在模型里的形状上的，
   // torch_ms、copy_ms 按后缀规则显示；前向的改进和噪声带是比例，0.05 就是 5%。

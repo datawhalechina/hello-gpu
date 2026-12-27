@@ -19,7 +19,7 @@ import {
 import { SPEC_PEAK, balance, msText, powerText, ridgeOf, sig } from '../roofline/roofline.ts'
 
 const S = STAGE_ID
-const GOAL = '把加偏置和 GELU 合进一个 kernel：只读一遍 x、写一遍结果，在你的卡上比 torch 的分步写法快。'
+const GOAL = '把加偏置和 GELU 合进一个 kernel：只读一遍 $x$、写一遍结果，在你的卡上比 torch 的分步写法快。'
 // 星级标准从大纲的 lab.stars 读（06 第 7 节）：任务卡、LabCard 判星和 Notebook 用的是同一份规则。
 const STARS = stageById(S).lab.stars.map((star) => star.text)
 
@@ -62,11 +62,11 @@ const K_STAR = sig(breakEvenFlops(SPEC_PEAK))
 const STEPS_OVER_MINE = ratioText(byteRatio('bias_gelu', 'mine'))
 const COPY_OVER_MINE = ratioText(byteRatio('copy', 'mine'))
 
-const qBytes = `x 是 ${SHAPE} 的 FP32（${X}），偏置 b 有 ${NOTEBOOK_SHAPE.cols} 个数。按算法数，F.gelu(x + b) 在 GPU 上一共读写多少字节？`
+const qBytes = `$x$ 是 ${SHAPE} 的 FP32（${X}），偏置 $b$ 有 ${NOTEBOOK_SHAPE.cols} 个数。按算法数，\`F.gelu(x + b)\` 在 GPU 上一共读写多少字节？`
 const pBytes = [
-  { label: `约 ${X}：写一遍结果`, why: `读也要算：x 得从显存读进来。光是读一遍 x、写一遍结果，就有 ${LEAST}。` },
-  { label: `约 ${LEAST}：读一遍 x、写一遍结果`, why: `这是最少要搬的，一个 kernel 一次算完才这么多。PyTorch 一个算子一个 kernel：x + b 的结果先写回显存，gelu 再把它读回来。` },
-  { label: `约 ${TOTAL}：中间结果写回去，再读回来`, correct: true, why: `aten::add 读 x、b，把 x + b 的结果写回显存；aten::gelu 把它读回来，再写出结果。读 x、写、读、写各 ${X}，再加 ${B} 的偏置，是最少的 ${TWO_RATIO} 倍。` },
+  { label: `约 ${X}：写一遍结果`, why: `读也要算：$x$ 得从显存读进来。光是读一遍 $x$、写一遍结果，就有 ${LEAST}。` },
+  { label: `约 ${LEAST}：读一遍 $x$、写一遍结果`, why: `这是最少要搬的，一个 kernel 一次算完才这么多。PyTorch 一个算子一个 kernel：$x + b$ 的结果先写回显存，gelu 再把它读回来。` },
+  { label: `约 ${TOTAL}：中间结果写回去，再读回来`, correct: true, why: `aten::add 读 $x$、$b$，把 $x + b$ 的结果写回显存；aten::gelu 把它读回来，再写出结果。读 $x$、写、读、写各 ${X}，再加 ${B} 的偏置，是最少的 ${TWO_RATIO} 倍。` },
   { label: `约 ${trafficBytes(5 * X_BYTES)}：每个数还要读一次偏置`, why: `偏置只有 ${NOTEBOOK_SHAPE.cols} 个数（${B}），广播到每一行。按算法数，广播出来的那些只算一份。` },
   { label: '我不确定', why: '不确定也没关系，探索一的计数器一个算子一个算子数给你看。' },
 ]
@@ -86,23 +86,23 @@ const FUSED_TIMES = sig((ADD_MS + HEAVY_MS) / FUSED_MS)
 
 const checkpoint = [
   {
-    q: 'y = torch.sigmoid(x) * x，x 是 n 个 FP32 数。PyTorch 一个算子一个 kernel，按计数器的算法，这一行一共读写多少字节？合成一个 kernel 呢？',
+    q: '`y = torch.sigmoid(x) * x`，$x$ 是 $n$ 个 FP32 数。PyTorch 一个算子一个 kernel，按计数器的算法，这一行一共读写多少字节？合成一个 kernel 呢？',
     options: [
-      { label: '一共 20n 字节，合成后 8n', correct: true, why: 'sigmoid 读 x、写中间结果：8n；乘法读中间结果、再读一遍 x、写 y：12n，一共 20n。合成一个 kernel，x 只读一遍、y 只写一遍：8n。' },
-      { label: '一共 16n 字节，合成后 8n', why: '乘法也要读 x：两个算子各读一遍，一共 20n。合成以后，x 读进寄存器一次，两步都用它。' },
-      { label: '一共 12n 字节，合成后 4n', why: '读和写要分开算：每个算子把它的输入各读一遍，结果写一遍。只读不写，结果就留不下来。' },
+      { label: '一共 $20n$ 字节，合成后 $8n$', correct: true, why: 'sigmoid 读 $x$、写中间结果：$8n$；乘法读中间结果、再读一遍 $x$、写 $y$：$12n$，一共 $20n$。合成一个 kernel，$x$ 只读一遍、$y$ 只写一遍：$8n$。' },
+      { label: '一共 $16n$ 字节，合成后 $8n$', why: '乘法也要读 $x$：两个算子各读一遍，一共 $20n$。合成以后，$x$ 读进寄存器一次，两步都用它。' },
+      { label: '一共 $12n$ 字节，合成后 $4n$', why: '读和写要分开算：每个算子把它的输入各读一遍，结果写一遍。只读不写，结果就留不下来。' },
     ],
   },
   {
-    q: `x 只有一行 ${NOTEBOOK_SHAPE.cols} 个数，偏置也是 ${NOTEBOOK_SHAPE.cols} 个。F.gelu(x + b) 一共读写的字节是最少要搬的几倍？`,
+    q: `$x$ 只有一行 ${NOTEBOOK_SHAPE.cols} 个数，偏置也是 ${NOTEBOOK_SHAPE.cols} 个。\`F.gelu(x + b)\` 一共读写的字节是最少要搬的几倍？`,
     options: [
-      { label: '2 倍：中间结果多搬了一写一读', why: `多搬的确实是一写一读，各 ${ONE_PART}。可这回偏置和 x 一样大：最少要搬 x、b、结果三份（${trafficBytes(ONE.least)}），多出的两份是它的三分之二。` },
-      { label: `${ratioText(ONE.ratio)} 倍`, correct: true, why: `一共是读 x、读 b、写中间结果、读中间结果、写结果五份，各 ${ONE_PART}：${trafficBytes(ONE.total)}。最少是三份：${trafficBytes(ONE.least)}。偏置不再是零头，融合省下的比例就小一些。` },
+      { label: '2 倍：中间结果多搬了一写一读', why: `多搬的确实是一写一读，各 ${ONE_PART}。可这回偏置和 $x$ 一样大：最少要搬 $x$、$b$、结果三份（${trafficBytes(ONE.least)}），多出的两份是它的三分之二。` },
+      { label: `${ratioText(ONE.ratio)} 倍`, correct: true, why: `一共是读 $x$、读 $b$、写中间结果、读中间结果、写结果五份，各 ${ONE_PART}：${trafficBytes(ONE.total)}。最少是三份：${trafficBytes(ONE.least)}。偏置不再是零头，融合省下的比例就小一些。` },
       { label: '1 倍：数据这么小，没有多搬', why: '计数器按算法数，和数据大小无关：中间结果照样写回去、再读回来。数据小时这一写一读可能在缓存里就完成了，计数器不看缓存。' },
     ],
   },
   {
-    q: `一个逐元素算子每个数读 4 字节、写 4 字节，要做 ${HEAVY_FLOPS} 次浮点运算；前面接一个加偏置。x 有 ${powerText(Math.log2(N))} 个数，按 ${HW.name} 的标称峰值算，把两步合进一个 kernel，能快一倍吗？`,
+    q: `一个逐元素算子每个数读 4 字节、写 4 字节，要做 ${HEAVY_FLOPS} 次浮点运算；前面接一个加偏置。$x$ 有 ${powerText(Math.log2(N))} 个数，按 ${HW.name} 的标称峰值算，把两步合进一个 kernel，能快一倍吗？`,
     options: [
       { label: '能：中间结果不进显存，少搬一半字节', why: `少搬的字节只在归带宽管时换成时间。它每搬 1 字节要算 ${HEAVY_FLOPS / 8} 次，在拐点（${RIDGE} FLOP/字节）右边，归算力管：分开算最快 ${SPLIT}，合起来最快 ${FUSED}，速度只是分开算的 ${FUSED_TIMES} 倍。` },
       { label: '快不到一倍：它归算力管，省下的只是加偏置那一趟', correct: true, why: `合起来以后，时间由 ${HEAVY_FLOPS} 次运算说了算，和原来那个算子差不多。按标称峰值，分开算最快 ${SPLIT}，合起来 ${FUSED}，速度是分开算的 ${FUSED_TIMES} 倍。` },
@@ -121,7 +121,7 @@ const checkpoint = [
 
 {{ BEHIND.code }} 关数过：照公式一步一步写的 GELU，每一步都把整个数组读进来、写回去。这一关把账算到字节：哪些是非搬不可的，哪些是中间多搬的。再自己写一个 kernel，把加偏置和 GELU 合成一步。
 
-两条路线做同一道题：bias + GELU。数字节、计时都用 PyTorch 自带的算子；把两步[融合](/handbook/#fusion)（kernel fusion）成一个 kernel，一条路线用 HIP 写，一条用 Triton 写。
+两条路线做同一道题：`bias` + GELU。数字节、计时都用 PyTorch 自带的算子；把两步[融合](/handbook/#fusion)（kernel fusion）成一个 kernel，一条路线用 HIP 写，一条用 Triton 写。
 
 做这一关要一块 AMD GPU，环境在 {{ YOUR_GPU.code }} 关准备好了。没有 GPU 也能读完；挑战另有观摩模式。
 
@@ -133,7 +133,7 @@ const checkpoint = [
 
 ## 热身：这一行搬了多少字节？
 
-神经网络里常见的一步：矩阵乘的结果加上偏置，再过 GELU。Notebook 里 x 是 {{ SHAPE }} 的 FP32，一共 {{ X }}；偏置每列一个数，加到每一行上。
+神经网络里常见的一步：矩阵乘的结果加上偏置，再过 GELU。Notebook 里 $x$ 是 {{ SHAPE }} 的 FP32，一共 {{ X }}；偏置每列一个数，加到每一行上。
 
 <Predict :stage="S" id="fu-p-bytes" :question="qBytes" :options="pBytes">
 
@@ -145,11 +145,11 @@ const checkpoint = [
 
 `hg.traffic` 是[读写字节计数器](/handbook/#traffic-counter)（memory traffic counter）：把一行代码运行一遍，记下每个 PyTorch 算子读了哪些 Tensor、写了哪些，按算法数字节。读写分四类：读输入、读[中间结果](/handbook/#intermediate)（intermediate result）、写中间结果、写输出。
 
-换一行看看。gelu_steps 是 {{ BEHIND.code }} 关那个照 tanh 公式一步一步写的 GELU，前面先加偏置：
+换一行看看。`gelu_steps` 是 {{ BEHIND.code }} 关那个照 tanh 公式一步一步写的 GELU，前面先加偏置：
 
 <TrafficCounter />
 
-F.gelu(x + b) 是最少的 {{ TWO_RATIO }} 倍，gelu_steps 是 {{ STEPS_RATIO }} 倍：多搬的全是中间结果。把几步融合进一个 kernel，中间结果留在寄存器里，就只剩最少要搬的 {{ LEAST }}。Notebook「数一数搬了多少」一段，看表里「写中间结果」「读中间结果」两列。
+`F.gelu(x + b)` 是最少的 {{ TWO_RATIO }} 倍，`gelu_steps` 是 {{ STEPS_RATIO }} 倍：多搬的全是中间结果。把几步融合进一个 kernel，中间结果留在寄存器里，就只剩最少要搬的 {{ LEAST }}。Notebook「数一数搬了多少」一段，看表里「写中间结果」「读中间结果」两列。
 
 ## 探索二：耗时跟着字节走
 
@@ -167,13 +167,13 @@ Notebook「耗时跟着字节走」一段把四行各量一遍，画成字节—
 
 ## 探索三：自己加偏置
 
-融合 kernel 要自己写。先把加偏置这一步写成 kernel：x 在显存里一行接一行排，kernel 只拿到一维的下标 i。第 i 个元素在第几列，就加第几个偏置：
+融合 kernel 要自己写。先把加偏置这一步写成 kernel：$x$ 在显存里一行接一行排，kernel 只拿到一维的下标 $i$。第 $i$ 个元素在第几列，就加第几个偏置：
 
 <BiasIndex />
 
 <RouteBlock route="hip">
 
-**加偏置的 kernel**：Notebook 用 `%%hip` 的 `bias_f32` 写法，kernel 比 vector add 多一个参数 cols。hello_gpu 先查偏置的长度等于 x 的最后一维，再派 ⌈n / block⌉ 组（<a :href="BIAS_TEMPLATE">bias_f32.hip</a>）：
+**加偏置的 kernel**：Notebook 用 `%%hip` 的 `bias_f32` 写法，kernel 比 vector add 多一个参数 cols。hello_gpu 先查偏置的长度等于 $x$ 的最后一维，再派 $\lceil n / \text{block} \rceil$ 组（<a :href="BIAS_TEMPLATE">bias_f32.hip</a>）：
 
 ```cpp
 __global__ void bias_add(const float* x, const float* bias, float* out, int n, int cols) {
@@ -185,7 +185,7 @@ __global__ void bias_add(const float* x, const float* bias, float* out, int n, i
 </RouteBlock>
 <RouteBlock route="triton">
 
-**加偏置的 kernel**：一个 program 管一块（BLOCK 个）元素，偏置的下标同样是 `offsets % cols`；启动时多传一个 cols，就是偏置的长度：
+**加偏置的 kernel**：一个 program 管一块（`BLOCK` 个）元素，偏置的下标同样是 `offsets % cols`；启动时多传一个 cols，就是偏置的长度：
 
 ```python
 @triton.jit
@@ -199,15 +199,15 @@ def bias_add_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):
 
 </RouteBlock>
 
-自己写不等于少搬：`bias_add` 读 x、读偏置、写 out 各一遍，和 torch 的 `x + b` 一样多。少搬要靠把下一步也放进来，挑战就做这件事。Notebook「自己加偏置」一段用 `torch.equal` 和 `x + b` 比，要逐位相同。
+自己写不等于少搬：`bias_add` 读 $x$、读偏置、写 out 各一遍，和 torch 的 `x + b` 一样多。少搬要靠把下一步也放进来，挑战就做这件事。Notebook「自己加偏置」一段用 `torch.equal` 和 `x + b` 比，要逐位相同。
 
 ## 原理：为什么合成一个 kernel 会快
 
 合成一个 kernel 快，是因为少搬：归带宽管时，搬的字节少一半，耗时也差不多少一半。三件事连起来：
 
-- **归带宽管**：逐元素运算每个数只算几次到几十次，在 {{ ROOF.code }} 屋顶线拐点的左边。耗时 ≈ 一共搬的字节 ÷ 带宽。
+- **归带宽管**：逐元素运算每个数只算几次到几十次，在 {{ ROOF.code }} 屋顶线拐点的左边。$\text{耗时} \approx \frac{\text{一共搬的字节}}{\text{带宽}}$。
 - **kernel 之间只能经过显存交接**：PyTorch 一个算子一个 kernel。前一个 kernel 算完就退场，结果只能写回显存；后一个 kernel 再从显存读回来。每多一个中间结果，就多搬一写一读。
-- **融合把交接挪进寄存器**：一个线程读进 `x[i]` 和 `b[i % cols]`，加完偏置的 v 留在寄存器里接着算 GELU，只写出结果。显存只剩最少要搬的：输入读一遍，结果写一遍。
+- **融合把交接挪进寄存器**：一个线程读进 `x[i]` 和 `b[i % cols]`，加完偏置的 `v` 留在寄存器里接着算 GELU，只写出结果。显存只剩最少要搬的：输入读一遍，结果写一遍。
 
 <ConceptCard term="traffic-counter" code="hg.traffic({名字: 一行代码})">
 
@@ -217,7 +217,7 @@ def bias_add_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):
 
 <ConceptCard term="intermediate" code="v = x + b">
 
-计数器把它的写和读单独列成两类。它和 x 一样大：x 是 {{ X }}，它也是 {{ X }}，一写一读就是 {{ trafficBytes(2 * X_BYTES) }}。
+计数器把它的写和读单独列成两类。它和 $x$ 一样大：$x$ 是 {{ X }}，它也是 {{ X }}，一写一读就是 {{ trafficBytes(2 * X_BYTES) }}。
 
 </ConceptCard>
 
@@ -230,17 +230,17 @@ def bias_add_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):
 <DeepDive title="出处：hg.traffic 怎么数">
 
 - 用 PyTorch 的 `TorchDispatchMode` 在算子分派这一层记下每个算子的参数和结果；按算子的签名认哪个参数是原地写的、哪个是 `out=`。视图只改形状，`empty_like` 只分配不写，都不算搬（<a :href="LAB_PY">lab.py</a> 的 `_TrafficCounter`）。
-- 广播出来的维（步长是 0）只算一份：`x + b` 里的 b 记 {{ B }}，不是 {{ X }}。
-- 最少要搬 = 读到的每个输入读一遍 + 返回的结果写一遍，挑战里拿它当 `bytes_moved` 算有效带宽。
+- 广播出来的维（步长是 0）只算一份：`x + b` 里的 $b$ 记 {{ B }}，不是 {{ X }}。
+- 最少要搬的字节：读到的每个输入读一遍，返回的结果写一遍；挑战里拿它当 `bytes_moved` 算有效带宽。
 - 按算法数，不是硬件计数器的读数：缓存截住的读写不扣。显存上真实的读写量要用 rocprofv3 的计数器量，试炼场 {{ COUNTERS.code }}「{{ COUNTERS.title }}」再讲。
 
 </DeepDive>
 
 <DeepDive title="GELU 每个数算几次">
 
-- `F.gelu` 默认按 erf 算：GELU(v) = 0.5 · v · (1 + erf(v / √2))；`approximate='tanh'` 换成 {{ BEHIND.code }} 关那个 tanh 公式（[PyTorch 文档：torch.nn.functional.gelu](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.gelu.html)）。Notebook 动手部分里的 steps 一行用 tanh 公式，挑战的参考答案用 erf。
-- HIP 的 `erff` 由 ROCm 的 ocml 实现。ROCm 7.0.0 的版本：|x| < 1 时一次乘法、6 次乘加；别的情况 7 次乘加，再算一个 exp（[erfF.cl](https://github.com/ROCm/llvm-project/blob/rocm-7.0.0/amd/device-libs/ocml/src/erfF.cl)）。
-- 照 |x| < 1 那一支数，乘加记 2 次：erf 13 次，GELU 公式里再乘 3 次、加 1 次，加偏置 1 次，一共 18 次。另一支多一个 exp，也是几十次的量级。
+- `F.gelu` 默认按 erf 算：$\operatorname{GELU}(v) = \frac{v}{2} \left(1 + \operatorname{erf}\left(\frac{v}{\sqrt{2}}\right)\right)$；`approximate='tanh'` 换成 {{ BEHIND.code }} 关那个 tanh 公式（[PyTorch 文档：torch.nn.functional.gelu](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.gelu.html)）。Notebook 动手部分里的 steps 一行用 tanh 公式，挑战的参考答案用 erf。
+- HIP 的 `erff` 由 ROCm 的 ocml 实现。ROCm 7.0.0 的版本：$|x| < 1$ 时一次乘法、6 次乘加；别的情况 7 次乘加，再算一个 exp（[erfF.cl](https://github.com/ROCm/llvm-project/blob/rocm-7.0.0/amd/device-libs/ocml/src/erfF.cl)）。
+- 照 $|x| < 1$ 那一支数，乘加记 2 次：erf 13 次，GELU 公式里再乘 3 次、加 1 次，加偏置 1 次，一共 18 次。另一支多一个 exp，也是几十次的量级。
 - 按 {{ HW.name }} 的标称峰值（{{ BW }}、{{ FP32 }}），拐点是 {{ RIDGE }} FLOP/字节；融合 kernel 每个数搬 8 字节，要算到约 {{ K_STAR }} 次才归算力管。
 
 </DeepDive>
@@ -249,7 +249,7 @@ def bias_add_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):
 
 - **归算力管**：运算的时间比搬数据长，少搬的那部分藏在运算里，检查点第 3 题算了一个例子。
 - **数据很小**：{{ BEHIND.code }} 关讲过，几个小 kernel 的时间大多花在启动的开销上。融合照样有用，省的是启动的次数。
-- **中间结果装得进缓存**：{{ HW.name }} 有 {{ L2 }} 的 L2 和 {{ IC }} 的 Infinity Cache。中间结果小到装得下时，写回去、读回来可能在缓存里就完成了，计数器照样数它。这一关的 x 有 {{ X }}，比两级缓存都大。
+- **中间结果装得进缓存**：{{ HW.name }} 有 {{ L2 }} 的 L2 和 {{ IC }} 的 Infinity Cache。中间结果小到装得下时，写回去、读回来可能在缓存里就完成了，计数器照样数它。这一关的 $x$ 有 {{ X }}，比两级缓存都大。
 - **一次合得太多**：一个线程同时要记的数多了，寄存器用得多，同时住得下的 wave 就少（{{ ROUTE.code }} 关的占用率）。
 
 </DeepDive>
@@ -262,19 +262,19 @@ def bias_add_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):
 <template #star1>
 
 - **做什么**：把 GELU 也放进来。`bias_gelu` 照着 `bias_add` 写。
-- **改哪里**：标了 TODO 的那一行。加完偏置的 v 不写回显存，接着算 GELU，再写 out。
+- **改哪里**：标了 TODO 的那一行。加完偏置的 `v` 不写回显存，接着算 GELU，再写 `out`。
 - **怎么查**：`hg.check` 带着护栏校验七种形状：一行的、好几行的、列数不是 2 的幂的、三维的、只有一列的、一维的，参考答案是 `F.gelu(x + b)`。
 
 </template>
 <template #star2>
 
-- **怎么比**：`hg.compare` 比三行。steps 是 torch 分步写法 `F.gelu(x + b)`（和探索二的 steps 不是同一行），copy 是拷贝一遍 x，mine 是你的 `bias_gelu`。
-- **看哪里**：steps 的耗时 ÷ mine 的耗时，不小于 1.5 就拿到。
+- **怎么比**：`hg.compare` 比三行。steps 是 torch 分步写法 `F.gelu(x + b)`（和探索二的 steps 不是同一行），copy 是拷贝一遍 $x$，mine 是你的 `bias_gelu`。
+- **看哪里**：$\text{steps 的耗时} / \text{mine 的耗时}$，不小于 1.5 就拿到。
 
 </template>
 <template #star3>
 
-- **看哪里**：copy 的耗时 ÷ mine 的耗时，不小于 0.8 就拿到。
+- **看哪里**：$\text{copy 的耗时} / \text{mine 的耗时}$，不小于 0.8 就拿到。
 
 </template>
 </StarGoals>
@@ -283,7 +283,7 @@ def bias_add_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):
 
 <RouteBlock route="hip">
 
-**把 GELU 也放进来**：改 TODO 那一行。erf 用 float 版的 `erff`，常数都带 f：`0.5f`、`1.0f`、`0.70710678f`（1/√2）。
+**把 GELU 也放进来**：改 TODO 那一行。erf 用 float 版的 `erff`，常数都带 f：`0.5f`、`1.0f`、`0.70710678f`（$1/\sqrt{2}$）。
 
 ```cpp
 __global__ void bias_gelu(const float* x, const float* bias, float* out, int n, int cols) {
@@ -300,7 +300,7 @@ __global__ void bias_gelu(const float* x, const float* bias, float* out, int n, 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**把 GELU 也放进来**：改 TODO 那一行。erf 是 `tl.erf`，1/√2 ≈ 0.7071067811865476；启动方式和 `bias_add` 一样。
+**把 GELU 也放进来**：改 TODO 那一行。erf 是 `tl.erf`，$1/\sqrt{2} \approx 0.7071067811865476$；启动方式和 `bias_add` 一样。
 
 ```python
 @triton.jit
@@ -312,7 +312,7 @@ def bias_gelu_kernel(x_ptr, b_ptr, out_ptr, n, cols, BLOCK: tl.constexpr):
     tl.store(out_ptr + offsets, y, mask=mask)
 ```
 
-Triton 里的浮点常数不参与类型提升：FP32 的 v 乘 0.7071… 还是 FP32（[Triton 文档：Type Promotion](https://triton-lang.org/main/python-api/triton-semantics.html#type-promotion)）。Notebook 练习 2 在算 GELU 之前把 v 换成 FP64，量一量它慢多少。
+Triton 里的浮点常数不参与类型提升：FP32 的 `v` 乘 0.7071… 还是 FP32（[Triton 文档：Type Promotion](https://triton-lang.org/main/python-api/triton-semantics.html#type-promotion)）。Notebook 练习 2 在算 GELU 之前把 `v` 换成 FP64，量一量它慢多少。
 
 </RouteBlock>
 

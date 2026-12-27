@@ -19,6 +19,7 @@
 import { computed, nextTick, ref, shallowRef, useId } from 'vue'
 import { withBase } from 'vitepress'
 import Mascot from '@kit/Mascot.vue'
+import RichText from '@kit/RichText.vue'
 import { codeLines, type TextSegment } from '@kit/sandbox/template.ts'
 import { dateText } from '@course/growth.ts'
 import { isPublished, mapHref, stageById, stageHref, STAGES, ZONES, zoneById, type StageMeta, type ZoneMeta } from '@course/outline.ts'
@@ -359,7 +360,7 @@ function link(stage: StageMeta | null): string {
 
       <h2 :id="`${uid}-q`" ref="questionEl" class="pl-q" tabindex="-1">
         <span class="pl-q__kind">{{ QUESTION_KIND_LABEL[current.question.kind] }}</span>
-        <span class="pl-q__text">{{ current.question.q }}</span>
+        <span class="pl-q__text"><RichText :text="current.question.q" /></span>
       </h2>
 
       <figure v-if="code" class="pl-code">
@@ -390,7 +391,7 @@ function link(stage: StageMeta | null): string {
           @click="pick(oi)"
         >
           <span class="pl-option__key" aria-hidden="true">{{ KEYS[oi] }}</span>
-          <span class="pl-option__label">{{ option.label }}</span>
+          <span class="pl-option__label"><RichText :text="option.label" /></span>
           <span v-if="answered && option.correct" class="pl-mark is-right">答案</span>
           <span v-else-if="choice === oi" class="pl-mark is-wrong">你的选择</span>
         </button>
@@ -411,15 +412,15 @@ function link(stage: StageMeta | null): string {
         <template v-if="answered">
           <p class="pl-verdict" :class="right ? 'is-right' : 'is-wrong'">
             <strong>{{ right ? '答对了。' : choice === null ? '这题算答错。' : '不对。' }}</strong>
-            <template v-if="typeof choice === 'number'">{{ current.question.options[choice]?.why }}</template>
+            <RichText v-if="typeof choice === 'number'" :text="current.question.options[choice]?.why ?? ''" />
           </p>
-          <p v-if="!right && rightOption" class="pl-verdict">正确答案是「{{ rightOption.label }}」：{{ rightOption.why }}</p>
+          <p v-if="!right && rightOption" class="pl-verdict"><RichText :text="`正确答案是「${rightOption.label}」：${rightOption.why}`" /></p>
           <p class="pl-related">对应关卡：{{ relatedText }}</p>
           <details class="pl-others">
             <summary>看看每个选项的解释</summary>
             <ul>
               <li v-for="(option, oi) in current.question.options" :key="oi">
-                <strong>{{ KEYS[oi] }}. {{ option.label }}</strong>{{ option.correct ? '（答案）' : '' }}：{{ option.why }}
+                <strong>{{ KEYS[oi] }}. <RichText :text="option.label" /></strong>{{ option.correct ? '（答案）' : '' }}：<RichText :text="option.why" />
               </li>
             </ul>
           </details>

@@ -45,7 +45,7 @@ onMounted(() => {
           <span class="ss__launch-label">启动时这样写：</span>
           <code translate="no">{{ line }}</code>
         </p>
-        <p class="ss__note">a 里 {{ SUM_M }} 排数，每排 {{ SUM_N }} 个，第 k 排的第 t 个数在 <code translate="no">a[k * n + t]</code>。派 1 组 {{ SUM_N }} 个线程，第 t 个线程把每排的第 t 个数加起来，存进 <code translate="no">out[t]</code>。a、out 都在显存里，已经拷进来了。</p>
+        <p class="ss__note"><code>a</code> 里 {{ SUM_M }} 排数，每排 {{ SUM_N }} 个，第 <code>k</code> 排的第 <code>t</code> 个数在 <code translate="no">a[k * n + t]</code>。派 1 组 {{ SUM_N }} 个线程，第 <code>t</code> 个线程把每排的第 <code>t</code> 个数加起来，存进 <code translate="no">out[t]</code>。<code>a</code>、<code>out</code> 都在显存里，已经拷进来了。</p>
       </div>
     </template>
     <template #result="{ result, step }">

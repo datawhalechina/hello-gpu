@@ -372,7 +372,7 @@ hello-gpu/
 
 ### 核心贡献者
 
-- [刘伟鸿-项目负责人](https://github.com/Weihong-Liu)（Datawhale 成员）
+- [Puppet-项目负责人](https://github.com/Weihong-Liu)（Datawhale 成员）
 
 > 注：欢迎更多贡献者加入！
 
