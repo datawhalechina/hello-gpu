@@ -212,18 +212,18 @@ $$\frac{2 \cdot \mathrm{BM} \cdot \mathrm{BN} \cdot \mathrm{BK}}{4 \cdot \mathrm
 
 <TileReuse />
 
-块大一倍，一共读的就少一半。可 ${{ BIG }}^3$ 上 128 × 128 的块还要读 {{ bytesText(BIG_TILE_READ) }}，全从显存读要 {{ msText(readMsOf(BIG_TILE_READ)) }}，比算完的 {{ msText(BIG_COMPUTE_MS) }} 还长：这些重复读，有一部分会落在缓存里。块还能不能再大，是探索二的事。
+块的边长大一倍，$A$、$B$ 上的影子大一倍，方块变成 4 倍：读进来的每个数多用一倍，一共读的就少一半。可 ${{ BIG }}^3$ 上 128 × 128 的块还要读 {{ bytesText(BIG_TILE_READ) }}，全从显存读要 {{ msText(readMsOf(BIG_TILE_READ)) }}，比算完的 {{ msText(BIG_COMPUTE_MS) }} 还长：这些重复读，有一部分会落在缓存里。块还能不能再大，是探索二的事。
 
 <RouteBlock route="hip">
 
-**怎么写**：`naive` 一个线程算 $C$ 的一个数，$K$ 次乘加，每次读 $A$、$B$ 各一个数。`tiled` 一组 256 个线程排成 16 × 16，$K$ 一圈走 16：$A$ 那一块转过来放进 LDS（`as[k][i]` 是第 $i$ 行第 $k$ 列），$B$ 那一块照原样放。`T` 是每个线程算几行几列，这一段 $T = 1$，一组算 16 × 16。
+**怎么写**：`naive` 一个线程算 $C$ 的一个数，$K$ 次乘加，每次读 $A$、$B$ 各一个数。`tiled` 一组 256 个线程排成 16 × 16，$K$ 一圈走 16：$A$ 那一块转过来放进 LDS（`as[k][i]` 是第 $i$ 行第 $k$ 列），$B$ 那一块照原样放。`T` 是每个线程算几行几列，这一段 $T = 1$，一组算 16 × 16。组在 $C$ 上排成两个方向：`blockIdx.x` 是第几列块，`blockIdx.y` 是第几行块。
 
 **编成哪条**：参考机器上编的样例里，`naive` 的循环那一行有 {{ opCount(NAIVE_LOOP, 'global_load_b32') }} 条 `global_load_b32`、{{ opCount(NAIVE_LOOP, 's_wait_loadcnt') }} 条 `s_wait_loadcnt`、{{ opCount(NAIVE_LOOP, 'v_dual_fmac_f32') }} 条乘加：每做一次乘加，发两条读显存的指令，再等它们回来。`tiled` 的乘加改从 LDS 读数（`ds_load`），一圈每个线程只从显存读 2 个数。
 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**怎么写**：`matmul_kernel` 一个 program 算 $C$ 的一块 $\mathrm{BM} \times \mathrm{BN}$，$K$ 一圈走 $\mathrm{BK}$，`tl.dot` 做这一圈的乘加；读的时候用 mask 把出界的换成 0，任意形状都对。`input_precision="ieee"` 写明按 FP32 乘加（<a :href="TL_DOT">tl.dot 的文档</a>）：AMD 上另有 `bf16x3`、`bf16x6`，把 FP32 拆成几个 BF16 交给矩阵指令，那是 {{ NEXT.code }} 的事。
+**怎么写**：`matmul_kernel` 一个 program 算 $C$ 的一块 $\mathrm{BM} \times \mathrm{BN}$，$K$ 一圈走 $\mathrm{BK}$，`tl.dot` 做这一圈的乘加。program 在 $C$ 上排成两个方向：`tl.program_id(0)` 是第几行块，`tl.program_id(1)` 是第几列块。读的时候用 mask 把出界的换成 0，任意形状都对。`input_precision="ieee"` 写明按 FP32 乘加（<a :href="TL_DOT">tl.dot 的文档</a>）：AMD 上另有 `bf16x3`、`bf16x6`，把 FP32 拆成几个 BF16 交给矩阵指令，那是 {{ NEXT.code }} 的事。
 
 **编成哪条**：Triton 的块都经过 LDS。参考机器上编的样例里，{{ TRITON_LISTED.BM }} × {{ TRITON_LISTED.BN }}、{{ TRITON_LISTED.warps }} 个 wave、$\mathrm{BK} = {{ TRITON_LISTED.BK }}$ 时，`a = tl.load` 那一行有 {{ opCount(TR_LOAD, 'buffer_load_b128') }} 条 `buffer_load_b128`（读显存）、{{ opCount(TR_LOAD, 'ds_store_b128') }} 条 `ds_store_b128`（放进 LDS）、{{ opCount(TR_LOAD, 'ds_load_b128') }} 条 `ds_load_b128`（按 `tl.dot` 要的排法读出来）。`tl.dot` 那一行只剩乘加：一个线程算 {{ TR_PER_THREAD }} 个数，一圈 {{ TR_PER_THREAD * TRITON_LISTED.BK }} 次乘加，大都两两装进一条 `v_dual_fmac_f32`（这一行有 {{ opCount(TR_DOT, 'v_dual_fmac_f32') }} 条）。
 
