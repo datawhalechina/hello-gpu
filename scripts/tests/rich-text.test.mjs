@@ -139,6 +139,7 @@ test('查构建出来的页面：看得见的 TeX 源码和反引号报出来；
   assert.deepEqual(unrendered(page('<h2>`x @ w` 的 trace</h2>')), ['`x @ w` 的 trace'])
   assert.deepEqual(unrendered(page('<p>旧版有 `没成对` 的</p>'), { legacy: true }), [])
   assert.equal(unrendered(page('<span class="hg-math-error">公式写错了</span>')).length, 1)
+  assert.equal(unrendered(page('<span class="hg-math-plain">2⁴</span>')).length, 1, '构建时 KaTeX 没加载好')
 })
 
 test('Markdown 正文：标点从前后的文字里挪到公式上，表格、列表里的也一样', () => {

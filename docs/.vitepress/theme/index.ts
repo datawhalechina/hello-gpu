@@ -11,7 +11,7 @@ import HgLayout from './v2/HgLayout.vue'
 import StageLayout from './v2/StageLayout.vue'
 import DungeonLayout from './v2/DungeonLayout.vue'
 import { registerKit } from '../../components/kit/index.ts'
-import { loadTex } from '../../components/kit/tex.ts'
+import { loadTex, prepareTex } from '../../components/kit/tex.ts'
 
 // 新版布局（09 第 1 节）：frontmatter `layout: hg`（通用页面）、`layout: stage`（关卡）、`layout: dungeon`（副本，X-01）。
 // 这些页面不经过默认主题的导航和侧边栏，旧版页面照旧使用默认主题。
@@ -51,9 +51,12 @@ export default {
     app.component('ImplementationTabs', ImplementationTabs)
     app.component('ChapterMeta', ChapterMeta)
     registerKit(app)
-    // 组件里的公式：构建时先备好 KaTeX，页面发出去时公式已经画好；浏览器里要用时才下载
+    // 组件里的公式：构建时先备好 KaTeX，页面发出去时公式已经画好；浏览器里空下来才下载，画新的公式用
     if (import.meta.env.SSR) await loadTex()
-    if (inBrowser) instantScrollOnPageChange(router)
+    if (inBrowser) {
+      instantScrollOnPageChange(router)
+      prepareTex()
+    }
   },
   Layout() {
     const { frontmatter } = useData()

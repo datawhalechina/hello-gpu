@@ -50,6 +50,7 @@ const hiddenTail = (tag) => HIDDEN.has(tag)
 export function unrendered(html, { legacy = false } = {}) {
   const found = []
   if (html.includes('hg-math-error') || html.includes('katex-error')) found.push('有公式写错了，KaTeX 画不出来')
+  if (html.includes('hg-math-plain')) found.push('有公式只剩纯文字：构建时 KaTeX 没有先加载好（docs/.vitepress/theme/index.ts）')
   for (const line of visibleText(html).split('\n')) {
     const hit = SOURCE.exec(line) ?? (legacy ? null : /`[^`]+`/.exec(line))
     if (hit) found.push(line.slice(Math.max(0, hit.index - 30), hit.index + hit[0].length + 30).trim())
