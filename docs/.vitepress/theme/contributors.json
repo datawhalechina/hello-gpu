@@ -1,0 +1,39 @@
+{
+  "people": [
+    {
+      "login": "Weihong-Liu",
+      "name": "Puppet",
+      "avatar": "/images/contributors/weihong-liu.webp"
+    },
+    {
+      "login": "amdjiahangpan",
+      "name": "paniford",
+      "avatar": "/images/contributors/amdjiahangpan.webp"
+    },
+    {
+      "login": "youyoulyz",
+      "name": "youyoulyz",
+      "avatar": "/images/contributors/youyoulyz.webp"
+    },
+    {
+      "login": "LucaChen",
+      "name": "陈榆",
+      "avatar": "/images/contributors/lucachen.webp"
+    },
+    {
+      "login": "01xjw",
+      "name": "Phlimosx",
+      "avatar": "/images/contributors/01xjw.webp"
+    },
+    {
+      "login": "jiangsanyin",
+      "name": "jiangsanyin",
+      "avatar": "/images/contributors/jiangsanyin.webp"
+    },
+    {
+      "login": "wenc-amdeng",
+      "name": "wenc-amdeng",
+      "avatar": "/images/contributors/wenc-amdeng.webp"
+    }
+  ]
+}

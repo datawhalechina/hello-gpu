@@ -12,6 +12,8 @@
  *     ] },
  *   ]" />
  *
+ * 题目、选项和解释里的公式写成 `$…$`，代码放在反引号里（RichText）。
+ *
  * 关卡 id 从页面 frontmatter 的 stage 读；预览页这类没有 stage 的页面用 stage 属性指定。
  * 完成时按 outline.json 判断 Boss 关（500 XP），并记下读者当前的写法或路线（「双语法」「双路线」徽章看它们），
  * 再判一次徽章（「首次通关」等）。作答记录不进存档：刷新后题目回到未作答，但本关已经完成的状态还在。
@@ -23,6 +25,7 @@ import { useData } from 'vitepress'
 import { completeOptionsFor } from '@course/outline.ts'
 import { XP_BOSS, XP_STAGE, XP_WATCH, type StageMode } from '@course/progress.ts'
 import { useProgress } from '@course/useProgress.ts'
+import RichText from './RichText.vue'
 
 interface CheckpointOption {
   label: string
@@ -117,7 +120,7 @@ const rightOf = (qi: number) => props.questions[qi]?.options.find((o) => o.corre
       <li v-for="(item, qi) in questions" :key="qi" class="hg-check__q">
         <p :id="`${uid}-q${qi}`" class="hg-check__text">
           <span class="hg-check__num" aria-hidden="true">{{ qi + 1 }}</span>
-          <span>{{ item.q }}</span>
+          <span><RichText :text="item.q" /></span>
         </p>
         <div class="hg-check__options" role="group" :aria-labelledby="`${uid}-q${qi}`">
           <!-- 答过以后用 aria-disabled 而不是 disabled：按钮不会把焦点弄丢，键盘读者可以接着往下走。 -->
@@ -135,7 +138,7 @@ const rightOf = (qi: number) => props.questions[qi]?.options.find((o) => o.corre
             :aria-disabled="answers[qi] !== null"
             @click="answer(qi, oi)"
           >
-            <span class="hg-check__label">{{ option.label }}</span>
+            <span class="hg-check__label"><RichText :text="option.label" /></span>
             <span v-if="answers[qi] !== null && option.correct" class="hg-check__mark is-right">✓ 正确答案</span>
             <span v-else-if="answers[qi] === oi" class="hg-check__mark is-wrong">你的选择</span>
           </button>
@@ -144,17 +147,17 @@ const rightOf = (qi: number) => props.questions[qi]?.options.find((o) => o.corre
         <div class="hg-check__why" aria-live="polite">
           <template v-if="answers[qi] !== null">
             <p class="hg-check__verdict" :class="item.options[answers[qi] as number]?.correct ? 'is-right' : 'is-wrong'">
-              {{ item.options[answers[qi] as number]?.correct ? '✓ 答对了。' : '✗ 不对。' }}{{ item.options[answers[qi] as number]?.why }}
+              {{ item.options[answers[qi] as number]?.correct ? '✓ 答对了。' : '✗ 不对。' }}<RichText :text="item.options[answers[qi] as number]?.why ?? ''" />
             </p>
             <p v-if="!item.options[answers[qi] as number]?.correct && rightOf(qi)" class="hg-check__verdict is-right">
-              <span class="hg-check__answer"><span class="hg-check__mark is-right">✓ 正确答案</span>{{ rightOf(qi)?.label }}</span>
-              {{ rightOf(qi)?.why }}
+              <span class="hg-check__answer"><span class="hg-check__mark is-right">✓ 正确答案</span><span><RichText :text="rightOf(qi)?.label ?? ''" /></span></span>
+              <RichText :text="rightOf(qi)?.why ?? ''" />
             </p>
             <details class="hg-check__others">
               <summary>看看每个选项的解释</summary>
               <ul>
                 <li v-for="(option, oi) in item.options" :key="oi">
-                  <strong>{{ option.label }}</strong>{{ option.correct ? '（答案）' : '' }}：{{ option.why }}
+                  <strong><RichText :text="option.label" /></strong>{{ option.correct ? '（答案）' : '' }}：<RichText :text="option.why" />
                 </li>
               </ul>
             </details>

@@ -35,7 +35,7 @@ b = torch.randn_like(a)
 expected = a + b
 ```
 
-再写自己的 kernel：一个线程算一个元素，下标超出 n 的线程什么也不做。
+再写自己的 kernel：一个线程算一个元素，下标超出 `n` 的线程什么也不做。
 
 ```hip route=hip
 __global__ void vector_add(const float* a, const float* b, float* out, int n) {

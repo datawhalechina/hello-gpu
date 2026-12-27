@@ -85,8 +85,8 @@ export const RULE_BLANKS = {
 
 export const RULE_HINTS: Hints = {
   direction: '想一想：第 1 组里排第 0 的线程，前面已经有几个线程了？',
-  location: '前面有 blockIdx.x 个完整的组，每组 blockDim.x 个线程。再加上自己在组里的位置 threadIdx.x。',
-  answer: `i 写成 ${GLOBAL_INDEX}。`,
+  location: '前面有 `blockIdx.x` 个完整的组，每组 `blockDim.x` 个线程。再加上自己在组里的位置 `threadIdx.x`。',
+  answer: `\`i\` 写成 \`${GLOBAL_INDEX}\`。`,
 }
 
 // ── 挑战：13 对数 ────────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ export const STAR_LABELS = [
 export const HINTS: Hints = {
   direction: `先让 ${CHALLENGE_N} 个数都有人算：组数够不够？拿数的规则对不对？`,
   location: '看两处：算下标的那一行，要把前面各组的线程数加进去；写入前的条件，要拦住多派出来的线程。',
-  answer: `下标写成 ${GLOBAL_INDEX}，条件写成 i < n；组数按「${CHALLENGE_N} ÷ 每组线程数」向上取整，刚好够用，每组 4 个就派 4 组。`,
+  answer: `下标写成 \`${GLOBAL_INDEX}\`，条件写成 \`i < n\`；组数按 $${CHALLENGE_N} / \\text{每组线程数}$ 向上取整，刚好够用，每组 4 个就派 4 组。`,
 }
 
 /** ★3 再跑的几次：另外两种每组线程数，组数都取刚好够用（交给 Sandbox 的 variants）。 */
@@ -216,12 +216,12 @@ export function cellList(indices: readonly number[]): string {
 function duplicateCause(check: CellCheck, launch: Launch): string {
   const { duplicates, writers } = check
   if (duplicates[0] === 0 && duplicates.every((k) => k < launch.block && writers[k] === launch.grid)) {
-    return `每一组都从 c[0] 算起：每组的 threadIdx.x 都从 0 数起，光靠它分不清是哪一组的线程，${launch.grid} 组就把前几格各算了 ${launch.grid} 遍。`
+    return `每一组都从 \`c[0]\` 算起：每组的 \`threadIdx.x\` 都从 0 数起，光靠它分不清是哪一组的线程，${launch.grid} 组就把前几格各算了 ${launch.grid} 遍。`
   }
   if (duplicates.every((k) => writers[k] === launch.block)) {
-    return '同一组的线程都算出了同一个下标，挤在同一格：下标里没有用到自己在组里的编号 threadIdx.x。'
+    return '同一组的线程都算出了同一个下标，挤在同一格：下标里没有用到自己在组里的编号 `threadIdx.x`。'
   }
-  return '相邻几组算的格子叠在了一起：前面各组一共有 blockIdx.x × blockDim.x 个线程，下一组要从这里接着往后数。'
+  return '相邻几组算的格子叠在了一起：前面各组一共有 `blockIdx.x * blockDim.x` 个线程，下一组要从这里接着往后数。'
 }
 
 /**
@@ -246,7 +246,7 @@ function explain(run: SandboxRun, check: CellCheck, guard: boolean): ChallengeEr
   if (missing.length && threads < n) {
     return {
       symptom: `${missing.length} 个数没人算：${cellList(missing)}。`,
-      cause: `一共只派出 ${threads} 个线程（${launch.grid} 组 × 每组 ${launch.block} 个），比 ${n} 个数少。`,
+      cause: `一共只派出 ${threads} 个线程（$${launch.grid} \\text{ 组} \\times \\text{每组 } ${launch.block} \\text{ 个}$），比 ${n} 个数少。`,
       fix: `组数要向上取整：每组 ${launch.block} 个，至少要派 ${minBlocks(n, launch.block)} 组。`,
       raw,
     }
@@ -257,14 +257,14 @@ function explain(run: SandboxRun, check: CellCheck, guard: boolean): ChallengeEr
       cause: guard
         ? '线程够了，可有的格子没有线程算到：下标没有从 0 开始一个挨一个，或者条件把该算的线程拦在了外面。'
         : '线程够了，可有的格子没有线程算到：下标没有从 0 开始一个挨一个。',
-      fix: guard ? `下标写成 ${GLOBAL_INDEX}，条件写成 i < n。` : `下标写成 ${GLOBAL_INDEX}。`,
+      fix: guard ? `下标写成 \`${GLOBAL_INDEX}\`，条件写成 \`i < n\`。` : `下标写成 \`${GLOBAL_INDEX}\`。`,
       raw,
     }
   }
   return {
-    symptom: 'c 里有算错的数。',
-    cause: '每一格都有线程算，可算出来的值和 a[i] + b[i] 不一样。',
-    fix: '读 a、b 和写 c 要用同一个 i。',
+    symptom: '`c` 里有算错的数。',
+    cause: '每一格都有线程算，可算出来的值和 `a[i] + b[i]` 不一样。',
+    fix: '读 `a`、`b` 和写 `c` 要用同一个 `i`。',
     raw,
   }
 }
@@ -301,7 +301,7 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
   if (check.outsideWrites > 0) {
     return {
       earned: [true, false, false],
-      next: `有 ${check.outsideWrites} 个线程写到了数组外面（${cellList(check.outside)}）：派出了 ${grid * block} 个线程，只有 ${check.length} 个数。写入前的条件要拦住 i 不小于 n 的线程：数组最后一格是 c[${check.length - 1}]。`,
+      next: `有 ${check.outsideWrites} 个线程写到了数组外面（${cellList(check.outside)}）：派出了 ${grid * block} 个线程，只有 ${check.length} 个数。写入前的条件要拦住 \`i\` 不小于 \`n\` 的线程：数组最后一格是 \`c[${check.length - 1}]\`。`,
     }
   }
   const fewest = minBlocks(check.length, block)

@@ -102,15 +102,15 @@ AQL 队列的 doorbell 应该写 `write_ptr - 1`，而不是 `write_ptr`。写�
 
 | 矩阵 | 裸金属 T0 | rocBLAS | 比值 |
 | ---- | ----: | ----: | ----: |
-| 1024³ | 34.5 TFLOPS | 27.9 TFLOPS | 124% |
-| 2048³ | 44.1 TFLOPS | 36.7 TFLOPS | 120% |
+| $1024^3$ | 34.5 TFLOPS | 27.9 TFLOPS | 124% |
+| $2048^3$ | 44.1 TFLOPS | 36.7 TFLOPS | 120% |
 | 512×1024×4096 | 44.3 TFLOPS | 45.9 TFLOPS | 97% |
 | 1024×1024×4096 | 42.5 TFLOPS | 29.9 TFLOPS | 142% |
 
 关键优化（按收益排序）：
 
-1. **合并加载地址计算**：`row = (tid×16) / row_stride; col = (tid×16) % row_stride` 让相邻线程命中相邻 16 字节块——2048³ 从 28 → 38 TFLOPS（+35%）；
-2. **单次 dispatch split-K**：把小矩阵的 tile 数不足、填不满 96 个 CU 的问题，通过把 `tile_col` 和 `split_k_id` 编码进 `TGID.y` 解决——512³ 从 6.2 → 10.1 TFLOPS（+63%）；
+1. **合并加载地址计算**：`row = (tid×16) / row_stride; col = (tid×16) % row_stride` 让相邻线程命中相邻 16 字节块——$2048^3$ 从 28 → 38 TFLOPS（+35%）；
+2. **单次 dispatch split-K**：把小矩阵的 tile 数不足、填不满 96 个 CU 的问题，通过把 `tile_col` 和 `split_k_id` 编码进 `TGID.y` 解决——$512^3$ 从 6.2 → 10.1 TFLOPS（+63%）；
 3. **参数化生成**：`generate()` 函数按 config 生成内核，免去复制粘贴。
 
 注意第 2 条：**split-K 用「单次 dispatch 内编码」实现，而不是多次 launch**——这正好呼应第 17.4 节 split-KV 的教训（多次 launch 在小题上有启动开销），裸金属通过一次 launch 解决了它。

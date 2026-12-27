@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   LANES, LAYOUTS, NOTEBOOK, PER_LANE, VALUES, chunkOf, crossCount, crosses, laneOf, stateAfter, stepsOf, type Layout,
 } from '../bitonic.ts'
@@ -32,17 +33,17 @@ const cells = computed(() => stateAfter(step.value).map((value, e) => ({
 })))
 
 const placement = computed(() => (layout.value === 'strided'
-  ? `隔着放：lane l 拿第 l、l + ${LANES}、l + ${2 * LANES}、l + ${3 * LANES} 个`
-  : `挨着放：lane l 拿第 ${PER_LANE}l～${PER_LANE}l + ${PER_LANE - 1} 个`))
+  ? `隔着放：lane $l$ 拿第 $l$、$l + ${LANES}$、$l + ${2 * LANES}$、$l + ${3 * LANES}$ 个`
+  : `挨着放：lane $l$ 拿第 $${PER_LANE}l$～$${PER_LANE}l + ${PER_LANE - 1}$ 个`))
 
 const readout = computed(() => {
   const tail = `这种放法 ${STEPS.length} 步里有 ${total.value.steps} 步要跨 lane。`
   if (current.value === null) return `原样：${VALUES.length} 个数打乱放着，${placement.value}。${tail}`
   const { k, j } = current.value
-  const head = `第 ${step.value} 步，k = ${k}、j = ${j}：第 e 个和第 e ^ ${j} 个比，每 ${k} 个一段，`
+  const head = `第 ${step.value} 步，$k = ${k}$、$j = ${j}$：第 $e$ 个和第 $e \\oplus ${j}$ 个比，每 ${k} 个一段，`
     + (k === VALUES.length ? '整行从小到大。' : `第 0、2……段从小到大，第 1、3……段从大到小。`)
   const how = crossing.value
-    ? `每一对都差在 lane 号上，lane l 要和 lane l ^ ${j / chunk.value} 换数。`
+    ? `每一对都差在 lane 号上，lane $l$ 要和 lane $l \\oplus ${j / chunk.value}$ 换数。`
     : '每一对都在同一个 lane 里，换个寄存器就行，不用跨 lane。'
   return head + how + (step.value === STEPS.length ? '排好了。' : '') + tail
 })
@@ -59,7 +60,7 @@ const stripLabel = computed(() => `第 ${step.value} 步做完以后：`
       <strong :id="titleId" class="bs__title">双调排序一步一步比</strong>
       <span class="bs__tag">示意</span>
     </header>
-    <p class="bs__rules">{{ VALUES.length }} 个数放在一个示意的 wave 里：{{ LANES }} 个 lane，每个 lane {{ PER_LANE }} 个。每一步，第 e 个数和第 e ^ j 个比，比完一个留小的、一个留大的。格子里写这一步做完以后的数，下面是它是第几个、在哪个 lane；虚线框表示这一步要跨 lane 换数。</p>
+    <p class="bs__rules">{{ VALUES.length }} 个数放在一个示意的 wave 里：{{ LANES }} 个 lane，每个 lane {{ PER_LANE }} 个。每一步，第 <RichText text="$e$" /> 个数和第 <RichText text="$e \oplus j$" /> 个比，比完一个留小的、一个留大的。格子里写这一步做完以后的数，下面是它是第几个、在哪个 lane；虚线框表示这一步要跨 lane 换数。</p>
 
     <div class="bs__knobs">
       <Knob label="怎么放" :options="LAYOUTS" v-model="layout" />
@@ -74,7 +75,7 @@ const stripLabel = computed(() => `第 ${step.value} 步做完以后：`
       </li>
     </ol>
 
-    <p class="bs__readout" aria-live="polite">{{ readout }}</p>
+    <p class="bs__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="bs__note">示意：真卡上一个 wave 32 个 lane。Notebook 里一行 {{ NOTEBOOK.cols }} 个数、每个 lane {{ NOTEBOOK.perLane }} 个，一共 {{ stepsOf(NOTEBOOK.cols).length }} 步：隔着放有 {{ big.strided.steps }} 步要跨 lane（一个 lane 换 {{ big.strided.exchanges }} 次），挨着放只有 {{ big.blocked.steps }} 步（{{ big.blocked.exchanges }} 次）。</p>
   </section>
 </template>

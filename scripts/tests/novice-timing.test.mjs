@@ -16,6 +16,7 @@ import {
   agentRun, agentSideDone, bandwidthOf, bandwidthText, codeRows, countedBandwidth, countedBytes, fakeBandwidth, judge,
   normalizeBench, readingsOf, reportLine, runBench, runSession, speedupText, syncText, timingCode, warmupText,
 } from '../../docs/novice/timing/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 1-11 测一测有多快。计时台：启动只交出工作单（异步），程序里第一次启动先做一次准备；手算的小例子当标准答案。
@@ -207,7 +208,7 @@ test('挑战 ★2：同步了没预热只有一颗星，改前多算了第一次
 test('挑战 ★3：预热、同步之后，字节数写 n × 4 + 4 才有三颗星；照搬向量加法、只数 out 都是两颗', () => {
   assert.equal(stars({ warmup: true, sync: true, count: 'readWrite' }), 3)
   // 字节数写错时，下一步写出求和该读写的字节数
-  for (const count of ['copy', 'out']) assert.match(judge({ warmup: true, sync: true, count }).next, new RegExp(`= ${SUM_TOTAL_BYTES} 字节`))
+  for (const count of ['copy', 'out']) assert.match(textOf(judge({ warmup: true, sync: true, count }).next), new RegExp(`= ${SUM_TOTAL_BYTES} 字节`))
   for (const count of ['copy', 'out']) assert.equal(stars({ warmup: true, sync: true, count }), 2)
   // 三颗星只有一种写法
   assert.deepEqual(ALL_BENCH.filter((p) => stars(p) === 3), [{ warmup: true, sync: true, count: 'readWrite' }])
@@ -215,7 +216,7 @@ test('挑战 ★3：预热、同步之后，字节数写 n × 4 + 4 才有三颗
   assert.deepEqual(best.readings, [596, 372])
   assert.equal(best.speedup, '快了 1.6 倍')
   assert.equal(best.bytes, SUM_TOTAL_BYTES)
-  assert.match(judge({ warmup: true, sync: true, count: 'readWrite' }).next, /516 ÷ 372 ≈ 1\.4 字节\/周期/)
+  assert.match(textOf(judge({ warmup: true, sync: true, count: 'readWrite' }).next), /516 \/ 372 ≈ 1\.4 字节\/周期/)
   assert.equal(STAR_LABELS.length, 3)
 })
 

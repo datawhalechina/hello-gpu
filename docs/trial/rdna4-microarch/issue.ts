@@ -75,25 +75,25 @@ const waitFor = (id: string, counter: Counter, note: string): Instr => ({
  */
 export const INSTRS: Readonly<Record<string, Instr>> = {
   p0: {
-    id: 'p0', op: 's_load_b128', args: 's[4:7], s[0:1], 0x0', unit: 'smem', note: '取参数：x、y 的地址',
+    id: 'p0', op: 's_load_b128', args: 's[4:7], s[0:1], 0x0', unit: 'smem', note: '取参数：`x`、`y` 的地址',
     reads: ['s0', 's1'], writes: ['s4', 's5', 's6', 's7'], counter: 'km',
   },
   p1: {
-    id: 'p1', op: 's_load_b64', args: 's[8:9], s[0:1], 0x10', unit: 'smem', note: '取参数：z 的地址',
+    id: 'p1', op: 's_load_b64', args: 's[8:9], s[0:1], 0x10', unit: 'smem', note: '取参数：`z` 的地址',
     reads: ['s0', 's1'], writes: ['s8', 's9'], counter: 'km',
   },
   wk: waitFor('wk', 'km', '等标量读全部回来'),
   a0: {
-    id: 'a0', op: 'v_lshlrev_b32', args: 'v1, 2, v0', unit: 'valu', note: '字节偏移 = 下标 × 4',
+    id: 'a0', op: 'v_lshlrev_b32', args: 'v1, 2, v0', unit: 'valu', note: '$\\text{字节偏移} = \\text{下标} \\times 4$',
     reads: ['v0'], writes: ['v1'],
   },
   lx: {
-    id: 'lx', op: 'global_load_b32', args: 'v2, v1, s[4:5]', unit: 'vmem', note: '读 x[i]',
+    id: 'lx', op: 'global_load_b32', args: 'v2, v1, s[4:5]', unit: 'vmem', note: '读 `x[i]`',
     reads: ['v1', 's4', 's5'], writes: ['v2'], counter: 'load',
   },
   w1: waitFor('w1', 'load', '等向量读全部回来'),
   ly: {
-    id: 'ly', op: 'global_load_b32', args: 'v3, v1, s[6:7]', unit: 'vmem', note: '读 y[i]',
+    id: 'ly', op: 'global_load_b32', args: 'v3, v1, s[6:7]', unit: 'vmem', note: '读 `y[i]`',
     reads: ['v1', 's6', 's7'], writes: ['v3'], counter: 'load',
   },
   w2: waitFor('w2', 'load', '等向量读全部回来'),
@@ -102,7 +102,7 @@ export const INSTRS: Readonly<Record<string, Instr>> = {
     reads: ['v2', 'v3'], writes: ['v4'],
   },
   st: {
-    id: 'st', op: 'global_store_b32', args: 'v1, v4, s[8:9]', unit: 'vmem', note: '写 z[i]',
+    id: 'st', op: 'global_store_b32', args: 'v1, v4, s[8:9]', unit: 'vmem', note: '写 `z[i]`',
     reads: ['v1', 'v4', 's8', 's9'], writes: [], counter: 'store',
   },
   end: { id: 'end', op: 's_endpgm', args: '', unit: 'flow', note: '结束这个 wave', reads: [], writes: [] },

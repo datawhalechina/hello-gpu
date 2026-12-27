@@ -86,8 +86,8 @@ const checkpoint = [
     q: '一个 wave64 的循环体有 6 条 v_ 运算、2 条 s_ 运算、1 条 global_load_b32。不算等待，照这一关的模拟（每个周期发一条），循环每转一圈占几个发射周期？',
     options: [
       { label: '9 个', why: '这是 wave32 的数：每条只发一遍。wave64 的 v_ 和 global_ 指令都要发两遍。' },
-      { label: '15 个', why: 'global_load_b32 是向量访存，wave64 下也发两遍：6 × 2 + 2 + 1 × 2 = 16。' },
-      { label: '16 个', correct: true, why: 'v_ 运算 6 × 2 = 12，global_ 访存 1 × 2 = 2，s_ 运算一个 wave 只算一份，2 × 1 = 2，一共 16（ISA 2.1 节）。' },
+      { label: '15 个', why: 'global_load_b32 是向量访存，wave64 下也发两遍：$6 \\times 2 + 2 + 1 \\times 2 = 16$。' },
+      { label: '16 个', correct: true, why: 'v_ 运算 $6 \\times 2 = 12$，global_ 访存 $1 \\times 2 = 2$，s_ 运算一个 wave 只算一份，$2 \\times 1 = 2$，一共 16（ISA 2.1 节）。' },
       { label: '18 个', why: 's_ 指令不分前后两半：标量运算一个 wave 只算一份，只发一遍。' },
     ],
   },
@@ -150,7 +150,11 @@ const checkpoint = [
 
 一个 work-group 的 wave 全都派到同一个 WGP 上（ISA 2.3 节）。WGP 模式下，这些 wave 可以分到 {{ N.simdsPerWgp }} 条 SIMD 上，LDS 是一整块；CU 模式下只用一个 CU 的 {{ N.simdsPerCu }} 条 SIMD，LDS 也只用这一半。两种模式可以在每次启动时选。
 
-每条 SIMD 的向量 ALU 有两排，各 {{ p('valuFma') }}（HC2025 第 5 页）。产品页的 FP32 峰值就是按两排都忙算的：{{ N.cus }} 个 CU × {{ N.simdsPerCu }} 条 SIMD × {{ N.fmaPerSimd }} 次 FMA × {{ FLOPS_PER_FMA }} 次浮点运算 × {{ p('boostClock') }} ≈ {{ PEAK }} TFLOPS，和产品页的 {{ p('peakFp32') }} 对得上。
+每条 SIMD 的向量 ALU 有两排，各 {{ p('valuFma') }}（HC2025 第 5 页）。产品页的 FP32 峰值就是按两排都忙算的：
+
+$${{ N.cus }} \text{ 个 CU} \times {{ N.simdsPerCu }} \text{ 条 SIMD} \times {{ N.fmaPerSimd }} \text{ 次 FMA} \times {{ FLOPS_PER_FMA }} \text{ 次浮点运算} \times \text{ {{ p('boostClock') }} } \approx {{ PEAK }} \text{ TFLOPS}$$
+
+和产品页的 {{ p('peakFp32') }} 对得上。
 
 一个 wave 要同时用上两排，ISA 7.8 节给的写法是 VOPD：一条指令装两个互不相干的运算，只能在 wave32 里用。{{ ROOF.code }} 关的 FMA 测试就编成一条条 `v_dual_fmac_f32`，在 {{ REF.name }}上量到 <a :href="FMA_HREF">{{ FMA_TFLOPS }} TFLOPS</a>（实验档案馆）。按每条 SIMD 只用一排算，这张卡只有 {{ REF_ONE_ROW }} TFLOPS；实测是它的 {{ FMA_RATIO }} 倍，两排都用上了。
 
@@ -162,12 +166,12 @@ const checkpoint = [
 
 同一个 wave 只能按程序顺序发（ISA 3.2.1 节）。访存指令发出去，wave 就接着发下一条，不等数据回来。要用数据之前，程序得自己写一条 `s_wait_*cnt`，等计数器降下来（ISA 5.7 节）；等的时候 wave 睡着，调度器去发别的 wave。
 
-下面这段示意程序算 z[i] = x[i] + y[i]。指令照 ISA 的写法，省掉了算全局下标的几条：
+下面这段示意程序算 `z[i] = x[i] + y[i]`。指令照 ISA 的写法，省掉了算全局下标的几条：
 
-- 两条 `s_load` 从标量缓存取 kernel 参数（x、y、z 的地址），结果进 SGPR，记在 KMcnt 上。
+- 两条 `s_load` 从标量缓存取 kernel 参数（`x`、`y`、`z` 的地址），结果进 SGPR，记在 KMcnt 上。
 - `v_lshlrev_b32` 把下标左移 2 位，得到字节偏移。每个 lane 一份，放在 VGPR。
-- 两条 `global_load_b32` 读 x[i]、y[i]，记在 LOADcnt 上；每次读完，马上用 `s_wait_loadcnt` 等它回来。
-- `v_add_f32` 相加，`global_store_b32` 写回 z[i]，`s_endpgm` 结束这个 wave。
+- 两条 `global_load_b32` 读 `x[i]`、`y[i]`，记在 LOADcnt 上；每次读完，马上用 `s_wait_loadcnt` 等它回来。
+- `v_add_f32` 相加，`global_store_b32` 写回 `z[i]`，`s_endpgm` 结束这个 wave。
 
 <Predict :stage="S" id="tr1-p-waves" question="同一条 SIMD 上住 4 个 wave，都跑这段程序。全部跑完，大约是只住 1 个 wave 时的几倍？" :options="pWaves">
 
@@ -199,13 +203,13 @@ const checkpoint = [
 
 <ConceptCard term="sgpr" code="s[4:7]">
 
-示意程序里，x、y 的地址（`s[4:7]`）和 z 的地址（`s[8:9]`）全队一样，存一份就够。每个 wave 固定分到 {{ p('sgprsPerWave') }}（ISA 3.3.1.1 节），一条 SIMD 的 SGPR 一共 {{ p('sgprPerSimd') }}（HC2025 第 5 页）。
+示意程序里，`x`、`y` 的地址（`s[4:7]`）和 `z` 的地址（`s[8:9]`）全队一样，存一份就够。每个 wave 固定分到 {{ p('sgprsPerWave') }}（ISA 3.3.1.1 节），一条 SIMD 的 SGPR 一共 {{ p('sgprPerSimd') }}（HC2025 第 5 页）。
 
 </ConceptCard>
 
 <ConceptCard term="vgpr" code="v[1:4]">
 
-字节偏移（`v1`）、读回来的 x[i] 和 y[i]（`v2`、`v3`），每个 lane 都不一样。一个 wave 最多用 {{ p('vgprsPerThread') }}（ISA 3.3.2.1 节）；一条 SIMD 的 VGPR 有 {{ p('vgprPerSimd') }}，排成 {{ N.vgprRows }} 行，每行是 {{ N.lanes }} 个 lane 各一个 32 位寄存器。
+字节偏移（`v1`）、读回来的 `x[i]` 和 `y[i]`（`v2`、`v3`），每个 lane 都不一样。一个 wave 最多用 {{ p('vgprsPerThread') }}（ISA 3.3.2.1 节）；一条 SIMD 的 VGPR 有 {{ p('vgprPerSimd') }}，排成 {{ N.vgprRows }} 行，每行是 {{ N.lanes }} 个 lane 各一个 32 位寄存器。
 
 </ConceptCard>
 

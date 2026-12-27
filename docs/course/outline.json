@@ -90,7 +90,7 @@
     { "id": "novice-timing", "zone": "novice", "code": "1-11", "slug": "timing", "kind": "stage", "arc": "D 测量与性能直觉",
       "title": "测一测有多快", "subtitle": "计时与带宽", "lv": 7, "minutes": 15, "sim": ["L4"], "agentSide": true, "gpu": false, "status": "ready",
       "question": "怎么知道真的变快了？带宽怎么算？",
-      "hardware": "kernel 启动是异步的，CPU 不等 GPU；有效带宽 = 搬运字节数 ÷ 时间",
+      "hardware": "kernel 启动是异步的，CPU 不等 GPU；$\\text{有效带宽} = \\text{搬运字节数} / \\text{时间}$",
       "interaction": "计时陷阱：三份测量结果哪份可信（未同步、未预热）；算出 vector add 的带宽" },
     { "id": "novice-latency-hiding", "zone": "novice", "code": "1-12", "slug": "latency-hiding", "kind": "stage", "arc": "D 测量与性能直觉",
       "title": "藏起等待", "subtitle": "延迟隐藏与占用率", "lv": 8, "minutes": 15, "sim": ["L4"], "agentSide": false, "gpu": false, "status": "ready",
@@ -237,8 +237,8 @@
       "interaction": "逐个调用工具，看失败时 Agent 拿到什么反馈（Agent 修改的是读者所选路线的源码）",
       "lab": { "stars": [
         { "text": "分析工具写对了：六个样例里，没量出数的观察原样交回，量出数的 vs_torch、vs_copy、near_roof 都和工具箱自带的分析一致", "rule": { "checksAll": true } },
-        { "text": "Agent 交的 kernel 过了七种形状的校验，在 16384×4096 上比 torch 的分步写法 F.gelu(x + bias) 快 1.5 倍", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 1.5 } },
-        { "text": "贴近屋顶：有效带宽达到同一张卡上拷贝一遍 x 的 80%（vs_copy 不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
+        { "text": "Agent 交的 kernel 过了七种形状的校验，在 16384×4096 上比 torch 的分步写法 `F.gelu(x + bias)` 快 1.5 倍", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 1.5 } },
+        { "text": "贴近屋顶：有效带宽达到同一张卡上拷贝一遍 `x` 的 80%（vs_copy 不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
       ] } },
     { "id": "forge-reliable-loop", "zone": "forge", "code": "2-13", "slug": "reliable-loop", "kind": "stage", "arc": "D 接回模型 + 可靠的 Agent",
       "title": "可靠的优化闭环", "subtitle": "候选、裁决与停止", "lv": 19, "minutes": 45, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "shared",
@@ -247,8 +247,8 @@
       "interaction": "逐步执行候选闭环；识破噪声范围内的「加速」和只测了一个形状的「正确」",
       "lab": { "stars": [
         { "text": "裁决写对了：七个样例里，配对改进的中位数超出噪声带才收，噪声带里的「加速」、更慢的候选都不收", "rule": { "checksAll": true } },
-        { "text": "闭环收下了真加速：停下以后在新进程里和起点配对复测，最终版本比起点快 1.2 倍（起点的耗时 ÷ 最终版本的耗时不小于 1.2）", "rule": { "ratio": ["start_ms", "median_ms"], "gte": 1.2 } },
-        { "text": "停在屋顶附近：最终版本的有效带宽达到同一张卡上拷贝一遍 x 的 80%（拷贝的耗时 ÷ 最终版本的耗时不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
+        { "text": "闭环收下了真加速：停下以后在新进程里和起点配对复测，最终版本比起点快 1.2 倍（$\\text{起点的耗时} / \\text{最终版本的耗时}$ 不小于 1.2）", "rule": { "ratio": ["start_ms", "median_ms"], "gte": 1.2 } },
+        { "text": "停在屋顶附近：最终版本的有效带宽达到同一张卡上拷贝一遍 `x` 的 80%（$\\text{拷贝的耗时} / \\text{最终版本的耗时}$ 不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
       ] } },
     { "id": "forge-boss", "zone": "forge", "code": "Boss", "slug": "boss", "kind": "boss", "arc": "D 接回模型 + 可靠的 Agent",
       "title": "铸造城毕业考", "subtitle": "综合", "lv": 20, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
@@ -258,8 +258,8 @@
       "routeNote": { "shared": "任务和评分标准", "hip": "用 HIP 完成", "triton": "用 Triton 完成" },
       "lab": { "stars": [
         { "text": "你的版本和 Agent 交的版本都算对了：报告在新进程里重新校验，七种形状都对，也没有写到输出外面", "rule": { "checksAll": true } },
-        { "text": "打败 torch，而且不是噪声：报告的复测里，你的版本和 torch 配对比，改进的中位数不小于噪声带（gain ÷ noise 不小于 1，同 2-13 的裁决）", "rule": { "ratio": ["gain", "noise"], "gte": 1 } },
-        { "text": "Agent 在同一任务上复现：它交的版本在同一次复测里也比 torch 快，改进的中位数也不小于噪声带（agent_gain ÷ noise 不小于 1）", "rule": { "ratio": ["agent_gain", "noise"], "gte": 1 } }
+        { "text": "打败 torch，而且不是噪声：报告的复测里，你的版本和 torch 配对比，改进的中位数不小于噪声带（`gain / noise` 不小于 1，同 2-13 的裁决）", "rule": { "ratio": ["gain", "noise"], "gte": 1 } },
+        { "text": "Agent 在同一任务上复现：它交的版本在同一次复测里也比 torch 快，改进的中位数也不小于噪声带（`agent_gain / noise` 不小于 1）", "rule": { "ratio": ["agent_gain", "noise"], "gte": 1 } }
       ] } },
 
     { "id": "trial-rdna4-microarch", "zone": "trial", "code": "3-1", "slug": "rdna4-microarch", "kind": "stage", "arc": "A 显微镜：把全景图放大到微架构",
@@ -328,7 +328,7 @@
       "interaction": "tile 选择游戏（在 LDS 容量、复用次数、占用率之间权衡）+ 实现与实测",
       "routeNote": { "shared": "题目、硬件讲解、实测", "hip": "HIP 实现", "triton": "Triton 实现" },
       "lab": { "stars": [
-        { "text": "七种形状都算对：一行乘一列的、K 只有 1 的、M、N、K 都不是块的整数倍的、K 有 4097 的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "七种形状都算对：一行乘一列的、$K$ 只有 1 的、$M$、$N$、$K$ 都不是块的整数倍的、$K$ 有 4097 的都对，也没有写到输出外面", "rule": { "checksAll": true } },
         { "text": "大矩阵（4096 × 4096 乘 4096 × 4096）：至少有同一张卡上 torch.mm（FP32）一半的速度", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.5 } },
         { "text": "小矩阵（1024 × 1024 乘 1024 × 1024，块大了组数就少）：也至少有 torch.mm 一半的速度", "rule": { "ratio": ["small_torch_ms", "small_median_ms"], "gte": 0.5 } }
       ] } },
@@ -339,9 +339,9 @@
       "interaction": "数据布局可视化 + 实测，和 rocBLAS / hipBLASLt 对比",
       "routeNote": { "shared": "题目、硬件讲解、实测", "hip": "HIP 实现（WMMA 用 intrinsic）", "triton": "Triton 实现（tl.dot 编译成 WMMA）" },
       "lab": { "stars": [
-        { "text": "七种形状都算对（FP16）：一行乘一列的、K 只有 1 的、M、N、K 都不是块的整数倍的、K 有 4097 的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "七种形状都算对（FP16）：一行乘一列的、$K$ 只有 1 的、$M$、$N$、$K$ 都不是块的整数倍的、$K$ 有 4097 的都对，也没有写到输出外面", "rule": { "checksAll": true } },
         { "text": "大矩阵（4096 × 4096 乘 4096 × 4096，FP16）：至少有同一张卡上 torch.mm（FP16）四成的速度", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.4 } },
-        { "text": "K 长的矩阵（1024 × 8192 乘 8192 × 1024，输出只有 1024 × 1024，块大了组数就少）：也至少有 torch.mm 四分之一的速度", "rule": { "ratio": ["long_torch_ms", "long_median_ms"], "gte": 0.25 } }
+        { "text": "$K$ 长的矩阵（1024 × 8192 乘 8192 × 1024，输出只有 1024 × 1024，块大了组数就少）：也至少有 torch.mm 四分之一的速度", "rule": { "ratio": ["long_torch_ms", "long_median_ms"], "gte": 0.25 } }
       ] } },
     { "id": "trial-attention", "zone": "trial", "code": "3-9", "slug": "attention", "kind": "stage", "arc": "C 计算密集型算子",
       "title": "Attention", "subtitle": "在线 Softmax 与分块", "lv": 28, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "ready", "routes": "split",
@@ -350,8 +350,8 @@
       "interaction": "手动推进 online softmax 的状态；实测和朴素实现、库实现对比",
       "routeNote": { "shared": "题目、硬件讲解、实测", "hip": "HIP 实现", "triton": "Triton 实现" },
       "lab": { "stars": [
-        { "text": "七种形状都算对（FP16，d = 64）：一个 query 一个 key 的、一个 query 一千个 key 的、一千个 query 一个 key 的、N 和 L 都不是 16 的倍数的、key 有 4097 个的都对，也没有写到输出外面", "rule": { "checksAll": true } },
-        { "text": "长序列（8 个 head，N = L = 8192，d = 64）：比照公式一步一步算、中间矩阵进显存的 naive 快一倍以上", "rule": { "ratio": ["naive_ms", "median_ms"], "gte": 2 } },
+        { "text": "七种形状都算对（FP16，$d = 64$）：一个 query 一个 key 的、一个 query 一千个 key 的、一千个 query 一个 key 的、$N$ 和 $L$ 都不是 16 的倍数的、key 有 4097 个的都对，也没有写到输出外面", "rule": { "checksAll": true } },
+        { "text": "长序列（8 个 head，$N = L = 8192$，$d = 64$）：比照公式一步一步算、中间矩阵进显存的 naive 快一倍以上", "rule": { "ratio": ["naive_ms", "median_ms"], "gte": 2 } },
         { "text": "长序列：至少有同一张卡上 F.scaled_dot_product_attention（PyTorch 默认挑的后端）一半的速度", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.5 } }
       ] } },
     { "id": "trial-experiment-method", "zone": "trial", "code": "3-10", "slug": "experiment-method", "kind": "stage", "arc": "C 计算密集型算子",
@@ -366,8 +366,8 @@
       "interaction": "把 2-13 的单 Agent 改造成多角色：确定性流程编排，LLM 只负责判断；加入洞察黑板与假设台账",
       "lab": { "stars": [
         { "text": "编排器的一轮写对了：六个样例里，只派预算够的方向；验证收下的里面换上配对改进最大的那个，不看技术负责人的预期；不管换没换，都把这一轮写进台账", "rule": { "checksAll": true } },
-        { "text": "团队交的是真加速：停下以后在新进程里和起点配对复测，起点的耗时 ÷ 最终版本的耗时不小于 1.2", "rule": { "ratio": ["start_ms", "median_ms"], "gte": 1.2 } },
-        { "text": "停在屋顶附近：最终版本的有效带宽达到同一张卡上拷贝一遍 x 的 80%（拷贝的耗时 ÷ 最终版本的耗时不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
+        { "text": "团队交的是真加速：停下以后在新进程里和起点配对复测，$\\text{起点的耗时} / \\text{最终版本的耗时}$ 不小于 1.2", "rule": { "ratio": ["start_ms", "median_ms"], "gte": 1.2 } },
+        { "text": "停在屋顶附近：最终版本的有效带宽达到同一张卡上拷贝一遍 `x` 的 80%（$\\text{拷贝的耗时} / \\text{最终版本的耗时}$ 不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } }
       ] } },
     { "id": "trial-geak", "zone": "trial", "code": "3-12", "slug": "geak", "kind": "stage", "arc": "D 多 Agent 系统",
       "title": "GEAK 剖析与复现", "subtitle": "工业级算子优化 Agent", "lv": 29, "minutes": 90, "sim": [], "agentSide": false, "gpu": true, "status": "planned", "routes": "shared",
@@ -376,7 +376,7 @@
       "interaction": "在容器里用小预算跑官方示例任务，和自己的多 Agent 对比",
       "lab": { "stars": [
         { "text": "照源码写对了 GEAK 一轮的收尾：八个样例里，只算 verify 重测过、算对了、比起点快的候选，挑重测最快的，不看工程师自报的；赢家比累计最优快 2% 以上才换上", "rule": { "checksAll": true } },
-        { "text": "GEAK 交的是真加速：在容器里另开进程，起点和 GEAK 的最终版本在官方示例的 15 个用例上交替配对复测，起点的耗时 ÷ 最终版本的耗时（几何平均）不小于 1.2", "rule": { "ratio": ["start_ms", "median_ms"], "gte": 1.2 } },
+        { "text": "GEAK 交的是真加速：在容器里另开进程，起点和 GEAK 的最终版本在官方示例的 15 个用例上交替配对复测，$\\text{起点的耗时} / \\text{最终版本的耗时}$（几何平均）不小于 1.2", "rule": { "ratio": ["start_ms", "median_ms"], "gte": 1.2 } },
         { "text": "GEAK 的结论站得住：你复测的加速比不低于 GEAK 的 Director 报的 90%（Director 判 TechLead 报的数也用这条线）", "rule": { "ratio": ["speedup", "geak_speedup"], "gte": 0.9 } }
       ] } },
     { "id": "trial-boss", "zone": "trial", "code": "Boss", "slug": "boss", "kind": "boss", "arc": "D 多 Agent 系统",
@@ -387,8 +387,8 @@
       "routeNote": { "shared": "任务和评分标准", "hip": "用 HIP 完成", "triton": "用 Triton 完成" },
       "lab": { "stars": [
         { "text": "你的版本和联合版本都算对了：报告在新进程里重新校验，七种形状都对、没有写到输出外面；换进模型以后，前向的输出和按 FP64 算的原模型对得上（三种输入，rtol、atol 都是 1e-4）", "rule": { "checksAll": true } },
-        { "text": "逼近屋顶：联合版本（团队最后的当前版本，没换上新的就是你的版本）在模型里的形状上，有效带宽达到同一张卡上拷贝一遍 x 的 80%（拷贝的耗时 ÷ 联合版本的耗时不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } },
-        { "text": "换进模型，前向真的快了：报告里原模型和换上联合版本的模型轮流测 30 轮，前向配对改进的中位数不小于噪声带（原模型自己和自己比；forward_gain ÷ forward_noise 不小于 1）", "rule": { "ratio": ["forward_gain", "forward_noise"], "gte": 1 } }
+        { "text": "逼近屋顶：联合版本（团队最后的当前版本，没换上新的就是你的版本）在模型里的形状上，有效带宽达到同一张卡上拷贝一遍 `x` 的 80%（$\\text{拷贝的耗时} / \\text{联合版本的耗时}$ 不小于 0.8）", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.8 } },
+        { "text": "换进模型，前向真的快了：报告里原模型和换上联合版本的模型轮流测 30 轮，前向配对改进的中位数不小于噪声带（原模型自己和自己比；`forward_gain / forward_noise` 不小于 1）", "rule": { "ratio": ["forward_gain", "forward_noise"], "gte": 1 } }
       ] } }
   ],
   "exercises": [
@@ -414,14 +414,14 @@
         "difficulty": 3, "xp": 150, "stages": ["forge-reduction-practice"], "env": "gpu", "status": "draft",
         "lab": { "stars": [
           { "text": "七种形状都找对了：每行最大的 8 个数从大到小排好，按交上来的位置也取得到它们", "rule": { "checksAll": true } },
-          { "text": "在 16384 × 4096、K = 8 上，有效带宽达到同一张卡上 torch.topk 的 80%", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.8 } },
-          { "text": "在 16384 × 4096、K = 8 上比 torch.topk 快 3 倍以上", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 3 } }
+          { "text": "在 16384 × 4096、$K = 8$ 上，有效带宽达到同一张卡上 torch.topk 的 80%", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 0.8 } },
+          { "text": "在 16384 × 4096、$K = 8$ 上比 torch.topk 快 3 倍以上", "rule": { "ratio": ["torch_ms", "median_ms"], "gte": 3 } }
         ] } },
       { "id": "dungeon-gelu-silu-fusion", "slug": "gelu-silu-fusion", "title": "GELU / SiLU 融合", "practice": "逐元素融合",
         "difficulty": 1, "xp": 50, "stages": ["forge-fusion"], "env": "gpu", "status": "draft",
         "lab": { "stars": [
           { "text": "SwiGLU、GeGLU 都算对了：七种形状各对一遍，也没有写到输出外面", "rule": { "checksAll": true } },
-          { "text": "在 16384 × 4096 的 h 上，SwiGLU 比 torch 分两步的写法快 1.25 倍：act(g) 不再写回显存、再读出来", "rule": { "ratio": ["swiglu_steps_ms", "swiglu_median_ms"], "gte": 1.25 } },
+          { "text": "在 16384 × 4096 的 $h$ 上，SwiGLU 比 torch 分两步的写法快 1.25 倍：$\\operatorname{act}(g)$ 不再写回显存、再读出来", "rule": { "ratio": ["swiglu_steps_ms", "swiglu_median_ms"], "gte": 1.25 } },
           { "text": "GeGLU 也和 torch 自带的 F.glu 差不多快：有效带宽达到它的 90%", "rule": { "ratio": ["geglu_glu_ms", "geglu_median_ms"], "gte": 0.9 } }
         ] } },
       { "id": "dungeon-layernorm-variants", "slug": "layernorm-variants", "title": "LayerNorm 变体", "practice": "归约和逐元素的融合",
@@ -450,7 +450,7 @@
       { "id": "dungeon-spmv", "slug": "spmv", "title": "稀疏矩阵向量乘", "practice": "不规则访存",
         "difficulty": 2, "xp": 100, "stages": ["trial-memory-advanced", "trial-wave-cooperation"], "env": "gpu", "status": "draft",
         "lab": { "stars": [
-          { "text": "七种形状都算对：空行、只有一个数的行、十万个数的一行、上万行都很短的都对，也没有写到 y 外面", "rule": { "checksAll": true } },
+          { "text": "七种形状都算对：空行、只有一个数的行、十万个数的一行、上万行都很短的都对，也没有写到 $y$ 外面", "rule": { "checksAll": true } },
           { "text": "在五点差分的规整矩阵上（419 万行，每行最多 5 个数），至少有同一张卡上拷贝同样多字节六成的速度", "rule": { "ratio": ["copy_ms", "median_ms"], "gte": 0.6 } },
           { "text": "在行长悬殊的矩阵上（105 万行，行长按幂律分布，最长的一行可到 65536 个数），也有拷贝同样多字节四成的速度", "rule": { "ratio": ["skew_copy_ms", "skew_median_ms"], "gte": 0.4 } }
         ] } },

@@ -15,6 +15,7 @@
 import { SIM_PARAMS } from '../sim/params.ts'
 import { GLOSSARY, type GlossaryEntry } from './glossary.ts'
 import { isPublished, stageHref, STAGES, ZONES, type StageMeta, type ZoneId } from './outline.ts'
+import { plainText } from './richText.ts'
 
 /** 页面的四节。 */
 export const SECTION_IDS = {
@@ -126,10 +127,10 @@ function matches(fields: readonly (string | undefined)[], tokens: readonly strin
   return tokens.every((t) => text.includes(t))
 }
 
-/** 术语条目：中文名、英文名、key、定义、比喻、比喻边界里出现就算。比喻表的一行跟着它的术语条目显示。 */
+/** 术语条目：中文名、英文名、key、定义、比喻、比喻边界里出现就算（公式按普通字符搜）。比喻表的一行跟着它的术语条目显示。 */
 export function termMatches(key: string, tokens: readonly string[], glossary: Readonly<Record<string, GlossaryEntry>> = GLOSSARY): boolean {
   const e = glossary[key]
-  return Boolean(e) && matches([key, e.term, e.en, e.short, e.analogy, e.analogyLimit], tokens)
+  return Boolean(e) && matches([key, e.term, e.en, ...[e.short, e.analogy, e.analogyLimit].map((s) => s && plainText(s))], tokens)
 }
 
 // ── 讲它的关卡 ──────────────────────────────────────────────────────────
@@ -165,12 +166,12 @@ export interface CheatCard {
   stages: string[]
   /** 用到的术语（glossary 的 key），点过去看定义。 */
   terms: string[]
-  /** 公式，一行一条，等宽显示。 */
+  /** 公式，一行一条，公式写在 `$…$` 里。 */
   formula?: string[]
   /** 两种写法的同一段代码，按读者的写法偏好显示一份。 */
   code?: { hip: string; python: string }
   table?: CardTable
-  /** 用法和容易踩的坑，一条一两句；反引号里的是代码。 */
+  /** 用法和容易踩的坑，一条一两句；代码写在反引号里，公式写在 `$…$` 里。 */
   notes: string[]
 }
 
@@ -201,7 +202,7 @@ function grouped(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 
-/** vector add（n = 2^24 个 float）：读 a、b，写 c。 */
+/** vector add（2^24 个 float）：读 a、b，写 c。 */
 const VECTOR_ADD_BYTES = 3 * 2 ** 24 * 4
 
 export const CARDS: CheatCard[] = [
@@ -215,7 +216,7 @@ export const CARDS: CheatCard[] = [
       python: 'i = blockIdx.x * blockDim.x + threadIdx.x\nif i < n:\n    c[i] = a[i] + b[i]',
     },
     notes: [
-      '派出的线程常常比 n 多，边界检查把多出来的挡在数组外面。',
+      '派出的线程常常比 $n$ 多，边界检查把多出来的挡在数组外面。',
       '忘了边界检查：多出来的线程会写到数组外面，而且不一定马上报错。',
       '只用 `threadIdx.x` 当下标：每一组都在重复算前几个元素。',
     ],
@@ -225,13 +226,13 @@ export const CARDS: CheatCard[] = [
     title: '要派几组：向上取整',
     stages: ['novice-thread-groups'],
     terms: ['block', 'grid'],
-    formula: ['组数 = ⌈n ÷ 每组线程数⌉'],
+    formula: ['$\\text{组数} = \\left\\lceil \\dfrac{n}{\\text{每组线程数}} \\right\\rceil$'],
     code: {
       hip: 'int threads = 256;\nint blocks = (n + threads - 1) / threads;',
       python: 'threads = 256\nblocks = (n + threads - 1) // threads',
     },
     notes: [
-      '直接拿 n 整除每组线程数：除不尽时少派一组，最后几个元素没人算。',
+      '直接拿 $n$ 整除每组线程数：除不尽时少派一组，最后几个元素没人算。',
       '向上取整以后，最后一组可能有多出来的线程，靠边界检查挡住。',
     ],
   },
@@ -240,7 +241,7 @@ export const CARDS: CheatCard[] = [
     title: '一组分成几个 wavefront',
     stages: ['novice-wavefront'],
     terms: ['wavefront', 'lane', 'simd'],
-    formula: [`wavefront 数 = ⌈每组线程数 ÷ ${WAVE}⌉`],
+    formula: [`$\\text{wavefront 数} = \\left\\lceil \\dfrac{\\text{每组线程数}}{${WAVE}} \\right\\rceil$`],
     notes: [
       `RDNA 原生的 wavefront 是 ${WAVE} 个线程；用 wave64 时把 ${WAVE} 换成 64。`,
       `每组线程数最好取 ${WAVE} 的倍数：48 个线程要分成 2 个 wavefront，第 2 个只有 16 个 lane 干活。`,
@@ -251,7 +252,7 @@ export const CARDS: CheatCard[] = [
     title: '分支发散的代价',
     stages: ['novice-divergence'],
     terms: ['branch-divergence', 'exec-mask', 'lane'],
-    formula: ['lane 利用率 = 这一步干活的 lane 数 ÷ wavefront 大小'],
+    formula: ['$\\text{lane 利用率} = \\dfrac{\\text{这一步干活的 lane 数}}{\\text{wavefront 大小}}$'],
     notes: [
       '同一个 wavefront 里，if 和 else 两边都有线程要走：两段先后各执行一遍，耗时约等于两段相加。',
       '按线程编号的奇偶分支，每一段都只有一半 lane 干活。',
@@ -303,10 +304,10 @@ export const CARDS: CheatCard[] = [
     title: '有效带宽怎么算',
     stages: ['novice-timing'],
     terms: ['bandwidth', 'warmup', 'async-launch'],
-    formula: ['有效带宽 = 读写的总字节数 ÷ 耗时', 'GB/s = 字节数 ÷ 秒数 ÷ 10⁹'],
+    formula: ['$\\text{有效带宽} = \\dfrac{\\text{读写的总字节数}}{\\text{耗时}}$', '$\\text{GB/s} = \\dfrac{\\text{字节数}}{\\text{秒数} \\times 10^9}$'],
     notes: [
-      'vector add（n 个 float）：读 a、b，写 c，一共 3 × n × 4 字节。',
-      `n = 2²⁴ 时一共 ${grouped(VECTOR_ADD_BYTES)} 字节；耗时 t 毫秒，有效带宽约 ${(VECTOR_ADD_BYTES / 1e6).toFixed(1)} ÷ t GB/s。`,
+      'vector add（$n$ 个 float）：读 $a$、$b$，写 $c$，一共 $3 \\times n \\times 4$ 字节。',
+      `$n = 2^{24}$ 时一共 ${grouped(VECTOR_ADD_BYTES)} 字节；耗时 $t$ 毫秒，有效带宽约 $${(VECTOR_ADD_BYTES / 1e6).toFixed(1)} / t$ GB/s。`,
       '正式计时前先预热几次。kernel 是异步启动的，停表前先同步，等它真的算完；不然测出来的是假加速。',
     ],
   },
@@ -329,17 +330,12 @@ export const CARDS: CheatCard[] = [
 export function cardMatches(card: CheatCard, tokens: readonly string[], glossary: Readonly<Record<string, GlossaryEntry>> = GLOSSARY): boolean {
   return matches([
     card.title,
-    ...(card.formula ?? []),
+    ...(card.formula ?? []).map(plainText),
     card.code?.hip,
     card.code?.python,
     card.table?.caption,
     ...(card.table ? [...card.table.head, ...card.table.rows.flat()] : []),
-    ...card.notes,
+    ...card.notes.map(plainText),
     ...card.terms.flatMap((key) => [glossary[key]?.term, glossary[key]?.en]),
   ], tokens)
-}
-
-/** 「只用 `threadIdx.x` 当下标」→ 普通文字和代码交替的几段。 */
-export function inlineSegments(text: string): { text: string; code: boolean }[] {
-  return text.split('`').flatMap((part, i) => (part ? [{ text: part, code: i % 2 === 1 }] : []))
 }

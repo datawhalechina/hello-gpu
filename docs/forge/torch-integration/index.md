@@ -59,27 +59,27 @@ const pOwner = [
 
 const checkpoint = [
   {
-    q: '你给 rms_one 写了个原地版：先把 x 原地改成结果，再返回它的一份拷贝。注册时照抄了 mutates_args=()。opcheck 会怎样？',
+    q: '你给 rms_one 写了个原地版：先把 `x` 原地改成结果，再返回它的一份拷贝。注册时照抄了 `mutates_args=()`。opcheck 会怎样？',
     options: [
-      { label: 'test_schema 没过：签名说不改写输入，可 x 被改写了', correct: true, why: 'opcheck 拿真 Tensor 跑一遍，跑完看输入变没变。报错原文是 Argument x is not defined as mutable but was mutated。真要写回，就写 mutates_args=("x",)，签名里的 x 变成 Tensor(a0!) x。' },
-      { label: 'test_faketensor 没过：fake 不知道 x 会被改写', why: 'fake 只交代结果长什么样，返回的照样是新的 Tensor，这一项过得了。没过的是查签名的那一项。' },
-      { label: '四项都过：结果对就行', why: 'opcheck 不查算得对不对，查的是注册的约定。mutates_args 写得不准，custom_op 的文档说后果没有定义：PyTorch 照签名安排计算，不知道 x 变了。' },
+      { label: 'test_schema 没过：签名说不改写输入，可 `x` 被改写了', correct: true, why: 'opcheck 拿真 Tensor 跑一遍，跑完看输入变没变。报错原文是 `Argument x is not defined as mutable but was mutated`。真要写回，就写 `mutates_args=("x",)`，签名里的 `x` 变成 `Tensor(a0!) x`。' },
+      { label: 'test_faketensor 没过：fake 不知道 `x` 会被改写', why: 'fake 只交代结果长什么样，返回的照样是新的 Tensor，这一项过得了。没过的是查签名的那一项。' },
+      { label: '四项都过：结果对就行', why: 'opcheck 不查算得对不对，查的是注册的约定。mutates_args 写得不准，custom_op 的文档说后果没有定义：PyTorch 照签名安排计算，不知道 `x` 变了。' },
     ],
   },
   {
-    q: '另一个算子：每行找最大的数和它在第几列，签名是 hello::row_max(Tensor x) -> (Tensor, Tensor)，x 是 n × k 的 FP32。fake 该返回什么？',
+    q: '另一个算子：每行找最大的数和它在第几列，签名是 `hello::row_max(Tensor x) -> (Tensor, Tensor)`，`x` 是 $n \\times k$ 的 FP32。fake 该返回什么？',
     options: [
-      { label: '两个 torch.empty_like(x)', why: '形状不对：每行只有一个最大值，结果是 n 个数，不是 n × k。x 是 5 × 7 时，opcheck 报 Shapes torch.Size([5]) and torch.Size([5, 7]) are not equal。' },
-      { label: 'x.new_empty(x.shape[:-1])，再来一个同样形状、dtype=torch.long 的', correct: true, why: '最大值是 FP32，列号是整数（同 torch.max 返回的 int64），形状都是去掉最后一维。fake 只交代这些，用不着真去找最大值。' },
-      { label: '两个 x.new_empty(x.shape[:-1])', why: '形状对了，类型错了：列号是 int64。opcheck 报 Dtypes torch.int64 and torch.float32 are not equal。' },
+      { label: '两个 `torch.empty_like(x)`', why: '形状不对：每行只有一个最大值，结果是 $n$ 个数，不是 $n \\times k$。`x` 是 5 × 7 时，opcheck 报 `Shapes torch.Size([5]) and torch.Size([5, 7]) are not equal`。' },
+      { label: '`x.new_empty(x.shape[:-1])`，再来一个同样形状、`dtype=torch.long` 的', correct: true, why: '最大值是 FP32，列号是整数（同 torch.max 返回的 int64），形状都是去掉最后一维。fake 只交代这些，用不着真去找最大值。' },
+      { label: '两个 `x.new_empty(x.shape[:-1])`', why: '形状对了，类型错了：列号是 int64。opcheck 报 `Dtypes torch.int64 and torch.float32 are not equal`。' },
     ],
   },
   {
     q: '数据大的那张表里，none 的「相对 torch」是 1.25：Norm 占了原模型一次前向的五分之一。你的 Norm 比原来的快 3 倍，mine 的「相对 torch」大约是多少？',
     options: [
       { label: '3：Norm 快了 3 倍', why: '快了 3 倍的只是 Norm 那五分之一，矩阵乘那些一点没变。' },
-      { label: '约 1.15', correct: true, why: '原来 1 份时间里 Norm 占 0.2，换上以后剩 0.2 ÷ 3 ≈ 0.067，一共 0.867，1 ÷ 0.867 ≈ 1.15。' },
-      { label: '1.25：和 none 一样', why: '1.25 是 Norm 一点时间都不花的上限。你的 Norm 还要读一遍 x、写一遍 y，到不了。' },
+      { label: '约 1.15', correct: true, why: '原来 1 份时间里 Norm 占 0.2，换上以后剩 $0.2 / 3 \\approx 0.067$，一共 0.867，$1 / 0.867 \\approx 1.15$。' },
+      { label: '1.25：和 none 一样', why: '1.25 是 Norm 一点时间都不花的上限。你的 Norm 还要读一遍 `x`、写一遍 `y`，到不了。' },
     ],
   },
 ]
@@ -92,7 +92,7 @@ const checkpoint = [
   <p class="ti-hello__line">kernel 算对了，还得让 PyTorch 认得它。</p>
 </div>
 
-{{ PREV.code }} 关的 `rms_one` 只读一遍 x，又对又快。可它只能直接调用：PyTorch 只看见一次 kernel 启动，不知道这是哪个算子。这一关把它注册成[自定义算子](/handbook/#custom-op)（custom operator），再换进一个小模型，校验数值，测一次前向。
+{{ PREV.code }} 关的 `rms_one` 只读一遍 `x`，又对又快。可它只能直接调用：PyTorch 只看见一次 kernel 启动，不知道这是哪个算子。这一关把它注册成[自定义算子](/handbook/#custom-op)（custom operator），再换进一个小模型，校验数值，测一次前向。
 
 两条路线做同一件事，差别只在注册。HIP 路线用 `%%hip` 把 kernel 编译成 C++/HIP 扩展，再用 `torch.library.custom_op` 注册；Triton 路线用 `torch.library.triton_op` 直接包装 Triton kernel。换进模型、校验、测前向，两条路线一样。
 
@@ -152,7 +152,7 @@ def rms_one(x, w, out=None):  # 一个 program 管一行，派「行数」个；
 
 </RouteBlock>
 
-两条路线调用起来一样。x 和模型里一层的激活一样大：{{ SHAPE }}，ε = 10⁻⁵ 写死在 kernel 里。
+两条路线调用起来一样。`x` 和模型里一层的激活一样大：{{ SHAPE }}，$\varepsilon = 10^{-5}$ 写死在 kernel 里。
 
 ```python
 x = torch.randn(16384, 1024, device="cuda")  # 16384 个 token，每个 1024 维
@@ -186,7 +186,7 @@ seen = hg.trace({"op": lambda: torch.ops.hello.rms_norm(x, w)})
 
 <OpLens :modes="['direct', 'op']" initial="op" title="PyTorch 看见了什么：直接调用和注册以后" />
 
-注册没改 kernel 一个字，改的是它在 PyTorch 里的身份：按算子工作的工具从此接得上它。计数器数出的 {{ OP_BYTES }} 正好是最少要搬的：读 x、w，写结果。
+注册没改 kernel 一个字，改的是它在 PyTorch 里的身份：按算子工作的工具从此接得上它。计数器数出的 {{ OP_BYTES }} 正好是最少要搬的：读 `x`、`w`，写结果。
 
 注册得全不全，用 `torch.library.opcheck` 体检。它查注册的约定，不查算得对不对，一共四项：
 
@@ -232,13 +232,13 @@ mine = swap(model, MyRMSNorm)  # 复制一份模型，把每个 RMSNorm 换成 M
 
 一次前向 {{ NORMS }} 个 Norm：原来每个启动 {{ STEP_OPS }} 个 kernel，一共 {{ NORMS * STEP_OPS }} 个；换上以后每个 1 个，一共 {{ NORMS }} 个。
 
-换算子时，常数也要和模型对上。kernel 把 ε = 10⁻⁵ 写死了，原模型的 ε 是多少，要看它构造 Norm 时传了什么。
+换算子时，常数也要和模型对上。kernel 把 $\varepsilon = 10^{-5}$ 写死了，原模型的 $\varepsilon$ 是多少，要看它构造 Norm 时传了什么。
 
-例如 Llama 2 的参考实现：RMSNorm 这个类的 ε 默认是 10⁻⁶，可模型构造每个 Norm 时，传的是配置里的 norm_eps，默认 10⁻⁵（[model.py](https://github.com/meta-llama/llama/blob/main/llama/model.py)）。
+例如 Llama 2 的参考实现：RMSNorm 这个类的 $\varepsilon$ 默认是 $10^{-6}$，可模型构造每个 Norm 时，传的是配置里的 `norm_eps`，默认 $10^{-5}$（[model.py](https://github.com/meta-llama/llama/blob/main/llama/model.py)）。
 
 <EpsCheck />
 
-ε 差十倍，均方根比 {{ EDGE }} 小的行才查得出来。Notebook 这一段比两个模型的输出：最大差很小，只差在求平方和的先后。这说明 kernel 换对了，不说明常数一定对上了。
+$\varepsilon$ 差十倍，均方根比 {{ EDGE }} 小的行才查得出来。Notebook 这一段比两个模型的输出：最大差很小，只差在求平方和的先后。这说明 kernel 换对了，不说明常数一定对上了。
 
 ## 原理：注册了什么，假 Tensor 怎么走
 
@@ -254,7 +254,7 @@ mine = swap(model, MyRMSNorm)  # 复制一份模型，把每个 RMSNorm 换成 M
 
 <ConceptCard term="op-schema" code="hello::rms_norm(Tensor x, Tensor w) -> Tensor">
 
-真要把结果写回 x，就写 mutates_args=("x",)：签名里的 x 变成 Tensor(a0!) x，PyTorch 知道调用以后 x 变了。
+真要把结果写回 `x`，就写 `mutates_args=("x",)`：签名里的 `x` 变成 `Tensor(a0!) x`，PyTorch 知道调用以后 `x` 变了。
 
 </ConceptCard>
 
@@ -262,7 +262,7 @@ mine = swap(model, MyRMSNorm)  # 复制一份模型，把每个 RMSNorm 换成 M
 
 <ConceptCard term="fake-tensor" code="torch.empty_like(x)  # x 是假 Tensor，结果也是">
 
-这一关的 fake：拿到假的 x、w，返回形状、类型、设备、步长都和真结果一样的空 Tensor，不读数，也不运行 kernel。
+这一关的 fake：拿到假的 `x`、`w`，返回形状、类型、设备、步长都和真结果一样的空 Tensor，不读数，也不运行 kernel。
 
 </ConceptCard>
 
@@ -302,12 +302,12 @@ fake 说错了，不一定当场报错：少一维的那一种，错的形状一
 
 - **做什么**：补上假 Tensor 那一块。
 - **先查算子**：`hg.check_op` 用五种形状校验：一行一列的、列数不是 2 的幂的、和模型一样宽的，最后一个是三维的。
-- **再查模型**：换好的模型用三种输入校验，参考答案是原模型按 FP64 算，误差放宽到 10⁻⁴。一共 8 项，全 ✓ 才算过。
+- **再查模型**：换好的模型用三种输入校验，参考答案是原模型按 FP64 算，误差放宽到 $10^{-4}$。一共 8 项，全 ✓ 才算过。
 
 </template>
 <template #star2>
 
-- **怎么比**：`hg.compare` 测一次前向，数据大（{{ BIG }}）、数据小各一张表。「相对 torch」是原模型的耗时 ÷ 你的耗时。
+- **怎么比**：`hg.compare` 测一次前向，数据大（{{ BIG }}）、数据小各一张表。「相对 torch」是<RichText text="$\text{原模型的耗时} / \text{你的耗时}$。" />
 - **看哪里**：数据大那张表，「相对 torch」不小于 1 就拿到。
 
 </template>
@@ -322,7 +322,7 @@ TODO 保持原样时通过 3/8：五种形状都卡在 test_faketensor，模型�
 
 <RouteBlock route="hip">
 
-**让假 Tensor 走得通**：`register_fake` 注册一个函数：拿到假的 x、w，返回一个形状、类型、设备、步长都和真结果一样的空 Tensor。它不能读数，也不运行 kernel。
+**让假 Tensor 走得通**：`register_fake` 注册一个函数：拿到假的 `x`、`w`，返回一个形状、类型、设备、步长都和真结果一样的空 Tensor。它不能读数，也不运行 kernel。
 
 ```python
 @rms_norm.register_fake
@@ -346,7 +346,7 @@ def rms_norm(x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:  # 内容同 rms
 
 </RouteBlock>
 
-校验的单元两条路线一样。模型里的矩阵乘会把舍入误差放大一点，所以误差放宽到 10⁻⁴。
+校验的单元两条路线一样。模型里的矩阵乘会把舍入误差放大一点，所以误差放宽到 $10^{-4}$。
 
 ```python
 sizes = [(1, 1), (3, 1000), (64, 1024), (300, 777), (2, 77, 1024)]

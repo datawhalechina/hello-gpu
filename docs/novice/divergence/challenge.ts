@@ -119,9 +119,9 @@ export const FORK_BLANKS = {
 }
 
 export const FORK_HINTS: Hints = {
-  direction: '第 0 支小队是 t = 0～31，第 1 支是 t = 32～63。条件怎样写，同一支小队里的线程才意见一致？',
-  location: '按单双号分（t % 2）时，每支小队都有一半成立、一半不成立。换成按 t 的大小分：t 小于某个数的做加法。',
-  answer: '条件写成 t < 32：第 0 支全做加法，第 1 支全做减法，两支都不分岔。',
+  direction: '第 0 支小队是 `t` = 0～31，第 1 支是 `t` = 32～63。条件怎样写，同一支小队里的线程才意见一致？',
+  location: '按单双号分（`t % 2`）时，每支小队都有一半成立、一半不成立。换成按 `t` 的大小分：`t` 小于某个数的做加法。',
+  answer: '条件写成 `t < 32`：第 0 支全做加法，第 1 支全做减法，两支都不分岔。',
 }
 
 // ── 谁走了哪一边 ──────────────────────────────────────────────────────────
@@ -247,7 +247,7 @@ export function judgeFork(runs: readonly SandboxRun[]): AttemptResult {
     const error: ChallengeError = {
       symptom: splitSummary(rows, rate),
       cause: `同一支小队里，有的线程条件成立、有的不成立（${split.map((r) => `${squadNames([r], rows)} ${r.adds} 个成立、${r.subs} 个不成立`).join('，')}）。口令只有一个，两边只能先后各走一遍。`,
-      fix: '让条件按小队的边界来分：同一支小队的 32 个 t，要么都成立，要么都不成立。',
+      fix: '让条件按小队的边界来分：同一支小队的 32 个 `t`，要么都成立，要么都不成立。',
     }
     return { earned: [false, false, false], next: error.fix, error }
   }
@@ -289,8 +289,8 @@ export const STAR_LABELS = [
 
 export const HINTS: Hints = {
   direction: '回想探索二：岔路口落在两支小队的交界上，就没有小队分岔。这里的交界在哪？',
-  location: '两个空都要改。条件决定谁做加法：前一半线程。k 决定算第几格：后一半线程的 t 从 n 开始，差却要从 d[0] 算起。',
-  answer: '条件写成 t < n，k 写成 t % n：前 n 个线程做加法，k 就是 t；后 n 个做减法，k 是 t − n。',
+  location: '两个空都要改。条件决定谁做加法：前一半线程。`k` 决定算第几格：后一半线程的 `t` 从 `n` 开始，差却要从 `d[0]` 算起。',
+  answer: '条件写成 `t < n`，`k` 写成 `t % n`：前 `n` 个线程做加法，`k` 就是 `t`；后 `n` 个做减法，`k` 是 `t - n`。',
 }
 
 /** 一种活是谁做的：线程号 t 和它算到的格号 k（一一对应，越界的格号照样记）。 */
@@ -354,7 +354,7 @@ function wrong(run: SandboxRun, n: number): ChallengeError | null {
   const found: string[] = []
   if (missC.length) found.push(`${missC.length} 个和没人算：${cellList('c', missC)}`)
   if (missD.length) found.push(`${missD.length} 个差没人算：${cellList('d', missD)}`)
-  if (outside) found.push(`有 ${outside} 次写到了 c、d 外面`)
+  if (outside) found.push(`有 ${outside} 次写到了 \`c\`、\`d\` 外面`)
   const raw = `运行后\nc = [${c.join(', ')}]\nd = [${d.join(', ')}]`
   const symptom = `${found.join('；')}。`
 
@@ -372,11 +372,11 @@ function wrong(run: SandboxRun, n: number): ChallengeError | null {
   for (const job of ['add', 'sub'] as const) {
     const array = job === 'add' ? 'c' : 'd'
     const cells = [...new Set(work[job].cells)].sort((x, y) => x - y)
-    const fix = `改 k：让做${JOB_NAME[job]}的 ${n} 个线程正好分到 ${array}[0]～${array}[${n - 1}]，一人一格。`
+    const fix = `改 \`k\`：让做${JOB_NAME[job]}的 ${n} 个线程正好分到 \`${array}[0]\`～\`${array}[${n - 1}]\`，一人一格。`
     if (cells.some((k) => k < 0 || k >= n)) {
       return {
         symptom,
-        cause: `做${JOB_NAME[job]}的线程算出的 k 是 ${numberList(cells)}，可 ${array} 只有 ${n} 格（${array}[0]～${array}[${n - 1}]）。`,
+        cause: `做${JOB_NAME[job]}的线程算出的 \`k\` 是 ${numberList(cells)}，可 \`${array}\` 只有 ${n} 格（\`${array}[0]\`～\`${array}[${n - 1}]\`）。`,
         fix,
         raw,
       }
@@ -384,13 +384,13 @@ function wrong(run: SandboxRun, n: number): ChallengeError | null {
     if (cells.length < n) {
       return {
         symptom,
-        cause: `做${JOB_NAME[job]}的 ${n} 个线程算出的 k 只有 ${cells.length} 种（${numberList(cells)}）：有的格子几个线程都算，有的格子没人算。`,
+        cause: `做${JOB_NAME[job]}的 ${n} 个线程算出的 \`k\` 只有 ${cells.length} 种（${numberList(cells)}）：有的格子几个线程都算，有的格子没人算。`,
         fix,
         raw,
       }
     }
   }
-  return { symptom, cause: '有的格子没人算。', fix: `检查 k：每种活的 ${n} 个线程要正好分到第 0～${n - 1} 格，一人一格。`, raw }
+  return { symptom, cause: '有的格子没人算。', fix: `检查 \`k\`：每种活的 ${n} 个线程要正好分到第 0～${n - 1} 格，一人一格。`, raw }
 }
 
 /**
@@ -407,7 +407,7 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
   if (rate < 1) {
     return {
       earned: [true, false, false],
-      next: `${splitSummary(rows, rate)}让同一支小队的线程做同一种活：岔路口要落在两支小队的交界上。改了条件，k 也要跟着改。`,
+      next: `${splitSummary(rows, rate)}让同一支小队的线程做同一种活：岔路口要落在两支小队的交界上。改了条件，\`k\` 也要跟着改。`,
     }
   }
   if (!wide) return { earned: [true, true, false], next: '再换一批数据跑一次，才知道这份代码是不是总不分岔。' }
@@ -415,14 +415,14 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
   if (wideError) {
     return {
       earned: [true, true, false],
-      next: `换成 ${WIDE_N} 个和、${WIDE_N} 个差就不对了：${wideError.symptom}${wideError.cause}同一份代码换了数据就不对，多半是哪里写死了 ${CHALLENGE_N}：换成 n。`,
+      next: `换成 ${WIDE_N} 个和、${WIDE_N} 个差就不对了：${wideError.symptom}${wideError.cause}同一份代码换了数据就不对，多半是哪里写死了 ${CHALLENGE_N}：换成 \`n\`。`,
     }
   }
   const wideRate = laneRate(wide)
   if (wideRate < 1) {
     return {
       earned: [true, true, false],
-      next: `换成 ${WIDE_N} 个和、${WIDE_N} 个差，${splitSummary(forkRows(wide), wideRate)}岔路口要跟着 n 走，落在小队的交界上。`,
+      next: `换成 ${WIDE_N} 个和、${WIDE_N} 个差，${splitSummary(forkRows(wide), wideRate)}岔路口要跟着 \`n\` 走，落在小队的交界上。`,
     }
   }
   return {

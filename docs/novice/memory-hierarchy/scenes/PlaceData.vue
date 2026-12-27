@@ -9,6 +9,7 @@
  */
 import { computed, reactive, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import StorageMap from './StorageMap.vue'
 import {
   DATA_ITEMS, DATA_ORDER, DEFAULT_PLACEMENT, PLACES, placeVerdict, placementSummary,
@@ -75,7 +76,7 @@ function residents(place: Place) {
 
     <div class="pd__pick">
       <Knob label="要挪的数" :options="DATA_OPTIONS" :model-value="current" @update:model-value="choose($event as DataId)" />
-      <p class="pd__what"><strong>{{ item.name }}</strong>：{{ item.detail }}</p>
+      <p class="pd__what"><strong><RichText :text="item.name" /></strong>：<RichText :text="item.detail" /></p>
     </div>
 
     <StorageMap pickable :selected="placement[current]" :label="`取数据地图：点一个地方，把 ${item.tag} 挪过去`" @pick="move">
@@ -92,9 +93,9 @@ function residents(place: Place) {
     </StorageMap>
 
     <p class="pd__verdict" :class="`is-${note ? 'no' : verdict.fit}`" aria-live="polite">
-      <template v-if="note">{{ note }}</template>
+      <template v-if="note"><RichText :text="note" /></template>
       <template v-else>
-        <span class="pd__fit">{{ FIT_TEXT[verdict.fit] }}</span>{{ lead }}：{{ verdict.text }}
+        <span class="pd__fit">{{ FIT_TEXT[verdict.fit] }}</span>{{ lead }}：<RichText :text="verdict.text" />
       </template>
     </p>
 

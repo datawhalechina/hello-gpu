@@ -17,7 +17,9 @@
 import { computed, useSlots } from 'vue'
 import { MAX_STARS_AFTER_ANSWER } from '@course/progress.ts'
 import { exerciseById } from '@course/outline.ts'
+import { plainText } from '@course/richText.ts'
 import { useProgress } from '@course/useProgress.ts'
+import RichText from './RichText.vue'
 
 const props = withDefaults(defineProps<{
   /** 关卡或副本 id，和任务卡写的一样。 */
@@ -34,7 +36,7 @@ const props = withDefaults(defineProps<{
 
 const slots = useSlots()
 /** 有做法说明，或者哪条标准太长：三张并排会变成细长条，改成上下排。 */
-const detailed = computed(() => props.stars.some((text, i) => text.length > 52 || Boolean(slots[`star${i + 1}`])))
+const detailed = computed(() => props.stars.some((text, i) => plainText(text).length > 52 || Boolean(slots[`star${i + 1}`])))
 
 const progress = useProgress()
 const exercise = computed(() => Boolean(exerciseById(props.stage)))
@@ -68,12 +70,12 @@ const cards = computed(() => {
           <span v-if="card.earned" class="hg-goals__state">✓ 已拿到</span>
           <span v-else-if="card.next" class="hg-goals__state">下一颗</span>
         </p>
-        <p class="hg-goals__head">{{ card.head }}</p>
-        <p class="hg-goals__text">{{ card.text }}</p>
+        <p class="hg-goals__head"><RichText :text="card.head" /></p>
+        <p class="hg-goals__text"><RichText :text="card.text" /></p>
         <div v-if="$slots[card.slot]" class="hg-goals__detail"><slot :name="card.slot" /></div>
       </li>
     </ol>
-    <p v-if="rules" class="hg-goals__note">{{ rules }}</p>
+    <p v-if="rules" class="hg-goals__note"><RichText :text="rules" /></p>
   </section>
 </template>
 

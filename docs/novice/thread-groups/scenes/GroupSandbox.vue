@@ -37,7 +37,7 @@ const SETUP = isChallenge
       gridMax: CHALLENGE_GRID_MAX,
       launch: CHALLENGE_LAUNCH,
       judge,
-      empty: '还没运行：定好每组几个线程、派几组，补好 i 和条件，再点「运行」。',
+      empty: '还没运行：定好每组几个线程、派几组，补好 `i` 和条件，再点「运行」。',
     }
   : {
       title: `${EXPLORE_N} 对数：写出拿数的规则`,
@@ -47,7 +47,7 @@ const SETUP = isChallenge
       gridMax: EXPLORE_GRID_MAX,
       launch: EXPLORE_LAUNCH,
       judge: judgeRule,
-      empty: '还没运行：把 i 改对，再点「运行」。',
+      empty: '还没运行：把 `i` 改对，再点「运行」。',
     }
 
 const progress = useProgress()
@@ -107,7 +107,7 @@ onMounted(() => {
           <code translate="no">{{ line }}</code>
         </p>
         <p class="gs__note">
-          一共派出 {{ grid * block }} 个线程，n 是 {{ SETUP.n }}。下标可以用 blockIdx.x、blockDim.x、threadIdx.x 和整数。
+          一共派出 {{ grid * block }} 个线程，<code>n</code> 是 {{ SETUP.n }}。下标可以用 <code>blockIdx.x</code>、<code>blockDim.x</code>、<code>threadIdx.x</code> 和整数。
         </p>
       </div>
     </template>

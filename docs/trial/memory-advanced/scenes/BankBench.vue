@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   BANK_MODELS, TableError, parseBanksTable, pitchName, referenceRows, roundsText, timesText, type BenchGroup, type BenchRow,
 } from '../memory.ts'
@@ -85,7 +86,7 @@ function reset() {
       <strong :id="titleId" class="bb__title">模型和实测并排</strong>
       <span class="bb__tag">{{ mine ? '你的实测' : '模型 · 参考机器上的实测' }}</span>
     </header>
-    <p class="bb__rules">每种访问方式三根条：按 {{ BANK_MODELS[0] }} 个、按 {{ BANK_MODELS[1] }} 个 bank 的模型倍数（几轮 ÷ 理想几轮），和实测（HIP 版 Notebook 里 columns 的耗时比最快的那一行慢几倍；默认是参考机器上的）。对数刻度，1× 到 {{ MAX_TIMES }}×。</p>
+    <p class="bb__rules">每种访问方式三根条：按 {{ BANK_MODELS[0] }} 个、按 {{ BANK_MODELS[1] }} 个 bank 的模型倍数<RichText text="（$\text{几轮} / \text{理想几轮}$），" />和实测（HIP 版 Notebook 里 columns 的耗时比最快的那一行慢几倍；默认是参考机器上的）。对数刻度，1× 到 {{ MAX_TIMES }}×。</p>
 
     <div v-if="!mine" class="bb__knobs">
       <Knob label="哪一组" :options="GROUP_OPTIONS" v-model="group" />

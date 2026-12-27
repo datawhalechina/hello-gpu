@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { LAUNCH_CASES, LAUNCH_STEPS, caseMarks, type Route, type StepStatus } from '../launch.ts'
 
 const props = defineProps<{ route: Route }>()
@@ -74,7 +75,7 @@ const summary = computed(() => {
     <dl class="lc__explain">
       <div>
         <dt>现象</dt>
-        <dd>{{ current.seen }}</dd>
+        <dd><RichText :text="current.seen" /></dd>
       </div>
       <div>
         <dt>原因</dt>

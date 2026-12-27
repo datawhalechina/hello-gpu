@@ -12,6 +12,7 @@
  */
 import { computed } from 'vue'
 import ThreadBot from '@kit/ThreadBot.vue'
+import { plainText } from '@course/richText.ts'
 import type { Seat, Squad } from '../challenge.ts'
 
 const props = withDefaults(defineProps<{
@@ -50,7 +51,7 @@ function range(s: Squad): string {
 function squadLabel(s: Squad): string {
   const who = byBlock.value.length > 1 ? `第 ${s.block} 组的第 ${s.wave} 支小队` : `第 ${s.wave} 支小队`
   const parts = [`${who}（${range(s)}）坐了 ${s.members} 人`]
-  if (s.work < s.members) parts.push(s.work ? `${s.members - s.work} 人被 if (i < n) 拦下` : '全被 if (i < n) 拦下')
+  if (s.work < s.members) parts.push(s.work ? `${s.members - s.work} 人被 \`if (i < n)\` 拦下` : '全被 `if (i < n)` 拦下')
   if (s.members < props.size) parts.push(`空着 ${props.size - s.members} 个工位`)
   parts.push(`走了 ${s.steps} 步`)
   return `${parts.join('，')}。`
@@ -87,7 +88,7 @@ function barStyle(s: Squad) {
         <strong>第 {{ s.wave }} 支小队</strong>
         <span class="sb__meta">{{ range(s) }} · {{ s.members }} 人<template v-if="s.members < size"> · 空着 {{ size - s.members }} 个工位</template> · 走了 {{ s.steps }} 步</span>
       </p>
-      <div class="sb__seats" role="img" :aria-label="squadLabel(s)">
+      <div class="sb__seats" role="img" :aria-label="plainText(squadLabel(s))">
         <span v-for="(seat, lane) in s.seats" :key="lane" class="sb__seat" :class="`is-${seat}`">
           <ThreadBot
             v-if="seat !== 'empty'"
@@ -116,7 +117,7 @@ function barStyle(s: Squad) {
       <p class="sb__block-name"><span class="sb__dot" aria-hidden="true" />第 {{ g.block }} 组 · {{ g.threads }} 个线程</p>
       <ol class="sb__rows">
         <li v-for="s in g.squads" :key="s.wave" class="sb__row">
-          <span class="sb__sr">{{ squadLabel(s) }}</span>
+          <span class="sb__sr">{{ plainText(squadLabel(s)) }}</span>
           <span class="sb__row-name" aria-hidden="true">第 {{ s.wave }} 支</span>
           <span class="sb__bar" :style="barStyle(s)" aria-hidden="true" />
           <span class="sb__row-count" aria-hidden="true">{{ rowText(s) }}</span>

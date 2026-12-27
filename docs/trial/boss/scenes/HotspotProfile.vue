@@ -9,6 +9,7 @@
 import { computed, ref, useId } from 'vue'
 import { withBase } from 'vitepress'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { archiveHref } from '@course/labArchive.ts'
 import { stageById } from '@course/outline.ts'
 import { msText, percentText, sig } from '../../../forge/roofline/roofline.ts'
@@ -71,7 +72,7 @@ const readout = computed(() => {
     case 'attention':
       return `${head}注意力也是库的：SDPA 按输入挑后端（${ATTN.code} 关）。参考记录里每层是一个 attn_fwd，再加一个换布局的 kernel（${NAMES.attention}）；同样形状的 FP32 输入，hg.sdpa 说默认挑 ${REF.profile.sdpaDefault}。它只到屋顶的 ${percentText(row.ofRoof)}，和矩阵乘一样，要省得换精度、换后端，不在本关。`
     case 'rms_norm':
-      return `${head}照公式写的 6 个算子每次调用把和 x 一样大的数据读写 7 遍，最少只要 2 遍：实测只到屋顶的 ${percentText(row.ofRoof)}。照公式写的三处里它省得最多，挑战就做它。`
+      return `${head}照公式写的 6 个算子每次调用把和 \`x\` 一样大的数据读写 7 遍，最少只要 2 遍：实测只到屋顶的 ${percentText(row.ofRoof)}。照公式写的三处里它省得最多，挑战就做它。`
     case 'silu_mul':
       return `${head}silu 写出的中间结果再被相乘读回来：5 遍里能省 2 遍。省下的只有 RMSNorm 的 ${percentText(row.savedMs / norm.savedMs)}，Notebook 的练习 2 做它。`
     default:
@@ -128,9 +129,9 @@ const readout = computed(() => {
       </li>
     </ol>
 
-    <p class="hp__readout" aria-live="polite">{{ readout }}</p>
+    <p class="hp__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="hp__note">
-      「最多省」是这一处的耗时减去它的屋顶；「前向最多快」是一次前向的总时间 ÷ 省下以后的时间。照公式写的三处里最多能省的是{{ SITE_INFO[profile.pick].short }}（同 Notebook 里的 <code>prof.pick</code>）。
+      「最多省」是这一处的耗时减去它的屋顶；「前向最多快」是 <RichText text="$\frac{\text{一次前向的总时间}}{\text{省下以后的时间}}$。" />照公式写的三处里最多能省的是{{ SITE_INFO[profile.pick].short }}（同 Notebook 里的 <code>prof.pick</code>）。
     </p>
   </section>
 </template>

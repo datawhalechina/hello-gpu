@@ -7,13 +7,14 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { BIAS_DEMO, BIAS_INDEXERS, biasCells, cellOf, elementsOf, type BiasIndexer } from '../fusion.ts'
 
 const titleId = `${useId()}-title`
 const { rows: ROWS, cols: COLS } = BIAS_DEMO
 const COUNT = elementsOf(BIAS_DEMO)
 
-const OPTIONS = BIAS_INDEXERS.map((ix) => ({ value: ix.key, label: ix.code }))
+const OPTIONS = BIAS_INDEXERS.map((ix) => ({ value: ix.key, label: `\`${ix.code}\`` }))
 const CODE = Object.fromEntries(BIAS_INDEXERS.map((ix) => [ix.key, ix.code])) as Record<BiasIndexer, string>
 // 默认是能跑但不对的 i / cols（03 第 1 节「能跑但不好」）：读者自己找出该用哪个。
 const indexer = ref<BiasIndexer>('row')
@@ -29,20 +30,20 @@ const picked = computed(() => {
   const i = pick.value
   const { row, col } = cellOf(i, BIAS_DEMO)
   const cell = cells.value[i]
-  const where = `第 ${i} 个元素在第 ${row} 行、第 ${col} 列：${i} = ${row} × ${COLS} + ${col}。`
-  const value = `${CODE[indexer.value]} = ${cell.uses}`
-  return cell.ok ? `${where}${value}，加 b[${cell.uses}]，加对了。` : `${where}${value}，加了 b[${cell.uses}]，该加 b[${col}]。`
+  const where = `第 ${i} 个元素在第 ${row} 行、第 ${col} 列：$${i} = ${row} \\times ${COLS} + ${col}$。`
+  const value = `\`${CODE[indexer.value]} = ${cell.uses}\``
+  return cell.ok ? `${where}${value}，加 \`b[${cell.uses}]\`，加对了。` : `${where}${value}，加了 \`b[${cell.uses}]\`，该加 \`b[${col}]\`。`
 })
 
 const verdict = computed(() => {
   if (!wrong.value) {
-    return { ok: true, text: `${COUNT} 个元素都加对了：第 i 个元素在第 i % cols 列，一行的 ${COLS} 个元素正好用一遍 b[0] 到 b[${COLS - 1}]。` }
+    return { ok: true, text: `${COUNT} 个元素都加对了：第 $i$ 个元素在第 $i \\bmod \\text{cols}$ 列，一行的 ${COLS} 个元素正好用一遍 \`b[0]\` 到 \`b[${COLS - 1}]\`。` }
   }
-  const usedText = used.value.map((k) => `b[${k}]`).join('、')
+  const usedText = used.value.map((k) => `\`b[${k}]\``).join('、')
   const cause = indexer.value === 'row'
-    ? 'i / cols 算的是行号，同一行的元素加的都是同一个偏置；偏置是按列的'
-    : `i % rows 在 0 到 ${ROWS - 1} 之间转，只用到 ${usedText}，和第几列无关`
-  return { ok: false, text: `现象：${COUNT} 个元素里 ${wrong.value} 个加错了。原因：${cause}。怎么改：写成 bias[i % cols]。` }
+    ? '`i / cols` 算的是行号，同一行的元素加的都是同一个偏置；偏置是按列的'
+    : `\`i % rows\` 在 0 到 ${ROWS - 1} 之间转，只用到 ${usedText}，和第几列无关`
+  return { ok: false, text: `现象：${COUNT} 个元素里 ${wrong.value} 个加错了。原因：${cause}。怎么改：写成 \`bias[i % cols]\`。` }
 })
 
 function cellLabel(i: number, uses: number, ok: boolean): string {
@@ -54,11 +55,11 @@ function cellLabel(i: number, uses: number, ok: boolean): string {
   <section class="bi" :aria-labelledby="titleId">
     <header class="bi__head">
       <span class="bi__eyebrow" aria-hidden="true">LAB</span>
-      <strong :id="titleId" class="bi__title">第 i 个元素加哪个偏置</strong>
+      <strong :id="titleId" class="bi__title">第 <RichText text="$i$" /> 个元素加哪个偏置</strong>
       <span class="bi__tag">示意图</span>
     </header>
     <p class="bi__rules">
-      x 有 {{ ROWS }} 行 {{ COLS }} 列，在显存里一行接一行排；kernel 只看得到一维的下标 i。偏置每列一个：b[0] 到 b[{{ COLS - 1 }}]，每一行都加同一组。
+      <RichText text="$x$" /> 有 {{ ROWS }} 行 {{ COLS }} 列，在显存里一行接一行排；kernel 只看得到一维的下标 <RichText text="$i$。" />偏置每列一个：b[0] 到 b[{{ COLS - 1 }}]，每一行都加同一组。
     </p>
 
     <div class="bi__knobs">
@@ -77,7 +78,7 @@ function cellLabel(i: number, uses: number, ok: boolean): string {
           :aria-label="cellLabel(cell.i, cell.uses, cell.ok)"
         >
           <span class="bi__i">{{ cell.i }}</span>
-          <span class="bi__b">b{{ cell.uses }}<template v-if="!cell.ok"> ✗</template></span>
+          <span class="bi__b"><RichText text="$b$" />{{ cell.uses }}<template v-if="!cell.ok"> ✗</template></span>
         </li>
       </ol>
     </div>
@@ -85,7 +86,7 @@ function cellLabel(i: number, uses: number, ok: boolean): string {
     <div class="bi__matrix-wrap">
       <p class="bi__caption">按行列摆开</p>
       <table class="bi__matrix">
-        <caption class="bi__sr">x 按行列摆开，表头是每一列该加的偏置</caption>
+        <caption class="bi__sr"><RichText text="$x$" /> 按行列摆开，表头是每一列该加的偏置</caption>
         <thead>
           <tr>
             <th scope="col"><span class="bi__sr">行</span></th>
@@ -102,15 +103,15 @@ function cellLabel(i: number, uses: number, ok: boolean): string {
               :class="[`is-b${cell.uses}`, { 'is-wrong': !cell.ok, 'is-picked': cell.i === pick }]"
             >
               <span class="bi__i">{{ cell.i }}</span>
-              <span class="bi__b">b{{ cell.uses }}<template v-if="!cell.ok"> ✗</template></span>
+              <span class="bi__b"><RichText text="$b$" />{{ cell.uses }}<template v-if="!cell.ok"> ✗</template></span>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <p class="bi__readout" aria-live="polite">{{ picked }}</p>
-    <p class="bi__verdict" :class="verdict.ok ? 'is-ok' : 'is-wrong'" aria-live="polite">{{ verdict.text }}</p>
+    <p class="bi__readout" aria-live="polite"><RichText :text="picked" /></p>
+    <p class="bi__verdict" :class="verdict.ok ? 'is-ok' : 'is-wrong'" aria-live="polite"><RichText :text="verdict.text" /></p>
   </section>
 </template>
 

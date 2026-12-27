@@ -10,6 +10,7 @@ import Knob from '@kit/Knob.vue'
 import { buildRequest } from '@kit/sandbox/run.ts'
 import { codeLines } from '@kit/sandbox/template.ts'
 import { buildBlockTimeline } from '@kit/wave-view/swimlane.ts'
+import RichText from '@kit/RichText.vue'
 import { createSimClient, type SimClient } from '@sim/client.ts'
 import type { RunResult } from '@sim/lockstep.ts'
 import type { Lang } from '@sim/syntax/ast.ts'
@@ -193,7 +194,7 @@ const examples = computed(() => {
       empty-text="模拟器准备中……"
     />
 
-    <p v-if="readout" class="sl__readout">{{ readout }}</p>
+    <p v-if="readout" class="sl__readout"><RichText :text="readout" /></p>
     <div v-if="examples" class="sl__races">
       <p class="sl__races-title">模拟器记下的数据竞争：{{ examples.total }} 处，比如</p>
       <ul>

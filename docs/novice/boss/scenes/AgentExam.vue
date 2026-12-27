@@ -11,6 +11,7 @@
  */
 import { computed, onMounted, ref, useId } from 'vue'
 import HintLadder from '@kit/HintLadder.vue'
+import RichText from '@kit/RichText.vue'
 import { describeConfig } from '@course/agent/tasks.ts'
 import { loadDraftSlot } from '@course/storage.ts'
 import { useChallenge } from '@course/useChallenge.ts'
@@ -94,7 +95,7 @@ const status = computed(() => {
 
     <AgentCode v-model:values="values" :start="AGENT_START" @result="onResult" @fallback="onFallback" />
 
-    <p class="ax__status" role="status">{{ status }}</p>
+    <p class="ax__status" role="status"><RichText :text="status" /></p>
 
     <HintLadder :challenge="challenge" />
   </section>

@@ -11,6 +11,7 @@ import {
   readyNodes, roundsNeeded, roundsOf, sumRaces, treeBoard, treeCode, treeDone, treeMoves, treeRounds, treeText, undoJoin,
   unputReads,
 } from '../../docs/novice/reduction/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 1-10 大家一起求和。求和树：同一轮里的加法互不相干，8 个数最少 3 轮，一个人从头加到尾 7 轮。
@@ -131,7 +132,7 @@ test('探索二：删掉每一轮之后的同步，小队 0 一口气走完 6 �
   assert.deepEqual(moves.slice(2, 9).map((m) => `${m.kind}${m.round}w${m.wave}`), ['round1w0', 'round2w0', 'round3w0', 'round4w0', 'round5w0', 'round6w0', 'tail6w0'])
   assert.match(moveStory(hip, LAB_LAUNCH, moves, 7), /第 32 格要等小队 1 先加好.*取早了/)
   assert.match(moveStory(hip, LAB_LAUNCH, moves, 2), /没有同步，接着走下一轮/)
-  assert.match(labText(hip), /out\[0\] 是 561，应该是 2080.*线程 0 在第 6 轮取第 32 格的时候，小队 1 一轮都还没加，取到的是 33/)
+  assert.match(textOf(labText(hip)), /out\[0\] 是 561，应该是 2080.*线程 0 在第 6 轮取第 32 格的时候，小队 1 一轮都还没加，取到的是 33/)
 })
 
 test('货架板：照着事件流重算每一格的部分和，加给别人的格子标出来，取早的那一格在取的那一刻就标出来', () => {
@@ -167,7 +168,7 @@ test('探索三：普通加每支小队读到同一个旧值、只留下最后�
     [0, 0, 0, 32, 31], [0, 1, 32, 96, 63], [1, 0, 96, 192, 31], [1, 1, 192, 320, 63],
   ])
   assert.equal(queueOf(plain.events), 0)
-  assert.match(addText('plain', plain), /out\[0\] = 320，应该是 8256：128 个数只留下了 4 个/)
+  assert.match(textOf(addText('plain', plain)), /out\[0\] = 320，应该是 8256：128 个数只留下了 4 个/)
 
   const atomic = both((lang) => addAllCode('atomic', lang), ADD_LAUNCH, ADD_ARGS).hip
   assert.deepEqual(atomic.arrays.out, [ADD_TOTAL])
@@ -246,7 +247,7 @@ test('挑战：数不对时说清是没搭完、加重了、取到货架外面�
     stop: BEST_STOP, merge: lang === 'hip' ? 'if (t == 0) out[blockIdx.x] = box[0];' : 'if t == 0: out[blockIdx.x] = box[0]',
   }])))
   assert.deepEqual(own.verdict.earned, [false, false, false])
-  assert.match(own.verdict.error.symptom, /往 out\[1\] 存，可 out 只有 1 格/)
+  assert.match(textOf(own.verdict.error.symptom), /往 out\[1\] 存，可 out 只有 1 格/)
   assert.match(own.verdict.error.cause, /再启动一次/)
 })
 

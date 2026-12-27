@@ -13,6 +13,7 @@
  */
 import { computed, nextTick, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { observationText, type TraceRoute } from '@course/agent/trajectory.ts'
 import RouteSwitch from '../../agent-tools/scenes/RouteSwitch.vue'
 import {
@@ -122,12 +123,12 @@ function phasesOf(s: LoopStep, run: LoopRun): Phase[] {
     {
       key: 'stop',
       label: '停不停',
-      does: `贴近屋顶（拷贝 ÷ 当前版本 ≥ ${ROOF}）、连续 ${run.patience} 个没收下、交满 ${BUDGET} 个`,
+      does: `贴近屋顶（$\\text{拷贝} / \\text{当前版本} \\ge ${ROOF}$）、连续 ${run.patience} 个没收下、交满 ${BUDGET} 个`,
       state: after.stop ? '停' : '接着交',
       status: after.stop ? 'stop' : 'pass',
       detail: after.stop
         ? `${stopText(after.stop, after.vsCopy, run.patience)}。`
-        : `拷贝 ÷ 当前版本：${vs}；末尾连续 ${after.misses} 个没收下；预算还剩 ${after.left} 个。`,
+        : `$\\text{拷贝} / \\text{当前版本}$：${vs}；末尾连续 ${after.misses} 个没收下；预算还剩 ${after.left} 个。`,
     },
   ]
 }
@@ -189,7 +190,7 @@ function readoutOf(run: LoopRun, count: number): string {
     }
   }
   const stop = s.after.stop
-  if (stop === 'roof') parts.push(`拷贝 ÷ 当前版本到了 ${(s.after.vsCopy ?? 0).toFixed(2)}，闭环停在屋顶。`)
+  if (stop === 'roof') parts.push(`$\\text{拷贝} / \\text{当前版本}$ 到了 ${(s.after.vsCopy ?? 0).toFixed(2)}，闭环停在屋顶。`)
   if (stop === 'budget') parts.push(`交满 ${BUDGET} 个，闭环停了。`)
   if (stop === 'patience') {
     const current = VERSION_MS[s.after.incumbent] ?? Infinity
@@ -246,7 +247,7 @@ const views = computed(() => ROUTES.map((route) => {
       <span class="ls__tag">耗时是模拟的</span>
     </header>
     <p class="ls__rules">
-      一次交一个候选。闭环先在 {{ CHECK_SHAPES.length }} 种形状上校验；过了，再和当前版本在一个进程里配对测 {{ PAIRS }} 对；裁决以后记进台账，再看停不停：贴近屋顶（拷贝 ÷ 当前版本 ≥ {{ ROOF }}）、连续 {{ patience }} 个没收下、交满 {{ BUDGET }} 个。候选、思考和校验结果来自示意轨迹。
+      一次交一个候选。闭环先在 {{ CHECK_SHAPES.length }} 种形状上校验；过了，再和当前版本在一个进程里配对测 {{ PAIRS }} 对；裁决以后记进台账，再看停不停：贴近屋顶<RichText :text="`（$\\text{拷贝} / \\text{当前版本} \\ge ${ROOF}$）、`" />连续 {{ patience }} 个没收下、交满 {{ BUDGET }} 个。候选、思考和校验结果来自示意轨迹。
     </p>
     <RouteSwitch />
 
@@ -262,7 +263,7 @@ const views = computed(() => ROUTES.map((route) => {
     </div>
 
     <div v-for="view in views" :key="view.route" class="ls__route" :data-route="view.route">
-      <p class="ls__status"><strong>当前版本：{{ view.current }}</strong><span>{{ view.summary }}</span></p>
+      <p class="ls__status"><strong>当前版本：{{ view.current }}</strong><span><RichText :text="view.summary" /></span></p>
 
       <article v-if="view.step" class="ls__step">
         <p class="ls__step-title">候选 {{ view.step.number }}：{{ view.step.note }}</p>
@@ -283,9 +284,9 @@ const views = computed(() => ROUTES.map((route) => {
         <ol class="ls__phases" :aria-label="`候选 ${view.step.number} 走过的四步`">
           <li v-for="(p, i) in view.step.phases" :key="p.key" class="ls__phase" :class="`is-${p.status}`">
             <span class="ls__num" aria-hidden="true">{{ i + 1 }}</span>
-            <span class="ls__name"><strong>{{ p.label }}</strong><span class="ls__does">{{ p.does }}</span></span>
+            <span class="ls__name"><strong>{{ p.label }}</strong><span class="ls__does"><RichText :text="p.does" /></span></span>
             <span class="ls__state">{{ p.state }}</span>
-            <span v-if="p.detail" class="ls__detail">{{ p.detail }}</span>
+            <span v-if="p.detail" class="ls__detail"><RichText :text="p.detail" /></span>
           </li>
         </ol>
 
@@ -305,7 +306,7 @@ const views = computed(() => ROUTES.map((route) => {
           <div class="ls__ticks" aria-hidden="true">
             <span v-for="t in view.step.strip.ticks" :key="t.text" class="ls__tick" :class="t.edge && `is-${t.edge}`" :style="{ left: t.left }">{{ t.text }}</span>
           </div>
-          <p class="ls__strip-note">一个点一对的「改进」（当前版本 − 候选）÷ 当前版本；实线是中位数，浅底是 ± 噪声带，虚线是 0。</p>
+          <p class="ls__strip-note">一个点一对的「改进」<RichText text="$\frac{\text{当前版本} - \text{候选}}{\text{当前版本}}$；" />实线是中位数，浅底是 ± 噪声带，虚线是 0。</p>
         </div>
       </article>
 
@@ -335,8 +336,8 @@ const views = computed(() => ROUTES.map((route) => {
         </tbody>
       </table>
 
-      <p v-if="view.end" class="ls__end">{{ view.end }}</p>
-      <p class="ls__readout" aria-live="polite">{{ view.readout }}</p>
+      <p v-if="view.end" class="ls__end"><RichText :text="view.end" /></p>
+      <p class="ls__readout" aria-live="polite"><RichText :text="view.readout" /></p>
     </div>
   </section>
 </template>

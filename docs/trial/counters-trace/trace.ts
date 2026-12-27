@@ -334,7 +334,7 @@ export const COUNTER_INFO: Record<string, string> = {
  */
 export function referenceOf(counter: string, launch: Launch, valu?: number): string {
   if (WAVE_COUNTERS.includes(counter)) {
-    return `按启动配置算：${launch.n} 个线程 ÷ 每个 wave ${launch.wave} 个 = ${launch.n / launch.wave} 个 wave`
+    return `按启动配置算：$${launch.n} \\text{ 个线程} / \\text{每个 wave } ${launch.wave} \\text{ 个} = ${launch.n / launch.wave} \\text{ 个 wave}$`
   }
   if (FETCH.includes(counter)) {
     return `a、b 各读一遍：${(8 * launch.n) / 1024} KB（${(8 * launch.n) / 2 ** 20} MiB）`
@@ -342,7 +342,7 @@ export function referenceOf(counter: string, launch: Launch, valu?: number): str
   if (L2.includes(counter)) return '命中加没命中，就是 L2 收到的访问：两个输入都要经过 L2，一次也没有是不可能的'
   if (counter === 'SQ_INSTS_VALU' && valu !== undefined) {
     const waves = launch.n / launch.wave
-    return `汇编里每个 wave ${valu} 条向量运算，× ${waves} 个 wave = ${valu * waves} 条`
+    return `汇编里每个 wave ${valu} 条向量运算：$${valu} \\times ${waves} \\text{ 个 wave} = ${valu * waves}$ 条`
   }
   return ''
 }

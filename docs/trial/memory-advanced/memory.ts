@@ -316,14 +316,14 @@ export interface WidthCase {
  */
 export const WIDTH_CASES: Record<Route, WidthCase[]> = {
   hip: [
-    { id: 'add_loop', label: 'add_loop', row: HIP_WIDTHS.add_loop, offset: 0, perLane: 1, pieces: 1, note: '一圈每个 lane 读 a、b 各一个 float：一条 global_load_b32 给每个 lane 4 字节。' },
-    { id: 'add4', label: 'add4', row: HIP_WIDTHS.add4, offset: 0, perLane: 4, pieces: 1, note: '一圈每个 lane 读 a、b 各一个 float4：一条 global_load_b128 给每个 lane 16 字节。表里 4 字节的几条在尾巴上，只在最后凑不满 4 个时执行。' },
+    { id: 'add_loop', label: 'add_loop', row: HIP_WIDTHS.add_loop, offset: 0, perLane: 1, pieces: 1, note: '一圈每个 lane 读 `a`、`b` 各一个 float：一条 global_load_b32 给每个 lane 4 字节。' },
+    { id: 'add4', label: 'add4', row: HIP_WIDTHS.add4, offset: 0, perLane: 4, pieces: 1, note: '一圈每个 lane 读 `a`、`b` 各一个 float4：一条 global_load_b128 给每个 lane 16 字节。表里 4 字节的几条在尾巴上，只在最后凑不满 4 个时执行。' },
     { id: 'shifted', label: 'add（地址错开 4 字节）', row: HIP_WIDTHS.add_loop, offset: 4, perLane: 1, pieces: 1, note: '地址除以 16 余 4，当 float4 读写是未定义行为：add 查过地址，退回 add_loop，4 字节一条。' },
   ],
   triton: [
-    { id: 'aligned', label: TRITON_WIDTHS.aligned.label, row: TRITON_WIDTHS.aligned, offset: 0, perLane: 4, pieces: 1, note: '地址和 n 都是 16 的倍数，编译器知道一个 lane 的 4 个数在同一块 16 字节里：一条 buffer_load_b128。' },
+    { id: 'aligned', label: TRITON_WIDTHS.aligned.label, row: TRITON_WIDTHS.aligned, offset: 0, perLane: 4, pieces: 1, note: '地址和 $n$ 都是 16 的倍数，编译器知道一个 lane 的 4 个数在同一块 16 字节里：一条 buffer_load_b128。' },
     { id: 'shifted', label: TRITON_WIDTHS.shifted.label, row: TRITON_WIDTHS.shifted, offset: 4, perLane: 4, pieces: 4, note: '地址不是 16 的倍数，编译器不知道 4 个数在不在同一块 16 字节里：拆成 4 条 buffer_load_b32。' },
-    { id: 'ragged', label: TRITON_WIDTHS.ragged.label, row: TRITON_WIDTHS.ragged, offset: 0, perLane: 4, pieces: 4, note: '地址对齐，可 n 不是 16 的倍数，最后一块的掩码可能截在 4 个数中间：也拆成 4 条 buffer_load_b32。' },
+    { id: 'ragged', label: TRITON_WIDTHS.ragged.label, row: TRITON_WIDTHS.ragged, offset: 0, perLane: 4, pieces: 4, note: '地址对齐，可 $n$ 不是 16 的倍数，最后一块的掩码可能截在 4 个数中间：也拆成 4 条 buffer_load_b32。' },
   ],
 }
 

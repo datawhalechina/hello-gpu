@@ -61,8 +61,8 @@ const checkpoint = [
   {
     q: '一张卡的 total_memory 是 25769803776 字节。全景图的显存要填 GiB，保留一位小数，该填几？',
     options: [
-      { label: '24.0', correct: true, why: '25769803776 ÷ 2³⁰ = 24。同一块显存写成 GB 是 25.8，数大 7% 左右。' },
-      { label: '25.8', why: '这是按 1000 进位的 GB：字节数除以 10⁹。全景图和卡片用的是 GiB。' },
+      { label: '24.0', correct: true, why: '$25769803776 / 2^{30} = 24$。同一块显存写成 GB 是 25.8，数大 7% 左右。' },
+      { label: '25.8', why: '这是按 1000 进位的 GB：字节数除以 $10^9$。全景图和卡片用的是 GiB。' },
       { label: '24576.0', why: '这是 MiB：只除了两次 1024，再除一次才是 GiB。' },
     ],
   },
@@ -136,11 +136,11 @@ props.multi_processor_count
 
 显存总量用 PyTorch 的 `total_memory` 读，单位是字节；全景图和卡片都换成 GiB。
 
-GiB 按 2³⁰ 字节算，GB 按 10⁹ 字节算。同一块[显存](/handbook/#vram)写成 GB，数大 7% 左右。总量够不够，要看放进去的数据有多大：
+GiB 按 $2^{30}$ 字节算，GB 按 $10^9$ 字节算。同一块[显存](/handbook/#vram)写成 GB，数大 7% 左右。总量够不够，要看放进去的数据有多大：
 
 <MemoryFit />
 
-矩阵乘要同时放下 A、B、C 三个矩阵，n 翻一倍，占的显存翻两番。真正能用的上限是 `torch.cuda.mem_get_info()` 报的空闲显存：别的程序和 Notebook 自己已经占了一些。
+矩阵乘要同时放下 $A$、$B$、$C$ 三个矩阵，$n$ 翻一倍，占的显存翻两番。真正能用的上限是 `torch.cuda.mem_get_info()` 报的空闲显存：别的程序和 Notebook 自己已经占了一些。
 
 终端里的 `amd-smi`、`rocm-smi` 也能看显存的总量和用量，用法见原理一节的「终端里的 rocminfo、amd-smi 和 rocm-smi」。
 
@@ -194,7 +194,7 @@ HIP 运行时、ROCr 运行时、`rocminfo`、`amd-smi` 都是 ROCm 的组件。
 </template>
 <template #star2>
 
-- **怎么比**：`hg.race(n)` 让 CPU 和 GPU 算同一个 n×n 的 FP32 矩阵乘。这一颗只比计算，数据事先放进显存。
+- **怎么比**：`hg.race(n)` 让 CPU 和 GPU 算同一个 $n \times n$ 的 FP32 矩阵乘。这一颗只比计算，数据事先放进显存。
 
 </template>
 <template #star3>
@@ -204,7 +204,7 @@ HIP 运行时、ROCr 运行时、`rocminfo`、`amd-smi` 都是 ROCm 的组件。
 </template>
 </StarGoals>
 
-n 从 32 开始往大改。矩阵乘要算 2·n³ 次浮点运算，只搬 3·n² 个数：n 越大，每搬一个数要算的次数越多，拷贝的时间就越摊得开。从多大的 n 起 GPU 更快，看你的卡和 CPU。参考记录里 {{ REF.name }} 对上 10 个线程的 i5-12600K：n = 128 时 CPU 还快得多，n = 256 起 GPU 更快。数据已在显存里，CPU ÷ GPU = 23.7；算上拷进拷回，17.3。
+$n$ 从 32 开始往大改。矩阵乘要算 $2n^3$ 次浮点运算，只搬 $3n^2$ 个数：$n$ 越大，每搬一个数要算的次数越多，拷贝的时间就越摊得开。从多大的 $n$ 起 GPU 更快，看你的卡和 CPU。参考记录里 {{ REF.name }} 对上 10 个线程的 i5-12600K：$n = 128$ 时 CPU 还快得多，$n = 256$ 起 GPU 更快。数据已在显存里，$\text{CPU} / \text{GPU} = 23.7$；算上拷进拷回，17.3。
 
 计时由 `hg.race` 负责，GPU 计时的门道在 {{ TIMING.code }} 关。
 

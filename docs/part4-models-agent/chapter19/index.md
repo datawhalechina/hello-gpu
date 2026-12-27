@@ -61,7 +61,7 @@ decode 的测量口径：固定 prompt、固定生成长度，测**每 token 时
 decode 的理论吞吐上限由带宽和「每 token 读多少字节」决定：
 
 $$
-理论上限 = \frac{\text{显存带宽}}{\text{每 token 读取量}}
+\text{理论上限} = \frac{\text{显存带宽}}{\text{每 token 读取量}}
 $$
 
 先看一个错误示范：把整个模型权重（4.79 GiB）都算进「每 token 读取量」，用 7900 XTX 的显存带宽 960 GB/s：

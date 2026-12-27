@@ -305,6 +305,30 @@ export function compareEntries(a: ArchiveSummary, b: ArchiveSummary): number {
 
 // ── 原始样本 ──────────────────────────────────────────────────────────────
 
+/** 一次真机记录里三种写法的 GPU 耗时（中位数，毫秒）：照公式直接算、PyTorch 自带的、这一关的参考解。 */
+export interface RecordTimings {
+  /** 档案条目 id，链到 /lab/#<id>。 */
+  id: string
+  stage: string
+  device: string
+  rocm: string
+  date: string
+  naive: number
+  torch: number
+  mine: number
+}
+
+/** 某一关、某条路线最近一次三种写法都测了的真机记录（首页用）；示例不算，一条都没有时是 null。 */
+export function latestTimings(entries: readonly { id: string; entry: ArchiveEntry }[], stage: string, route: string): RecordTimings | null {
+  const list = entries.flatMap(({ id, entry }) => {
+    const { credential, date } = entry
+    const { naive_ms: naive, torch_ms: torch, median_ms: mine } = credential.metrics
+    if (entry.example || parseEntryId(id)?.dir !== stage || credential.route !== route || !naive || !torch || !mine) return []
+    return [{ id, stage, device: credential.device.name, rocm: credential.env.rocm ?? '', date, naive, torch, mine }]
+  })
+  return list.sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
+}
+
 /** 中位数，同 Python 的 statistics.median：偶数个时取中间两个的平均。hg.bench() 的 median_ms 就是这样算的。 */
 export function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b)

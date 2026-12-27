@@ -15,6 +15,7 @@ import {
   awardStar, clearedState, completeStage, getStage, levelOf, PILOT_KEY, PILOT_STAGE_ID, recordPrediction, xpIntoLevel,
 } from '../../docs/course/progress.ts'
 import { loadState, memoryStorage, saveState, STORAGE_KEY } from '../../docs/course/storage.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 1-4 线程分组。前 8 个用例来自试点关卡（L1：下标表达式和一维启动的逻辑模型 docs/sim/expr.ts、launch.ts）；
@@ -230,14 +231,14 @@ test('探索二没过：说清是每组都从 0 数起、相邻几组叠在一�
   const start = ruleBoth('threadIdx.x').verdict
   assert.deepEqual(start.earned, [false, false, false])
   assert.equal(start.error.symptom, 'c[0]～c[3] 被不止一个线程算了，6 个数没人算（c[4]～c[9]）。')
-  assert.match(start.error.cause, /每一组都从 c\[0\] 算起.*3 组就把前几格各算了 3 遍/)
+  assert.match(textOf(start.error.cause), /每一组都从 c\[0\] 算起.*3 组就把前几格各算了 3 遍/)
   assert.match(start.error.fix, /blockIdx\.x \* blockDim\.x \+ threadIdx\.x/)
   const overlap = ruleBoth('blockIdx.x + threadIdx.x').verdict
   assert.equal(overlap.error.symptom, 'c[1]～c[4] 被不止一个线程算了，4 个数没人算（c[6]～c[9]）。')
   assert.match(overlap.error.cause, /相邻几组算的格子叠在了一起/)
   const few = ruleBoth(GLOBAL_INDEX, { grid: 2, block: 4 }).verdict
   assert.equal(few.error.symptom, '2 个数没人算：c[8]、c[9]。')
-  assert.match(few.error.cause, /只派出 8 个线程（2 组 × 每组 4 个）/)
+  assert.match(textOf(few.error.cause), /只派出 8 个线程（2 组 × 每组 4 个）/)
   assert.match(few.error.fix, /至少要派 3 组/)
 })
 
@@ -268,7 +269,7 @@ test('挑战 ★1：初始代码每组都从 0 开始拿数；下标对了线程
 
   const blockOnly = challengeBoth('blockIdx.x * blockDim.x', 'i < n', { grid: 4, block: 4 }).verdict
   assert.deepEqual(blockOnly.earned, [false, false, false])
-  assert.match(blockOnly.error.cause, /下标里没有用到自己在组里的编号 threadIdx\.x/)
+  assert.match(textOf(blockOnly.error.cause), /下标里没有用到自己在组里的编号 threadIdx\.x/)
 
   // 条件太严，把该算的线程拦在外面：线程够了，说的是条件
   const strict = challengeBoth(GLOBAL_INDEX, 'i < n - 1', { grid: 4, block: 4 }).verdict
@@ -284,7 +285,7 @@ test('挑战 ★2：不检查、或者条件差一个（i <= n）都会写到数
   assert.match(verdict.next, /^有 3 个线程写到了数组外面（c\[13\]～c\[15\]）：派出了 16 个线程，只有 13 个数/)
   const offByOne = challengeBoth(GLOBAL_INDEX, 'i <= n', { grid: 4, block: 4 }).verdict
   assert.deepEqual(offByOne.earned, [true, false, false])
-  assert.match(offByOne.next, /^有 1 个线程写到了数组外面（c\[13\]）.*数组最后一格是 c\[12\]/)
+  assert.match(textOf(offByOne.next), /^有 1 个线程写到了数组外面（c\[13\]）.*数组最后一格是 c\[12\]/)
 })
 
 test('挑战 ★3：真的换成另外两种每组线程数再跑；多派一组、把每组 4 个写死都不行', () => {

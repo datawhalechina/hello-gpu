@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { CHECK_SHAPES, DONE, START, TIMING_SHAPE, TOOL_NAMES, callTool, type ArgKey, type StepName, type ToolName } from '../toolbox.ts'
 
 const titleId = `${useId()}-title`
@@ -25,9 +26,9 @@ const ARG_OPTIONS: { value: ArgKey; label: string }[] = [
 
 const STEPS: Record<StepName, { label: string; does: string }> = {
   compile: { label: '编译', does: 'HIP 编成一个 PyTorch 扩展；Triton 在第一种形状上启动一次，触发编译' },
-  check: { label: '校验', does: `${CHECK_SHAPES.length} 种形状和 F.gelu(x + bias) 比，输出前后有护栏；遇到第一个出错的形状就停` },
+  check: { label: '校验', does: `${CHECK_SHAPES.length} 种形状和 \`F.gelu(x + bias)\` 比，输出前后有护栏；遇到第一个出错的形状就停` },
   bench: { label: '计时', does: `${TIMING_SHAPE} 上预热、计时多次取中位数；计时以后再算一遍、再对一遍` },
-  measure: { label: '测量', does: '同一个进程里量这一版、torch 的分步写法、拷贝一遍 x' },
+  measure: { label: '测量', does: '同一个进程里量这一版、torch 的分步写法、拷贝一遍 `x`' },
   analyze: { label: '分析', does: '三个耗时变成 vs_torch、vs_copy、near_roof 和一句 next' },
 }
 
@@ -56,7 +57,7 @@ const readout = computed(() => {
   const r = run.value
   if (r.stoppedAt === 'call') return '参数里多了 shapes：工具一步也没跑，交回 bad_arguments。形状、次数、误差都定在任务里，Agent 改不了。'
   if (r.stoppedAt === 'check') {
-    if (tool.value === 'check') return '停在校验：第一种形状 1×4096 的第 0 个元素就不对。算出的是 x + bias，参考答案是 GELU(x + bias)。'
+    if (tool.value === 'check') return '停在校验：第一种形状 1×4096 的第 0 个元素就不对。算出的是 `x + bias`，参考答案是 `GELU(x + bias)`。'
     return `${tool.value} 先跑校验，没过就停：交回的是校验的失败，tool 写着 ${tool.value}，stage 写着 check，没有耗时。`
   }
   if (tool.value === 'compile') return arg.value === 'start' ? '编译通过：起点没有语法错。compile 只编译，不校验。' : '编译通过。'
@@ -94,12 +95,12 @@ const measuredText = computed(() => run.value.measured.join('、'))
     <ol class="tc__steps" :aria-label="`${tool} 依次跑的步骤`">
       <li v-for="s in steps" :key="s.name" class="tc__step" :class="`is-${s.status}`">
         <span class="tc__num" aria-hidden="true">{{ s.num }}</span>
-        <span class="tc__name"><strong>{{ s.label }}</strong><span class="tc__does">{{ s.does }}</span></span>
+        <span class="tc__name"><strong>{{ s.label }}</strong><span class="tc__does"><RichText :text="s.does" /></span></span>
         <span class="tc__state">{{ s.state }}</span>
       </li>
     </ol>
 
-    <p class="tc__readout" aria-live="polite">{{ readout }}</p>
+    <p class="tc__readout" aria-live="polite"><RichText :text="readout" /></p>
 
     <div class="tc__obs">
       <p class="tc__obs-head">交给 Agent 的观察</p>

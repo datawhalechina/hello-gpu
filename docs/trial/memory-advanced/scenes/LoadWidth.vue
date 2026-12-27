@@ -10,6 +10,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { ARCH, LANES, WIDTH_CASES, type Route } from '../memory.ts'
 
 const props = defineProps<{ route: Route }>()
@@ -65,8 +66,8 @@ const readout = computed(() => {
       <strong :id="titleId" class="lw__title">一次读几个数：{{ route === 'hip' ? 'add_loop 和 add4' : 'add_loop 的三种实参' }}</strong>
       <span class="lw__tag">参考机器上编的</span>
     </header>
-    <p v-if="route === 'hip'" class="lw__rules">vector add 的一圈：add_loop 每个线程读 a、b 各一个 float，add4 各读一个 float4。下面画的是读 a 的那几条指令；数据来自这份源码在参考机器上为 {{ ARCH }} 编出的汇编。</p>
-    <p v-else class="lw__rules">add_loop 取 BLOCK = 128、num_warps = 1：一个 wave 一圈算 128 个数，每个 lane 4 个挨着的。下面画的是读 a 的那几条指令；数据来自同一份源码按三种实参在参考机器上为 {{ ARCH }} 编出的汇编。</p>
+    <p v-if="route === 'hip'" class="lw__rules">vector add 的一圈：add_loop 每个线程读 <code>a</code>、<code>b</code> 各一个 float，add4 各读一个 float4。下面画的是读 <code>a</code> 的那几条指令；数据来自这份源码在参考机器上为 {{ ARCH }} 编出的汇编。</p>
+    <p v-else class="lw__rules">add_loop 取 <code>BLOCK = 128</code>、<code>num_warps = 1</code>：一个 wave 一圈算 128 个数，每个 lane 4 个挨着的。下面画的是读 <code>a</code> 的那几条指令；数据来自同一份源码按三种实参在参考机器上为 {{ ARCH }} 编出的汇编。</p>
 
     <div class="lw__knobs">
       <Knob label="哪一种" :options="options" v-model="caseId" />
@@ -114,7 +115,7 @@ const readout = computed(() => {
       </div>
     </dl>
 
-    <p class="lw__readout" aria-live="polite">{{ current.note }}{{ readout }}</p>
+    <p class="lw__readout" aria-live="polite"><RichText :text="current.note + readout" /></p>
     <p class="lw__note">表里数的是汇编里写了几条（同 hg.widths），不是执行了几次。在你的卡上，以 Notebook 里 hg.widths 打印的为准。</p>
   </section>
 </template>

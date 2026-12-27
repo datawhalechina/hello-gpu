@@ -13,6 +13,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import AgentConsole from '@kit/AgentConsole.vue'
 import HintLadder from '@kit/HintLadder.vue'
+import RichText from '@kit/RichText.vue'
 import type { AgentAction } from '@course/agent/react.ts'
 import { describeConfig } from '@course/agent/tasks.ts'
 import { useChallenge } from '@course/useChallenge.ts'
@@ -77,7 +78,7 @@ const status = computed(() => message.value || `${earlier.value ? '' : '还没�
     <AgentConsole v-model:actions="actions" :start="SEAT_START" :replay="false" mode="reader" @finish="onFinish" />
 
     <p v-if="earlier" class="seat__status">{{ earlier }}</p>
-    <p class="seat__status" role="status">{{ status }}</p>
+    <p class="seat__status" role="status"><RichText :text="status" /></p>
 
     <HintLadder :challenge="challenge" />
   </section>

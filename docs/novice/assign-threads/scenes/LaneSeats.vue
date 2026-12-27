@@ -37,7 +37,7 @@ const label = `一条 SIMD 上的 ${LANES} 个 lane：线程 0 到 ${EXPLORE_N -
       </div>
     </div>
     <p class="ls__note">
-      格子下面的数是 lane 的编号，机器人屏幕上的数是 threadIdx.x。{{ EXPLORE_N }} 个线程占了 {{ EXPLORE_N }} 个 lane，另外 {{ LANES - EXPLORE_N }} 个 lane 这次空着。
+      格子下面的数是 lane 的编号，机器人屏幕上的数是 <code>threadIdx.x</code>。{{ EXPLORE_N }} 个线程占了 {{ EXPLORE_N }} 个 lane，另外 {{ LANES - EXPLORE_N }} 个 lane 这次空着。
     </p>
   </figure>
 </template>

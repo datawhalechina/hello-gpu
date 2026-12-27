@@ -119,9 +119,9 @@ export const EXPLORE_N = 8
 export const EXPLORE_LAUNCH: Launch = { grid: 1, block: EXPLORE_N }
 
 export const OWN_CELL_HINTS: Hints = {
-  direction: '8 个线程照着同一张工作单做。i 写成一个固定的数，大家就挤在同一格。',
-  location: '看 i = 那一行：要换成一个每个线程都不一样的数。每个线程屏幕上的编号，正好各不相同。',
-  answer: 'i 写成 threadIdx.x：0 号线程算 c[0]，1 号算 c[1]……7 号算 c[7]。',
+  direction: '8 个线程照着同一张工作单做。`i` 写成一个固定的数，大家就挤在同一格。',
+  location: '看 `i =` 那一行：要换成一个每个线程都不一样的数。每个线程屏幕上的编号，正好各不相同。',
+  answer: '`i` 写成 `threadIdx.x`：0 号线程算 `c[0]`，1 号算 `c[1]`……7 号算 `c[7]`。',
 }
 
 // ── 挑战：给 12 对数派活 ───────────────────────────────────────────────────
@@ -169,9 +169,9 @@ export const STAR_LABELS = [
 ] as const
 
 export const HINTS: Hints = {
-  direction: `先让 ${CHALLENGE_N} 个数都有人算：i 要让每个线程都不一样，派的线程也要够。`,
-  location: '看两处：沙盒里 i = 那一行，要用每个线程自己的编号；上面「派几个线程」选的数，要和数据一样多，换一批数也要跟得上。',
-  answer: 'i 写成 threadIdx.x；「派几个线程」选 n，数据有几个就派几个线程。',
+  direction: `先让 ${CHALLENGE_N} 个数都有人算：\`i\` 要让每个线程都不一样，派的线程也要够。`,
+  location: '看两处：沙盒里 `i =` 那一行，要用每个线程自己的编号；上面「派几个线程」选的数，要和数据一样多，换一批数也要跟得上。',
+  answer: '`i` 写成 `threadIdx.x`；「派几个线程」选 `n`，数据有几个就派几个线程。',
 }
 
 // ── 判定 ─────────────────────────────────────────────────────────────────
@@ -239,12 +239,12 @@ function explain(run: SandboxRun, check: CellCheck): ChallengeError {
   const raw = `运行后 c = [${(result.arrays.c ?? []).join(', ')}]`
   const { length: n, threads, missing, duplicates, writers, outsideWrites } = check
   const away = outsideWrites ? `；另外 ${outsideWrites} 个线程写到了数组外面` : ''
-  const fixRule = 'i 写成每个线程自己的编号 threadIdx.x：0 号线程算 c[0]，1 号算 c[1]……'
+  const fixRule = '`i` 写成每个线程自己的编号 `threadIdx.x`：0 号线程算 `c[0]`，1 号算 `c[1]`……'
   if (duplicates.length === 1 && writers[duplicates[0]] === threads) {
     const only = duplicates[0]
     return {
-      symptom: `${threads} 个线程都算了 c[${only}]，另外 ${n - 1} 格没人算${away}。`,
-      cause: '每个线程都照着同一张工作单做：i 是一个固定的数，大家就挤在同一格。',
+      symptom: `${threads} 个线程都算了 \`c[${only}]\`，另外 ${n - 1} 格没人算${away}。`,
+      cause: '每个线程都照着同一张工作单做：`i` 是一个固定的数，大家就挤在同一格。',
       fix: fixRule,
       raw,
     }
@@ -252,7 +252,7 @@ function explain(run: SandboxRun, check: CellCheck): ChallengeError {
   if (duplicates.length) {
     return {
       symptom: `${cellList(duplicates)} 被不止一个线程算了，${missing.length} 个数没人算（${cellList(missing)}）${away}。`,
-      cause: '有几个线程算出了同一个 i，挤在同一格；它们本该去的格子就空着。',
+      cause: '有几个线程算出了同一个 `i`，挤在同一格；它们本该去的格子就空着。',
       fix: fixRule,
       raw,
     }
@@ -260,7 +260,7 @@ function explain(run: SandboxRun, check: CellCheck): ChallengeError {
   if (missing.some((k) => k < threads)) {
     return {
       symptom: `${missing.length} 个数没人算：${cellList(missing)}${away}。`,
-      cause: 'i 没有从 0 开始、一格挨一格地排：有的格子没有线程算到，有的线程算到了别处。',
+      cause: '`i` 没有从 0 开始、一格挨一格地排：有的格子没有线程算到，有的线程算到了别处。',
       fix: fixRule,
       raw,
     }
@@ -274,9 +274,9 @@ function explain(run: SandboxRun, check: CellCheck): ChallengeError {
     }
   }
   return {
-    symptom: 'c 里有算错的数。',
-    cause: '每一格都有线程算，可算出来的值和 a[i] + b[i] 不一样。',
-    fix: '读 a、b 和写 c 要用同一个 i。',
+    symptom: '`c` 里有算错的数。',
+    cause: '每一格都有线程算，可算出来的值和 `a[i] + b[i]` 不一样。',
+    fix: '读 `a`、`b` 和写 `c` 要用同一个 `i`。',
     raw,
   }
 }
@@ -321,13 +321,13 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
     if (alt.threads < alt.length) {
       return {
         earned: [true, true, false],
-        next: `再拿 ${alt.length} 个数试一次：工作单没问题，可派出的线程数没变，还是只派 ${alt.threads} 个线程，${cellList(alt.missing)} 没人算。「派几个线程」选 n，派的线程跟着数据走。`,
+        next: `再拿 ${alt.length} 个数试一次：工作单没问题，可派出的线程数没变，还是只派 ${alt.threads} 个线程，${cellList(alt.missing)} 没人算。「派几个线程」选 \`n\`，派的线程跟着数据走。`,
       }
     }
     const trouble = alt.missing.length ? `${cellList(alt.missing)} 没人算` : '有的格子被算了不止一遍、有的线程写到了数组外面'
     return {
       earned: [true, true, false],
-      next: `再拿 ${alt.length} 个数试一次，派了 ${alt.threads} 个线程，可 ${trouble}：i 里是不是写死了 ${n}？用 threadIdx.x，换多少个数都不用改。`,
+      next: `再拿 ${alt.length} 个数试一次，派了 ${alt.threads} 个线程，可 ${trouble}：\`i\` 里是不是写死了 ${n}？用 \`threadIdx.x\`，换多少个数都不用改。`,
     }
   }
   return { earned: [true, true, true], next: `换成 ${alt.length} 个数、派 ${alt.threads} 个线程，也全算对了。三颗星的标准都达到了。` }

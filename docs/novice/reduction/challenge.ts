@@ -123,7 +123,7 @@ export function joinStory(tree: SumTree, id: number): string {
   let why = '两个数都是现成的，第 1 轮就能加。'
   if (late > 0 && x.round === y.round) why = `两个数都是第 ${late} 轮加出来的，要等第 ${late} 轮做完。`
   else if (late > 0) why = `${(x.round > y.round ? x : y).value} 是第 ${late} 轮才加出来的，要等第 ${late} 轮做完。`
-  return `${x.value} + ${y.value} = ${n.value}，放在第 ${n.round} 轮：${why}`
+  return `$${x.value} + ${y.value} = ${n.value}$，放在第 ${n.round} 轮：${why}`
 }
 
 /** 搭到这里的一句话：还剩几个数；合完了就说用了几轮、是不是最少，不是最少就指出哪一轮有数在干等。 */
@@ -722,7 +722,7 @@ export function moveStory(result: RunResult, launch: Launch, moves: readonly Tre
   const put = own.find((e) => e.op === 'store' && e.space === 'lds' && e.array === SHELF_NAME)
   let text = ''
   if (m.kind === 'put') {
-    text = put ? `${squad}：${put.addrs?.length ?? 0} 个线程把 a 里的数放上货架的第 ${spanText(put.addrs ?? [])} 格。` : `${squad}：开始走。`
+    text = put ? `${squad}：${put.addrs?.length ?? 0} 个线程把 \`a\` 里的数放上货架的第 ${spanText(put.addrs ?? [])} 格。` : `${squad}：开始走。`
   } else if (m.kind === 'round') {
     const s = 2 ** (m.round - 1)
     const head = `${squad} 第 ${m.round} 轮（隔 ${s} 格配对）`
@@ -742,7 +742,7 @@ export function moveStory(result: RunResult, launch: Launch, moves: readonly Tre
   } else {
     const write = outWrites(result, LAB_ARGS).find((w) => steps.has(w.step))
     text = `${squad}：${m.round} 轮都走完了，循环结束。`
-    text += write ? `线程 0 把第 0 格的数存进 out[0]：out[0] = ${write.after}。` : '这支小队没有线程要存 out[0]。'
+    text += write ? `线程 0 把第 0 格的数存进 \`out[0]\`：\`out[0] = ${write.after}\`。` : '这支小队没有线程要存 `out[0]`。'
   }
   if (m.barrier) {
     const p = syncProgress(prepareWave(result, launch), m.last)
@@ -778,7 +778,7 @@ export function labText(result: RunResult): string {
   const rest = others
     ? `模拟器一共记下 ${races.total} 处数据竞争：另外 ${others} 处是同一支小队里，这一轮写、下一轮取，中间没有同步，模拟器里一支小队一起走，碰巧取对了。`
     : `模拟器记下 ${races.total} 处数据竞争。`
-  return `删掉每一轮之后的同步，out[0] 是 ${out}，应该是 ${LAB_TOTAL}。小队 0 没人拦着，一口气走完 ${rounds} 轮：${where}${rest}`
+  return `删掉每一轮之后的同步，\`out[0]\` 是 ${out}，应该是 ${LAB_TOTAL}。小队 0 没人拦着，一口气走完 ${rounds} 轮：${where}${rest}`
 }
 
 // ── 探索三：大家往同一格加 ────────────────────────────────────────────────────
@@ -824,11 +824,11 @@ export function addText(mode: AddMode, result: RunResult): string {
   const out = result.arrays[OUT_NAME]?.[0] ?? 0
   const n = ADD_LAUNCH.grid * ADD_LAUNCH.block
   if (mode === 'atomic') {
-    return `out[0] = ${out}，${n} 个数一个都没丢（模拟）。可大家都往同一格加，原子加只能一个一个来：out[0] 前排了 ${queueOf(result.events)} 次队。`
+    return `\`out[0] = ${out}\`，${n} 个数一个都没丢（模拟）。可大家都往同一格加，原子加只能一个一个来：\`out[0]\` 前排了 ${queueOf(result.events)} 次队。`
   }
   const writes = outWrites(result, ADD_ARGS).length
   const races = sumRaces(result).total
-  return `out[0] = ${out}，应该是 ${ADD_TOTAL}：${n} 个数只留下了 ${writes} 个，每支小队只留下一个线程的。模拟器还记下 ${races} 处数据竞争。`
+  return `\`out[0] = ${out}\`，应该是 ${ADD_TOTAL}：${n} 个数只留下了 ${writes} 个，每支小队只留下一个线程的。模拟器还记下 ${races} 处数据竞争。`
 }
 
 // ── 挑战：两组一起求和 ────────────────────────────────────────────────────────
@@ -877,14 +877,14 @@ export const SUM_BLANKS = {
 }
 
 export const STAR_LABELS = [
-  `out[0] 是 ${SUM_N} 个数的和，没有数据竞争`,
-  `out[0] 前只排 ${SUM_LAUNCH.grid} 次队：每组只派一个线程去加`,
+  `\`out[0]\` 是 ${SUM_N} 个数的和，没有数据竞争`,
+  `\`out[0]\` 前只排 ${SUM_LAUNCH.grid} 次队：每组只派一个线程去加`,
   `换成 ${VARIANT_LAUNCH.grid} 组、每组 ${VARIANT_LAUNCH.block} 个线程，同一份代码照样对、只排 ${VARIANT_LAUNCH.grid} 次队`,
 ] as const
 
 export const HINTS: Hints = {
-  direction: '先看 out[0] 前排了几次队：每个线程都去加，就排 128 次。能不能先在组里把 64 个数加成一个，再派一个线程去加？',
-  location: '改三个虚线框：while 后面那个数（搭到哪为止）、每一轮之后等不等、最后那一行谁把什么加进 out[0]。搭完树，这一组的和在第 0 格。',
+  direction: '先看 `out[0]` 前排了几次队：每个线程都去加，就排 128 次。能不能先在组里把 64 个数加成一个，再派一个线程去加？',
+  location: '改三个虚线框：while 后面那个数（搭到哪为止）、每一轮之后等不等、最后那一行谁把什么加进 `out[0]`。搭完树，这一组的和在第 0 格。',
   answer: `循环搭到 ${BEST_STOP} 为止，每一轮之后留着同步；最后一行写 ${MERGES.oneAtomic.hip}`
     + `（Python 风格写 ${MERGES.oneAtomic.python}）。终点写 64 也能加对 64 个线程一组的，可换成每组 32 个线程，最后一轮就取到了没人放的格子。`,
 }
@@ -916,7 +916,7 @@ function wrongSum(run: SandboxRun): ChallengeError | null {
     return {
       symptom: `有 ${outside.length} 次取到了货架外面。比如 block ${d.block} 的线程 ${d.thread} 要第 ${d.index} 格，货架只有第 0～${SHELF - 1} 格（模拟器里取到 0）。`,
       cause: '循环多搭了：隔的格数翻倍以后超出了这一组的格子，线程 0 去取右边的格子，取到了货架外面。',
-      fix: `搭到 s 不小于每组的人数为止：每组 ${launch.block} 个线程，最后一轮隔 ${launch.block / 2} 格。人数写在 blockDim.x 里。`,
+      fix: `搭到 \`s\` 不小于每组的人数为止：每组 ${launch.block} 个线程，最后一轮隔 ${launch.block / 2} 格。人数写在 \`blockDim.x\` 里。`,
       raw,
     }
   }
@@ -924,17 +924,17 @@ function wrongSum(run: SandboxRun): ChallengeError | null {
   if (spill) {
     const w = spill.writes[0]
     return {
-      symptom: `block ${w.block} 的线程 ${w.thread} 往 out[${spill.index}] 存，可 out 只有 1 格（模拟器没让它写进去）。`,
+      symptom: `block ${w.block} 的线程 ${w.thread} 往 \`out[${spill.index}]\` 存，可 \`out\` 只有 1 格（模拟器没让它写进去）。`,
       cause: '每组把和存进自己的格子，是「再启动一次」的写法：存好以后，还要再启动一次 kernel，把这几格加起来。这个沙盒只启动一次。',
-      fix: '让每组的线程 0 用原子加，把这一组的和加进 out[0]。',
+      fix: '让每组的线程 0 用原子加，把这一组的和加进 `out[0]`。',
       raw,
     }
   }
   if (races.early.length || races.lucky.length) {
     const r = races.early[0] ?? races.lucky[0]
     const seen = out === expected
-      ? `out[0] 碰巧对了，可模拟器在货架上记下 ${races.early.length + races.lucky.length} 处数据竞争。`
-      : `out[0] 是 ${out}，应该是 ${expected}；模拟器在货架上记下 ${races.early.length + races.lucky.length} 处数据竞争。`
+      ? `\`out[0]\` 碰巧对了，可模拟器在货架上记下 ${races.early.length + races.lucky.length} 处数据竞争。`
+      : `\`out[0]\` 是 ${out}，应该是 ${expected}；模拟器在货架上记下 ${races.early.length + races.lucky.length} 处数据竞争。`
     const detail = r.first.op === 'read'
       ? `比如第 ${r.index} 格（block ${r.first.block}）：线程 ${r.first.thread} 去取的时候，线程 ${r.second.thread} 这一轮还没把它加好。`
       : `比如第 ${r.index} 格（block ${r.first.block}）：线程 ${r.first.thread} 这一轮刚写好，线程 ${r.second.thread} 没等同步就在下一轮取了。`
@@ -950,16 +950,16 @@ function wrongSum(run: SandboxRun): ChallengeError | null {
     // 一支小队好几个线程同一步普通写 out[0]：大家读到同一个旧值，只留下一个；否则是每组一个线程，组和组之间没同步
     const crowded = result.events.some((e) => e.op === 'store' && e.array === OUT_NAME && (e.addrs?.length ?? 0) > 1)
     const seen = out === expected
-      ? `out[0] 碰巧对了，可模拟器在 out[0] 上记下 ${races.global.length} 处数据竞争`
-      : `out[0] 是 ${out}，应该是 ${expected}；模拟器在 out[0] 上记下 ${races.global.length} 处数据竞争`
+      ? `\`out[0]\` 碰巧对了，可模拟器在 \`out[0]\` 上记下 ${races.global.length} 处数据竞争`
+      : `\`out[0]\` 是 ${out}，应该是 ${expected}；模拟器在 \`out[0]\` 上记下 ${races.global.length} 处数据竞争`
     return {
       symptom: crowded
         ? `${seen}。`
-        : `${seen}：block ${r.first.block} 的线程 ${r.first.thread} 和 block ${r.second.block} 的线程 ${r.second.thread} 都对 out[0] 读了又写，中间没有同步。`,
+        : `${seen}：block ${r.first.block} 的线程 ${r.first.thread} 和 block ${r.second.block} 的线程 ${r.second.thread} 都对 \`out[0]\` 读了又写，中间没有同步。`,
       cause: crowded
-        ? '大家用普通加往 out[0] 上加：同一支小队的线程同时读到同一个旧值，各加各的，写回去只留下一个。'
-        : '组和组之间没有同步。模拟器让两组一个接一个跑，两组的和都加上了；真卡上两组可能同时读到旧的 out[0]，有一组的和就丢了。',
-      fix: `往 out[0] 上加用原子加：HIP 风格写 atomicAdd(&out[0], v);，Python 风格写 atomic_add(out, 0, v)。`,
+        ? '大家用普通加往 `out[0]` 上加：同一支小队的线程同时读到同一个旧值，各加各的，写回去只留下一个。'
+        : '组和组之间没有同步。模拟器让两组一个接一个跑，两组的和都加上了；真卡上两组可能同时读到旧的 `out[0]`，有一组的和就丢了。',
+      fix: `往 \`out[0]\` 上加用原子加：HIP 风格写 \`atomicAdd(&out[0], v);\`，Python 风格写 \`atomic_add(out, 0, v)\`。`,
       raw,
     }
   }
@@ -967,26 +967,26 @@ function wrongSum(run: SandboxRun): ChallengeError | null {
     const need = roundsNeeded(launch.block)
     if (queue > launch.grid && rounds > 0) {
       return {
-        symptom: `out[0] 是 ${out}，比 ${expected} 多：同一个数被加了好几次。`,
-        cause: '搭过树以后，好几格里装的已经是部分和，每个线程再把自己那一格加进 out[0]，前面的数就重复了。',
-        fix: '搭完树，这一组的和在第 0 格：只让线程 0 把 box[0] 加进 out[0]。',
+        symptom: `\`out[0]\` 是 ${out}，比 ${expected} 多：同一个数被加了好几次。`,
+        cause: '搭过树以后，好几格里装的已经是部分和，每个线程再把自己那一格加进 `out[0]`，前面的数就重复了。',
+        fix: '搭完树，这一组的和在第 0 格：只让线程 0 把 `box[0]` 加进 `out[0]`。',
         raw,
       }
     }
     if (rounds < need) {
       return {
-        symptom: `out[0] 是 ${out}，应该是 ${expected}。`,
+        symptom: `\`out[0]\` 是 ${out}，应该是 ${expected}。`,
         cause: rounds === 0
           ? '循环一轮都没走：第 0 格里只有线程 0 自己放的数，这一组别的数还没加进来。'
           : `循环只搭了 ${rounds} 轮：第 0 格里只加了前 ${2 ** rounds} 个数，这一组 ${launch.block} 个数要搭 ${need} 轮。`,
-        fix: `让循环一直搭到 s 不小于每组的人数为止（每组几个线程，写在 blockDim.x 里）。`,
+        fix: `让循环一直搭到 \`s\` 不小于每组的人数为止（每组几个线程，写在 \`blockDim.x\` 里）。`,
         raw,
       }
     }
     return {
-      symptom: `out[0] 是 ${out}，应该是 ${expected}。`,
+      symptom: `\`out[0]\` 是 ${out}，应该是 ${expected}。`,
       cause: '有的数没加进来，或者加了不止一次。',
-      fix: '每组先在货架上搭完树（第 0 格就是这一组的和），再让线程 0 把它原子加进 out[0]。',
+      fix: '每组先在货架上搭完树（第 0 格就是这一组的和），再让线程 0 把它原子加进 `out[0]`。',
       raw,
     }
   }
@@ -1003,12 +1003,12 @@ function variantProblem(run: SandboxRun): string | null {
   if (unput.length) {
     const u = unput[0]
     return `${lead}：block ${u.block} 的线程 ${u.thread} 取了第 ${u.index} 格，可这一组只有 ${block} 个线程，没人放过那一格`
-      + `（模拟器里是 0，碰巧不影响和；真卡上那里是之前留下的数）。循环的终点要跟着每组的人数变：每组几个线程，写在 blockDim.x 里。`
+      + `（模拟器里是 0，碰巧不影响和；真卡上那里是之前留下的数）。循环的终点要跟着每组的人数变：每组几个线程，写在 \`blockDim.x\` 里。`
   }
   const error = wrongSum(run)
   if (error) return `${lead}：${error.symptom}`
   const queue = queueOf(result.events)
-  if (queue > grid) return `${lead}，out[0] 前排了 ${queue} 次队。`
+  if (queue > grid) return `${lead}，\`out[0]\` 前排了 ${queue} 次队。`
   return null
 }
 
@@ -1021,19 +1021,19 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
   const error = wrongSum(main)
   if (error) return { earned: [false, false, false], next: error.fix, error }
   const queue = queueOf(main.result.events)
-  const head = `out[0] = ${SUM_TOTAL}，没有数据竞争（模拟）。`
+  const head = `\`out[0] = ${SUM_TOTAL}\`，没有数据竞争（模拟）。`
   if (queue > main.launch.grid) {
     return {
       earned: [true, false, false],
-      next: `${head}可 out[0] 前排了 ${queue} 次队：每个线程都去加。原子加只能一个一个来：先在组里把 ${main.launch.block} 个数加成一个，只派一个线程去加。`,
+      next: `${head}可 \`out[0]\` 前排了 ${queue} 次队：每个线程都去加。原子加只能一个一个来：先在组里把 ${main.launch.block} 个数加成一个，只派一个线程去加。`,
     }
   }
   const problem = variant ? variantProblem(variant) : '还没有换派法再跑一次。'
   const rounds = roundsOf(main.result)
-  if (problem) return { earned: [true, true, false], next: `${head}每组搭了 ${rounds} 轮，out[0] 前只排了 ${queue} 次队。${problem}` }
+  if (problem) return { earned: [true, true, false], next: `${head}每组搭了 ${rounds} 轮，\`out[0]\` 前只排了 ${queue} 次队。${problem}` }
   return {
     earned: [true, true, true],
-    next: `${head}每组搭了 ${rounds} 轮，out[0] 前只排了 ${queue} 次队；换成 ${VARIANT_LAUNCH.grid} 组、每组 ${VARIANT_LAUNCH.block} 个线程也照样成立。三颗星的标准都达到了。`,
+    next: `${head}每组搭了 ${rounds} 轮，\`out[0]\` 前只排了 ${queue} 次队；换成 ${VARIANT_LAUNCH.grid} 组、每组 ${VARIANT_LAUNCH.block} 个线程也照样成立。三颗星的标准都达到了。`,
   }
 }
 
@@ -1045,7 +1045,7 @@ export function runSummary(run: SandboxRun): string {
   const expected = totalOf(launch.grid * launch.block)
   const out = result.arrays[OUT_NAME]?.[0] ?? 0
   const races = sumRaces(result).total
-  const outText = out === expected ? `out[0] = ${out}，对` : `out[0] = ${out}，应该是 ${expected}`
+  const outText = out === expected ? `\`out[0] = ${out}\`，对` : `\`out[0] = ${out}\`，应该是 ${expected}`
   const raceText = races ? `${races} 处数据竞争` : '没有数据竞争'
-  return `${lead}：${outText}，${raceText}；每组搭了 ${roundsOf(result)} 轮，out[0] 前排了 ${queueOf(result.events)} 次队（模拟）。`
+  return `${lead}：${outText}，${raceText}；每组搭了 ${roundsOf(result)} 轮，\`out[0]\` 前排了 ${queueOf(result.events)} 次队（模拟）。`
 }

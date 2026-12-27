@@ -65,9 +65,9 @@ export const STAR_LABELS = [
 ] as const
 
 export const HINTS: Hints = {
-  direction: '每一组线程都从 0 开始数 threadIdx.x，光靠它分不清是哪一组的线程。',
-  location: '看算下标的那一行：要把「前面各组一共有多少个线程」加进去，也就是 blockIdx.x * blockDim.x；if 的条件要拦住 i 不小于 n 的线程。',
-  answer: `下标写成 blockIdx.x * blockDim.x + threadIdx.x，条件写成 i < n；组数取刚好够用的 ⌈${CHALLENGE_N} ÷ 每组人数⌉。`,
+  direction: '每一组线程都从 0 开始数 `threadIdx.x`，光靠它分不清是哪一组的线程。',
+  location: '看算下标的那一行：要把「前面各组一共有多少个线程」加进去，也就是 `blockIdx.x * blockDim.x`；`if` 的条件要拦住 `i` 不小于 `n` 的线程。',
+  answer: `下标写成 \`blockIdx.x * blockDim.x + threadIdx.x\`，条件写成 \`i < n\`；组数取刚好够用的 $\\lceil ${CHALLENGE_N} / \\text{每组人数} \\rceil$。`,
   answerCode: 'int i = blockIdx.x * blockDim.x + threadIdx.x;\nif (i < n) {\n    c[i] = a[i] + b[i];\n}',
 }
 

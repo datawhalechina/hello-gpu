@@ -9,6 +9,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import Sandbox from '@kit/Sandbox.vue'
+import RichText from '@kit/RichText.vue'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
 import HistBoard from './HistBoard.vue'
@@ -42,17 +43,17 @@ onMounted(() => {
           <span class="hs__launch-label">启动时这样写：</span>
           <code translate="no">{{ line }}</code>
         </p>
-        <p class="hs__note">a 里是 {{ PIXELS }} 个像素的亮度（0～{{ LEVELS - 1 }}），hist 的 {{ LEVELS }} 格一开始都是 0。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一个线程管一个像素。</p>
+        <p class="hs__note"><code>a</code> 里是 {{ PIXELS }} 个像素的亮度（0～{{ LEVELS - 1 }}），<code>hist</code> 的 {{ LEVELS }} 格一开始都是 0。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一个线程管一个像素。</p>
       </div>
     </template>
     <template #result="{ result, step, runs }">
       <div class="hs__result">
-        <p v-if="result && (!step || step.index === step.count - 1)" class="hs__line">{{ histText(result) }}</p>
+        <p v-if="result && (!step || step.index === step.count - 1)" class="hs__line"><RichText :text="histText(result)" /></p>
         <HistBoard
           :result="result"
           :step="step"
           :launch="runs[0]?.launch ?? LAUNCH"
-          empty-text="还没运行：补好三个空，点「运行」。这里画出 hist 的 8 档，和每组往 hist 的每一格原子加了几次。"
+          empty-text="还没运行：补好三个空，点「运行」。这里画出 `hist` 的 8 档，和每组往 `hist` 的每一格原子加了几次。"
         />
       </div>
     </template>

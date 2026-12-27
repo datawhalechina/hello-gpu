@@ -8,6 +8,7 @@ import {
   ARGS, BEST_GUARD, BLANKS, CARS, CODE, LAUNCH, ROWS, RUN_SHAPES, SIZE, VARIANTS, checkTranspose, judge, orderCode, placeText,
   sideCars,
 } from '../../docs/dungeon/transpose/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 副本「矩阵转置」：9 行 32 列的 a 转置进 b，派 5 组、每组 64 个线程。读者补 r、c 和写入前的条件，搬的那一行是定的。
@@ -59,8 +60,8 @@ test('原样运行：r、c 都除以 R，g = 81 起算出的 r 超过 8，读到
   // b[9] 先被 g = 1 放对，又被 g = 81 盖成模拟器越界读到的 0
   assert.equal(c.wrong[0], 9)
   assert.equal(c.values[9], 0)
-  assert.match(verdict.error.cause, /block 1 的 17 号线程（g = 81）算出 r = 9、c = 0/)
-  assert.match(verdict.error.fix, /a 一行有 C 个数，不是 R 个/)
+  assert.match(textOf(verdict.error.cause), /block 1 的 17 号线程（g = 81）算出 r = 9、c = 0/)
+  assert.match(textOf(verdict.error.fix), /a 一行有 C 个数，不是 R 个/)
 })
 
 test('两种排法都拿三颗星：顺着 a 排读 a 一车不多搬、写 b 每次 9 车；顺着 b 排反过来，一共都是 90 车，理想 18 车', () => {
@@ -108,7 +109,7 @@ test('条件：差一个时顺着 a 排的 g = 288 读到 a 外面、盖掉 b[9]
   const colByR = attempt({ ...BY_COL, guard: 'r < R' })
   assert.deepEqual(colByR.verdict.earned, [true, false, false])
   assert.equal(checkTranspose(colByR.runs[0], RUN_SHAPES[0]).outside.length, 32)
-  assert.match(colByR.verdict.next, /拦它们要看 g，不能只看 r/)
+  assert.match(textOf(colByR.verdict.next), /拦它们要看 g，不能只看 r/)
 
   // 顺着 a 排时，多派的线程算出的 r 正好是 R，r < R 拦得住
   assert.deepEqual(attempt({ ...BY_ROW, guard: 'r < R' }).verdict.earned, [true, true, true])
@@ -118,7 +119,7 @@ test('★3：写死 32 或 288 的代码在 9 × 32 上对，换成 6 行 10 列
   const cols32 = attempt({ r: 'g / 32', c: 'g % 32', guard: BEST_GUARD })
   assert.deepEqual(cols32.verdict.earned, [true, true, false])
   assert.equal(checkTranspose(cols32.runs[1], RUN_SHAPES[1]).correct, false)
-  assert.match(cols32.verdict.next, /^换成 6 行 10 列（派 2 组、每组 32 个线程）再跑一次，b 里有 \d+ 个数不对。.*有没有写死的数/)
+  assert.match(textOf(cols32.verdict.next), /^换成 6 行 10 列（派 2 组、每组 32 个线程）再跑一次，b 里有 \d+ 个数不对。.*有没有写死的数/)
 
   const size288 = attempt({ ...BY_ROW, guard: 'g < 288' })
   assert.deepEqual(size288.verdict.earned, [true, true, false])
@@ -131,14 +132,14 @@ test('★3：r = g % R、c = g % C 在 9 × 32 上碰巧对（9 和 32 互质）
   const wide = checkTranspose(crt.runs[1], RUN_SHAPES[1])
   assert.equal(wide.strays.length, 0)
   assert.ok(wide.doubled.length > 0 && wide.uncovered.length > 0)
-  assert.match(crt.verdict.next, /覆盖不到 a 的每一行、每一列/)
+  assert.match(textOf(crt.verdict.next), /覆盖不到 a 的每一行、每一列/)
 })
 
 test('结果上面那一行：原样运行写搬对了几个、哪一格不对；参考解写都搬对了', () => {
   const initial = attempt({}).runs[0].result
-  assert.match(placeText(initial), /搬对了 9 个，279 个不对。比如 b\[9\] 该是 2，现在是 0/)
+  assert.match(textOf(placeText(initial)), /搬对了 9 个，279 个不对。比如 b\[9\] 该是 2，现在是 0/)
   const solved = attempt({ ...BY_ROW, guard: BEST_GUARD }).runs[0].result
-  assert.match(placeText(solved), /^b 的 288 个数都搬对了/)
+  assert.match(textOf(placeText(solved)), /^b 的 288 个数都搬对了/)
 })
 
 test('代码写错：语法错误照样一颗星都没有，说清第几行', () => {

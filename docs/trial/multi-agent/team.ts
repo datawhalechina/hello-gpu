@@ -382,7 +382,7 @@ export function summaryText(r: Replay): string {
 export function stepTitle(step: Step): string {
   switch (step.kind) {
     case 'baseline':
-      return `编排器（代码）先量起点：七种形状校验；自己和自己配对测 ${PAIRS} 对，量出噪声带；再量拷贝一遍 x。`
+      return `编排器（代码）先量起点：七种形状校验；自己和自己配对测 ${PAIRS} 对，量出噪声带；再量拷贝一遍 \`x\`。`
     case 'plan': {
       if (step.plan.stop) return '技术负责人（大模型）说停：这一轮不派方向。'
       const cut = step.cut.length ? `；预算只剩 ${step.sent.length} 个，编排器只派前 ${step.sent.length} 个` : ''

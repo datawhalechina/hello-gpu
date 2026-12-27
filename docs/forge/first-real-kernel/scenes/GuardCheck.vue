@@ -9,6 +9,8 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
+import { plainText } from '@course/richText.ts'
 import { CHECK_LENGTHS, GUARD_ELEMENTS, LENGTH_DEFAULT, LENGTH_LABELS, ROUTE_GROUPS, checkCase, checkReport, type CheckCase } from '../kernel.ts'
 
 const titleId = `${useId()}-title`
@@ -65,9 +67,9 @@ const verdict = computed(() => {
         <span>{{ row.label }}</span>
         <span class="gc__mine">你的路线</span>
       </p>
-      <div class="gc__strip" role="img" :aria-label="`${row.name}，长度 ${nLabel}：${row.text}`">
+      <div class="gc__strip" role="img" :aria-label="`${row.name}，长度 ${plainText(nLabel)}：${row.text}`">
         <span class="gc__guard">护栏</span>
-        <span class="gc__out">输出 {{ nLabel }} 个</span>
+        <span class="gc__out">输出 <RichText :text="nLabel" /> 个</span>
         <span class="gc__guard is-after">
           <span
             v-if="row.c.extra"
@@ -91,7 +93,7 @@ const verdict = computed(() => {
       </thead>
       <tbody>
         <tr v-for="(len, i) in CHECK_LENGTHS" :key="len" :class="{ 'is-current': len === n }">
-          <th scope="row">{{ LENGTH_LABELS[len] ?? len }}</th>
+          <th scope="row"><RichText :text="LENGTH_LABELS[len] ?? String(len)" /></th>
           <td v-for="r in reports" :key="r.route" :data-route="r.route" :class="r.cases[i].passed ? 'is-pass' : 'is-fail'">
             {{ r.cases[i].passed ? '✓' : `✗ 越界 ${r.cases[i].oob}` }}
           </td>

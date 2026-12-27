@@ -10,6 +10,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   HIP_LINES, TILE, TRITON_LAYOUT, TRITON_LINES, exchanges, opCount, opsStarting, scoreSlot, weightSlot, type Route,
 } from '../attention.ts'
@@ -24,7 +25,7 @@ type Stage = 'scores' | 'max' | 'feed'
 const STAGES: { value: Stage; label: string }[] = [
   { value: 'scores', label: '① 算分数' },
   { value: 'max', label: '② 求一行的最大值' },
-  { value: 'feed', label: '③ 当乘 V 的输入' },
+  { value: 'feed', label: '③ 当乘 $V$ 的输入' },
 ]
 const stage = ref<Stage>('scores')
 const cursor = ref({ q: 3, k: 10 })
@@ -53,15 +54,15 @@ const step = computed(() => {
     return {
       scores: {
         code: 's = wmma(*(const half8*)(k + (j + i) * D + 16 * c + 8 * h), qf[c], s)',
-        text: `A 是 K 的 16 行（16 个 key × 16 维），B 是 Qᵀ（16 维 × 16 个 query），算的是 Sᵀ = K·Qᵀ。d = 64 分 4 份，样例里这一行是 ${opCount(hip.scores, 'global_load_b128')} 条 global_load_b128 和 ${opsStarting(hip.scores, 'v_wmma')} 条 v_wmma_f32_16x16x16_f16。`,
+        text: `$A$ 是 $K$ 的 16 行（16 个 key × 16 维），$B$ 是 $Q^\\top$（16 维 × 16 个 query），算的是 $S^\\top = KQ^\\top$。$d = 64$ 分 4 份，样例里这一行是 ${opCount(hip.scores, 'global_load_b128')} 条 \`global_load_b128\` 和 ${opsStarting(hip.scores, 'v_wmma')} 条 \`v_wmma_f32_16x16x16_f16\`。`,
       },
       max: {
         code: 'mx = fmaxf(mx, __shfl_xor(mx, 16))',
-        text: `每个 lane 先在自己的 8 个分数里取最大，再用 __shfl_xor(x, 16) 和对面的 lane 换一次：样例里这一行 ${exchanges(hip.max)} 条 ds_bpermute_b32。指数和也一样，在权重那一行。`,
+        text: `每个 lane 先在自己的 8 个分数里取最大，再用 \`__shfl_xor(x, 16)\` 和对面的 lane 换一次：样例里这一行 ${exchanges(hip.max)} 条 \`ds_bpermute_b32\`。指数和也一样，在权重那一行。`,
       },
       feed: {
         code: 'p[e] = expf(s[e] - mx) … acc[c] = wmma(vt, p, acc[c] * alpha)',
-        text: `8 个 FP32 的权重换成 8 个 FP16（样例：${opCount(hip.weights, 'v_cvt_f16_f32_e32')} 条 v_cvt_f16_f32），装进 4 个 VGPR，就是 Oᵀ = Vᵀ·Pᵀ 那条 WMMA 的 B：B 的第 i 列也在 lane i 和 i + 16。权重一个也不用换 lane。`,
+        text: `8 个 FP32 的权重换成 8 个 FP16（样例：${opCount(hip.weights, 'v_cvt_f16_f32_e32')} 条 \`v_cvt_f16_f32\`），装进 4 个 VGPR，就是 $O^\\top = V^\\top P^\\top$ 那条 WMMA 的 $B$：$B$ 的第 $i$ 列也在 lane $i$ 和 $i + 16$。权重一个也不用换 lane。`,
       },
     }[stage.value]
   }
@@ -69,15 +70,15 @@ const step = computed(() => {
   return {
     scores: {
       code: 'tl.dot(q, tl.trans(k))',
-      text: `TTGIR 写着 isTranspose = ${TRITON_LAYOUT.isTranspose}：编译器把 A、B 对调，算的也是 Sᵀ = K·Qᵀ。16 × 16、1 个 wave 的样例里这一行是 ${opsStarting(tri.scores, 'v_wmma')} 条 v_wmma_f32_16x16x16_f16，K 先放进 LDS（ds_store_b128、ds_load_b128 各 ${opCount(tri.scores, 'ds_load_b128')} 条）。`,
+      text: `TTGIR 写着 \`isTranspose = ${TRITON_LAYOUT.isTranspose}\`：编译器把 $A$、$B$ 对调，算的也是 $S^\\top = KQ^\\top$。16 × 16、1 个 wave 的样例里这一行是 ${opsStarting(tri.scores, 'v_wmma')} 条 \`v_wmma_f32_16x16x16_f16\`，$K$ 先放进 LDS（\`ds_store_b128\`、\`ds_load_b128\` 各 ${opCount(tri.scores, 'ds_load_b128')} 条）。`,
     },
     max: {
       code: 'mx = tl.maximum(m, tl.max(s, 1))',
-      text: `每个 lane 先合自己的 8 个，再在两半个 wave 之间换一次：样例里这一行 ${opCount(tri.max, 'v_permlanex16_b32')} 条 v_permlanex16_b32（3-6）。tl.sum(p, 1) 也是一条。`,
+      text: `每个 lane 先合自己的 8 个，再在两半个 wave 之间换一次：样例里这一行 ${opCount(tri.max, 'v_permlanex16_b32')} 条 \`v_permlanex16_b32\`（3-6）。\`tl.sum(p, 1)\` 也是一条。`,
     },
     feed: {
       code: 'tl.dot(p.to(v.dtype), v)',
-      text: `TTGIR 里一条 ttg.convert_layout 把 P 从累加的布局换成第一个操作数的布局（opIdx = ${convert?.opIdx}、kWidth = ${convert?.kWidth}）。样例里这一行有 ${opCount(tri.values, 'v_cvt_f16_f32_e32')} 条 v_cvt_f16_f32，在 lane 之间换数的只有 tl.sum(p, 1) 那 ${exchanges(tri.values)} 条：权重留在原来的 lane 上。`,
+      text: `TTGIR 里一条 \`ttg.convert_layout\` 把 $P$ 从累加的布局换成第一个操作数的布局（\`opIdx = ${convert?.opIdx}\`、\`kWidth = ${convert?.kWidth}\`）。样例里这一行有 ${opCount(tri.values, 'v_cvt_f16_f32_e32')} 条 \`v_cvt_f16_f32\`，在 lane 之间换数的只有 \`tl.sum(p, 1)\` 那 ${exchanges(tri.values)} 条：权重留在原来的 lane 上。`,
     },
   }[stage.value]
 })
@@ -91,14 +92,14 @@ const cells = computed(() => IDX.map((q) => IDX.map((k) => {
 
 const cellText = computed(() => {
   const { q, k } = cursor.value
-  const base = `S[${q}][${k}]（第 ${q} 个 query 对第 ${k} 个 key）在 lane ${slot.value.lane} 的 v${slot.value.vgpr}（FP32）。`
+  const base = `\`S[${q}][${k}]\`（第 ${q} 个 query 对第 ${k} 个 key）在 lane ${slot.value.lane} 的 v${slot.value.vgpr}（FP32）。`
   if (stage.value !== 'feed') return base
   return `${base}换成权重以后，是 lane ${fp16.value.lane} 的第 ${k % 8} 个 FP16（v${fp16.value.vgpr} 的${fp16.value.half ? '高' : '低'} 16 位）：lane 没变。`
 })
 
 const queryText = computed(() => {
   const [a, b] = lanes.value
-  return `第 ${query.value} 个 query 的 16 个分数在 lane ${a}（key 0–7）和 lane ${b}（key 8–15）：m、l 也只在这两个 lane 上，两边各算一份、一样的数。`
+  return `第 ${query.value} 个 query 的 16 个分数在 lane ${a}（key 0–7）和 lane ${b}（key 8–15）：$m$、$l$ 也只在这两个 lane 上，两边各算一份、一样的数。`
 })
 
 const STEP_KEY: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
@@ -125,11 +126,11 @@ function onKey(event: KeyboardEvent) {
   <section class="tl" :aria-labelledby="titleId">
     <header class="tl__head">
       <span class="tl__eyebrow" aria-hidden="true">LAB</span>
-      <strong :id="titleId" class="tl__title">S 的一块放在哪</strong>
-      <span class="tl__tag">排法照 ISA 7.12.2 节 · {{ route === 'hip' ? 'HIP：自己写 K·Qᵀ' : 'Triton：isTranspose = true' }}</span>
+      <strong :id="titleId" class="tl__title"><RichText text="$S$ 的一块放在哪" /></strong>
+      <span class="tl__tag">排法照 ISA 7.12.2 节 · <RichText :text="route === 'hip' ? 'HIP：自己写 $KQ^\\top$' : 'Triton：`isTranspose = true`'" /></span>
     </header>
     <p class="tl__rules">
-      一条 WMMA 算 S 的一块：16 个 query × 16 个 key，一个 wave 的 32 个 lane 一起算，每个 lane 拿 8 个分数。选中的那一行，格子里写的是这一格在那个 lane 的第几个寄存器。
+      一条 WMMA 算 <RichText text="$S$" /> 的一块：16 个 query × 16 个 key，一个 wave 的 32 个 lane 一起算，每个 lane 拿 8 个分数。选中的那一行，格子里写的是这一格在那个 lane 的第几个寄存器。
     </p>
 
     <div class="tl__knobs">
@@ -171,8 +172,8 @@ function onKey(event: KeyboardEvent) {
     </div>
 
     <p class="tl__code" translate="no"><code>{{ step.code }}</code></p>
-    <p class="tl__step">{{ step.text }}</p>
-    <p :id="readoutId" class="tl__readout" aria-live="polite">{{ cellText }}{{ queryText }}</p>
+    <p class="tl__step"><RichText :text="step.text" /></p>
+    <p :id="readoutId" class="tl__readout" aria-live="polite"><RichText :text="cellText + queryText" /></p>
   </section>
 </template>
 

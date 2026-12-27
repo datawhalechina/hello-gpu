@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import IssueGantt from './IssueGantt.vue'
 import {
   COUNTERS, NAIVE_ORDER, UNITS, asmLine, busyPercent, passesOf, programOf, simulate, sleepCycles,
@@ -98,7 +99,7 @@ const chartLabel = computed(() => `${waves.value} 个 wave、wave${waveSize.valu
     </div>
     <p class="it__headline" aria-live="polite">{{ headline }}</p>
     <ul v-if="states.length > 1" class="it__states">
-      <li v-for="s in states" :key="s.name"><span class="it__wave">{{ s.name }}</span>{{ s.text }}</li>
+      <li v-for="s in states" :key="s.name"><span class="it__wave">{{ s.name }}</span><RichText :text="s.text" /></li>
     </ul>
 
     <div class="it__program">
@@ -108,7 +109,7 @@ const chartLabel = computed(() => `${waves.value} 个 wave、wave${waveSize.valu
           <span class="it__no">{{ i + 1 }}</span>
           <code class="it__asm">{{ asmLine(instr) }}</code>
           <span class="it__unit">{{ UNITS[instr.unit].tag }}<template v-if="passesOf(instr, waveSize)"> ×{{ passesOf(instr, waveSize) }}</template></span>
-          <span class="it__note">{{ instr.note }}<template v-if="issued?.at === i">（W{{ issued.wave }} 正在发）</template></span>
+          <span class="it__note"><RichText :text="instr.note" /><template v-if="issued?.at === i">（W{{ issued.wave }} 正在发）</template></span>
         </li>
       </ol>
     </div>

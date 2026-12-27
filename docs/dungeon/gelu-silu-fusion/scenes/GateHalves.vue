@@ -8,6 +8,8 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
+import { plainText } from '@course/richText.ts'
 import { COLS, HALF, INDEXINGS, NOTEBOOK_COLS, NOTEBOOK_HALF, ROWS, cellAt, outputAt, readsOf, readsRight, type Indexing } from '../gates.ts'
 
 const titleId = `${useId()}-title`
@@ -36,33 +38,33 @@ const cellText = (index: number) => {
 
 const readout = computed(() => {
   const { row, col } = at.value
-  const want = `要第 ${row} 行第 ${col} 列的 g 和 u：h 的第 ${wanted.value.g} 格和第 ${wanted.value.u} 格`
-  const how = indexing.value === 'flat' ? '只看 i' : '按行算'
+  const want = `要第 ${row} 行第 ${col} 列的 $g$ 和 $u$：$h$ 的第 ${wanted.value.g} 格和第 ${wanted.value.u} 格`
+  const how = indexing.value === 'flat' ? '只看 $i$' : '按行算'
   const got = `「${how}」读的是第 ${reads.value.g} 格和第 ${reads.value.u} 格`
   const verdict = right.value
     ? '，正是这两格。'
     : `：${cellText(reads.value.g)}，${cellText(reads.value.u)}，读错了。`
-  return `y 的第 ${i.value} 个数在第 ${row} 行第 ${col} 列，${want}。${got}${verdict}`
+  return `$y$ 的第 ${i.value} 个数在第 ${row} 行第 ${col} 列，${want}。${got}${verdict}`
 })
 
-const gridLabel = computed(() => `h 有 ${ROWS} 行 ${COLS} 列，每行前 ${HALF} 列是 g，后 ${HALF} 列是 u，按行存。${readout.value}`)
+const gridLabel = computed(() => `h 有 ${ROWS} 行 ${COLS} 列，每行前 ${HALF} 列是 g，后 ${HALF} 列是 u，按行存。${plainText(readout.value)}`)
 </script>
 
 <template>
   <section class="gh" :aria-labelledby="titleId">
     <header class="gh__head">
       <span class="gh__eyebrow" aria-hidden="true">LAB</span>
-      <strong :id="titleId" class="gh__title">y 的一个数，读 h 的哪两格</strong>
+      <strong :id="titleId" class="gh__title"><RichText text="$y$" /> 的一个数，读 <RichText text="$h$" /> 的哪两格</strong>
       <span class="gh__tag">示意</span>
     </header>
-    <p class="gh__rules">h 一行接一行存，每行前 {{ HALF }} 列是门 g，后 {{ HALF }} 列是 u，格里写的是它在一维数组里是第几格。线程 i 算 y 的第 i 个数：同一行、同一列的 g 和 u 各读一个，算完写一个。</p>
+    <p class="gh__rules"><RichText text="$h$" /> 一行接一行存，每行前 {{ HALF }} 列是门 <RichText text="$g$，" />后 {{ HALF }} 列是 <RichText text="$u$，" />格里写的是它在一维数组里是第几格。线程 <RichText text="$i$" /> 算 <RichText text="$y$" /> 的第 <RichText text="$i$" /> 个数：同一行、同一列的 <RichText text="$g$" /> 和 <RichText text="$u$" /> 各读一个，算完写一个。</p>
 
     <div class="gh__knobs">
       <Knob label="下标写法" :options="INDEXINGS" v-model="indexing" />
-      <Knob label="y 的第几个数" :min="0" :max="ROWS * HALF - 1" v-model="i" />
+      <Knob label="$y$ 的第几个数" :min="0" :max="ROWS * HALF - 1" v-model="i" />
     </div>
 
-    <p class="gh__label" aria-hidden="true">h：{{ ROWS }} 行 {{ COLS }} 列</p>
+    <p class="gh__label" aria-hidden="true"><RichText text="$h$：" />{{ ROWS }} 行 {{ COLS }} 列</p>
     <div class="gh__grid gh__grid--h" :style="{ '--cols': COLS }" role="img" :aria-label="gridLabel">
       <span
         v-for="cell in hCells"
@@ -77,7 +79,7 @@ const gridLabel = computed(() => `h 有 ${ROWS} 行 ${COLS} 列，每行前 ${HA
       </span>
     </div>
 
-    <p class="gh__label" aria-hidden="true">y：{{ ROWS }} 行 {{ HALF }} 列</p>
+    <p class="gh__label" aria-hidden="true"><RichText text="$y$：" />{{ ROWS }} 行 {{ HALF }} 列</p>
     <div class="gh__grid gh__grid--y" :style="{ '--cols': HALF }" aria-hidden="true">
       <span v-for="cell in yCells" :key="cell.index" class="gh__cell" :class="{ 'is-now': cell.now }">
         <span class="gh__index">{{ cell.index }}</span>
@@ -87,10 +89,10 @@ const gridLabel = computed(() => `h 有 ${ROWS} 行 ${COLS} 列，每行前 ${HA
 
     <p class="gh__readout" :class="right ? 'is-good' : 'is-bad'" aria-live="polite">
       <span class="gh__verdict">{{ right ? '读对了' : '读错了' }}</span>
-      {{ readout }}
+      <RichText :text="readout" />
     </p>
 
-    <p class="gh__note">示意：小 h 每行 {{ COLS }} 列。Notebook 里的 h 每行 {{ NOTEBOOK_COLS }} 列，前 {{ NOTEBOOK_HALF }} 列是 g。「只看 i」把 h 当成只有一行：第 0 行的数都读对，从第 1 行起就错位了，所以只有一行的形状碰巧算对。</p>
+    <p class="gh__note">示意：小 <RichText text="$h$" /> 每行 {{ COLS }} 列。Notebook 里的 <RichText text="$h$" /> 每行 {{ NOTEBOOK_COLS }} 列，前 {{ NOTEBOOK_HALF }} 列是 <RichText text="$g$。" />「只看 <RichText text="$i$」" />把 <RichText text="$h$" /> 当成只有一行：第 0 行的数都读对，从第 1 行起就错位了，所以只有一行的形状碰巧算对。</p>
   </section>
 </template>
 

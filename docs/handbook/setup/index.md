@@ -116,7 +116,7 @@ cd ~/hello-gpu && git pull
 
 ### 4. 用完停掉服务器
 
-运行时长到了，服务器自动停止。提前做完就在菜单里点 File → Hub Control Panel → Stop My Server。积分按「运行分钟 × 硬件倍率」扣，克隆的仓库默认在服务器停止后保留，见[部署配置](https://github.com/AMDResearch/aup-learning-cloud/blob/main/runtime/values.yaml)。
+运行时长到了，服务器自动停止。提前做完就在菜单里点 File → Hub Control Panel → Stop My Server。积分按 $\text{运行分钟} \times \text{硬件倍率}$ 扣，克隆的仓库默认在服务器停止后保留，见[部署配置](https://github.com/AMDResearch/aup-learning-cloud/blob/main/runtime/values.yaml)。
 
 ## 本地 {#local}
 
@@ -200,9 +200,12 @@ git clone https://github.com/datawhalechina/hello-gpu.git
 - AMD Radeon Cloud 每次启动的是一台新的 JupyterLab 实例，网页没法预先知道它的地址，给不出固定的 git-pull 链接。模板库的模板在启动时克隆仓库，作用相同。
 
 <style scoped>
-/* 正文段落限制行长（同前言）；表格、代码和平台卡片照样占满版心。 */
-p:not([class]) {
-  max-width: 44em;
+/* 段落、代码、平台卡片都占满版心，右边对齐；表格在宽屏上也撑满，窄屏照样在表格里横向滚动。 */
+@media (min-width: 768px) {
+  table {
+    display: table;
+    width: 100%;
+  }
 }
 
 /* 路径和报错信息很长：手机上在任意位置折行，不把页面撑出横向滚动。 */

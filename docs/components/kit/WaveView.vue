@@ -24,6 +24,7 @@
  * - 状态不只靠颜色：实心、虚线框、斜纹、「‖」，每一步还有一句话写清哪些线程在干活、哪些空转。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import RichText from '@kit/RichText.vue'
 import { useData } from 'vitepress'
 import type { RunResult } from '@sim/lockstep.ts'
 import type { Lang } from '@sim/syntax/ast.ts'
@@ -606,7 +607,7 @@ onBeforeUnmount(() => {
       </template>
     </div>
 
-    <p v-if="!src" class="hg-wave__empty">{{ emptyText }}</p>
+    <p v-if="!src" class="hg-wave__empty"><RichText :text="emptyText" /></p>
     <p v-if="summary && !whole" class="hg-wave__summary">{{ summary }}</p>
     <p class="hg-wave__sr" aria-live="polite">{{ announce }}</p>
 

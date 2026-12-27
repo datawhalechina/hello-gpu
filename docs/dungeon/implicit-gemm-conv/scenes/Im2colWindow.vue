@@ -9,6 +9,8 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
+import { plainText } from '@course/richText.ts'
 import { H, IMAGE, MODES, NOTEBOOK, TAPS, W, bytesOf, copiesOf, im2col, im2colCounts, pixelOf, windowOf, type Mode } from '../im2col.ts'
 
 const titleId = `${useId()}-title`
@@ -58,7 +60,7 @@ const addresses = computed(() => taps.value.map((tap) => ({
   k: tap.k,
   pad: !tap.inside,
   text: tap.inside
-    ? `(${tap.r}, ${tap.s})：输入的 (${tap.row}, ${tap.col})，地址 ${tap.row} × ${W} + ${tap.col} = ${tap.address}，读到 ${tap.value}`
+    ? `(${tap.r}, ${tap.s})：输入的 (${tap.row}, ${tap.col})，地址 $${tap.row} \\times ${W} + ${tap.col} = ${tap.address}$，读到 ${tap.value}`
     : `(${tap.r}, ${tap.s})：输入的 (${signed(tap.row)}, ${signed(tap.col)}) 出了图像，放 0`,
 })))
 
@@ -66,13 +68,13 @@ const readout = computed(() => {
   const { p, q } = center.value
   const head = `第 ${pick.value} 个输出像素在 (${p}, ${q})，它的窗口是输入的第 ${signed(p - 1)}～${p + 1} 行、第 ${signed(q - 1)}～${q + 1} 列。`
   if (mode.value === 'im2col') {
-    return `${head}先展开：整个 A 写进显存，${matrix.length} 行 × ${TAPS} 列 = ${counts.cells} 个数，其中 ${counts.zeros} 个是补的 0；这一行${zeros.value ? `有 ${zeros.value} 个` : '一个也没有'}。`
-      + `图内部的像素被抄 ${TAPS} 遍（例如 ${IMAGE[busiest]}），A 写一遍，矩阵乘再读一遍。`
+    return `${head}先展开：整个 $A$ 写进显存，$${matrix.length} \\text{ 行} \\times ${TAPS} \\text{ 列} = ${counts.cells}$ 个数，其中 ${counts.zeros} 个是补的 0；这一行${zeros.value ? `有 ${zeros.value} 个` : '一个也没有'}。`
+      + `图内部的像素被抄 ${TAPS} 遍（例如 ${IMAGE[busiest]}），$A$ 写一遍，矩阵乘再读一遍。`
   }
-  return `${head}现算地址：A 不进显存。搬 A 的这一行时，第 (r, s) 格算出输入里的 (p + r − 1, q + s − 1)：`
+  return `${head}现算地址：$A$ 不进显存。搬 $A$ 的这一行时，第 $(r, s)$ 格算出输入里的 $(p + r - 1, q + s - 1)$：`
     + (zeros.value
-      ? `${TAPS - zeros.value} 格在图里，按地址读 x；${zeros.value} 格出了图像，直接放 0。`
-      : `${TAPS} 格都在图里，按地址读 x。`)
+      ? `${TAPS - zeros.value} 格在图里，按地址读 $x$；${zeros.value} 格出了图像，直接放 0。`
+      : `${TAPS} 格都在图里，按地址读 $x$。`)
     + '多出来的是每个数几次整数运算。'
 })
 
@@ -81,27 +83,27 @@ const imageLabel = computed(() => {
   return `4 × 4 的图，像素依次是 1 到 16，四周补一圈 0。第 ${pick.value} 个输出像素在 (${p}, ${q})，窗口里的 9 格依次是 ${taps.value.map((tap) => tap.value).join('、')}。`
 })
 const matrixLabel = computed(() => (mode.value === 'im2col'
-  ? `展开的矩阵 A，${matrix.length} 行 ${TAPS} 列，全部写进显存。第 ${pick.value} 行是 ${matrix[pick.value].join('、')}。`
-  : `现算地址时 A 不存，只有第 ${pick.value} 行在搬的时候算出来：${matrix[pick.value].join('、')}。`))
+  ? `展开的矩阵 $A$，${matrix.length} 行 ${TAPS} 列，全部写进显存。第 ${pick.value} 行是 ${matrix[pick.value].join('、')}。`
+  : `现算地址时 $A$ 不存，只有第 ${pick.value} 行在搬的时候算出来：${matrix[pick.value].join('、')}。`))
 </script>
 
 <template>
   <section class="iw" :aria-labelledby="titleId">
     <header class="iw__head">
       <span class="iw__eyebrow" aria-hidden="true">LAB</span>
-      <strong :id="titleId" class="iw__title">3 × 3 窗口展开成 A 的一行</strong>
+      <strong :id="titleId" class="iw__title">3 × 3 窗口展开成 <RichText text="$A$" /> 的一行</strong>
       <span class="iw__tag">示意</span>
     </header>
-    <p class="iw__rules">一张 {{ H }} × {{ W }} 的图、一个通道，像素的值就是它的编号 1～{{ H * W }}；四周补的一圈 0 画成虚线格。3 × 3 卷积，stride 1：输出也是 {{ H }} × {{ W }}，第 m 个输出像素是 A 的第 m 行，窗口的第 (r, s) 格是第 r × 3 + s 列。</p>
+    <p class="iw__rules">一张 {{ H }} × {{ W }} 的图、一个通道，像素的值就是它的编号 1～{{ H * W }}；四周补的一圈 0 画成虚线格。3 × 3 卷积，stride 1：输出也是 {{ H }} × {{ W }}，第 <RichText text="$m$" /> 个输出像素是 <RichText text="$A$" /> 的第 <RichText text="$m$" /> 行，窗口的第 <RichText text="$(r, s)$" /> 格是第 <RichText text="$r \times 3 + s$" /> 列。</p>
 
     <div class="iw__knobs">
       <Knob label="看第几个输出像素" :min="0" :max="H * W - 1" unit="号" v-model="pick" />
-      <Knob label="A 的这一行怎么来" :options="MODES" v-model="mode" />
+      <Knob label="$A$ 的这一行怎么来" :options="MODES" v-model="mode" />
     </div>
 
     <div class="iw__body">
       <figure class="iw__figure">
-        <figcaption class="iw__caption">输入 x（补了一圈 0）</figcaption>
+        <figcaption class="iw__caption">输入 <RichText text="$x$" />（补了一圈 0）</figcaption>
         <ol class="iw__image" role="img" :aria-label="imageLabel">
           <li
             v-for="cell in cells"
@@ -114,9 +116,9 @@ const matrixLabel = computed(() => (mode.value === 'im2col'
       </figure>
 
       <figure class="iw__figure">
-        <figcaption class="iw__caption">{{ mode === 'im2col' ? '展开的 A：整个写进显存' : 'A：不存，用到哪一行算哪一行' }}</figcaption>
-        <div class="iw__matrix" role="img" :aria-label="matrixLabel">
-          <span class="iw__corner" aria-hidden="true">m＼k</span>
+        <figcaption class="iw__caption"><RichText :text="mode === 'im2col' ? '展开的 $A$：整个写进显存' : '$A$：不存，用到哪一行算哪一行'" /></figcaption>
+        <div class="iw__matrix" role="img" :aria-label="plainText(matrixLabel)">
+          <span class="iw__corner" aria-hidden="true"><RichText text="$m$＼$k$" /></span>
           <span v-for="k in TAPS" :key="`k${k}`" class="iw__k" aria-hidden="true">{{ k - 1 }}</span>
           <template v-for="row in rows" :key="row.m">
             <span class="iw__m" :class="{ 'is-picked': row.picked }" aria-hidden="true">{{ row.m }}</span>
@@ -133,11 +135,11 @@ const matrixLabel = computed(() => (mode.value === 'im2col'
     </div>
 
     <ul v-if="mode === 'implicit'" class="iw__list">
-      <li v-for="line in addresses" :key="line.k" :class="{ 'is-pad': line.pad }">{{ line.text }}</li>
+      <li v-for="line in addresses" :key="line.k" :class="{ 'is-pad': line.pad }"><RichText :text="line.text" /></li>
     </ul>
 
-    <p class="iw__readout" aria-live="polite">{{ readout }}</p>
-    <p class="iw__note">示意：一张图、一个通道。Notebook 里 x 是 {{ NOTEBOOK.N }} × {{ NOTEBOOK.H }} × {{ NOTEBOOK.W }} × {{ NOTEBOOK.C }}（NHWC），A 的一行是 9 × {{ NOTEBOOK.C }} = {{ 9 * NOTEBOOK.C }} 个数，按 (r, s, c) 排；展开的 A 有 {{ (nb.a / MIB).toFixed(1) }} MiB，是 x（{{ (nb.x / MIB).toFixed(1) }} MiB）的 {{ nb.a / nb.x }} 倍。</p>
+    <p class="iw__readout" aria-live="polite"><RichText :text="readout" /></p>
+    <p class="iw__note">示意：一张图、一个通道。Notebook 里 <RichText text="$x$" /> 是 {{ NOTEBOOK.N }} × {{ NOTEBOOK.H }} × {{ NOTEBOOK.W }} × {{ NOTEBOOK.C }}（NHWC），<RichText text="$A$" /> 的一行是 <RichText :text="`$9 \\times ${NOTEBOOK.C} = ${9 * NOTEBOOK.C}$`" /> 个数，按 <RichText text="$(r, s, c)$" /> 排；展开的 <RichText text="$A$" /> 有 {{ (nb.a / MIB).toFixed(1) }} MiB，是 <RichText text="$x$" />（{{ (nb.x / MIB).toFixed(1) }} MiB）的 {{ nb.a / nb.x }} 倍。</p>
   </section>
 </template>
 

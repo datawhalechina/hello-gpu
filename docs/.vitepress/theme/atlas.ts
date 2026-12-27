@@ -9,6 +9,8 @@ export const atlasVendors = [
     href: '/atlas/amd/',
     action: '开始探索',
     standalone: true,
+    /** 时间线上一共几款；打开图谱看顶上的「33 / 35」。 */
+    products: 35,
     preview: { src: '/atlas-previews/amd-rx9070xt.webp', width: 1200, height: 700 },
   },
 ] as const

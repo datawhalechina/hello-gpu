@@ -27,11 +27,11 @@ import triton.language as tl
 
 ## 动手
 
-稀疏矩阵向量乘（SpMV）：y = A x，A 的格子大多是 0，只存不是 0 的那些。两段：先看 CSR 怎样存一个稀疏矩阵、y 怎样从三个数组算出来；再造两个大矩阵，看行长差多少，torch 在上面有多快。题目和思路在[副本页](https://datawhalechina.github.io/hello-gpu/dungeon/spmv/)。
+稀疏矩阵向量乘（SpMV）：$y = Ax$，$A$ 的格子大多是 0，只存不是 0 的那些。两段：先看 CSR 怎样存一个稀疏矩阵、$y$ 怎样从三个数组算出来；再造两个大矩阵，看行长差多少，torch 在上面有多快。题目和思路在[副本页](https://datawhalechina.github.io/hello-gpu/dungeon/spmv/)。
 
 ### CSR：三个数组
 
-CSR 按行存：`val` 是不为 0 的数，一行接一行；`col` 是它们各在第几列；第 i 行是 `val`、`col` 的第 `row_ptr[i]` 到 `row_ptr[i + 1] - 1` 个。
+CSR 按行存：`val` 是不为 0 的数，一行接一行；`col` 是它们各在第几列；第 $i$ 行是 `val`、`col` 的第 `row_ptr[i]` 到 `row_ptr[i + 1] - 1` 个。
 
 ```python
 a = torch.tensor([[0, 5, 0, 0], [0, 0, 0, 0], [2, 0, 7, 1], [0, 0, 4, 0.0]])  # 4 × 4，第 1 行是空的
@@ -44,11 +44,11 @@ y = torch.zeros(4).index_add_(0, row, val * x[col.long()])  # 第 i 行：这一
 print("按 CSR 算", y.tolist(), "  稠密的 a @ x", (a @ x).tolist())
 ```
 
-看输出。`row_ptr` 是 [0, 1, 1, 4, 5]：第 1 行从 1 到 1，是空的；第 2 行从 1 到 4，有 3 个数。`x[col]` 按列号去 x 里取，取哪几个由数据决定，这就是不规则访存。两种算法算出的 y 一样。
+看输出。`row_ptr` 是 [0, 1, 1, 4, 5]：第 1 行从 1 到 1，是空的；第 2 行从 1 到 4，有 3 个数。`x[col]` 按列号去 $x$ 里取，取哪几个由数据决定，这就是不规则访存。两种算法算出的 $y$ 一样。
 
 ### 两种矩阵
 
-两个大矩阵都是方阵，x 和 y 一样长。规整的：2048 × 2048 的网格上的五点差分，每个点和上下左右相连，419 万行，每行最多 5 个数，列号都挨着对角线。
+两个大矩阵都是方阵，$x$ 和 $y$ 一样长。规整的：2048 × 2048 的网格上的五点差分，每个点和上下左右相连，419 万行，每行最多 5 个数，列号都挨着对角线。
 
 ```python
 def stencil(n):  # n × n 网格上的五点差分：第 p 行是点 p 和它上下左右的点
@@ -62,7 +62,7 @@ def stencil(n):  # n × n 网格上的五点差分：第 p 行是点 p 和它上
     return row_ptr, col.int(), val, torch.randn(n * n, device="cuda")  # 最后一个是 x
 ```
 
-行长悬殊的：105 万行，每行的长度按幂律抽，长度不小于 t 的行占 (8 / t)^1.5，最长 65536 个。多数行十来个，超过 512 个的约 2000 行；列号随机，行内从小到大。
+行长悬殊的：105 万行，每行的长度按幂律抽，长度不小于 $t$ 的行占 $(8 / t)^{1.5}$，最长 65536 个。多数行十来个，超过 512 个的约 2000 行；列号随机，行内从小到大。
 
 ```python
 def skewed(rows, longest):  # 行长按幂律抽：长度不小于 t 的占 (8 / t)^1.5，最长 longest 个
@@ -85,7 +85,7 @@ for name, (row_ptr, col, val, x) in (("规整的", regular), ("行长悬殊的",
 
 看输出。规整的矩阵每行 3～5 个，平均不到 5 个；行长悬殊的矩阵平均二十来个，可最长的一行有好几万个。
 
-SpMV 至少要把 `val`、`col`、`row_ptr`、x 各读一遍，y 写一遍。比快慢时拿拷贝同样多的字节作对照：拷贝是这张卡搬数据的速度。torch 也会算：A 存成 torch 的 CSR 张量，`A @ x`。
+SpMV 至少要把 `val`、`col`、`row_ptr`、$x$ 各读一遍，$y$ 写一遍。比快慢时拿拷贝同样多的字节作对照：拷贝是这张卡搬数据的速度。torch 也会算：$A$ 存成 torch 的 CSR 张量，`A @ x`。
 
 ```python
 def bytes_of(row_ptr, col):  # 最少要搬的字节：val、col、row_ptr、x 各读一遍，y 写一遍（方阵：x、y 都和行数一样长）
@@ -123,15 +123,15 @@ if "torch" in skew_board.timings:  # torch 走得通时才看
 
 ## 挑战
 
-写 `spmv`：y = A x，A 存成 CSR。三颗星的标准在[副本页](https://datawhalechina.github.io/hello-gpu/dungeon/spmv/)的任务卡上。
+写 `spmv`：$y = Ax$，$A$ 存成 CSR。三颗星的标准在[副本页](https://datawhalechina.github.io/hello-gpu/dungeon/spmv/)的任务卡上。
 
 ### 几个 lane 算一行
 
-HIP 版用 `--preset spmv_f32`：kernel 是 `kernel(row_ptr, col, val, x, y, rows, cols)`，源码里写 `constexpr int BM`（一组算 y 的几行），组数是 ceil(rows / BM)；调用写 `spmv(row_ptr, col, val, x)`，返回 y。`row_ptr`、`col` 是 int32，`val`、x 是 FP32。每行派 g = blockDim.x / BM 个 lane，隔着 g 个读这一行，各攒一部分和：BM 是 4、`config` 的 block 是 128 时，一个 wave 算一行。block 要是 32 的倍数；这种写法也带着 2-9 的 `block_sum`。
+HIP 版用 `--preset spmv_f32`：kernel 是 `kernel(row_ptr, col, val, x, y, rows, cols)`，源码里写 `constexpr int BM`（一组算 $y$ 的几行），组数是 $\lceil \text{rows} / \mathrm{BM} \rceil$；调用写 `spmv(row_ptr, col, val, x)`，返回 $y$。`row_ptr`、`col` 是 int32，`val`、`x` 是 FP32。每行派 `g = blockDim.x / BM` 个 lane，隔着 `g` 个读这一行，各攒一部分和：$\mathrm{BM}$ 是 4、`config` 的 block 是 128 时，一个 wave 算一行。block 要是 32 的倍数；这种写法也带着 2-9 的 `block_sum`。
 
-Triton 版一个 program 算 y 的 BM 行，每行 G 格，`acc` 是 BM × G：每一圈读每行接着的 G 个，最后 `tl.sum(acc, axis=1)` 把一行的 G 格加起来。
+Triton 版一个 program 算 $y$ 的 $\mathrm{BM}$ 行，每行 $G$ 格，`acc` 是 $\mathrm{BM} \times G$：每一圈读每行接着的 $G$ 个，最后 `tl.sum(acc, axis=1)` 把一行的 $G$ 格加起来。
 
-改标了 TODO 的地方。HIP 版：g 个 lane 的部分和还没合，写进 y 的只是 lane 0 自己那一份。Triton 版：循环只走了一圈，一行只读了前 G 个。
+改标了 TODO 的地方。HIP 版：$g$ 个 lane 的部分和还没合，写进 $y$ 的只是 lane 0 自己那一份。Triton 版：循环只走了一圈，一行只读了前 $G$ 个。
 
 ```hip route=hip spmv --preset spmv_f32 --entry spmv
 constexpr int BM = 4;  // 一组算 y 的 BM 行：每行 blockDim.x / BM 个 lane（2 的幂，不超过 32）
@@ -174,7 +174,7 @@ def spmv(row_ptr, col, val, x, out=None, BM=64, G=8, num_warps=4):  # 调用方�
 config = {"BM": 64, "G": 8, "num_warps": 4}  # 换配置就改这里：BM、G 都要是 2 的幂；校验和比较都用它
 ```
 
-用七种形状校验：hg.check 给的随机矩阵 a 里，绝对值大于 2 的留下，第 0、64、128……行整行留下，再存成 CSR 交给 `spmv`。这样空行、只有一个数的行、十万个数的一行、上万行都很短的都有。参考答案按 FP64 乘再转回 FP32；一行几千、几万个数，换个顺序加，舍入就不一样，误差放到 atol = 1e-3、rtol = 1e-4，同 3-6。`guard=True` 还查有没有写到 y 外面。
+用七种形状校验：`hg.check` 给的随机矩阵 `a` 里，绝对值大于 2 的留下，第 0、64、128……行整行留下，再存成 CSR 交给 `spmv`。这样空行、只有一个数的行、十万个数的一行、上万行都很短的都有。参考答案按 FP64 乘再转回 FP32；一行几千、几万个数，换个顺序加，舍入就不一样，误差放到 `atol = 1e-3`、`rtol = 1e-4`，同 3-6。`guard=True` 还查有没有写到 $y$ 外面。
 
 ```python
 def kept(a):  # 绝对值大于 2 的留下；第 0、64、128……行整行留下（长行）
@@ -191,7 +191,7 @@ checks = hg.check(run, lambda a, x: (kept(a).double() @ x.double()).float(), sha
                   guard=True)
 ```
 
-看输出里的 ✓ 和 ✗：七种形状全 ✓，才拿得到 ★1。TODO 原样时，HIP 版只有一行一个数的那种碰巧对；Triton 版一行只读前 G = 8 个，1 列、3 列、7 列的三种也对。改好以后，重新运行改过的单元和这个单元。
+看输出里的 ✓ 和 ✗：七种形状全 ✓，才拿得到 ★1。TODO 原样时，HIP 版只有一行一个数的那种碰巧对；Triton 版一行只读前 $G = 8$ 个，1 列、3 列、7 列的三种也对。改好以后，重新运行改过的单元和这个单元。
 
 ### 和拷贝比
 
@@ -217,7 +217,7 @@ metrics = regular_board.metrics("mine") | skew_board.metrics("mine", prefix="ske
 
 看两张表里 mine 那一行的「相对 copy」：规整的不小于 0.6，才有 ★2；行长悬殊的不小于 0.4，才有 ★3。
 
-- 规整的矩阵每行最多 5 个：一个 wave 算一行，32 个 lane 里只有 5 个有事干。HIP 版把 BM 改大，让一行的 lane 少一些（例如 block 256、BM 64，一行 4 个）；Triton 版先试 G 和 BM。
+- 规整的矩阵每行最多 5 个：一个 wave 算一行，32 个 lane 里只有 5 个有事干。HIP 版把 $\mathrm{BM}$ 改大，让一行的 lane 少一些（例如 block 256、$\mathrm{BM}$ 64，一行 4 个）；Triton 版先试 $G$ 和 $\mathrm{BM}$。
 - 行长悬殊的矩阵：最长的几行有上万个数，派给它的那几个 lane 要走上千步，别的 wave 早就做完了。比一组线程还长的行，可以让整组一起读，再用 `block_sum` 合（HIP 版）；Triton 版可以把这几行挑出来，整个 program 一次读一大段。
 
 改完，校验和这个单元都重新运行。
@@ -228,6 +228,6 @@ metrics = regular_board.metrics("mine") | skew_board.metrics("mine", prefix="ske
 
 ## 练习
 
-1. 一个 lane 一行：HIP 版把 BM 改成和 block 一样大（g = 1），Triton 版把 G 改成 1，再比两张表。行长悬殊的矩阵上慢了多少倍？最长的那一行，一个 lane 要独自走 65536 步。
+1. 一个 lane 一行：HIP 版把 $\mathrm{BM}$ 改成和 block 一样大（$g = 1$），Triton 版把 $G$ 改成 1，再比两张表。行长悬殊的矩阵上慢了多少倍？最长的那一行，一个 lane 要独自走 65536 步。
 2. torch 走的哪种算法：动手里 `hg.trace` 印出的名字是 `csrmvn_general_kernel` 时，完整名字（`trace.lines["torch"]["gpu"]` 里的 `name`）尖括号里的第二个数就是 rocSPARSE 给一行派的 lane 数。按副本页的表，用两个矩阵每行平均几个数算一算它该派几个，和名字对得上吗？把你的 kernel 也改成一样的 lane 数，在行长悬殊的矩阵上，和 torch 差多少？名字是 `csrmvn_adaptive_kernel` 时（参考机器上就是），看 `hg.trace` 那张表：这个 kernel 的耗时占这一行从开始到算完的几成？只拿它的耗时和 mine 比，差多少？
-3. x 的读：把 `skewed` 里的列号换成离对角线不远的，例如 `(row + torch.randint(-1000, 1001, row.shape, device="cuda")) % rows`，行长不变。mine 快了多少？x 有 4 MiB，放得进 L2；列号随机时，相邻两个数读的 x 多半不在同一个缓存行里。
+3. $x$ 的读：把 `skewed` 里的列号换成离对角线不远的，例如 `(row + torch.randint(-1000, 1001, row.shape, device="cuda")) % rows`，行长不变。mine 快了多少？$x$ 有 4 MiB，放得进 L2；列号随机时，相邻两个数读的 $x$ 多半不在同一个缓存行里。

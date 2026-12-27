@@ -15,6 +15,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ParallelSwimlane from '@kit/ParallelSwimlane.vue'
 import type { Launch, SandboxStep, StepGroup } from '@kit/sandbox/run.ts'
 import { buildBlockTimeline, type TimelineEpoch } from '@kit/wave-view/swimlane.ts'
+import RichText from '@kit/RichText.vue'
 import type { Arg, RunResult } from '@sim/lockstep.ts'
 import { useProgress } from '@course/useProgress.ts'
 import { SHELF, WAVE, treeBoard } from '../challenge.ts'
@@ -195,7 +196,7 @@ const outStat = computed(() => {
   if (!o) return ''
   if (o.state === 'blank') return `还没写（目标和是 ${o.expected}）。`
   if (ts.active && ts.isAtomic && ts.cursor < ts.total) {
-    return `正在一个接一个排队累加：当前 out[0] = ${ts.liveValue}（已加 ${ts.cursor}/${ts.total} 人，门外还有 ${ts.total - ts.cursor} 人干等）。`
+    return `正在一个接一个排队累加：当前 \`out[0] = ${ts.liveValue}\`（已加 ${ts.cursor}/${ts.total} 人，门外还有 ${ts.total - ts.cursor} 人干等）。`
   }
   const verdict = o.state === 'right' ? '对了' : `目标是 ${o.expected}`
   const queue = o.queue ? `，原子加累计排了 ${o.queue} 次队` : ''
@@ -357,7 +358,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="root" class="tb" :style="groupVars(activeBlock)">
-    <p v-if="!data" class="tb__empty">{{ emptyText }}</p>
+    <p v-if="!data" class="tb__empty"><RichText :text="emptyText" /></p>
 
     <template v-else>
       <StepScrubber

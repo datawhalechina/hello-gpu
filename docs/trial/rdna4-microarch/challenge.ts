@@ -100,7 +100,7 @@ export function explainHazard(program: readonly Instr[], h: Hazard): Problem {
     // 挑战里的寄存器要么启动时就有，要么程序里有一条写它：late 的 writer 一定找得到。
     const writer = program[h.writer]
     return {
-      symptom: `z[i] 算错了：${name} 读 ${h.reg} 的时候，${h.reg} 还没人写过。`,
+      symptom: `\`z[i]\` 算错了：${name} 读 ${h.reg} 的时候，${h.reg} 还没人写过。`,
       cause: `写 ${h.reg} 的是第 ${lineNo(h.writer)} 行的 ${writer.op}，排在它后面。一个 wave 按程序顺序发指令，读到的是 ${h.reg} 原来的值。`,
       fix: `把 ${writer.op}（${writer.note}）挪到第 ${line} 行前面。`,
     }
@@ -110,7 +110,7 @@ export function explainHazard(program: readonly Instr[], h: Hazard): Problem {
   const { name: cnt, op } = COUNTERS[counter]
   const order = counter === 'km' ? '（标量读乱序回来，只能等到 0）' : ''
   return {
-    symptom: `z[i] 可能算错：${name} 读 ${h.reg} 的时候，第 ${lineNo(h.writer)} 行 ${writer.op}（${writer.note}）的数可能还在路上。`,
+    symptom: `\`z[i]\` 可能算错：${name} 读 ${h.reg} 的时候，第 ${lineNo(h.writer)} 行 ${writer.op}（${writer.note}）的数可能还在路上。`,
     cause: `访存发出去以后，wave 不等结果，接着发后面的指令；硬件不替程序等访存的结果（ISA 5.7 节）。这两行中间没有一条 ${op} 等 ${cnt} 归零${order}，读到的可能是 ${h.reg} 原来的值。`,
     fix: `把一条 ${op} 挪到第 ${lineNo(h.writer)} 行和第 ${line} 行之间。`,
   }
@@ -139,7 +139,7 @@ export function judge(order: readonly string[]): Verdict {
   const total = `一个 wave 跑了 ${cycles} 个周期（示意）`
   if (cycles > TARGET_CYCLES) {
     const why = loadsSplit(o)
-      ? '两次 global_load_b32 中间夹着一条 s_wait_loadcnt：读 y[i] 要等 x[i] 回来才发出去，wave 等了两趟显存。'
+      ? '两次 global_load_b32 中间夹着一条 s_wait_loadcnt：读 `y[i]` 要等 `x[i]` 回来才发出去，wave 等了两趟显存。'
       : ''
     return { earned: [true, false, false], next: `${total}，目标是不超过 ${TARGET_CYCLES}。${why}`, cycles }
   }

@@ -11,6 +11,7 @@ import {
   ALL_PLANS, ARRAY_BYTES, BEST_COPIES, BEST_PLAN, DEFAULT_PLAN, STAR_LABELS, TARGET_COPIES,
   codeLine, hostCode, judge, normalizePlan, opsOf, runPlan,
 } from '../../docs/novice/gpu-panorama/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /** 1-2 走进工坊城：全景图的参数、逐层放大和布局，旅程动画的每一帧，挑战的星级判定（06 第 7 节）。 */
 
@@ -259,7 +260,7 @@ test('默认搬法「能跑但不好」：结果对，t 拷回又拷进，多搬
   assert.equal(trip.bytes, 6 * ARRAY_BYTES)
   const verdict = judge(DEFAULT_PLAN)
   assert.deepEqual(verdict.earned, [true, false, false])
-  assert.match(verdict.next, new RegExp(`拷贝 6 次.*目标是不超过 ${TARGET_COPIES} 次。t 从显存拷回 CPU、又拷进显存，来回搬了 8000 字节`))
+  assert.match(textOf(verdict.next), new RegExp(`拷贝 6 次.*目标是不超过 ${TARGET_COPIES} 次。t 从显存拷回 CPU、又拷进显存，来回搬了 8000 字节`))
 })
 
 test('最佳搬法只有一种：a、b、c 拷进显存，t 留在显存，out 拷回；三颗星', () => {
@@ -278,7 +279,7 @@ test('★2 和 ★3 分得开：t 只拷回不拷进，结果照样对（显存�
   assert.equal(runPlan(plan).correct, true)
   const verdict = judge(plan)
   assert.deepEqual(verdict.earned, [true, true, false])
-  assert.match(verdict.next, /拷贝 5 次.*还能少 1 次。t 拷回 CPU 这一次用不上/)
+  assert.match(textOf(verdict.next), /拷贝 5 次.*还能少 1 次。t 拷回 CPU 这一次用不上/)
   // 目标卡在中间：默认的 6 次过不了，5 次能过，最少的 4 次也能过
   assert.ok(runPlan(DEFAULT_PLAN).copies > TARGET_COPIES)
   assert.ok(runPlan(plan).copies <= TARGET_COPIES && BEST_COPIES <= TARGET_COPIES)
@@ -296,13 +297,13 @@ test('★1：缺了哪排输入、out 没拷回，一颗星都不发，说清现
   }
   const kept = judge({ ...BEST_PLAN, out: 'keep' })
   assert.deepEqual(kept.earned, [false, false, false])
-  assert.match(kept.error.symptom, /CPU 没拿到 out/)
-  assert.match(kept.error.fix, /把 out 拷回 CPU/)
+  assert.match(textOf(kept.error.symptom), /CPU 没拿到 out/)
+  assert.match(textOf(kept.error.fix), /把 out 拷回 CPU/)
 
   // 两样都错：两条都要说到
   const both = judge({ ...DEFAULT_PLAN, a: 'none', b: 'none', out: 'keep' })
-  assert.match(both.error.symptom, /显存里没有 a、b.*CPU 没拿到 out/)
-  assert.match(both.error.fix, /把 a、b 拷进显存。最后把 out 拷回 CPU。/)
+  assert.match(textOf(both.error.symptom), /显存里没有 a、b.*CPU 没拿到 out/)
+  assert.match(textOf(both.error.fix), /把 a、b 拷进显存。最后把 out 拷回 CPU。/)
 
   // 结果表逐步写对错：错的数拷来拷去，每一步都标成错，不会显示「对」
   const rows = runPlan({ ...DEFAULT_PLAN, b: 'none' }).steps.filter((s) => s.op.kind !== 'wait')

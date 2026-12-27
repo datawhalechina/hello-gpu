@@ -248,16 +248,16 @@ export function partLaunchLine(lang: Lang): string {
 export const BEST_CARS = PART_M + 1
 
 export const STAR_LABELS = [
-  `${PART_N} 个数都加进 part，每个数只加一次`,
-  `搬的车降到最少（${BEST_CARS} 车，模拟）：每次读 a 只搬 1 车`,
+  `${PART_N} 个数都加进 \`part\`，每个数只加一次`,
+  `搬的车降到最少（${BEST_CARS} 车，模拟）：每次读 \`a\` 只搬 1 车`,
   `换成 ${VARIANT_LAUNCH.grid} 组、每人加 ${VARIANT_M} 个，同一行代码照样每个数只加一次、一车不多搬`,
 ] as const
 
 export const HINTS: Hints = {
-  direction: `看结果里第 0 轮读 a 的那一次：小队要的 ${WAVE} 个数，相邻两个隔几个？让同一轮里相邻的线程拿相邻的数。`,
-  location: `只改 i 这一行：第 k 轮，${WAVE} 个线程拿一段挨着的数，下一轮再往后挪一整段。一共几个线程，工作单里写在 T 里。`,
-  answer: `写成 i = ${BEST_INDEX}：第 k 轮，第 t 个线程拿第 k × T + t 个数。第 0 轮拿 a[0]～a[31]，第 1 轮拿 a[32]～a[63]……`
-    + `每次读 a 只搬 1 车；换成 ${VARIANT_LAUNCH.grid} 组、每人加 ${VARIANT_M} 个也照样成立。`,
+  direction: `看结果里第 0 轮读 \`a\` 的那一次：小队要的 ${WAVE} 个数，相邻两个隔几个？让同一轮里相邻的线程拿相邻的数。`,
+  location: `只改 \`i\` 这一行：第 \`k\` 轮，${WAVE} 个线程拿一段挨着的数，下一轮再往后挪一整段。一共几个线程，工作单里写在 \`T\` 里。`,
+  answer: `写成 \`i = ${BEST_INDEX}\`：第 \`k\` 轮，第 \`t\` 个线程拿第 $k \\times T + t$ 个数。第 0 轮拿 \`a[0]\`～\`a[31]\`，第 1 轮拿 \`a[32]\`～\`a[63]\`……`
+    + `每次读 \`a\` 只搬 1 车；换成 ${VARIANT_LAUNCH.grid} 组、每人加 ${VARIANT_M} 个也照样成立。`,
 }
 
 // ── 判定 ─────────────────────────────────────────────────────────────────
@@ -353,26 +353,26 @@ function wrong(run: SandboxRun): ChallengeError | null {
   if (cov.outside.length) {
     const d = cov.outside[0]
     return {
-      symptom: `有 ${cov.outside.length} 次读到了 a 外面：比如 ${who(d, launch.grid)}要了 a[${d.index}]，a 只有 a[0]～a[${PART_N - 1}]。`,
-      cause: 'i 算得太大了：拿数的位置超出了 a，读到的不是 a 里的数。',
-      fix: `第 k 轮、第 t 个线程拿的数要落在 a[0]～a[${PART_N - 1}] 里：${threads} 个线程、每人 m 个，正好把 ${PART_N} 个数分完。`,
+      symptom: `有 ${cov.outside.length} 次读到了 \`a\` 外面：比如 ${who(d, launch.grid)}要了 \`a[${d.index}]\`，\`a\` 只有 \`a[0]\`～\`a[${PART_N - 1}]\`。`,
+      cause: '`i` 算得太大了：拿数的位置超出了 `a`，读到的不是 `a` 里的数。',
+      fix: `第 \`k\` 轮、第 \`t\` 个线程拿的数要落在 \`a[0]\`～\`a[${PART_N - 1}]\` 里：${threads} 个线程、每人 $m$ 个，正好把 ${PART_N} 个数分完。`,
       raw,
     }
   }
   if (cov.missing.length || cov.repeated.length) {
     const r = cov.repeated[0]
     return {
-      symptom: `${cov.missing.length} 个数没人加，${cov.repeated.length} 个数加了不止一次：比如 ${spanText(cov.missing)} 没人加，a[${r}] 加了 ${cov.counts[r]} 次。`,
+      symptom: `${cov.missing.length} 个数没人加，${cov.repeated.length} 个数加了不止一次：比如 ${spanText(cov.missing)} 没人加，\`a[${r}]\` 加了 ${cov.counts[r]} 次。`,
       cause: `有的数被两个线程拿到了，或者被同一个线程拿了两轮。一共只拿 ${PART_N} 次，正好够每个数拿一次：有的数拿重了，就一定有数没人拿。`,
-      fix: `让同一轮的 ${threads} 个线程各拿一个不同的数，下一轮接着往后拿，几轮下来正好把 a 拿一遍。`,
+      fix: `让同一轮的 ${threads} 个线程各拿一个不同的数，下一轮接着往后拿，几轮下来正好把 \`a\` 拿一遍。`,
       raw,
     }
   }
   if (total !== PART_TOTAL) {
     return {
-      symptom: `part 加起来是 ${total}，应该是 ${PART_TOTAL}。`,
-      cause: '每个数都只拿了一次，可加出来的部分和没有原样存进 part。',
-      fix: '只改 i 那一行，别的行保持原样：循环里把 a[i] 加到 s 上，最后把 s 存进 part[t]。',
+      symptom: `\`part\` 加起来是 ${total}，应该是 ${PART_TOTAL}。`,
+      cause: '每个数都只拿了一次，可加出来的部分和没有原样存进 `part`。',
+      fix: '只改 `i` 那一行，别的行保持原样：循环里把 `a[i]` 加到 `s` 上，最后把 `s` 存进 `part[t]`。',
       raw,
     }
   }
@@ -386,8 +386,8 @@ function variantProblem(run: SandboxRun): string | null {
   if (!result.ok) return `${lead}，程序出错了：${result.error.message}`
   const cov = coverageOf(result)
   const threads = run.launch.grid * run.launch.block
-  const jump = `第 k 轮往后跳的距离，要跟着线程数变：现在一共 ${threads} 个线程，第 1 轮该从 a[${threads}] 拿起。一共几个线程，工作单里写在 T 里。`
-  if (cov.outside.length) return `${lead}，读到了 a 外面（比如 a[${cov.outside[0].index}]）。${jump}`
+  const jump = `第 \`k\` 轮往后跳的距离，要跟着线程数变：现在一共 ${threads} 个线程，第 1 轮该从 \`a[${threads}]\` 拿起。一共几个线程，工作单里写在 \`T\` 里。`
+  if (cov.outside.length) return `${lead}，读到了 \`a\` 外面（比如 \`a[${cov.outside[0].index}]\`）。${jump}`
   if (cov.missing.length || cov.repeated.length) {
     return `${lead}：${spanText(cov.repeated)} 加了不止一次，${spanText(cov.missing)} 没人加。${jump}`
   }
@@ -405,11 +405,11 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
   const error = wrong(main)
   if (error) return { earned: [false, false, false], next: error.fix, error }
   const cars = partCars(main.result.events)
-  const spent = `一共搬了 ${cars.transactions} 车，理想 ${cars.ideal} 车（模拟）：读 a ${cars.read} 车，写 part ${cars.write} 车。`
+  const spent = `一共搬了 ${cars.transactions} 车，理想 ${cars.ideal} 车（模拟）：读 \`a\` ${cars.read} 车，写 \`part\` ${cars.write} 车。`
   if (cars.transactions > cars.ideal) {
     const how = cars.gap > 1
       ? `第 0 轮，小队要的 ${WAVE} 个数，相邻两个隔 ${cars.gap} 个，散在 ${cars.firstRead} 车里。`
-      : '有几次读 a，小队要的数没有挨在一起。'
+      : '有几次读 `a`，小队要的数没有挨在一起。'
     return { earned: [true, false, false], next: `${spent}${how}让同一轮里相邻的线程拿相邻的数。` }
   }
   const problem = variant ? variantProblem(variant) : '还没有换派法再跑一次。'

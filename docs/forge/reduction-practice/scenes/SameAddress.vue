@@ -7,6 +7,7 @@
  */
 import { computed, ref, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { countText, powerText } from '../../roofline/roofline.ts'
 import { ADD_MODES, N, N_EXPONENT, QUEUE_X, queueFrames, sumOf, type AddMode, type QueueLane } from '../reduction.ts'
 
@@ -50,14 +51,14 @@ function laneLabel(lane: QueueLane): string {
 const readout = computed(() => {
   const k = Math.min(step.value, last.value)
   if (mode.value === 'plain') {
-    if (k === 0) return `${COUNT} 个线程同时执行 out[0] += x[i]。这一行分三步：读 out[0]，加上 x[i]，写回去。按 → 走一步。`
-    if (k === 1) return `第 1 步：${COUNT} 个线程同时读 out[0]，读到的都是 0。`
-    if (k === 2) return '第 2 步：各加各的，手里是 0 + x[i]。谁也没看到别人的数。'
-    return `第 3 步：${COUNT} 个线程一起写回同一个地址，只留下一个。out[0] 是 ${frame.value.out}，应该是 ${TOTAL}。`
+    if (k === 0) return `${COUNT} 个线程同时执行 \`out[0] += x[i]\`。这一行分三步：读 \`out[0]\`，加上 \`x[i]\`，写回去。按 → 走一步。`
+    if (k === 1) return `第 1 步：${COUNT} 个线程同时读 \`out[0]\`，读到的都是 0。`
+    if (k === 2) return '第 2 步：各加各的，手里是 `0 + x[i]`。谁也没看到别人的数。'
+    return `第 3 步：${COUNT} 个线程一起写回同一个地址，只留下一个。\`out[0]\` 是 ${frame.value.out}，应该是 ${TOTAL}。`
   }
   if (k === 0) return `${COUNT} 个原子加排成一队。原子加把读、加、写一次做完，同一个地址上一次只做一个。按 → 走一步。`
-  if (k < last.value) return `第 ${k} 步：线程 ${k - 1} 把 ${QUEUE_X[k - 1]} 加上去，out[0] 是 ${frame.value.out}。后面还有 ${COUNT - k} 个在排队。`
-  return `第 ${k} 步：最后一个加完，out[0] 是 ${TOTAL}，一个数都没丢。${COUNT} 个数排了 ${COUNT} 步：原子加有几次，就排几步。`
+  if (k < last.value) return `第 ${k} 步：线程 ${k - 1} 把 ${QUEUE_X[k - 1]} 加上去，\`out[0]\` 是 ${frame.value.out}。后面还有 ${COUNT - k} 个在排队。`
+  return `第 ${k} 步：最后一个加完，\`out[0]\` 是 ${TOTAL}，一个数都没丢。${COUNT} 个数排了 ${COUNT} 步：原子加有几次，就排几步。`
 })
 
 const verdict = computed(() => {
@@ -70,7 +71,7 @@ const verdict = computed(() => {
   }
   return {
     ok: true,
-    text: `和对了，代价是排队。Notebook 里 n = ${BIG}：源码里有 ${BIG_COUNT}次原子加，都排在 out[0] 上。`,
+    text: `和对了，代价是排队。Notebook 里有 ${BIG} 个数：源码里有 ${BIG_COUNT}次原子加，都排在 \`out[0]\` 上。`,
   }
 })
 </script>
@@ -79,11 +80,11 @@ const verdict = computed(() => {
   <section class="sa" :aria-labelledby="titleId">
     <header class="sa__head">
       <span class="sa__eyebrow" aria-hidden="true">LAB</span>
-      <strong :id="titleId" class="sa__title">{{ COUNT }} 个线程加到同一个 out[0]</strong>
+      <strong :id="titleId" class="sa__title">{{ COUNT }} 个线程加到同一个 <code>out[0]</code></strong>
       <span class="sa__tag">示意</span>
     </header>
     <p class="sa__rules">
-      x 是 {{ XS }}，和是 {{ TOTAL }}。{{ COUNT }} 个线程各拿一个数，都加到 out[0] 上；out[0] 从 0 开始。
+      <code>x</code> 是 {{ XS }}，和是 {{ TOTAL }}。{{ COUNT }} 个线程各拿一个数，都加到 <code>out[0]</code> 上；<code>out[0]</code> 从 0 开始。
     </p>
 
     <div class="sa__knobs">
@@ -106,14 +107,14 @@ const verdict = computed(() => {
           :aria-label="laneLabel(lane)"
         >
           <span class="sa__who">线程 {{ lane.i }}</span>
-          <span class="sa__x">x = {{ lane.x }}</span>
+          <span class="sa__x"><RichText :text="`$x = ${lane.x}$`" /></span>
           <span class="sa__state">{{ laneText(lane) }}</span>
         </li>
       </ol>
     </div>
 
-    <p class="sa__readout" aria-live="polite">{{ readout }}</p>
-    <p v-if="verdict" class="sa__verdict" :class="verdict.ok ? 'is-ok' : 'is-wrong'">{{ verdict.text }}</p>
+    <p class="sa__readout" aria-live="polite"><RichText :text="readout" /></p>
+    <p v-if="verdict" class="sa__verdict" :class="verdict.ok ? 'is-ok' : 'is-wrong'"><RichText :text="verdict.text" /></p>
     <p class="sa__note">
       示意：普通加最后留下谁的数不一定，这里画成最后一个；原子加谁先谁后也不一定，这里按线程号排。一步只表示先后，不是真卡上的时间。
     </p>

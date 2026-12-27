@@ -24,7 +24,7 @@ prof = hg.check_profiler()
 
 ### 计数器：先核对，再相信
 
-还是 [2-2](https://datawhalechina.github.io/hello-gpu/forge/first-real-kernel/) 的 vector add。这一关计时、校验都用这组数据：2²⁴ 个 0 到 1 之间的随机数。
+还是 [2-2](https://datawhalechina.github.io/hello-gpu/forge/first-real-kernel/) 的 vector add。这一关计时、校验都用这组数据：$2^{24}$ 个 0 到 1 之间的随机数。
 
 ```hip
 __global__ void vector_add(const float* a, const float* b, float* out, int n) {
@@ -40,7 +40,7 @@ y = torch.rand_like(x)
 out = torch.empty_like(x)
 ```
 
-`hg.counters` 另起一个进程，让 rocprofv3 运行这个 kernel 并读硬件计数器：一组 256 个线程，组数跟着 n 走；先启动 1 次热身，再启动 3 次，读数取中位数。读计数器时 rocprofv3 让 kernel 一个接一个地跑，这时测出的时间不能当成绩，计时还是用 `hg.compare`。
+`hg.counters` 另起一个进程，让 rocprofv3 运行这个 kernel 并读硬件计数器：一组 256 个线程，组数跟着 $n$ 走；先启动 1 次热身，再启动 3 次，读数取中位数。读计数器时 rocprofv3 让 kernel 一个接一个地跑，这时测出的时间不能当成绩，计时还是用 `hg.compare`。
 
 ```python
 add = hg.counters(vector_add, n=n)
@@ -48,9 +48,9 @@ add = hg.counters(vector_add, n=n)
 
 看表里的四个计数器，每个都有一个能算出来的数可以对照。
 
-- `SQ_WAVES_sum` 是发出了几个 wave。对照按启动配置算：2²⁴ 个线程，每 32 个一个 wave（卡片上的 wave 大小）。✓ 说明这台机器上读计数器这条路是通的。
+- `SQ_WAVES_sum` 是发出了几个 wave。对照按启动配置算：$2^{24}$ 个线程，每 32 个一个 wave（卡片上的 wave 大小）。✓ 说明这台机器上读计数器这条路是通的。
 - `SQ_INSTS_VALU` 是执行了几条 `v_` 指令。「每个 wave」那一列除以了 wave 数，对照是 `hg.isa` 在汇编里数的向量运算条数（[3-2](https://datawhalechina.github.io/hello-gpu/trial/read-isa/)）。vector add 没有循环，每个 wave 把每条 `v_` 指令执行一遍，两个数应该一样；不一样，就说明这个计数器数的不是我们以为的那样，也先别用。
-- `TCP_REQ` 是 L0 向量缓存收到的缓存行访问；`FETCH_SIZE` 是从显存读进来多少 KB，对照是 a、b 各读一遍的量。
+- `TCP_REQ` 是 L0 向量缓存收到的缓存行访问；`FETCH_SIZE` 是从显存读进来多少 KB，对照是 `a`、`b` 各读一遍的量。
 
 标「0：没测到」的计数器不能用：kernel 确实读了 128 MiB，读数却是 0，是这张卡在当前功耗模式下没给那个模块的计数器开时钟（准备里 `hg.check_profiler()` 的最后一行）。哪些对得上、哪些是 0，以你这张卡的输出为准，后面只拿对得上的计数器下结论。
 
@@ -81,7 +81,7 @@ __global__ void poly(const float* a, const float* b, float* out, int n) {
 }
 ```
 
-先读计数器，再追踪。poly 每个 wave 要执行一千多条指令，追踪的数据多、解码慢，所以追踪时 n 取小一点：要看的是一个 wave 怎样花周期，用不着整个数组。
+先读计数器，再追踪。poly 每个 wave 要执行一千多条指令，追踪的数据多、解码慢，所以追踪时 $n$ 取小一点：要看的是一个 wave 怎样花周期，用不着整个数组。
 
 ```python
 poly_counts = hg.counters(poly, n=n)
@@ -133,11 +133,11 @@ slow = hg.compare({"add": lambda: vector_add(x, y, out=out),
 suspect = hg.thread_trace(chunks, n=n, grid_limits=blocks)
 ```
 
-看「执行」那一列：循环里的指令，每个 wave 执行 32 次。再看「按类别」：周期的大头在访存上（向量访存、等访存），每一圈都在读、在等数据。同样的字节等得久，嫌疑落在怎么读上。同一圈里，lane 0 读第 1024w + r 个数，lane 1 读第 1024w + 32 + r 个……相邻两个 lane 隔 32 个 float，也就是 128 字节：一条读指令的 32 个 lane 散在 32 处。vector_add 的一条读，32 个 lane 读的是挨着的 128 字节（[1-8 排好队一起取](https://datawhalechina.github.io/hello-gpu/novice/coalescing/)）。
+看「执行」那一列：循环里的指令，每个 wave 执行 32 次。再看「按类别」：周期的大头在访存上（向量访存、等访存），每一圈都在读、在等数据。同样的字节等得久，嫌疑落在怎么读上。同一圈里，lane 0 读第 $1024w + r$ 个数，lane 1 读第 $1024w + 32 + r$ 个……相邻两个 lane 隔 32 个 float，也就是 128 字节：一条读指令的 32 个 lane 散在 32 处。vector_add 的一条读，32 个 lane 读的是挨着的 128 字节（[1-8 排好队一起取](https://datawhalechina.github.io/hello-gpu/novice/coalescing/)）。
 
 ### 改一行，再拿证据
 
-改 `mine` 里标了 TODO 的那一行。每个 wave 还管那 1024 个数，每个线程还转 32 圈，只换第 r 圈谁读哪个数：让同一圈里 32 个 lane 读挨着的 32 个数。
+改 `mine` 里标了 TODO 的那一行。每个 wave 还管那 1024 个数，每个线程还转 32 圈，只换第 $r$ 圈谁读哪个数：让同一圈里 32 个 lane 读挨着的 32 个数。
 
 ```hip
 __global__ void mine(const float* a, const float* b, float* out, int n) {
@@ -193,5 +193,5 @@ metrics = result.metrics("mine") | evidence.metrics("mine", base="chunks")
 ## 练习
 
 1. 换一个功耗模式（只在自己的机器上做，要 sudo）：照 [rocprofv3 文档](https://rocm.docs.amd.com/projects/rocprofiler-sdk/en/latest/how-to/using-rocprofv3.html#gpu-performance-level)在终端里把功耗模式切到 `profile_standard`（`amd-smi` 里叫 `STABLE_STD`），重新运行准备里的 `hg.check_profiler()` 和挑战里的 `hg.counters`。哪些计数器从 0 变成了有意义的数？chunks 和 mine 从显存读进来的（`FETCH_SIZE`）一样多吗？L0 收到的访问（`TCP_REQ`）差几倍？做完照文档切回 `auto`。
-2. 跨度和耗时：在 chunks 那个单元的 kernel 前面加一行 `constexpr int S = 4;`，再把算 `i` 的那一行换成 `int i = wave * 1024 + (r / S) * 32 * S + lane * S + r % S;`。S 是同一圈里相邻两个 lane 隔几个数：S = 1 就是改好的 mine，S = 32 就是原来的 chunks。S 依次取 2、4、8、16，每次重新运行 chunks 那个单元，再运行「给 chunks 定罪」的计时和追踪两个单元。跨度到多少开始明显变慢？每个 wave 的访存周期跟着怎么变？
+2. 跨度和耗时：在 chunks 那个单元的 kernel 前面加一行 `constexpr int S = 4;`，再把算 `i` 的那一行换成 `int i = wave * 1024 + (r / S) * 32 * S + lane * S + r % S;`。$S$ 是同一圈里相邻两个 lane 隔几个数：$S = 1$ 就是改好的 mine，$S = 32$ 就是原来的 chunks。$S$ 依次取 2、4、8、16，每次重新运行 chunks 那个单元，再运行「给 chunks 定罪」的计时和追踪两个单元。跨度到多少开始明显变慢？每个 wave 的访存周期跟着怎么变？
 3. 追踪的只是一条 SIMD 上的 wave：`hg.thread_trace(chunks, n=n, grid_limits=blocks, simd=2)`，换 SIMD 2 再追踪一次。每个 wave 的周期和 SIMD 0 那次差多少？拿追踪的数比两个 kernel 时，为什么要比同一种数（都是每个 wave 平均、都在同一条 SIMD 上、组数和每组线程数都一样）？

@@ -10,6 +10,7 @@
 import { computed, onMounted, ref } from 'vue'
 import MemoryView from '@kit/MemoryView.vue'
 import Sandbox from '@kit/Sandbox.vue'
+import RichText from '@kit/RichText.vue'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
 import {
@@ -47,12 +48,12 @@ const AGAIN = VARIANTS.map((v, k) => `${VARIANT_SHAPES[k].rows} 行 ${VARIANT_SH
           <span class="tp__launch-label">启动时这样写：</span>
           <code translate="no">{{ line }}</code>
         </p>
-        <p class="tp__note">a[j] 一开始是 j + 1，b 全是 0。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一共 {{ THREADS }} 个，比 {{ SIZE }} 个数多 {{ THREADS - SIZE }} 个。点「运行」以后，同一份代码还会换成 {{ AGAIN }} 的矩阵，各跑一次（第三颗星看它们）。</p>
+        <p class="tp__note"><code>a[j]</code> 一开始是 <code>j + 1</code>，<code>b</code> 全是 0。派 {{ LAUNCH.grid }} 组、每组 {{ LAUNCH.block }} 个线程，一共 {{ THREADS }} 个，比 {{ SIZE }} 个数多 {{ THREADS - SIZE }} 个。点「运行」以后，同一份代码还会换成 {{ AGAIN }} 的矩阵，各跑一次（第三颗星看它们）。</p>
       </div>
     </template>
     <template #result="{ result, step, runs }">
       <div class="tp__result">
-        <p v-if="result && (!step || step.index === step.count - 1)" class="tp__place">{{ placeText(result) }}</p>
+        <p v-if="result && (!step || step.index === step.count - 1)" class="tp__place"><RichText :text="placeText(result)" /></p>
         <MemoryView
           :result="result"
           :step="step"

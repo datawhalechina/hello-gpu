@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import GpuSource from './GpuSource.vue'
 import { useGpu } from './useGpu.ts'
 import { MATRIX_DEFAULT, MATRIX_SIDES, binaryText, decimalText, memoryFit, memoryText } from '../readings.ts'
@@ -41,7 +42,7 @@ const fill = computed(() => `max(3px, ${Math.min(1, fit.value.share) * 100}%)`)
     <dl class="mf__facts">
       <div>
         <dt>三个矩阵</dt>
-        <dd>3 × {{ n }}² × 4 字节 = {{ binaryText(fit.bytes) }}（{{ decimalText(fit.bytes) }}）</dd>
+        <dd><RichText :text="`$3 \\times ${n}^2 \\times 4$`" /> 字节 = {{ binaryText(fit.bytes) }}（{{ decimalText(fit.bytes) }}）</dd>
       </div>
       <div>
         <dt>这张卡的显存</dt>

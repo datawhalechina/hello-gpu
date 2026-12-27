@@ -52,7 +52,7 @@ def vector_add(a, b, out, BLOCK=1024, num_warps=4, programs=None):
     return out
 ```
 
-后面都用这一组数据：2²⁶ 个元素，四个数组各 256 MiB。`expected` 是参考答案：每个配置都先和它比，算对了才计时。
+后面都用这一组数据：$2^{26}$ 个元素，四个数组各 256 MiB。`expected` 是参考答案：每个配置都先和它比，算对了才计时。
 
 ```python
 n = 1 << 26
@@ -78,7 +78,7 @@ vector_add(x, y, out, BLOCK=1024, num_warps=4)
 torch.equal(out, expected)
 ```
 
-看输出里的 True：算对了。HIP 版的启动由 hello_gpu 替你写：按 ⌈n / block⌉ 算出组数，用 `hipLaunchKernelGGL` 把 kernel 排进当前的 stream。三尖括号里依次是组数、每组线程数、动态 LDS 的字节数和 stream。
+看输出里的 True：算对了。HIP 版的启动由 hello_gpu 替你写：按 $\lceil n / \text{block} \rceil$ 算出组数，用 `hipLaunchKernelGGL` 把 kernel 排进当前的 stream。三尖括号里依次是组数、每组线程数、动态 LDS 的字节数和 stream。
 
 同一个 stream 里的活按排队的顺序做；不同 stream 之间不保证先后，所以要用 `wait_stream` 说清谁等谁（HIP 里是 `hipStreamWaitEvent`）。Triton 版也排进 PyTorch 当前的 stream；`BLOCK`、`num_warps` 在编译时就定死了，换一组就另编一份 kernel。
 
@@ -126,7 +126,7 @@ sizes = hg.sweep(
 
 ### 组数定死以后
 
-组数也可以不跟着 n 走，按这张卡来定：比如每个 CU 派 4 组，数据再多也是这么多组。这样一来，每个线程就得多算几个元素。先看看组数定死、每个线程还只算一个，会怎样。
+组数也可以不跟着 $n$ 走，按这张卡来定：比如每个 CU 派 4 组，数据再多也是这么多组。这样一来，每个线程就得多算几个元素。先看看组数定死、每个线程还只算一个，会怎样。
 
 ```python route=hip
 cus = card["cus"]
@@ -147,7 +147,7 @@ fixed = hg.sweep(
 )
 ```
 
-看输出：定了组数的四行都算错了。没写到的元素，正好是 n 减去组数乘每组管的元素（HIP 版是每组的线程数，Triton 版是 `BLOCK`）：kernel 里一个线程只算一个，后面的没人算。算错的配置 `hg.sweep` 不计时：只算了一小部分当然快，这种快是假的。
+看输出：定了组数的四行都算错了。没写到的元素，正好是 $n$ 减去组数乘每组管的元素（HIP 版是每组的线程数，Triton 版是 `BLOCK`）：kernel 里一个线程只算一个，后面的没人算。算错的配置 `hg.sweep` 不计时：只算了一小部分当然快，这种快是假的。
 
 ## 挑战
 
@@ -155,7 +155,7 @@ fixed = hg.sweep(
 
 ### 补上循环
 
-`add_loop` 照着 vector add 写，组数在启动时定死。改标了 TODO 的地方：算完这一个（Triton 版：这一块），往后跳过整个网格一轮算的元素，接着算，直到超出 n。
+`add_loop` 照着 vector add 写，组数在启动时定死。改标了 TODO 的地方：算完这一个（Triton 版：这一块），往后跳过整个网格一轮算的元素，接着算，直到超出 $n$。
 
 ```hip route=hip
 __global__ void add_loop(const float* a, const float* b, float* out, int n) {
@@ -220,7 +220,7 @@ looped = hg.sweep(
 
 ★2、★3 拿 `add_loop` 和派满组的 vector add（下面叫 full）比有效带宽：★2 每个 CU 派 4 组，★3 组数只等于 CU 数，都要达到 full 的 90%。组数少了，每组就得大一些，wave 才够用；wave 少了为什么慢，见新手村的[藏起等待](https://datawhalechina.github.io/hello-gpu/novice/latency-hiding/)。
 
-HIP 版多试几个 `block`，挑最快的；Triton 版写几个候选配置，让 autotune 挑。起始的候选都偏小：HIP 版只有每组 64、128 个线程两种，Triton 版是 BLOCK = 128、num_warps = 4，一个线程一轮只算一个元素。
+HIP 版多试几个 `block`，挑最快的；Triton 版写几个候选配置，让 autotune 挑。起始的候选都偏小：HIP 版只有每组 64、128 个线程两种，Triton 版是 `BLOCK = 128`、`num_warps = 4`，一个线程一轮只算一个元素。
 
 ```python route=hip
 one = hg.sweep(
@@ -281,4 +281,4 @@ metrics = result.metrics("one")
 
 1. 把挑战里的组数换成 CU 数的 2 倍、8 倍，各扫一遍每组的配置（HIP 版扫 `block`，Triton 版用 `hg.sweep` 扫 `add_loop` 的 `BLOCK` 和 `num_warps`）。每种组数下，带宽够得上 full 九成的配置里（full 的带宽在上面的对比表里），最小的那个每个 CU 分到几个 wave？三种组数比一比。
 2. HIP 版：组数只有 CU 数 1/4 的 `add_loop` 占不满这张卡。把数据切成 4 段，每段排进自己的 stream，和 4 段都排在默认 stream 上比一比总时间（记得两头都用 `wait_stream`，再用 `hg.bench` 计时）。Triton 版：运行 `add_tuned(x, y, out, programs=4 * cus)`，再看 `tuned_kernel.best_config`：组数变了，它重新挑了吗？autotune 只在 `key` 里的参数变了时重新挑。
-3. 让一个线程一轮算两个元素：HIP 版在循环里先读出 i 和 i + 一轮的线程数两处，再一起写，步长翻倍；Triton 版把 `BLOCK` 翻倍、`num_warps` 不变。组数只等于 CU 数时，同样的每组线程数，有效带宽怎么变？每个线程同时等着的读多了，wave 少一些也能把显存用满吗？
+3. 让一个线程一轮算两个元素：HIP 版在循环里先读出 $i$ 和 $i + \text{一轮的线程数}$ 两处，再一起写，步长翻倍；Triton 版把 `BLOCK` 翻倍、`num_warps` 不变。组数只等于 CU 数时，同样的每组线程数，有效带宽怎么变？每个线程同时等着的读多了，wave 少一些也能把显存用满吗？

@@ -10,6 +10,7 @@
 import { computed, onMounted, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
 import { fillTemplate, parseTemplate } from '@kit/sandbox/template.ts'
+import RichText from '@kit/RichText.vue'
 import { useProgress } from '@course/useProgress.ts'
 import { FIX_NAMES, FIX_PARTS, FIXES, checkupRows, checkupText, launchLine, type FixPart } from '../challenge.ts'
 import CodeView from './CodeView.vue'
@@ -54,12 +55,12 @@ const text = computed(() => checkupText(part.value))
     <ul class="ck__rows" aria-label="体检单：Agent 的三样工具各看到什么">
       <li v-for="row in rows" :key="row.tool" class="ck__row" :class="{ 'is-bad': row.bad }">
         <span class="ck__tool">{{ row.name }}<code translate="no">{{ row.tool }}</code></span>
-        <span class="ck__text">{{ row.text }}</span>
+        <span class="ck__text"><RichText :text="row.text" /></span>
         <span class="ck__mark">{{ row.bad ? '有问题' : '正常' }}</span>
       </li>
     </ul>
 
-    <p class="ck__verdict" aria-live="polite">{{ text }}</p>
+    <p class="ck__verdict" aria-live="polite"><RichText :text="text" /></p>
   </section>
 </template>
 

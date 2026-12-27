@@ -202,7 +202,7 @@ if (import.meta.env.DEV) {
   --m-body-b: var(--hg-art-body);
   --m-eye: var(--hg-art-led);
   --m-antenna: var(--hg-art-antenna);
-  --m-wire: var(--hg-art-line);
+  --m-wire: var(--hg-art-wire);
 
   display: inline-flex;
   flex-direction: column;
@@ -234,7 +234,6 @@ if (import.meta.env.DEV) {
   --m-body-b: var(--hg-art-trial-body);
   --m-eye: var(--hg-art-trial-led);
   --m-antenna: var(--hg-art-trial-antenna);
-  --m-wire: var(--hg-art-trial-wire);
 }
 
 .hg-mascot__helmet,

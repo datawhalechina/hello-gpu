@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { BANK_MODELS, LANES, bankStep, heatLevel, roundsText, strideWords } from '../memory.ts'
 
 const uid = useId()
@@ -52,7 +53,7 @@ const readout = computed(() => {
       <strong :id="titleId" class="bm__title">32 个 lane 落在哪些 bank</strong>
       <span class="bm__tag">按模型算</span>
     </header>
-    <p class="bm__rules">一个 wave 的一条 LDS 指令：lane i 要第 i × 步长 个 4 字节的字，第 w 个字在第 w % bank 数 个 bank。一轮里每个 bank 送一个字，同一个字几个 lane 一起要只算一次。</p>
+    <p class="bm__rules">一个 wave 的一条 LDS 指令：lane <RichText text="$i$" /> 要第 <RichText text="$i \times \text{步长}$" /> 个 4 字节的字，第 <RichText text="$w$" /> 个字在第 <RichText text="$w \bmod \text{bank 数}$" /> 个 bank。一轮里每个 bank 送一个字，同一个字几个 lane 一起要只算一次。</p>
 
     <div class="bm__knobs">
       <Knob label="步长：相邻两个 lane 隔几个字" :min="0" :max="64" unit="个" v-model="stride" />

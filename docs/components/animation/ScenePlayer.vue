@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import RichText from '@kit/RichText.vue'
 import { useSceneClock } from './useSceneClock'
 import type { SceneMeta } from './sceneTypes'
+import { plainText } from '@course/richText.ts'
 
 const props = defineProps<{ meta: SceneMeta }>()
 
@@ -31,7 +33,7 @@ const stepPositions = computed(() =>
 )
 const stageLabel = computed(
   () =>
-    `${props.meta.title}，第 ${clock.stepIndex.value + 1}/${clock.stepCount.value} 步：${currentStep.value.title}。${currentStep.value.narration}`
+    `${props.meta.title}，第 ${clock.stepIndex.value + 1}/${clock.stepCount.value} 步：${currentStep.value.title}。${plainText(currentStep.value.narration)}`
 )
 
 function manualStep(direction: number) {
@@ -163,11 +165,11 @@ onUnmounted(() => {
       <!-- 同一网格内的隐藏说明按当前宽度自然换行，为最长一步预留空间。 -->
       <p v-for="(step, index) in meta.steps" :key="index" class="ej-narration ej-narration-measure" aria-hidden="true">
         <strong>{{ step.title }}</strong>
-        <span>{{ step.narration }}</span>
+        <span><RichText :text="step.narration" /></span>
       </p>
       <p class="ej-narration" :aria-live="clock.playing.value ? 'off' : 'polite'">
         <strong>{{ currentStep.title }}</strong>
-        <span>{{ currentStep.narration }}</span>
+        <span><RichText :text="currentStep.narration" /></span>
       </p>
     </div>
 

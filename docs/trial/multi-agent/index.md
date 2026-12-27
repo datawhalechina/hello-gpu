@@ -86,7 +86,7 @@ const checkpoint = [
     options: [
       { label: '接着跑第 4 轮：预算还剩 2 个，技术负责人也没说停', why: `预算只是一条硬规则。连续 ${PATIENCE} 轮没换上，编排器就停，不问技术负责人。` },
       { label: `停：连续 ${PATIENCE} 轮没换上当前版本`, correct: true, why: 'GEAK v4 的编排脚本也是这两条硬规则：派出去的方向没到预算，并且连续没变好的轮数没到上限（默认 2），主循环才接着转。' },
-      { label: '停：预算用完了', why: '派了 2 + 1 + 1 = 4 个方向，预算还剩 2 个。' },
+      { label: '停：预算用完了', why: '派了 $2 + 1 + 1 = 4$ 个方向，预算还剩 2 个。' },
     ],
   },
 ]
@@ -107,7 +107,7 @@ const checkpoint = [
 
 <Mission :stage="S" :goal="GOAL" :stars="STARS">
 
-三颗星都在实验室 Notebook 里拿：★1 看你写的编排器的一轮，六个样例全对；★2、★3 看团队停下以后的复测，最终版本在你的卡上和起点比、和拷贝一遍 x 比（同 {{ LOOP.code }} 关的两条）。
+三颗星都在实验室 Notebook 里拿：★1 看你写的编排器的一轮，六个样例全对；★2、★3 看团队停下以后的复测，最终版本在你的卡上和起点比、和拷贝一遍 `x` 比（同 {{ LOOP.code }} 关的两条）。
 
 </Mission>
 
@@ -187,13 +187,13 @@ rms = multiagent.Team(agentlab.Toolbox(ROUTE, op="rms_norm"), cards=cards)
 rms.run(multiagent.recorded(ROUTE, op="rms_norm"))
 ```
 
-下一个任务是按行的 RMSNorm（{{ NORM.code }} 关，铸造城 Boss 的三个算子之一），起点读两遍 x。下面的选项可以把收没收下换成参考记录里量的：
+下一个任务是按行的 RMSNorm（{{ NORM.code }} 关，铸造城 Boss 的三个算子之一），起点读两遍 `x`。下面的选项可以把收没收下换成参考记录里量的：
 
 <MemoryBoard />
 
 **bias_gelu 的记忆站得住**：参考记录里四个方向的结论都和录制时一样。
 
-**rms_norm 的那一条站不稳**。录制时技术负责人读了卡片，只派「整行留在寄存器里」，预期快 30%。参考记录里，HIP 路线配对改进 {{ H.pairs['one-pass'].gain }}，噪声带 {{ H.pairs['one-pass'].noise }}，刚超出，收下；Triton 路线 {{ T.pairs['one-pass'].gain }}，噪声带 {{ T.pairs['one-pass'].noise }}，没收下。铸造城 Boss 的参考记录里，HIP 路线同一对版本是 {{ H.bossOnePass.gain }}（噪声带 {{ H.bossOnePass.noise }}），也没收下。预期的 30% 哪一次都没出现：起点的拷贝 ÷ 当前版本已经是 {{ H.rmsRoof }}，贴近屋顶。
+**rms_norm 的那一条站不稳**。录制时技术负责人读了卡片，只派「整行留在寄存器里」，预期快 30%。参考记录里，HIP 路线配对改进 {{ H.pairs['one-pass'].gain }}，噪声带 {{ H.pairs['one-pass'].noise }}，刚超出，收下；Triton 路线 {{ T.pairs['one-pass'].gain }}，噪声带 {{ T.pairs['one-pass'].noise }}，没收下。铸造城 Boss 的参考记录里，HIP 路线同一对版本是 {{ H.bossOnePass.gain }}（噪声带 {{ H.bossOnePass.noise }}），也没收下。预期的 30% 哪一次都没出现：起点的 $\text{拷贝} / \text{当前版本}$ 已经是 {{ H.rmsRoof }}，贴近屋顶。
 
 Triton 路线上，这一行和录制时不一样。照 Notebook 的规矩，照录的教训不写，指向它的黑板条目不留，这个团队交不出卡片。HIP 路线换上了，可那一点改进和噪声带一样大，换一次运行就可能翻过来：{{ PREV.code }} 关说的适用边界。GEAK v4 给跨运行的记忆定的规矩也是这样：学到的卡片可以给以后的搜索添候选，不能剪掉搜索，也不能推翻测量（<a :href="GEAK_V4">GEAK v4 的介绍</a>，Architecture 一节讲两层学习的那一段）。
 
@@ -301,13 +301,13 @@ mine.finish()  # 复测：新进程里，最终版本和起点配对测 30 对
 metrics = mine.metrics()  # start_ms、median_ms、p10_ms、p90_ms、gbps、copy_ms
 ```
 
-起点 ÷ 最终不小于 {{ STAR2 }} 拿 ★2，拷贝 ÷ 最终版本不小于 {{ STAR3 }} 拿 ★3。台账里的改进是一轮一轮比出来的；复测直接拿最终版本和起点比，在新进程里，两边再过一遍七种形状。
+$\text{起点} / \text{最终}$ 不小于 {{ STAR2 }} 拿 ★2，$\text{拷贝} / \text{最终版本}$ 不小于 {{ STAR3 }} 拿 ★3。台账里的改进是一轮一轮比出来的；复测直接拿最终版本和起点比，在新进程里，两边再过一遍七种形状。
 
-参考记录里，照录好的结论走，团队交出的最终版本是 GELU 按 float 算的那一版。复测：起点 {{ H.finish.startMs }} ms，最终版本 {{ H.finish.finalMs }} ms，起点 ÷ 最终 = {{ H.finish.speedup }}（Triton 路线 {{ T.finish.speedup }}）；拷贝 ÷ 最终版本 {{ H.finish.copyRatio }}（Triton 路线 {{ T.finish.copyRatio }}）。参考解的一轮六个样例全对，两条路线都是三颗星。
+参考记录里，照录好的结论走，团队交出的最终版本是 GELU 按 float 算的那一版。复测：起点 {{ H.finish.startMs }} ms，最终版本 {{ H.finish.finalMs }} ms，$\text{起点} / \text{最终} = {{ H.finish.speedup }}$（Triton 路线 {{ T.finish.speedup }}）；$\text{拷贝} / \text{最终版本} = {{ H.finish.copyRatio }}$（Triton 路线 {{ T.finish.copyRatio }}）。参考解的一轮六个样例全对，两条路线都是三颗星。
 
 <LabCard />
 
-导入通关码以后，LabCard 列出复测的数：start_ms、copy_ms 分别是起点、拷贝一遍 x 的耗时中位数。
+导入通关码以后，LabCard 列出复测的数：start_ms、copy_ms 分别是起点、拷贝一遍 `x` 的耗时中位数。
 
 ## 你现在能……
 

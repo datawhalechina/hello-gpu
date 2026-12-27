@@ -232,7 +232,7 @@ export function warmupText(warmup: boolean): string {
 /** 向量加法的字节数怎么数：只数 c；只数 a、b；a、b、c；按搬的车数。 */
 export type ByteCount = 'c' | 'ab' | 'abc' | 'cars'
 export const BYTE_COUNTS: readonly { value: ByteCount; label: string }[] = [
-  { value: 'c', label: '只数 c' },
+  { value: 'c', label: '只数 `c`' },
   { value: 'ab', label: 'a、b' },
   { value: 'abc', label: 'a、b、c' },
   { value: 'cars', label: '搬的车' },
@@ -250,10 +250,9 @@ export function countedBytes(count: ByteCount, stride: number): number {
 
 /** 字节数怎么来的，写成算式：「3 × 1000 × 4 = 12000」「384 车 × 128 = 49152」。 */
 export function countFormula(count: ByteCount, stride: number): string {
-  const bytes = countedBytes(count, stride)
-  if (count === 'cars') return `${ADD_CARS[stride]} 车 × ${LINE_BYTES} = ${bytes}`
+  if (count === 'cars') return `${ADD_CARS[stride]} \\text{ 车} \\times ${LINE_BYTES}`
   const rows = { c: 1, ab: 2, abc: 3 }[count]
-  return `${rows === 1 ? '' : `${rows} × `}${ADD_N} × ${ELEM_BYTES} = ${bytes}`
+  return `${rows === 1 ? '' : `${rows} \\times `}${ADD_N} \\times ${ELEM_BYTES}`
 }
 
 /** 探索三按丙的量法（预热、同步）：两版各量到多少个周期。 */
@@ -268,14 +267,14 @@ export function countedBandwidth(count: ByteCount, version: number): number {
 export function bandwidthText(count: ByteCount): string {
   const [before, after] = [0, 1].map((v) => decimal(countedBandwidth(count, v)))
   if (count === 'c') {
-    return `只数了写回去的 c，${countedBytes('c', 1)} 字节。a、b 也是从显存读进来的，一排都不能少。`
+    return `只数了写回去的 \`c\`，${countedBytes('c', 1)} 字节。\`a\`、\`b\` 也是从显存读进来的，一排都不能少。`
   }
   if (count === 'ab') {
-    return `只数了读进来的 a、b，${countedBytes('ab', 1)} 字节。c 算完要写回显存，也得算上。`
+    return `只数了读进来的 \`a\`、\`b\`，${countedBytes('ab', 1)} 字节。\`c\` 算完要写回显存，也得算上。`
   }
   if (count === 'abc') {
     const [t0, t1] = TRUSTED_ADD_READINGS
-    return `读 a、b，写 c，一共 ${ADD_TOTAL_BYTES} 字节。改后 ${after}、改前 ${before} 字节/周期（模拟）：字节一样多，用时短了，有效带宽就高了，正好是改前的 ${decimal(t0 / t1)} 倍。`
+    return `读 \`a\`、\`b\`，写 \`c\`，一共 ${ADD_TOTAL_BYTES} 字节。改后 ${after}、改前 ${before} 字节/周期（模拟）：字节一样多，用时短了，有效带宽就高了，正好是改前的 ${decimal(t0 / t1)} 倍。`
   }
   const extra = ADD_CARS[ADD_STRIDES[0]] - ADD_CARS[ADD_STRIDES[1]]
   return `按搬的车算，改前 ${before} 反倒比改后的 ${after} 高：改前多搬的 ${extra} 车也算了进去。有效带宽只数该读写的字节，白搬的不算。`
@@ -293,8 +292,8 @@ export function fakeBandwidth(): { cycles: number; bandwidth: number; overCap: s
 /** 求和的字节数怎么写：照搬向量加法；读 a、写 out[0]；只数写回的 out[0]。 */
 export type SumCount = 'copy' | 'readWrite' | 'out'
 export const SUM_COUNTS: readonly { value: SumCount; label: string; expr: string }[] = [
-  { value: 'copy', label: '3 × n × 4', expr: '3 * n * 4' },
-  { value: 'readWrite', label: 'n × 4 + 4', expr: 'n * 4 + 4' },
+  { value: 'copy', label: '$3 \\times n \\times 4$', expr: '3 * n * 4' },
+  { value: 'readWrite', label: '$n \\times 4 + 4$', expr: 'n * 4 + 4' },
   { value: 'out', label: '4', expr: '4' },
 ]
 
@@ -357,7 +356,7 @@ export const STAR_LABELS = [
 export const HINTS: Hints = {
   direction: '先想表停在哪：启动那一行做完的时候，GPU 算完了吗？',
   location: '看三个选项：停表前要等 GPU；程序里第一次启动有一次准备；求和读了几排数，写回了几个数。',
-  answer: '先空跑一次、等它算完再看表；停表前同步；字节数写 n × 4 + 4：读 a 的 n 个数，写回 out[0] 一个数。',
+  answer: '先空跑一次、等它算完再看表；停表前同步；字节数写 $n \\times 4 + 4$：读 `a` 的 `n` 个数，写回 `out[0]` 一个数。',
 }
 
 /** 06 第 7 节：输入计时代码，输出三颗星各自成立没有和下一步的一句话；没过时给「现象 / 原因 / 怎么改」。 */
@@ -394,17 +393,17 @@ export function judge(plan: BenchPlan): Verdict {
 
   if (p.count !== 'readWrite') {
     const why = p.count === 'copy'
-      ? '3 × n × 4 是向量加法的：读 a、b，写 c。'
-      : '只数了写回的 out[0]，a 的 n 个数也是从显存读进来的。'
+      ? '$3 \\times n \\times 4$ 是向量加法的：读 `a`、`b`，写 `c`。'
+      : '只数了写回的 `out[0]`，`a` 的 `n` 个数也是从显存读进来的。'
     return {
       earned: [true, true, false],
-      next: `两版都量准了，改后${speedup}。${why}求和读 a 的 n 个数，写回 out[0] 一个数：n × 4 + 4 = ${SUM_TOTAL_BYTES} 字节。`,
+      next: `两版都量准了，改后${speedup}。${why}求和读 \`a\` 的 \`n\` 个数，写回 \`out[0]\` 一个数：$n \\times 4 + 4 = ${SUM_TOTAL_BYTES}$ 字节。`,
     }
   }
 
   return {
     earned: [true, true, true],
-    next: `两版都量准了：改前 ${before}、改后 ${after} 个周期，${speedup}；改后的有效带宽 ${SUM_TOTAL_BYTES} ÷ ${after} ≈ ${decimal(bandwidthOf(SUM_TOTAL_BYTES, after))} 字节/周期（模拟）。`,
+    next: `两版都量准了：改前 ${before}、改后 ${after} 个周期，${speedup}；改后的有效带宽 $${SUM_TOTAL_BYTES} / ${after} \\approx ${decimal(bandwidthOf(SUM_TOTAL_BYTES, after))}$ 字节/周期（模拟）。`,
   }
 }
 

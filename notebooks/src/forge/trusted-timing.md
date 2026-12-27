@@ -18,7 +18,7 @@ env = hg.check_env()
 
 看输出里的前三项：都是 ✓ 就能做这一关。后三项只关系到编译 kernel，有 ⚠ 也不影响这一关。
 
-后面每一段都测同一种加法。`make_add(n)` 把 n 个数的加法准备好：输入、输出事先放进显存，先跑一次。之后每调用一次 `add()`，只做一次加法。
+后面每一段都测同一种加法。`make_add(n)` 把 $n$ 个数的加法准备好：输入、输出事先放进显存，先跑一次。之后每调用一次 `add()`，只做一次加法。
 
 ```python
 def make_add(n):
@@ -40,7 +40,7 @@ def make_add(n):
 
 三段各看一种让计时失真的情况：停表太早、第一次太慢、缓存帮了忙。为什么会这样，看[关卡页](https://datawhalechina.github.io/hello-gpu/forge/trusted-timing/)。
 
-先准备一个大加法：两个数组各 2²⁶ 个数，加一次要读写 768 MiB。
+先准备一个大加法：两个数组各 $2^{26}$ 个数，加一次要读写 768 MiB。
 
 ```python
 n = 1 << 26
@@ -109,7 +109,7 @@ print(f"两轮的中位数：{one.median_ms:.4f} ms、{two.median_ms:.4f} ms")
 
 看输出：只测一次，可能碰上最快的，也可能碰上最慢的；两轮的中位数却挨得很近。
 
-波动用 p10 和 p90 记：样本从快到慢排好，排在 10% 和 90% 处的两个数。中间八成样本都在它们之间，p10 ÷ p90 越接近 1，测得越稳。
+波动用 p10 和 p90 记：样本从快到慢排好，排在 10% 和 90% 处的两个数。中间八成样本都在它们之间，$\text{p10} / \text{p90}$ 越接近 1，测得越稳。
 
 ### 缓存冷热
 
@@ -153,7 +153,7 @@ checks = hg.check_timer(my_timer)
 
 ### 冷热分开测
 
-挑一个数组长度，用 `hg.warm_cold` 测它的冷热，交这一次的结果。★2 要热缓存测得稳：p10 ÷ p90 不小于 0.9。★3 要冷热分得开：冷缓存的中位数不小于热缓存的 p90。
+挑一个数组长度，用 `hg.warm_cold` 测它的冷热，交这一次的结果。★2 要热缓存测得稳：$\text{p10} / \text{p90}$ 不小于 0.9。★3 要冷热分得开：冷缓存的中位数不小于热缓存的 p90。
 
 ```python
 n = 1 << 26  # TODO：数组长度。改小，找一个两颗星都拿得到的长度
@@ -162,7 +162,7 @@ cache = hg.warm_cold(mine, bytes_moved=12 * n)
 metrics = cache.metrics
 ```
 
-看输出最后两行的比值。数组太大，缓存装不下，冷热分不开；太小，一次加法太短，启动的开销占得多，波动又大。长度取 2 的幂，从 2²⁶ 往下试，改完重新运行这个单元。
+看输出最后两行的比值。数组太大，缓存装不下，冷热分不开；太小，一次加法太短，启动的开销占得多，波动又大。长度取 2 的幂，从 $2^{26}$ 往下试，改完重新运行这个单元。
 
 ## 交成绩
 
@@ -172,4 +172,4 @@ metrics = cache.metrics
 
 1. 把「预热与波动」里的 `hg.bench(add)` 换成 `hg.bench(add, repeat=5)` 和 `hg.bench(add, repeat=300)`，各运行几次。中位数和 p10、p90 各怎么变？哪个随样本数变稳，哪个基本不变？
 2. 看 `hg.check_timer` 输出里后两种情况的参考值：同一个小数组加法，前面排着两个大数组加法时，GPU 事件量出来是长了还是短了？有两件事方向相反：队列空着时，GPU 走到 begin 以后要等 CPU 把加法交过来（停表的时机）；前面那两个大加法读写了几百 MiB，把小加法的数据挤出了缓存（缓存冷热）。启动的开销在[一行 PyTorch 背后](https://datawhalechina.github.io/hello-gpu/forge/behind-pytorch/)那一关细讲。
-3. 用 `hg.warm_cold(make_add(m), bytes_moved=12 * m)` 把 m 从 2¹⁶ 到 2²⁶ 每次翻倍测一遍，记下冷热开始分不开的 m。那时三个数组一共多大？和[全景图](https://datawhalechina.github.io/hello-gpu/novice/gpu-panorama/)上的缓存大小比一比。
+3. 用 `hg.warm_cold(make_add(m), bytes_moved=12 * m)` 把 $m$ 从 $2^{16}$ 到 $2^{26}$ 每次翻倍测一遍，记下冷热开始分不开的 $m$。那时三个数组一共多大？和[全景图](https://datawhalechina.github.io/hello-gpu/novice/gpu-panorama/)上的缓存大小比一比。

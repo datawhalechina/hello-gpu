@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   HANDS_ON, HEAD_CHOICES, LENGTHS, MM16, ROOF, TRAFFIC_KINDS, VRAM_GB, keyBytes, leastBytes, msText, queryBytes, timesText,
   trafficBytes, trafficOf, type OpBytes, type Shape,
@@ -45,9 +46,9 @@ const readout = computed(() => {
   const ratio = timesText(a.naiveBytes / a.fusedBytes)
   const both = 2 * a.matrix / 1e9
   const fit = both > VRAM_GB
-    ? `除以 √d 那一步，旧的 S 和新算出的那份同时在显存里：两份 ${both.toFixed(1)} GB，比 RX 9070 XT 的 ${VRAM_GB} GB 显存还多，照公式算在这张卡上跑不了。`
+    ? `除以 $\\sqrt{d}$ 那一步，旧的 $S$ 和新算出的那份同时在显存里：两份 ${both.toFixed(1)} GB，比 RX 9070 XT 的 ${VRAM_GB} GB 显存还多，照公式算在这张卡上跑不了。`
     : `一个中间矩阵占 RX 9070 XT 显存（${VRAM_GB} GB）的 ${(a.ofVram * 100).toFixed(1)}%。`
-  return `N = L = ${s.N}、${s.heads} 个 head：naive 一共搬 ${trafficBytes(a.naiveBytes)}，其中中间结果 ${trafficBytes(a.tempBytes)}，是融合的 ${ratio}。${fit}N 翻一倍，中间矩阵变成 4 倍，最少要搬的只变成 2 倍。`
+  return `$N = L = ${s.N}$、${s.heads} 个 head：naive 一共搬 ${trafficBytes(a.naiveBytes)}，其中中间结果 ${trafficBytes(a.tempBytes)}，是融合的 ${ratio}。${fit}$N$ 翻一倍，中间矩阵变成 4 倍，最少要搬的只变成 2 倍。`
 })
 </script>
 
@@ -59,11 +60,11 @@ const readout = computed(() => {
       <span class="mm__tag">按 hg.traffic 的数法</span>
     </header>
     <p class="mm__rules">
-      FP16，d = {{ HANDS_ON.d }}：Q、O 各 {{ trafficBytes(queryBytes(shape)) }}，K、V 各 {{ trafficBytes(keyBytes(shape)) }}，一个 N × L 的中间矩阵 {{ trafficBytes(account.matrix) }}。每个算子把它读的 Tensor 读一遍、结果写一遍，同 <code translate="no">hg.traffic</code> 分四类记账。
+      <RichText :text="`FP16，$d = ${HANDS_ON.d}$：$Q$、$O$ 各 ${trafficBytes(queryBytes(shape))}，$K$、$V$ 各 ${trafficBytes(keyBytes(shape))}，一个 $N \\times L$ 的中间矩阵 ${trafficBytes(account.matrix)}。`" />每个算子把它读的 Tensor 读一遍、结果写一遍，同 <code translate="no">hg.traffic</code> 分四类记账。
     </p>
 
     <div class="mm__knobs">
-      <Knob label="一个 head 几个 query、几个 key" code="N = L" :options="LENGTH_OPTIONS" v-model="length" />
+      <Knob label="一个 head 几个 query、几个 key（$N = L$）" :options="LENGTH_OPTIONS" v-model="length" />
       <Knob label="几个 head" :options="HEAD_OPTIONS" v-model="heads" />
     </div>
 
@@ -84,7 +85,7 @@ const readout = computed(() => {
       <div><dt>naive 一共搬</dt><dd>{{ trafficBytes(account.naiveBytes) }}</dd></div>
       <div><dt>其中中间结果</dt><dd>{{ trafficBytes(account.tempBytes) }}</dd></div>
       <div><dt>融合以后（最少要搬）</dt><dd>{{ trafficBytes(least) }}</dd></div>
-      <div><dt>naive ÷ 融合</dt><dd>{{ timesText(account.naiveBytes / account.fusedBytes) }}</dd></div>
+      <div><dt><RichText text="$\text{naive} / \text{融合}$" /></dt><dd>{{ timesText(account.naiveBytes / account.fusedBytes) }}</dd></div>
     </dl>
 
     <div class="mm__bars" aria-hidden="true">
@@ -112,10 +113,10 @@ const readout = computed(() => {
       </div>
     </dl>
     <p class="mm__how">
-      推算的下限：字节 ÷ {{ ROOF.gbps }} GB/s（2-4 参考记录测的峰值带宽），浮点运算 4·N·L·d·head 数 = {{ (account.flops / 1e9).toFixed(1) }} GFLOP ÷ {{ MM16.tflops }} TFLOPS（同一条记录里 FP16 torch.mm 的算力），softmax 的指数不算。
+      推算的下限：<RichText :text="`$\\text{字节} / \\text{${ROOF.gbps} GB/s}$`" />（2-4 参考记录测的峰值带宽）；浮点运算 <RichText :text="`$4NLd \\times \\text{head 数} = \\text{${(account.flops / 1e9).toFixed(1)} GFLOP}$，`" />除以 {{ MM16.tflops }} TFLOPS（同一条记录里 FP16 torch.mm 的算力），softmax 的指数不算。
     </p>
 
-    <p class="mm__readout" aria-live="polite">{{ readout }}</p>
+    <p class="mm__readout" aria-live="polite"><RichText :text="readout" /></p>
   </section>
 </template>
 

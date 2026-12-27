@@ -149,9 +149,9 @@ export interface DataItem {
 }
 
 export const DATA_ITEMS: Readonly<Record<DataId, DataItem>> = {
-  input: { id: 'input', tag: 'a', name: `a：要加的 ${INPUT_COUNT / 10_000} 万个数`, detail: `一共 ${INPUT_MB} MB，一开始在 CPU 那边；每个线程读其中几个。` },
-  partial: { id: 'partial', tag: 's', name: 's：自己加到一半的和', detail: '每个线程一个，每加一个数就要用一次。' },
-  handoff: { id: 'handoff', tag: '交接', name: '交接的和：组里每人一个', detail: '一组 32 个线程各交一个 s，0 号线程要把它们加起来。' },
+  input: { id: 'input', tag: 'a', name: `\`a\`：要加的 ${INPUT_COUNT / 10_000} 万个数`, detail: `一共 ${INPUT_MB} MB，一开始在 CPU 那边；每个线程读其中几个。` },
+  partial: { id: 'partial', tag: 's', name: '`s`：自己加到一半的和', detail: '每个线程一个，每加一个数就要用一次。' },
+  handoff: { id: 'handoff', tag: '交接', name: '交接的和：组里每人一个', detail: '一组 32 个线程各交一个 `s`，0 号线程要把它们加起来。' },
   result: { id: 'result', tag: '总和', name: '总和', detail: '算完以后 CPU 要用。' },
 }
 
@@ -182,12 +182,12 @@ export function placeVerdict(data: DataId, place: Place): PlaceVerdict {
   if (place === 'cache') return { fit: 'no', text: '缓存选不了：留哪些数由硬件自己定。' }
   switch (data) {
     case 'input':
-      if (place === 'register') return { fit: 'no', text: `放不下：每个线程最多 ${VGPRS}寄存器，a 有 ${INPUT_COUNT / 10_000} 万个数。` }
-      if (place === 'lds') return { fit: 'no', text: `放不下：LDS 每个 WGP 才 ${LDS_SIZE}，a 有 ${INPUT_MB} MB。` }
+      if (place === 'register') return { fit: 'no', text: `放不下：每个线程最多 ${VGPRS}寄存器，\`a\` 有 ${INPUT_COUNT / 10_000} 万个数。` }
+      if (place === 'lds') return { fit: 'no', text: `放不下：LDS 每个 WGP 才 ${LDS_SIZE}，\`a\` 有 ${INPUT_MB} MB。` }
       if (place === 'vram') return { fit: 'best', text: `放得下（${VRAM_SIZE}），所有线程都拿得到。从 CPU 那边拷进来一次就行。` }
       return { fit: 'no', text: UNREACHABLE }
     case 'partial':
-      if (place === 'register') return { fit: 'best', text: `离工位最近：每用一次只要 ${c.register} 个周期（模拟）。s 只有自己用，放工具台正好。` }
+      if (place === 'register') return { fit: 'best', text: `离工位最近：每用一次只要 ${c.register} 个周期（模拟）。\`s\` 只有自己用，放工具台正好。` }
       if (place === 'lds') return { fit: 'ok', text: `能用，可每用一次要 ${c.lds} 个周期（模拟）。货架是一组合用的，自己用的数不用放那儿。` }
       if (place === 'vram') return { fit: 'ok', text: `能用，可每用一次都要跑一趟城外仓库：${c.vram} 个周期（模拟）。` }
       return { fit: 'no', text: UNREACHABLE }
@@ -372,8 +372,8 @@ export function tripText(trips: Trips): string {
 
 export const HINTS: Hints = {
   direction: '循环里要把数一个一个加上去：加在哪，每一轮就要往那里跑一趟。回想地图：哪里离工位最近？',
-  location: '两个空都要改：循环里把取来的数加到工具台的 s 上；最后一行把 s 存进 out[t]。',
-  answer: `循环里写 s = s + ${NEXT_NUMBER}，最后一行写 out[t] = s：${SUM_M} 个数各取一趟，把和存一趟，往返代价 ${BEST_COST} 个周期（模拟）。`,
+  location: '两个空都要改：循环里把取来的数加到工具台的 `s` 上；最后一行把 `s` 存进 `out[t]`。',
+  answer: `循环里写 \`s = s + ${NEXT_NUMBER}\`，最后一行写 \`out[t] = s\`：${SUM_M} 个数各取一趟，把和存一趟，往返代价 ${BEST_COST} 个周期（模拟）。`,
 }
 
 // ── 判定 ─────────────────────────────────────────────────────────────────
@@ -384,15 +384,15 @@ type Spot = 'register' | 'lds' | 'vram'
 type Source = Exclude<Spot, 'vram'>
 
 const SPOT_NAME: Record<Spot, string> = {
-  register: '工具台的 s',
-  lds: '货架上的 box',
-  vram: '仓库里的 out[t]',
+  register: '工具台的 `s`',
+  lds: '货架上的 `box`',
+  vram: '仓库里的 `out[t]`',
 }
 
 /** 最后一行拿错了地方，拿到的为什么是 0。模拟器里货架一开始是 0，真卡上不会清零，所以只说「没放过数」（08 第 4 节）。 */
 const SOURCE_EMPTY: Record<Source, string> = {
-  register: 's 一直是 0',
-  lds: 'box 上没放过数',
+  register: '`s` 一直是 0',
+  lds: '`box` 上没放过数',
 }
 
 /**
@@ -433,7 +433,7 @@ function wrong(run: SandboxRun): ChallengeError | null {
   if (!bad.length) return null
 
   const t0 = bad[0]
-  const symptom = `${bad.length} 个和不对：out[${t0}] 应该是 ${want[t0]}，算出来是 ${out[t0] ?? 0}。`
+  const symptom = `${bad.length} 个和不对：\`out[${t0}]\` 应该是 ${want[t0]}，算出来是 ${out[t0] ?? 0}。`
   const raw = `运行后 out = ${listText(out)}\n应该是 ${listText(want)}`
   const last = want.map((_, t) => (SUM_M - 1) * SUM_N + t + 1)
 
@@ -441,26 +441,26 @@ function wrong(run: SandboxRun): ChallengeError | null {
     return {
       symptom,
       cause: '每一轮都把和换成了新取来的数，没有加上去，最后只剩第 4 排的数。',
-      fix: `加的时候带上原来的和：比如 s = s + ${NEXT_NUMBER}。`,
+      fix: `加的时候带上原来的和：比如 \`s = s + ${NEXT_NUMBER}\`。`,
       raw,
     }
   }
   if (out.every((v) => v === 0)) {
     const { acc, saved, from } = shapeOf(result.events)
     if (!saved) {
-      return { symptom, cause: '最后一行没有把和存进 out[t]。', fix: '最后一行写成 out[t] = 循环里加出来的那个和。', raw }
+      return { symptom, cause: '最后一行没有把和存进 `out[t]`。', fix: '最后一行写成 `out[t]` = 循环里加出来的那个和。', raw }
     }
     if (acc && acc !== from) {
       const cause = acc === 'vram'
-        ? `循环把和加在仓库里的 out[t] 上，最后一行却用${SPOT_NAME[from]} 把它盖掉了：${SOURCE_EMPTY[from]}。`
-        : `循环把和加在${SPOT_NAME[acc]} 上，最后存进 out[t] 的却是${SPOT_NAME[from]}：${SOURCE_EMPTY[from]}。`
+        ? `循环把和加在仓库里的 \`out[t]\` 上，最后一行却用${SPOT_NAME[from]} 把它盖掉了：${SOURCE_EMPTY[from]}。`
+        : `循环把和加在${SPOT_NAME[acc]} 上，最后存进 \`out[t]\` 的却是${SPOT_NAME[from]}：${SOURCE_EMPTY[from]}。`
       return { symptom, cause, fix: '最后一行要存的，是循环里加出来的那个和：两个空要指的是同一个地方。', raw }
     }
   }
   return {
     symptom,
-    cause: '循环里加出来的和，没有原样存进 out[t]。',
-    fix: `循环里把 ${NEXT_NUMBER} 加到一个地方，最后一行把那里的和存进 out[t]。`,
+    cause: '循环里加出来的和，没有原样存进 `out[t]`。',
+    fix: `循环里把 ${NEXT_NUMBER} 加到一个地方，最后一行把那里的和存进 \`out[t]\`。`,
     raw,
   }
 }
@@ -481,15 +481,15 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
     return {
       earned: [true, false, false],
       next: loopVram
-        ? `${spent}循环里每加一个数，都要去仓库取 out[t]、再存回去。把和挪到离工位近的地方，最后存一趟 out[t] 就够了。`
+        ? `${spent}循环里每加一个数，都要去仓库取 \`out[t]\`、再存回去。把和挪到离工位近的地方，最后存一趟 \`out[t]\` 就够了。`
         : `${spent}还要降到 ${TARGET_COST} 个周期以内：看看哪几趟是可以不跑的。`,
     }
   }
   if (cost > BEST_COST) {
     const extraRead = trips.vram.load > SUM_M
     let why = '还能再少：看看哪几趟是可以不跑的。'
-    if (tripCount(trips.lds)) why = '货架比仓库近，可 s 只有自己用：放工具台，一趟都不用跑。'
-    else if (extraRead) why = '最后一行还去仓库取了一趟 out[t]。它一开始是 0，不用取，直接存 s。'
+    if (tripCount(trips.lds)) why = '货架比仓库近，可 `s` 只有自己用：放工具台，一趟都不用跑。'
+    else if (extraRead) why = '最后一行还去仓库取了一趟 `out[t]`。它一开始是 0，不用取，直接存 `s`。'
     return { earned: [true, true, false], next: `${spent}${why}` }
   }
   return {

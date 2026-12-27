@@ -14,6 +14,7 @@ import { computed, onMounted, ref } from 'vue'
 import Sandbox from '@kit/Sandbox.vue'
 import WaveView from '@kit/WaveView.vue'
 import type { SandboxRun } from '@kit/sandbox/run.ts'
+import RichText from '@kit/RichText.vue'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
 import ForkBoard from './ForkBoard.vue'
@@ -39,9 +40,9 @@ const SETUP = isChallenge
       args: jobArgs(CHALLENGE_N),
       variants: VARIANTS,
       judge,
-      note: `派 1 组 ${CHALLENGE_LAUNCH.block} 个线程，排成 2 支小队。c 放 ${CHALLENGE_N} 个和，d 放 ${CHALLENGE_N} 个差，一个线程算一格。`
+      note: `派 1 组 ${CHALLENGE_LAUNCH.block} 个线程，排成 2 支小队。\`c\` 放 ${CHALLENGE_N} 个和，\`d\` 放 ${CHALLENGE_N} 个差，一个线程算一格。`
         + `点「运行」以后，同一份代码还会换成 ${WIDE_N} 个和、${WIDE_N} 个差（派 ${2 * WIDE_N} 个线程）再跑一次，看能不能拿第三颗星。`,
-      empty: '还没运行：补好 k 和条件，点「运行」。这里先显示每支小队在岔路口怎样走，下面一步一步看 lane。',
+      empty: '还没运行：补好 `k` 和条件，点「运行」。这里先显示每支小队在岔路口怎样走，下面一步一步看 lane。',
     }
   : {
       title: '改写岔路口的条件',
@@ -52,8 +53,8 @@ const SETUP = isChallenge
       args: jobArgs(FORK_LAUNCH.block),
       variants: [],
       judge: judgeFork,
-      note: `派 1 组 ${FORK_LAUNCH.block} 个线程，排成 2 支小队：t = 0～${WAVE - 1} 是第 0 支，${WAVE}～${2 * WAVE - 1} 是第 1 支。`
-        + '条件成立的线程做加法，不成立的做减法；条件里可以用 t 和整数。',
+      note: `派 1 组 ${FORK_LAUNCH.block} 个线程，排成 2 支小队：\`t\` = 0～${WAVE - 1} 是第 0 支，${WAVE}～${2 * WAVE - 1} 是第 1 支。`
+        + '条件成立的线程做加法，不成立的做减法；条件里可以用 `t` 和整数。',
       empty: '还没运行：改好条件，点「运行」。这里先显示每支小队在岔路口怎样走，下面一步一步看 lane。',
     }
 
@@ -113,7 +114,7 @@ function boardsOf(runs: readonly SandboxRun[]): Board[] {
           <span class="fs__launch-label">启动时这样写：</span>
           <code translate="no">{{ line }}</code>
         </p>
-        <p class="fs__note">{{ SETUP.note }}</p>
+        <p class="fs__note"><RichText :text="SETUP.note" /></p>
       </div>
     </template>
     <template #result="{ result, step, runs, source, lang: ran }">

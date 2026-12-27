@@ -10,6 +10,7 @@ import { botTag, firstIndexes, gridAt, prepareGrid } from '../../docs/components
 import { describeRun } from '../../docs/components/kit/sandbox/run.ts'
 import { run } from '../../docs/sim/lockstep.ts'
 import { parse } from '../../docs/sim/syntax/index.ts'
+import { textOf } from './textOf.mjs'
 
 /** 1-3 给线程派活：循环原样搬进 kernel、认领自己的一格、挑战的三颗星（两种写法结果相同）。 */
 
@@ -97,7 +98,7 @@ test('探索二：只有 threadIdx.x 让 8 个线程各算一格；手机上的�
 test('探索二没过：说清是大家挤一格，还是错开了一格', () => {
   const same = exploreBoth('0').verdict
   assert.deepEqual(same.earned, [false, false, false])
-  assert.equal(same.error.symptom, '8 个线程都算了 c[0]，另外 7 格没人算。')
+  assert.equal(textOf(same.error.symptom), '8 个线程都算了 c[0]，另外 7 格没人算。')
   assert.match(same.error.cause, /固定的数/)
   assert.match(same.error.fix, /threadIdx\.x/)
   const shifted = exploreBoth('threadIdx.x + 1').verdict
@@ -110,7 +111,7 @@ test('探索二没过：说清是大家挤一格，还是错开了一格', () =>
 test('挑战 ★1：初始代码大家挤一格；下标对了线程不够时，说的是线程不够', () => {
   const start = challengeBoth('0', DEFAULT_THREADS)
   assert.deepEqual(start.verdict.earned, [false, false, false])
-  assert.equal(start.verdict.error.symptom, `${DEFAULT_THREADS} 个线程都算了 c[0]，另外 ${CHALLENGE_N - 1} 格没人算。`)
+  assert.equal(textOf(start.verdict.error.symptom), `${DEFAULT_THREADS} 个线程都算了 c[0]，另外 ${CHALLENGE_N - 1} 格没人算。`)
   assert.equal(start.verdict.error.raw, `运行后 c = [${start.runs[0].result.arrays.c.join(', ')}]`)
   const few = challengeBoth('threadIdx.x', 8).verdict
   assert.deepEqual(few.earned, [false, false, false])
@@ -140,10 +141,10 @@ test('挑战 ★3：真的换成 20 个数再跑；派法写死 12、下标写�
   assert.deepEqual(fixed.verdict.earned, [true, true, false])
   assert.equal(fixed.runs[1].result.arrays.c.length, VARIANT_N)
   assert.equal(fixed.runs[1].launch.block, 12)
-  assert.match(fixed.verdict.next, /还是只派 12 个线程，c\[12\]～c\[19\] 没人算。「派几个线程」选 n/)
+  assert.match(textOf(fixed.verdict.next), /还是只派 12 个线程，c\[12\]～c\[19\] 没人算。「派几个线程」选 n/)
   const hardcoded = challengeBoth('11 - threadIdx.x', 'n').verdict
   assert.deepEqual(hardcoded.earned, [true, true, false])
-  assert.match(hardcoded.next, /派了 20 个线程，可 c\[12\]～c\[19\] 没人算：i 里是不是写死了 12/)
+  assert.match(textOf(hardcoded.next), /派了 20 个线程，可 c\[12\]～c\[19\] 没人算：i 里是不是写死了 12/)
 })
 
 test('挑战：选 n、i 写成 threadIdx.x（倒着认领也行），两种写法都拿满三颗星', () => {

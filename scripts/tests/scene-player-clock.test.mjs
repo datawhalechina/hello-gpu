@@ -26,10 +26,14 @@ const clockUrl = await moduleUrl('docs/components/animation/useSceneClock.ts', [
   ["from 'vue'", `from '${vueUrl}'`], ["from './easing'", `from '${easingUrl}'`]
 ])
 const { useSceneClock } = await import(clockUrl)
+// 旁白里的公式由 RichText 显示，这里不画 DOM，换成空组件；读屏标签用的 plainText 是真的。
+const richTextUrl = 'data:text/javascript,export default {}'
+const plainTextUrl = new URL('docs/course/richText.ts', root).href
 const source = await readFile(new URL('docs/components/animation/ScenePlayer.vue', root), 'utf8')
 const { descriptor } = parse(source)
 let script = compileScript(descriptor, { id: 'scene-player-clock-test', genDefaultAs: 'Player' }).content
 script = script.replaceAll("from 'vue'", `from '${vueUrl}'`).replaceAll('from "vue"', `from '${vueUrl}'`).replace("from './useSceneClock'", `from '${clockUrl}'`)
+  .replace("from '@kit/RichText.vue'", `from '${richTextUrl}'`).replace("from '@course/richText.ts'", `from '${plainTextUrl}'`)
 // The real setup/lifecycle/handlers run; rendering DOM and SVG is outside CPU scope.
 script += '\nPlayer.render = () => null; export default Player;'
 const playerCode = (await transformWithEsbuild(script, 'ScenePlayer.ts', { loader: 'ts', target: 'es2022' })).code

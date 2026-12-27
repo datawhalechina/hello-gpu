@@ -8,6 +8,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { GROUP_THREADS, GROUP_WAVES, VALUE_MAX, VALUE_MIN, WAVE, groupValues, shuffleCount, shuffleSteps, sumOf, waveSums } from '../reduction.ts'
 
 const titleId = `${useId()}-title`
@@ -60,24 +61,24 @@ const caption = computed(() => {
   if (step.value > SHUFFLES) return `${SHUFFLES} 步做完：lane 0 手里是这个 wave 的和`
   const d = STEPS[step.value].d
   if (d === null) return '刚读进寄存器：一个线程一个 v'
-  if (d === 1) return `v += __shfl_down(v, 1)：lane 0 加上 lane 1 的 v`
+  if (d === 1) return 'v += __shfl_down(v, 1)：lane 0 加上 lane 1 的 v'
   return `v += __shfl_down(v, ${d})：lane 0–${d - 1} 加上 lane ${d}–${2 * d - 1} 的 v`
 })
 
 const readout = computed(() => {
   const k = step.value
-  if (k === 0) return `每个线程读进一个数，放在寄存器 v 里。wave 0 是第 0 到 ${WAVE - 1} 个线程。按 → 走一步。`
+  if (k === 0) return `每个线程读进一个数，放在寄存器 \`v\` 里。wave 0 是第 0 到 ${WAVE - 1} 个线程。按 → 走一步。`
   if (k < SHUFFLES) {
     const d = STEPS[k].d as number
-    return `第 ${k} 步：lane 0 到 ${d - 1} 各加上往后第 ${d} 个 lane 的 v。${2 * d} 个数合成了 ${d} 个，后面的 lane 照样做，结果没人用。`
+    return `第 ${k} 步：lane 0 到 ${d - 1} 各加上往后第 ${d} 个 lane 的 \`v\`。${2 * d} 个数合成了 ${d} 个，后面的 lane 照样做，结果没人用。`
   }
   if (k === SHUFFLES) {
-    return `第 ${k} 步：lane 0 加上 lane 1 的 v，手里是这个 wave ${WAVE} 个数的和 ${STEPS[SHUFFLES].v[0]}。${SHUFFLES} 步，没碰 LDS，也没等谁：一个 wave 的 lane 本来就一起走。`
+    return `第 ${k} 步：lane 0 加上 lane 1 的 \`v\`，手里是这个 wave ${WAVE} 个数的和 ${STEPS[SHUFFLES].v[0]}。${SHUFFLES} 步，没碰 LDS，也没等谁：一个 wave 的 lane 本来就一起走。`
   }
   if (k === LDS_STEP) {
-    return `第 ${k} 步：${GROUP_WAVES} 个 wave 各自走完这 ${SHUFFLES} 步，lane 0 把和放进 LDS 的 lds[0] 到 lds[${GROUP_WAVES - 1}]。__syncthreads() 等这一组的 wave 都放好。`
+    return `第 ${k} 步：${GROUP_WAVES} 个 wave 各自走完这 ${SHUFFLES} 步，lane 0 把和放进 LDS 的 \`lds[0]\` 到 \`lds[${GROUP_WAVES - 1}]\`。\`__syncthreads()\` 等这一组的 wave 都放好。`
   }
-  return `第 ${k} 步：线程 0 把 lds[1] 到 lds[${GROUP_WAVES - 1}] 加到自己的 v 上，这一组 ${GROUP_THREADS} 个数合成一个：${GROUP_SUM}。block 那一轮拿它原子加一次；两阶段把它写进 out[blockIdx.x]。`
+  return `第 ${k} 步：线程 0 把 \`lds[1]\` 到 \`lds[${GROUP_WAVES - 1}]\` 加到自己的 \`v\` 上，这一组 ${GROUP_THREADS} 个数合成一个：${GROUP_SUM}。block 那一轮拿它原子加一次；两阶段把它写进 \`out[blockIdx.x]\`。`
 })
 
 const ledger = computed(() => {
@@ -153,7 +154,7 @@ const ledger = computed(() => {
       </div>
     </dl>
 
-    <p class="ws__readout" aria-live="polite">{{ readout }}</p>
+    <p class="ws__readout" aria-live="polite"><RichText :text="readout" /></p>
   </section>
 </template>
 

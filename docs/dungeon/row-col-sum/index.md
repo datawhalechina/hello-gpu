@@ -34,22 +34,22 @@ const DOWN_MIB = (DOWN / 2 ** 20).toFixed(2)
 // 三级提示：导入的成绩没拿到 ★1 算一次没过（LabCard 下面的提示阶梯）。两条路线的写法都写上，提示里不写行号。
 const HINTS = {
   direction: '两个方向都要让一队线程同一步读的数挨在一起：同一行里左右相邻的数，在显存里也挨着；同一列上下相邻的数，隔着一整行。',
-  location: '行求和：组里的线程分着读这一行，线程 t 从第 t 列读起，每次往后跳一整组；Triton 版一次读一段 BLOCK 个，一段一段往后读。列求和：第 r 行第 c 列在 x 里排第 r × cols + c 个，不是 c × rows + r 个。',
-  answer: 'HIP 版：row_sum 里只读一个数的那一行，换成 for (int c = threadIdx.x; c < cols; c += blockDim.x) v += row[c];，col_sum 的下标写成 x[r * cols + c]。Triton 版：row_sum_kernel 先写 acc = tl.zeros([BLOCK], tl.float32)，再用 for start in tl.range(0, cols, BLOCK) 一段段把 tl.load(row + start + c, mask=start + c < cols, other=0.0) 加进 acc；col_sum_kernel 的地址写成 x_ptr + r * cols + c。',
+  location: '行求和：组里的线程分着读这一行，线程 `t` 从第 `t` 列读起，每次往后跳一整组；Triton 版一次读一段 `BLOCK` 个，一段一段往后读。列求和：第 `r` 行第 `c` 列在 `x` 里排第 $r \\times \\mathrm{cols} + c$ 个，不是 $c \\times \\mathrm{rows} + r$ 个。',
+  answer: 'HIP 版：`row_sum` 里只读一个数的那一行，换成 `for (int c = threadIdx.x; c < cols; c += blockDim.x) v += row[c];`，`col_sum` 的下标写成 `x[r * cols + c]`。Triton 版：`row_sum_kernel` 先写 `acc = tl.zeros([BLOCK], tl.float32)`，再用 `for start in tl.range(0, cols, BLOCK)` 一段段把 `tl.load(row + start + c, mask=start + c < cols, other=0.0)` 加进 `acc`；`col_sum_kernel` 的地址写成 `x_ptr + r * cols + c`。',
 }
 </script>
 
 # 行求和与列求和
 
-一张表 x 有 R 行 C 列，存成 FP32。行求和把每一行的 C 个数加起来，得到 R 个和；列求和把每一列的 R 个数加起来，得到 C 个和。
+一张表 `x` 有 $R$ 行 $C$ 列，存成 FP32。行求和把每一行的 $C$ 个数加起来，得到 $R$ 个和；列求和把每一列的 $R$ 个数加起来，得到 $C$ 个和。
 
-两样都常见。全连接层 y = xW + b 反向传播时，b 的梯度就是 y 的梯度按列加起来；{{ SOFTMAX.code }}、{{ NORM.code }} 关里，每一行都要先求和。
+两样都常见。全连接层 $y = xW + b$ 反向传播时，$b$ 的梯度就是 $y$ 的梯度按列加起来；{{ SOFTMAX.code }}、{{ NORM.code }} 关里，每一行都要先求和。
 
-两个方向都只把 x 读一遍，读的字节一样多。可 x 在显存里一行接一行排着：同一行左右相邻的数挨着，同一列上下相邻的数隔着一整行。一队线程同一步读的数挨不挨着，决定了这一次读取能不能并成少数几次搬运，也就是 {{ COALESCING.code }} 关的[合并访存](/handbook/#coalescing)。下面这张小表，换几种排法看看。
+两个方向都只把 `x` 读一遍，读的字节一样多。可 `x` 在显存里一行接一行排着：同一行左右相邻的数挨着，同一列上下相邻的数隔着一整行。一队线程同一步读的数挨不挨着，决定了这一次读取能不能并成少数几次搬运，也就是 {{ COALESCING.code }} 关的[合并访存](/handbook/#coalescing)。下面这张小表，换几种排法看看。
 
 <WaveReads />
 
-题目在实验室 Notebook 里：x 有 {{ NOTEBOOK_ROWS }} 行、{{ NOTEBOOK_COLS }} 列，都是 -8 到 8 的整数，一共 {{ MIB }} MiB。写 `row_sum`、`col_sum` 两个 kernel，Notebook 给好了架子：行求和一组管一行，列求和一个线程管一列，标了 TODO 的地方要改。在这张表上，一队 32 个线程沿着一行读，32 个数挨在 {{ ALONG }} 字节里；顺着一列读，散在 {{ DOWN }} 字节（约 {{ DOWN_MIB }} MiB）里。
+题目在实验室 Notebook 里：`x` 有 {{ NOTEBOOK_ROWS }} 行、{{ NOTEBOOK_COLS }} 列，都是 -8 到 8 的整数，一共 {{ MIB }} MiB。写 `row_sum`、`col_sum` 两个 kernel，Notebook 给好了架子：行求和一组管一行，列求和一个线程管一列，标了 TODO 的地方要改。在这张表上，一队 32 个线程沿着一行读，32 个数挨在 {{ ALONG }} 字节里；顺着一列读，散在 {{ DOWN }} 字节（约 {{ DOWN_MIB }} MiB）里。
 
 <Mission :stage="ID" :goal="GOAL" :stars="STARS" />
 
@@ -84,7 +84,7 @@ const HINTS = {
 
 两个方向守同一条规矩：一队线程同一步读的数，在显存里要挨着。
 
-- **行求和，一组管一行。** 线程 t 先读第 t 列，再往后跳一整组。每一步，组里的线程正好读这一行里挨着的一段。读完，每个线程手里是这一行的一部分，最后在组里合起来，同 {{ REDUCTION.code }} 的 wave 内归约加 LDS。
+- **行求和，一组管一行。** 线程 `t` 先读第 `t` 列，再往后跳一整组。每一步，组里的线程正好读这一行里挨着的一段。读完，每个线程手里是这一行的一部分，最后在组里合起来，同 {{ REDUCTION.code }} 的 wave 内归约加 LDS。
 - **列求和，一个线程管一列。** 相邻的线程管相邻的列，大家一起从上往下走。每一步读的，是同一行里挨着的一段。每个线程加完自己这一列就是答案，不用合。
 
 <RouteBlock route="hip">
@@ -131,7 +131,7 @@ def col_sum_kernel(x_ptr, out_ptr, rows, cols, BLOCK: tl.constexpr):
     tl.store(out_ptr + c, acc, mask=c < cols)
 ```
 
-`row_sum` 派「行数」个 program；`col_sum` 一个 program 管 BLOCK 列，派 ⌈列数 / BLOCK⌉ 个。一个 program 里 `tl.arange` 挨着的位置读挨着的地址，谁读哪个数由编译器排。
+`row_sum` 派「行数」个 program；`col_sum` 一个 program 管 `BLOCK` 列，派 $\lceil \text{列数} / \mathrm{BLOCK} \rceil$ 个。一个 program 里 `tl.arange` 挨着的位置读挨着的地址，谁读哪个数由编译器排。
 
 </RouteBlock>
 
@@ -147,7 +147,7 @@ def col_sum_kernel(x_ptr, out_ptr, rows, cols, BLOCK: tl.constexpr):
 
 ### 列少的时候
 
-一个线程管一列，一共只有 C 个线程在干活。Notebook 那张表有 {{ NOTEBOOK_COLS }} 列，线程够多。表要是只有一千多列、几万行，线程就少了：把行切成几段，每段各求一遍列和，再把几份加起来，同 {{ REDUCTION.code }} 的两阶段归约。Notebook 的练习 1 做的就是这个。
+一个线程管一列，一共只有 $C$ 个线程在干活。Notebook 那张表有 {{ NOTEBOOK_COLS }} 列，线程够多。表要是只有一千多列、几万行，线程就少了：把行切成几段，每段各求一遍列和，再把几份加起来，同 {{ REDUCTION.code }} 的两阶段归约。Notebook 的练习 1 做的就是这个。
 
 <DeepDive title="出处：一队线程怎么读才合并">
 

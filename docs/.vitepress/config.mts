@@ -4,25 +4,18 @@ import { fileURLToPath } from 'node:url'
 import footnote from 'markdown-it-footnote'
 import figurePlugin from './markdown-figures.mjs'
 import editorialPlugin from './markdown-editorial.mjs'
+import mathPlugin from './markdown-math.ts'
 import { createImageDimensionLookup } from './markdown-image-dimensions.mjs'
 import { navItems, sidebar } from './outline.mjs'
 import { labNotebookFiles } from './lab-notebooks.mjs'
 import { labArchiveFiles } from './lab-archive.mjs'
 import { pyodideFiles } from './pyodide-files.mjs'
+import { staticLines } from './static-lines.ts'
 import { V2_PREFIXES, V2_PUBLIC } from './launch.ts'
 import { prefsHeadScript } from '../course/prefAttrs.ts'
 
 function encodeMermaid(value: string) {
   return encodeURIComponent(value)
-}
-
-function prepareMathSvgTemplate(value: string) {
-  return value
-    .replace(/^<mjx-container v-pre /, '<mjx-container ')
-    .replace(/ viewbox="([^"]+)"/gi, (_, viewBox: string) =>
-      ` :viewBox="'${viewBox}'"`,
-    )
-    .replace(/&amp;(lt|gt|amp);/g, '&$1;')
 }
 
 const isEdgeOne = process.env.EDGEONE === '1'
@@ -43,7 +36,7 @@ const V2_LAYOUTS = new Set(['hg', 'stage', 'dungeon'])
 /** 状态栏有进度点的布局：关卡（F-10）和副本（X-01）。 */
 const STAGE_BAR_LAYOUTS = new Set(['stage', 'dungeon'])
 
-const HTML_ENTITIES: Record<string, string> = { '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' }
+const HTML_ENTITIES: Record<string, string> = { '&quot;': '"', '&#39;': "'", '&#123;': '{', '&lt;': '<', '&gt;': '>', '&amp;': '&' }
 
 /**
  * 内容组件发现写错的内容（概念卡的术语键不存在、实测证据缺字段……）时，会画一个带
@@ -52,7 +45,7 @@ const HTML_ENTITIES: Record<string, string> = { '&quot;': '"', '&#39;': "'", '&l
  */
 function contentErrorsIn(html: string) {
   return [...html.matchAll(/<[a-z]+\s[^>]*\bdata-hg-content-error\b[^>]*>([^<]*)</g)]
-    .map((m) => m[1].replace(/&(?:quot|#39|lt|gt|amp);/g, (e) => HTML_ENTITIES[e]).trim())
+    .map((m) => m[1].replace(/&(?:quot|#39|#123|lt|gt|amp);/g, (e) => HTML_ENTITIES[e]).trim())
 }
 
 export default defineConfig({
@@ -66,8 +59,14 @@ export default defineConfig({
   // Authoring rules for AI-assisted writing live beside the pages they govern.
   srcExclude: ['**/AGENTS.md', '**/CLAUDE.md', 'preview/**'],
 
-  transformHead({ pageData }) {
+  transformHead({ pageData, content, assets }) {
     const head: HeadConfig[] = []
+    // 有公式的页面先把 KaTeX 最常用的两个字体下载好，免得公式比正文晚出来。
+    if (content.includes('class="katex"')) {
+      for (const href of assets.filter((path) => /KaTeX_(Main-Regular|Math-Italic)\b[^/]*\.woff2$/.test(path))) {
+        head.push(['link', { rel: 'preload', href, as: 'font', type: 'font/woff2', crossorigin: '' }])
+      }
+    }
     // 新版布局的页面：首屏之前按存档把写法 / 路线偏好写到 <html> 上（F-11，见 docs/course/prefAttrs.ts）。
     if (V2_LAYOUTS.has(pageData.frontmatter.layout)) head.push(['script', {}, prefsHeadScript(pageData.frontmatter.demo === true)])
     if (isHiddenPage(pageData.relativePath)) {
@@ -97,8 +96,9 @@ export default defineConfig({
     },
     // 1-14 读者写的 Python Agent（A-02）：Pyodide 的文件自托管在站点的 pyodide/ 目录下（不进仓库）；
     // 实验室 Notebook（L-02）：LabCard 的「下载 .ipynb」用同源地址，构建时从仓库的 notebooks/ 复制进站点；
-    // 实验档案馆（L-04）：条目原文和格式说明发进站点的 /lab/data/、/lab/schema.json，浏览页展开详情时按需读
-    plugins: [pyodideFiles(), labNotebookFiles(), labArchiveFiles()],
+    // 实验档案馆（L-04）：条目原文和格式说明发进站点的 /lab/data/、/lab/schema.json，浏览页展开详情时按需读；
+    // staticLines：公式后面跟着会变的数时，不让 VitePress 的精简脚本把后半句一起去掉
+    plugins: [pyodideFiles(), labNotebookFiles(), labArchiveFiles(), staticLines()],
   },
 
   transformPageData(pageData) {
@@ -116,16 +116,7 @@ export default defineConfig({
     if (!STAGE_BAR_LAYOUTS.has(pageData.frontmatter.layout)) pageData.headers = []
   },
 
-  vue: {
-    template: {
-      compilerOptions: {
-        isCustomElement: (tag: string) => tag.startsWith('mjx-'),
-      },
-    },
-  },
-
   markdown: {
-    math: true,
     headers: { level: [2] },
     async config(md) {
       // Client/server builds can initialize the same renderer concurrently.
@@ -140,21 +131,7 @@ export default defineConfig({
       md.use(footnote)
       md.use(figurePlugin)
       md.use(editorialPlugin)
-
-      // VitePress 2 alpha lowercases MathJax's static SVG viewBox while
-      // compiling Markdown. Bind it explicitly so Vue preserves the
-      // case-sensitive attribute and the glyph coordinate system.
-      const mathInline = md.renderer.rules.math_inline!
-      md.renderer.rules.math_inline = (tokens, idx, options, env, self) =>
-        prepareMathSvgTemplate(
-          mathInline(tokens, idx, options, env, self),
-        )
-
-      const mathBlock = md.renderer.rules.math_block!
-      md.renderer.rules.math_block = (tokens, idx, options, env, self) =>
-        prepareMathSvgTemplate(
-          mathBlock(tokens, idx, options, env, self),
-        )
+      md.use(mathPlugin)
 
       // 同一条脚注被多次引用时，默认会渲染成 [6]、[6:1]、[6:2] …
       // 对读者没有意义，统一只显示脚注序号，让回跳锚点照常工作。
@@ -218,7 +195,8 @@ export default defineConfig({
       options: {
         // 未上线的新版页面和内部预览页不进站内搜索（见上面的 isHiddenPage）。
         async _render(src, env, md) {
-          const html = await md.renderAsync(src, env)
+          // 公式进索引的是纯文字写法，不是排版用的一堆标签（markdown-math.ts）。
+          const html = await md.renderAsync(src, Object.assign(env, { plainMath: true }))
           if (env.frontmatter?.search === false || isHiddenPage(env.relativePath)) return ''
           return html
         },

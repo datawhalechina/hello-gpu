@@ -17,6 +17,7 @@ import { MAX_STARS_AFTER_ANSWER } from '@course/progress.ts'
 import { exerciseById } from '@course/outline.ts'
 import { contentError } from './contentError.ts'
 import Mascot from './Mascot.vue'
+import RichText from './RichText.vue'
 
 const props = defineProps<{ challenge: Challenge }>()
 
@@ -110,9 +111,9 @@ function reveal() {
     <div v-if="error" class="hg-hint__error">
       <p class="hg-hint__error-title">这次的问题</p>
       <dl>
-        <div><dt>现象</dt><dd>{{ error.symptom }}</dd></div>
-        <div><dt>原因</dt><dd>{{ error.cause }}</dd></div>
-        <div><dt>怎么改</dt><dd>{{ error.fix }}</dd></div>
+        <div><dt>现象</dt><dd><RichText :text="error.symptom" /></dd></div>
+        <div><dt>原因</dt><dd><RichText :text="error.cause" /></dd></div>
+        <div><dt>怎么改</dt><dd><RichText :text="error.fix" /></dd></div>
       </dl>
       <details v-if="error.raw" class="hg-hint__raw">
         <summary>原始报错</summary>
@@ -131,14 +132,14 @@ function reveal() {
           <span v-if="!s.open" class="hg-hint__lock">没过 {{ s.at }} 次后解锁，还差 {{ s.at - record.failures }} 次</span>
         </p>
         <template v-if="s.open">
-          <p v-if="s.step === 'direction'" class="hg-hint__text">{{ hints.direction }}</p>
-          <p v-else-if="s.step === 'location'" class="hg-hint__text">{{ hints.location }}</p>
+          <p v-if="s.step === 'direction'" class="hg-hint__text"><RichText :text="hints.direction" /></p>
+          <p v-else-if="s.step === 'location'" class="hg-hint__text"><RichText :text="hints.location" /></p>
           <template v-else>
             <p class="hg-hint__cap">{{ capNote }}</p>
             <button v-if="!answerOpen" type="button" class="hg-hint__reveal" @click="reveal">看答案</button>
             <div v-else class="hg-hint__answer" tabindex="-1">
               <p class="hg-hint__answer-tag">✓ 答案</p>
-              <p class="hg-hint__text">{{ hints.answer }}</p>
+              <p class="hg-hint__text"><RichText :text="hints.answer" /></p>
               <pre v-if="hints.answerCode"><code>{{ hints.answerCode }}</code></pre>
             </div>
           </template>

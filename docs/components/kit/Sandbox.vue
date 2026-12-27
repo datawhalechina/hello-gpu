@@ -43,6 +43,7 @@ import type { AttemptOutcome, AttemptResult, Challenge, ChallengeError } from '@
 import { useProgress } from '@course/useProgress.ts'
 import { contentError } from './contentError.ts'
 import HintLadder from './HintLadder.vue'
+import RichText from './RichText.vue'
 import type { EditorHandle } from './sandbox/editor.ts'
 import {
   buildRequest, describeRun, describeStep, explainError, stepGroups,
@@ -736,7 +737,7 @@ onBeforeUnmount(() => {
     <section class="hg-sandbox__card" :aria-labelledby="`${uid}-title`">
       <header class="hg-sandbox__head">
         <span class="hg-sandbox__eyebrow" aria-hidden="true">LAB</span>
-        <h3 :id="`${uid}-title`" class="hg-sandbox__title">{{ title }}</h3>
+        <h3 :id="`${uid}-title`" class="hg-sandbox__title"><RichText :text="title" /></h3>
         <span class="hg-sandbox__mode">{{ mode === 'fill' ? '填空' : '完整代码' }}</span>
       </header>
 
@@ -880,7 +881,7 @@ onBeforeUnmount(() => {
       </div>
 
       <p class="hg-sandbox__status" :class="status.tone ? `is-${status.tone}` : undefined">
-        <span role="status">{{ status.text }}</span>
+        <span role="status"><RichText :text="status.text" /></span>
         <button v-if="errorAt" type="button" class="hg-sandbox__link" @click="jumpTo(errorAt.line, errorAt.col)">
           跳到第 {{ errorAt.line }} 行
         </button>
@@ -893,9 +894,9 @@ onBeforeUnmount(() => {
       <div v-if="shownError" class="hg-sandbox__error">
         <p class="hg-sandbox__error-title">这次的问题</p>
         <dl>
-          <div><dt>现象</dt><dd>{{ shownError.symptom }}</dd></div>
-          <div><dt>原因</dt><dd>{{ shownError.cause }}</dd></div>
-          <div><dt>怎么改</dt><dd>{{ shownError.fix }}</dd></div>
+          <div><dt>现象</dt><dd><RichText :text="shownError.symptom" /></dd></div>
+          <div><dt>原因</dt><dd><RichText :text="shownError.cause" /></dd></div>
+          <div><dt>怎么改</dt><dd><RichText :text="shownError.fix" /></dd></div>
         </dl>
         <details v-if="shownError.raw" class="hg-sandbox__raw">
           <summary>原始报错</summary>

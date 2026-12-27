@@ -198,14 +198,14 @@ export function launchLine(lang: Lang): string {
 }
 
 export const STAR_LABELS = [
-  `hist 的 ${LEVELS} 档都数对：没有数据竞争，货架先清零再用`,
-  `先在货架上数，再合并：hist 前最多排 ${MERGE_CAP} 次队`,
-  `只合并数到的档：hist 前只排 ${FEWEST} 次队`,
+  `\`hist\` 的 ${LEVELS} 档都数对：没有数据竞争，货架先清零再用`,
+  `先在货架上数，再合并：\`hist\` 前最多排 ${MERGE_CAP} 次队`,
+  `只合并数到的档：\`hist\` 前只排 ${FEWEST} 次队`,
 ] as const
 
 export const HINTS: Hints = {
-  direction: 'hist 里的数比该有的少很多。普通加 hist[a[i]] += 1 是读出来、加 1、写回去：一支小队 32 个线程同时读到同一个旧值，会怎样？',
-  location: '先改数像素的那一行：换成原子加。想少排队，就先加在这一组的货架 box 上：数之前把 8 格清零（货架只有 8 格），数完再把 8 档合进 hist。',
+  direction: '`hist` 里的数比该有的少很多。普通加 `hist[a[i]] += 1` 是读出来、加 1、写回去：一支小队 32 个线程同时读到同一个旧值，会怎样？',
+  location: '先改数像素的那一行：换成原子加。想少排队，就先加在这一组的货架 `box` 上：数之前把 8 格清零（货架只有 8 格），数完再把 8 档合进 `hist`。',
   answer: `清零写 ${CLEARS.hip[2]}，数像素的那一行写 ${COUNTS.hip[3]}，合并写 ${MERGES.hip[3]}`
     + `（Python 风格依次写 ${CLEARS.python[2]}、${COUNTS.python[3]}、${MERGES.python[3]}）。`,
 }
@@ -362,8 +362,8 @@ export function spans(list: readonly number[], name: (v: number) => string = Str
   return `${shown.join('、')}${runs.length > 2 ? ' 等' : ''}`
 }
 
-const ATOMIC_COUNT = `atomicAdd(&box[a[i]], 1);（Python 风格写 atomic_add(box, a[i], 1)）`
-const ATOMIC_MERGE = `${MERGES.hip[2]}（Python 风格写 ${MERGES.python[2]}）`
+const ATOMIC_COUNT = '`atomicAdd(&box[a[i]], 1);`（Python 风格写 `atomic_add(box, a[i], 1)`）'
+const ATOMIC_MERGE = `\`${MERGES.hip[2]}\`（Python 风格写 \`${MERGES.python[2]}\`）`
 
 /**
  * ★1 不成立时：说清现象、原因、怎么改（03 第 4 节）。按这个顺序找原因：
@@ -385,7 +385,7 @@ function wrongText(run: SandboxRun, c: HistCheck): ChallengeError {
   if (outsideShelf.length) {
     const who = [...new Set(outsideShelf.filter((w) => w.block === outsideShelf[0].block).map((w) => w.thread))]
     return {
-      symptom: `有 ${outsideShelf.length} 次写到了货架外面：比如 block ${outsideShelf[0].block} 的线程 ${spans(who)} 往 box[${spans(who)}] 写，可货架只有 box[0]～box[${LEVELS - 1}]（模拟器没让它写进去）。`,
+      symptom: `有 ${outsideShelf.length} 次写到了货架外面：比如 block ${outsideShelf[0].block} 的线程 ${spans(who)} 往 \`box[${spans(who)}]\` 写，可货架只有 \`box[0]\`～\`box[${LEVELS - 1}]\`（模拟器没让它写进去）。`,
       cause: `清零那一行让每个线程都清自己那一格，可一组有 ${run.launch.block} 个线程，货架只有 ${LEVELS} 格。真卡上写到货架外面，可能改掉别的数据。`,
       fix: `只让前 ${LEVELS} 个线程清零：${CLEARS.hip[2]}（Python 风格写 ${CLEARS.python[2]}）。`,
       raw,
@@ -399,30 +399,30 @@ function wrongText(run: SandboxRun, c: HistCheck): ChallengeError {
       : `block ${w.block} 的线程 ${w.thread} 往 ${w.array}[${w.index}] 写，可那一格在 ${w.array} 外面（模拟器没让它写进去）`
     return {
       symptom: `有线程读写到了数组外面：比如 ${what}。`,
-      cause: `hist 和货架都只有 ${LEVELS} 格：下标是 t 的那几行，只有 t 小于 ${LEVELS} 的线程能做。`,
-      fix: `用 t 当下标的那几行，前面加上条件 t < ${LEVELS}。`,
+      cause: `\`hist\` 和货架都只有 ${LEVELS} 格：下标是 \`t\` 的那几行，只有 \`t\` 小于 ${LEVELS} 的线程能做。`,
+      fix: `用 \`t\` 当下标的那几行，前面加上条件 \`t < ${LEVELS}\`。`,
       raw,
     }
   }
   if (c.wrong.length) {
     // 拿错得最多的那一档举例
     const k = c.wrong.reduce((best, j) => (Math.abs(c.values[j] - EXPECTED[j]) > Math.abs(c.values[best] - EXPECTED[best]) ? j : best), c.wrong[0])
-    const symptom = `hist 的 ${LEVELS} 档里有 ${c.wrong.length} 档数错了：比如 hist[${k}] 应该是 ${EXPECTED[k]}，运行后是 ${c.values[k]}。`
+    const symptom = `\`hist\` 的 ${LEVELS} 档里有 ${c.wrong.length} 档数错了：比如 \`hist[${k}]\` 应该是 ${EXPECTED[k]}，运行后是 ${c.values[k]}。`
     if (!c.globalAdds && !c.histWrites) {
       const counted = c.shelfAdds > 0 || c.crowdedShelf
       return {
-        symptom: `hist 的 ${LEVELS} 档都是 0：hist 一次也没加过。`,
+        symptom: `\`hist\` 的 ${LEVELS} 档都是 0：\`hist\` 一次也没加过。`,
         cause: counted
-          ? '每组只在货架上数，没有合进 hist：货架只归这一组，程序结束就没了。'
-          : '没有线程往 hist 上加：数像素的那一行没有加进 hist 里。',
+          ? '每组只在货架上数，没有合进 `hist`：货架只归这一组，程序结束就没了。'
+          : '没有线程往 `hist` 上加：数像素的那一行没有加进 `hist` 里。',
         fix: counted
-          ? `数完以后，让每组的前 ${LEVELS} 个线程各把一档合进 hist：${ATOMIC_MERGE}。`
+          ? `数完以后，让每组的前 ${LEVELS} 个线程各把一档合进 \`hist\`：${ATOMIC_MERGE}。`
           : `数像素的那一行用原子加：${COUNTS.hip[1]}（Python 风格写 ${COUNTS.python[1]}）。`,
         raw,
       }
     }
     if (c.crowdedHist || c.crowdedShelf) {
-      const where = c.crowdedHist ? 'hist 上' : '货架上'
+      const where = c.crowdedHist ? '`hist` 上' : '货架上'
       const line = c.crowdedHist ? 'hist[a[i]] += 1' : 'box[a[i]] += 1'
       return {
         symptom,
@@ -439,14 +439,14 @@ function wrongText(run: SandboxRun, c: HistCheck): ChallengeError {
       const lastOnly = c.values.every((v, j) => v === last[j])
       return {
         symptom: `${symptom}${lastOnly ? `hist 正好是最后一组 block ${BLOCK_COUNTS.length - 1} 自己数的。` : ''}`,
-        cause: '合并那一行是写，不是加：每组都把自己的 8 档写进 hist，后写的组把前面组的数盖掉了。',
+        cause: '合并那一行是写，不是加：每组都把自己的 8 档写进 `hist`，后写的组把前面组的数盖掉了。',
         fix: `合并时把这一组的数加上去，而且用原子加：${ATOMIC_MERGE}。`,
         raw,
       }
     }
     return {
       symptom,
-      cause: '有的像素没数到，或者数了不止一次：比如既往 hist 上加，又把货架上的数合进 hist。',
+      cause: '有的像素没数到，或者数了不止一次：比如既往 `hist` 上加，又把货架上的数合进 `hist`。',
       fix: `每个像素只数一次：先在货架上原子加（${ATOMIC_COUNT}），数完每组再把 8 档各合并一次。`,
       raw,
     }
@@ -455,15 +455,15 @@ function wrongText(run: SandboxRun, c: HistCheck): ChallengeError {
     const r = c.races.find((x) => x.space === 'global') ?? c.races[0]
     if (r.space === 'global') {
       return {
-        symptom: `hist 的 ${LEVELS} 档碰巧都对，可模拟器在 hist 上记下 ${c.races.filter((x) => x.space === 'global').length} 处数据竞争：`
-          + `比如 hist[${r.index}]，block ${r.first.block} 的线程 ${r.first.thread} 和 block ${r.second.block} 的线程 ${r.second.thread} 都改了它，其中有普通加。`,
-        cause: `组和组之间没有同步。模拟器让 ${run.launch.grid} 组一个接一个跑，碰巧都加上了；真卡上几组同时跑，可能同时读到旧的 hist[${r.index}]，有一组的数就丢了。`,
-        fix: `往 hist 上加，都用原子加：${ATOMIC_MERGE}。`,
+        symptom: `\`hist\` 的 ${LEVELS} 档碰巧都对，可模拟器在 \`hist\` 上记下 ${c.races.filter((x) => x.space === 'global').length} 处数据竞争：`
+          + `比如 \`hist[${r.index}]\`，block ${r.first.block} 的线程 ${r.first.thread} 和 block ${r.second.block} 的线程 ${r.second.thread} 都改了它，其中有普通加。`,
+        cause: `组和组之间没有同步。模拟器让 ${run.launch.grid} 组一个接一个跑，碰巧都加上了；真卡上几组同时跑，可能同时读到旧的 \`hist[${r.index}]\`，有一组的数就丢了。`,
+        fix: `往 \`hist\` 上加，都用原子加：${ATOMIC_MERGE}。`,
         raw,
       }
     }
     return {
-      symptom: `hist 的 ${LEVELS} 档碰巧都对，可模拟器在货架上记下 ${c.races.length} 处数据竞争：比如 block ${r.first.block} 的 box[${r.index}]，`
+      symptom: `\`hist\` 的 ${LEVELS} 档碰巧都对，可模拟器在货架上记下 ${c.races.length} 处数据竞争：比如 block ${r.first.block} 的 \`box[${r.index}]\`，`
         + `线程 ${r.first.thread} 和线程 ${r.second.thread} 都碰了它，中间没有同步。`,
       cause: '清零、数、合并是三件事，每件事都要等整组做完，才能做下一件：没清好就数，数到一半就合并，结果都说不准。',
       fix: '清零之后、合并之前各同步一次，这两行同步不要删。',
@@ -472,7 +472,7 @@ function wrongText(run: SandboxRun, c: HistCheck): ChallengeError {
   }
   const u = c.unzeroed[0]
   return {
-    symptom: `hist 的 ${LEVELS} 档碰巧都对，可货架没清零就用了：block ${u.block} 的线程 ${u.thread} ${u.op === 'atomic' ? `往 box[${u.index}] 上加的时候` : `读 box[${u.index}] 的时候`}，这一组还没人把它清零。`,
+    symptom: `\`hist\` 的 ${LEVELS} 档碰巧都对，可货架没清零就用了：block ${u.block} 的线程 ${u.thread} ${u.op === 'atomic' ? `往 \`box[${u.index}]\` 上加的时候` : `读 \`box[${u.index}]\` 的时候`}，这一组还没人把它清零。`,
     cause: '模拟器里货架一开始是 0，这次碰巧数对了。真卡上货架不会自己清零，上面是之前留下的数，往上加就全乱了。',
     fix: `数之前先把这一组的 ${LEVELS} 格清零：${CLEARS.hip[2]}（Python 风格写 ${CLEARS.python[2]}）。清零那一行后面已经有同步。`,
     raw,
@@ -484,7 +484,7 @@ function wastedText(c: HistCheck): string {
   const block = c.wasted[0].block
   const levels = c.wasted.filter((w) => w.block === block).map((w) => w.level)
   const kept = BLOCK_LEVELS[block]
-  return `block ${block} 管的 4 行只有 ${kept.join('、')} 档：hist[${spans(levels)}] 加的都是 0，白排了 ${levels.length} 次队`
+  return `block ${block} 管的 4 行只有 ${kept.join('、')} 档：\`hist[${spans(levels)}]\` 加的都是 0，白排了 ${levels.length} 次队`
 }
 
 /**
@@ -503,39 +503,39 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
   if (c.shelfAdds < PIXELS) {
     const busiest = EXPECTED.indexOf(Math.max(...EXPECTED))
     const lead = c.globalAdds > MERGE_CAP
-      ? `可 hist 前一共排了 ${c.globalAdds} 次队：每个像素都去显存原子加一次，hist[${busiest}] 前就排了 ${EXPECTED[busiest]} 个。`
-      : `hist 前只排了 ${c.globalAdds} 次队，可这一次没在货架上数。`
+      ? `可 \`hist\` 前一共排了 ${c.globalAdds} 次队：每个像素都去显存原子加一次，\`hist[${busiest}]\` 前就排了 ${EXPECTED[busiest]} 个。`
+      : `\`hist\` 前只排了 ${c.globalAdds} 次队，可这一次没在货架上数。`
     return {
       earned: [true, false, false],
-      next: `${head}${lead}先在每组的货架上数（货架要先清零），数完每组每档只往 hist 加一次。`,
+      next: `${head}${lead}先在每组的货架上数（货架要先清零），数完每组每档只往 \`hist\` 加一次。`,
     }
   }
   if (c.globalAdds > MERGE_CAP) {
     return {
       earned: [true, false, false],
-      next: `${head}在货架上数了，可 hist 前还是排了 ${c.globalAdds} 次队：数的时候只加货架，最后每组每档只往 hist 加一次。`,
+      next: `${head}在货架上数了，可 \`hist\` 前还是排了 ${c.globalAdds} 次队：数的时候只加货架，最后每组每档只往 \`hist\` 加一次。`,
     }
   }
   if (c.globalAdds > FEWEST) {
     return {
       earned: [true, true, false],
-      next: `${head}先在货架上数，hist 前只排了 ${c.globalAdds} 次队。可 ${wastedText(c)}。0 加进去 hist 也不变，用不着去排队。`,
+      next: `${head}先在货架上数，\`hist\` 前只排了 ${c.globalAdds} 次队。可 ${wastedText(c)}。0 加进去 \`hist\` 也不变，用不着去排队。`,
     }
   }
   return {
     earned: [true, true, true],
-    next: `${head}先在货架上数，hist 前只排了 ${c.globalAdds} 次队：每组只合并数到的档，一次也没白排。三颗星的标准都达到了。`,
+    next: `${head}先在货架上数，\`hist\` 前只排了 ${c.globalAdds} 次队：每组只合并数到的档，一次也没白排。三颗星的标准都达到了。`,
   }
 }
 
 /** 结果上面那一行：hist 数对了几档、排了几次队（模拟）。单步时只在最后一步写。 */
 export function histText(result: RunResult | null): string {
   if (!result) return ''
-  if (!result.ok) return '程序没有跑完：hist 停在出错那一刻的样子。'
+  if (!result.ok) return '程序没有跑完：`hist` 停在出错那一刻的样子。'
   const values = result.arrays[HIST_NAME] ?? []
   const right = EXPECTED.filter((v, k) => values[k] === v).length
   let adds = 0
   for (const e of result.events) if (e.op === 'atomic' && e.space === 'global' && e.array === HIST_NAME) adds += e.addrs?.length ?? 0
-  const lead = right === LEVELS ? `hist 的 ${LEVELS} 档都数对了` : `hist 的 ${LEVELS} 档数对了 ${right} 档`
-  return `${lead}；hist 前一共排了 ${adds} 次队（模拟）。`
+  const lead = right === LEVELS ? `\`hist\` 的 ${LEVELS} 档都数对了` : `\`hist\` 的 ${LEVELS} 档数对了 ${right} 档`
+  return `${lead}；\`hist\` 前一共排了 ${adds} 次队（模拟）。`
 }

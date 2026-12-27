@@ -120,7 +120,7 @@ $$
 | --- | --- |
 | 主形状与输入 | `S=128,D=64`，`input=dyadic`，`seed=20260920` |
 | 正确性参考 | CPU 用 FP64 完成 QK、稳定 Softmax、PV，最后转为 FP32 |
-| 逐元素误差 | $|O-O_{ref}|\le 2\times10^{-5}+2\times10^{-4}|O_{ref}|$ |
+| 逐元素误差 | $\lvert O-O_{\mathrm{ref}}\rvert\le 2\times10^{-5}+2\times10^{-4}\lvert O_{\mathrm{ref}}\rvert$ |
 | 有限值 | 任意输出为 NaN 或无穷立即失败 |
 | 检查时机 | 第一次输出预填 NaN，计时前检查完整输出；计时后再检查最后一次完整输出 |
 | GPU 算术 | 两路线保持 FP32；本章 Triton 不使用 `tl.dot` 或混合精度矩阵路径 |

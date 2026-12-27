@@ -82,7 +82,7 @@ const blockStyle = (b: number) => ({ '--blk': `var(--hg-group-${b % 6})`, '--blk
 
     <p class="cb__note" aria-live="polite">{{ summary }}</p>
     <p class="cb__legend">
-      一个小方框是一个计算单元（车间），每两个框在一起是一个 WGP。有数字的框分到了一组，数字是组号 blockIdx.x；
+      一个小方框是一个计算单元（车间），每两个框在一起是一个 WGP。有数字的框分到了一组，数字是组号 <code>blockIdx.x</code>；
       哪一组进哪个框由硬件安排，这里的摆法只是示意。现在 {{ busy }} 个在忙。
     </p>
   </figure>

@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   EXCHANGES, HIP_SAMPLES, LANES, ROW, TRITON_SAMPLES, exchangeSources, lineOps, opText, sourceCounts, sourceKind,
   type Route,
@@ -68,14 +69,14 @@ const readout = computed(() => {
   if (missing.length) {
     why = `${lanesText(missing)} 往前第 ${k.value} 个不在自己这一行：DPP 不跨行，这几个 lane 不写，留着 old（-1）。`
   } else if (exchange.value.id === 'shfl_up' && self) {
-    why = `${firstText(k.value)} 往前没有，__shfl_up 让它们拿自己的（ROCm 的写法），所以 Notebook 里要 if (lane >= d) 才加。`
+    why = `${firstText(k.value)} 往前没有，\`__shfl_up\` 让它们拿自己的（ROCm 的写法），所以 Notebook 里要 \`if (lane >= d)\` 才加。`
   } else if (exchange.value.id === 'gather_prev' && k.value > 1) {
-    why = `${firstText(k.value)} 的下标被 tl.maximum 截成 0，都拿 lane 0 的。`
+    why = `${firstText(k.value)} 的下标被 \`tl.maximum\` 截成 0，都拿 lane 0 的。`
   }
   const noted = notebookK.value !== null && k.value !== notebookK.value
-    ? `Notebook 里写的是 ${notebookK.value}；换了 k，编出的还是同一种指令，只是取数的位置变了。`
+    ? `Notebook 里写的是 ${notebookK.value}；换了 $k$，编出的还是同一种指令，只是取数的位置变了。`
     : ''
-  return `${code}：${parts.join('，')}。${why}${noted}`
+  return `\`${code}\`：${parts.join('，')}。${why}${noted}`
 })
 
 const KIND_NAMES = { row: '同一行', other: '另一行', self: '自己的', none: '没拿到' } as const
@@ -126,9 +127,9 @@ const cellLabel = (c: { lane: number; source: number; kind: keyof typeof KIND_NA
       </figcaption>
     </figure>
 
-    <p class="lx__readout" aria-live="polite">{{ readout }}</p>
+    <p class="lx__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p v-if="ops.length" class="lx__asm">
-      Notebook 里这一行{{ notebookK === null ? '' : `（k = ${notebookK}）` }}在参考机器上编成：<code v-for="o in ops" :key="o.op + o.control">{{ opText(o) }}</code>。{{ what }}
+      Notebook 里这一行<template v-if="notebookK !== null"><RichText :text="`（$k = ${notebookK}$）`" /></template>在参考机器上编成：<code v-for="o in ops" :key="o.op + o.control">{{ opText(o) }}</code>。{{ what }}
     </p>
     <p class="lx__note">两行之间，只有 ds_bpermute、permlanex16 和 readlane 递得过去；DPP 只在一行里取。</p>
   </section>

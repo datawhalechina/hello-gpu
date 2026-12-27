@@ -384,7 +384,7 @@ export function describe(spec: ChipSpec, path: Path): Reading {
       return {
         title: `lane ${path.lane}：一个工位`,
         lines: [
-          'a[i]、b[i] 从显存取来，放进这个 lane 的寄存器；相加得到 c[i]，再写回显存。',
+          '`a[i]`、`b[i]` 从显存取来，放进这个 lane 的寄存器；相加得到 `c[i]`，再写回显存。',
           '上一关的一个学徒，干的就是一个工位的活。',
         ],
         next: '这是最里面一层。点上面的路径，可以一层层退回去。',

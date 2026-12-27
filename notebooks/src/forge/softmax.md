@@ -39,11 +39,11 @@ for row in ([1000.0, 1001.0, 1002.0], [-1002.0, -1001.0, -1000.0]):
     print(torch.exp(x), naive, torch.exp(y) / torch.exp(y).sum(), torch.softmax(x, dim=0), sep="\n", end="\n\n")
 ```
 
-看输出。FP32 最大约 3.4 × 10³⁸，指数超过约 88.7 就成了 inf。每组数打印四个结果：直接取指数、照公式直接算、先减最大值再算、`torch.softmax`。第一组 e¹⁰⁰⁰ 是 inf，inf / inf 得 nan；第二组 e⁻¹⁰⁰⁰ 太小，存成 0，0 / 0 也是 nan。先减最大值的两组都对，和 `torch.softmax` 一样。
+看输出。FP32 最大约 $3.4 \times 10^{38}$，指数超过约 88.7 就成了 inf。每组数打印四个结果：直接取指数、照公式直接算、先减最大值再算、`torch.softmax`。第一组 $e^{1000}$ 是 inf，$\text{inf} / \text{inf}$ 得 nan；第二组 $e^{-1000}$ 太小，存成 0，$0 / 0$ 也是 nan。先减最大值的两组都对，和 `torch.softmax` 一样。
 
-每个数都减去同一个数，分子分母同乘一个数，结果不变。减的是最大值时，最大的那一项是 e⁰ = 1，其余都在 0 和 1 之间：不会溢出，分母至少是 1。
+每个数都减去同一个数，分子分母同乘一个数，结果不变。减的是最大值时，最大的那一项是 $e^0 = 1$，其余都在 0 和 1 之间：不会溢出，分母至少是 1。
 
-这一关的数据：16384 行，每行 4096 个数，同 2-7 的 x（2²⁶ 个 FP32 数，268 MB，这本书那张卡的 L2 和 Infinity Cache 都装不下）。每三行一轮：第一行整体加 1000，第二行不变，第三行整体减 1000。直接取指数，第一行溢出，第三行全成 0。
+这一关的数据：16384 行，每行 4096 个数，同 2-7 的 $x$（$2^{26}$ 个 FP32 数，268 MB，这本书那张卡的 L2 和 Infinity Cache 都装不下）。每三行一轮：第一行整体加 1000，第二行不变，第三行整体减 1000。直接取指数，第一行溢出，第三行全成 0。
 
 ```python
 def shifted(v):  # 第 0、1、2 行分别加 1000、0、-1000，往下每三行一轮
@@ -58,11 +58,11 @@ rounds = hg.rounds(torch.softmax(x, dim=-1), bytes_moved=8 * x.numel(),  # 带�
 
 ### 一行交给一组
 
-一行的最大值和指数和，要看完整行才知道；每个输出又都要用到这两个数。所以第 g 组管第 g 行：组里每个线程管几列，先各自看自己那几列，再在组里合起来；合好的数，组里每个线程都要拿到一份。分三遍：最大值、指数和、写输出，每一遍都把这一行读一遍。
+一行的最大值和指数和，要看完整行才知道；每个输出又都要用到这两个数。所以第 $g$ 组管第 $g$ 行：组里每个线程管几列，先各自看自己那几列，再在组里合起来；合好的数，组里每个线程都要拿到一份。分三遍：最大值、指数和、写输出，每一遍都把这一行读一遍。
 
-HIP 版用 `%%hip` 的 `rows_f32` 写法：kernel 是 `kernel(const float* x, float* out, int rows, int cols)`，派 rows 组，第 g 组管第 g 行；out 和 x 一样大，不给就新建一个。组里合起来用 rows_f32 自带的 `block_max`、`block_sum`，写法同 2-8 的 `block_sum`：先在 wave 内交换，再经 LDS 合几个 wave。多一步：合好的数，组里每个线程都拿到一份。它们按整个 wave 合，所以 block 要是 wave 大小的整数倍。源码在 [rows_f32_helpers.hip](../../common/src/hello_gpu/templates/rows_f32_helpers.hip)。
+HIP 版用 `%%hip` 的 `rows_f32` 写法：kernel 是 `kernel(const float* x, float* out, int rows, int cols)`，派 rows 组，第 $g$ 组管第 $g$ 行；`out` 和 $x$ 一样大，不给就新建一个。组里合起来用 rows_f32 自带的 `block_max`、`block_sum`，写法同 2-8 的 `block_sum`：先在 wave 内交换，再经 LDS 合几个 wave。多一步：合好的数，组里每个线程都拿到一份。它们按整个 wave 合，所以 block 要是 wave 大小的整数倍。源码在 [rows_f32_helpers.hip](../../common/src/hello_gpu/templates/rows_f32_helpers.hip)。
 
-Triton 版：第 g 个 program 管第 g 行，一次读 BLOCK 个数，循环读完整行。`tl.max`、`tl.sum` 合好的数，program 里每个线程都有。
+Triton 版：第 $g$ 个 program 管第 $g$ 行，一次读 `BLOCK` 个数，循环读完整行。`tl.max`、`tl.sum` 合好的数，program 里每个线程都有。
 
 ```hip route=hip three_pass --preset rows_f32 --entry three_pass
 __global__ void three_pass(const float* x, float* out, int rows, int cols) {
@@ -111,9 +111,9 @@ rounds.add({"three_pass": lambda: three_pass(x)})
 
 ### 少读一遍：在线算法
 
-前两遍能合成一遍。边读边记两个数：见过的最大值 m，以 m 为基准的指数和 s = Σ e^(x − m)。新来一个数 x，最大值变成 m′ = max(m, x)；旧的 s 乘上 e^(m − m′)，换到新的基准上，再加上 e^(x − m′)。读完，m 是读过的这些数的最大值，s 是以它为基准的指数和。这叫在线 softmax（online softmax），出自 Milakov 和 Gimelshein 的论文 [Online normalizer calculation for softmax](https://arxiv.org/abs/1805.02867)。
+前两遍能合成一遍。边读边记两个数：见过的最大值 $m$，以 $m$ 为基准的指数和 $s = \sum e^{x - m}$。新来一个数 $x$，最大值变成 $m' = \max(m, x)$；旧的 $s$ 乘上 $e^{m - m'}$，换到新的基准上，再加上 $e^{x - m'}$。读完，$m$ 是读过的这些数的最大值，$s$ 是以它为基准的指数和。这叫在线 softmax（online softmax），出自 Milakov 和 Gimelshein 的论文 [Online normalizer calculation for softmax](https://arxiv.org/abs/1805.02867)。
 
-组里合的时候也要换基准：先合出整行的最大值，每份 s 换到这个基准上，再加起来。HIP 版每个线程记一份，最后在组里合；Triton 版每读一段，先用 `tl.max`、`tl.sum` 合出这一段的，再并进整个 program 的那一份。第二遍写输出，一共读两遍。
+组里合的时候也要换基准：先合出整行的最大值，每份 $s$ 换到这个基准上，再加起来。HIP 版每个线程记一份，最后在组里合；Triton 版每读一段，先用 `tl.max`、`tl.sum` 合出这一段的，再并进整个 program 的那一份。第二遍写输出，一共读两遍。
 
 ```hip route=hip online --preset rows_f32 --entry online
 __global__ void online(const float* x, float* out, int rows, int cols) {
@@ -168,9 +168,9 @@ rounds.add({"online": lambda: online(x), "torch": lambda: torch.softmax(x, dim=-
 
 ### 只读一遍
 
-一行 4096 个数，HIP 版一组 256 个线程，每个线程拿 16 个；Triton 版 BLOCK 取 4096，一个 program 一次读完整行。这些数读进来就留在寄存器里，最大值、指数和、输出都从寄存器里算，不再回显存读。只读一遍、写一遍，就是最少要搬的字节。
+一行 4096 个数，HIP 版一组 256 个线程，每个线程拿 16 个；Triton 版 `BLOCK` 取 4096，一个 program 一次读完整行。这些数读进来就留在寄存器里，最大值、指数和、输出都从寄存器里算，不再回显存读。只读一遍、写一遍，就是最少要搬的字节。
 
-`one_read` 改标了 TODO 的地方：一是先减最大值；二是一行里没有数的位置填 -∞，取最大值时不算它，取指数是 0。HIP 版一行不到 16 × block 个数时有空位，-∞ 写成 `-INFINITY`；Triton 版 BLOCK 是不小于列数的 2 的幂，列数不是 2 的幂时有空位，-∞ 写成 `float("-inf")`。
+`one_read` 改标了 TODO 的地方：一是先减最大值；二是一行里没有数的位置填 $-\infty$，取最大值时不算它，取指数是 0。HIP 版一行不到 $16 \times \mathrm{block}$ 个数时有空位，$-\infty$ 写成 `-INFINITY`；Triton 版 `BLOCK` 是不小于列数的 2 的幂，列数不是 2 的幂时有空位，$-\infty$ 写成 `float("-inf")`。
 
 ```hip route=hip one_read --preset rows_f32 --entry one_read
 __global__ void one_read(const float* x, float* out, int rows, int cols) {
@@ -218,11 +218,11 @@ checks = hg.check(lambda v, out: one_read(shifted(v), out=out, **config),
                   lambda v: torch.softmax(shifted(v), dim=-1), shapes, guard=True)
 ```
 
-看输出里的 ✓ 和 ✗：七种形状全 ✓，才拿得到 ★1。TODO 原样时，第一行加了 1000，e¹⁰⁰⁰ 是 inf，七种都 ✗。只减了最大值、空位还填 0 时也有好几种 ✗：减 1000 的那一行，填进去的 0 成了最大值。改好以后，重新运行 `one_read` 那个单元和这个单元。
+看输出里的 ✓ 和 ✗：七种形状全 ✓，才拿得到 ★1。TODO 原样时，第一行加了 1000，$e^{1000}$ 是 inf，七种都 ✗。只减了最大值、空位还填 0 时也有好几种 ✗：减 1000 的那一行，填进去的 0 成了最大值。改好以后，重新运行 `one_read` 那个单元和这个单元。
 
 ### 和 torch 比
 
-★2、★3 在 16384 × 4096 上和 `torch.softmax` 比。带宽都按读一遍 x、写一遍结果算，两边字节数一样，耗时之比就是有效带宽之比。
+★2、★3 在 16384 × 4096 上和 `torch.softmax` 比。带宽都按读一遍 $x$、写一遍结果算，两边字节数一样，耗时之比就是有效带宽之比。
 
 ```python
 out = torch.empty_like(x)
@@ -231,7 +231,7 @@ result = hg.compare({"torch": lambda: torch.softmax(x, dim=-1), "mine": lambda: 
 metrics = result.metrics("mine")
 ```
 
-看「相对 torch」那一列：mine 那一行不小于 0.8 才有 ★2，不小于 1 才有 ★3，也就是比 torch 快。不够快就换配置：HIP 版把 `config` 的 block 改成 512 或 1024（这时每个线程只用得上 8 个或 4 个位置，可以把 kernel 里的 16 改小再编译）；Triton 版把 num_warps 改成 8 或 16。改完，校验和这个单元都重新运行。
+看「相对 torch」那一列：mine 那一行不小于 0.8 才有 ★2，不小于 1 才有 ★3，也就是比 torch 快。不够快就换配置：HIP 版把 `config` 的 block 改成 512 或 1024（这时每个线程只用得上 8 个或 4 个位置，可以把 kernel 里的 16 改小再编译）；Triton 版把 `num_warps` 改成 8 或 16。改完，校验和这个单元都重新运行。
 
 ## 交成绩
 
@@ -239,6 +239,6 @@ metrics = result.metrics("mine")
 
 ## 练习
 
-1. 行短的时候，一行交给一个 wave：`y = shifted(torch.randn(262144, 256, device="cuda"))`，一样是 2²⁶ 个数，每行 256 个。`wave = hg.device_card()["wave"]`，再新开一个记录本 `short = hg.rounds(torch.softmax(y, dim=-1), bytes_moved=8 * y.numel(), rtol=1.3e-6, atol=1e-5)`。HIP 版记 `short.add({"block": lambda: one_read(y), "wave": lambda: one_read(y, block=wave)})`：一组 256 个线程时，每个线程只分到 1 个数，一组一个 wave（32 个线程）时分到 8 个；一组只有一个 wave，`block_max`、`block_sum` 只剩 wave 内交换，不用等别的 wave。Triton 版第二轮写 `one_read(y, num_warps=1)`，一个 program 只派一个 wave。哪个快？
-2. 行太长，寄存器放不下：`z = shifted(torch.randn(256, 262144, device="cuda"))`，每行 26 万个数，一行 1 MiB。HIP 版的 `one_read` 一行最多 16 × 1024 个数；Triton 版的 BLOCK 要取 262144，寄存器装不下，不要试。`three_pass`、`online` 多长的行都能算：新开一个记录本，记 three_pass、online 和 torch 三轮（写法同上一题）。online 比 three_pass 快多少？和 16384 × 4096 时比，差距变大了吗？这时一组一行，一行是 1 MiB，几百行同时在读，后两遍还能在缓存里找到吗？
-3. 换个结尾：log_softmax(x) = x − m − ln s，m、s 还是那两个数，只换最后一步。照 `one_read` 写一个 `one_read_log`（HIP 版最后一步写 `v[k] - m - logf(s)`，Triton 版写 `x - m - tl.log(tl.sum(e, axis=0))`），用 `hg.check` 和 `torch.log_softmax(shifted(v), dim=-1)` 比。再算一下先 softmax 再取对数：`t = torch.tensor([0.0, -200.0])`，`torch.log(torch.softmax(t, dim=0))` 和 `torch.log_softmax(t, dim=0)` 的第二个数各是多少？为什么不一样？
+1. 行短的时候，一行交给一个 wave：`y = shifted(torch.randn(262144, 256, device="cuda"))`，一样是 $2^{26}$ 个数，每行 256 个。`wave = hg.device_card()["wave"]`，再新开一个记录本 `short = hg.rounds(torch.softmax(y, dim=-1), bytes_moved=8 * y.numel(), rtol=1.3e-6, atol=1e-5)`。HIP 版记 `short.add({"block": lambda: one_read(y), "wave": lambda: one_read(y, block=wave)})`：一组 256 个线程时，每个线程只分到 1 个数，一组一个 wave（32 个线程）时分到 8 个；一组只有一个 wave，`block_max`、`block_sum` 只剩 wave 内交换，不用等别的 wave。Triton 版第二轮写 `one_read(y, num_warps=1)`，一个 program 只派一个 wave。哪个快？
+2. 行太长，寄存器放不下：`z = shifted(torch.randn(256, 262144, device="cuda"))`，每行 26 万个数，一行 1 MiB。HIP 版的 `one_read` 一行最多 16 × 1024 个数；Triton 版的 `BLOCK` 要取 262144，寄存器装不下，不要试。`three_pass`、`online` 多长的行都能算：新开一个记录本，记 three_pass、online 和 torch 三轮（写法同上一题）。online 比 three_pass 快多少？和 16384 × 4096 时比，差距变大了吗？这时一组一行，一行是 1 MiB，几百行同时在读，后两遍还能在缓存里找到吗？
+3. 换个结尾：$\ln \operatorname{softmax}(x) = x - m - \ln s$，$m$、$s$ 还是那两个数，只换最后一步。照 `one_read` 写一个 `one_read_log`（HIP 版最后一步写 `v[k] - m - logf(s)`，Triton 版写 `x - m - tl.log(tl.sum(e, axis=0))`），用 `hg.check` 和 `torch.log_softmax(shifted(v), dim=-1)` 比。再算一下先 softmax 再取对数：`t = torch.tensor([0.0, -200.0])`，`torch.log(torch.softmax(t, dim=0))` 和 `torch.log_softmax(t, dim=0)` 的第二个数各是多少？为什么不一样？

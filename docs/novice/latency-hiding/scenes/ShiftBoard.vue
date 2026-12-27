@@ -13,6 +13,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } f
 import HintLadder from '@kit/HintLadder.vue'
 import Knob from '@kit/Knob.vue'
 import { buildRequest } from '@kit/sandbox/run.ts'
+import RichText from '@kit/RichText.vue'
 import { createSimClient, type SimClient } from '@sim/client.ts'
 import type { RunResult } from '@sim/lockstep.ts'
 import { useChallenge } from '@course/useChallenge.ts'
@@ -130,7 +131,7 @@ const boardLabel = computed(() => {
       <Knob v-model="each" label="每人加几个" code="m" :options="EACHES" unit=" 个" />
       <Knob v-model="vgprs" label="每个线程用的寄存器" :options="VGPRS" unit=" 个" />
     </div>
-    <p class="sb__cover" aria-live="polite">{{ cover }}</p>
+    <p class="sb__cover" aria-live="polite"><RichText :text="cover" /></p>
 
     <LaunchCode :plan="plan" />
     <SeatChart :vgprs="vgprs" />
@@ -139,7 +140,7 @@ const boardLabel = computed(() => {
       <button type="button" class="sb-button is-primary" :disabled="running" @click="runOnce">运行</button>
       <button type="button" class="sb-button" @click="reset">重置派法</button>
     </div>
-    <p class="sb__status" role="status">{{ status }}</p>
+    <p class="sb__status" role="status"><RichText :text="status" /></p>
 
     <SimdTimeline v-if="board" :schedule="board" :scale="CYCLES_BY_WAVES[1]" :label="boardLabel" />
 

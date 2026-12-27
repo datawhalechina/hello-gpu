@@ -10,6 +10,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { msText, sig } from '../../roofline/roofline.ts'
 import { usePeak } from '../../roofline/scenes/usePeak.ts'
 import { ratioText, trafficBytes } from '../../fusion/fusion.ts'
@@ -46,17 +47,17 @@ const readout = computed(() => {
   const vs = ratioText(torch.bytes / start.bytes)
   switch (op.value) {
     case 'bias_gelu':
-      return `起点读 x、b，写 out 各一遍，搬的字节已经是最少的：按字节估，「相对 torch」是 ${vs}。可它的 GELU 按 double 算，`
+      return `起点读 $x$、$b$，写 \`out\` 各一遍，搬的字节已经是最少的：按字节估，「相对 torch」是 ${vs}。可它的 GELU 按 double 算，`
         + '慢在运算上，字节估不出来：这一版比 torch 快还是慢，看 Notebook 表里「相对 torch」那一列。'
     case 'softmax':
       return cached.value
         ? `后两遍读的是这一组刚读过的那一行（16 KB），要是还在缓存里，起点只从显存搬 ${trafficBytes(start.bytes)}，和 torch 一样多：`
           + '差距落在从缓存再读两遍上，要在真卡上量。'
-        : `three_pass 读三遍 x：最大值、指数和、写输出各一遍。三遍都从显存读，一共 ${trafficBytes(start.bytes)}，按字节估只有 torch 的 ${vs}。`
+        : `three_pass 读三遍 $x$：最大值、指数和、写输出各一遍。三遍都从显存读，一共 ${trafficBytes(start.bytes)}，按字节估只有 torch 的 ${vs}。`
     case 'rms_norm':
       return cached.value
         ? `第二遍读的是这一组刚读过的那一行，要是还在缓存里，起点只从显存搬 ${trafficBytes(start.bytes)}，和 torch 差不多：差距落在从缓存再读一遍上。`
-        : `rms_two 读两遍 x：平方和一遍、写输出一遍。两遍都从显存读，一共 ${trafficBytes(start.bytes)}，按字节估是 torch 的 ${vs}。`
+        : `rms_two 读两遍 $x$：平方和一遍、写输出一遍。两遍都从显存读，一共 ${trafficBytes(start.bytes)}，按字节估是 torch 的 ${vs}。`
   }
   return ''
 })
@@ -70,12 +71,12 @@ const readout = computed(() => {
       <span class="fb__tag">{{ peak.source === 'spec' ? '示意' : '按峰值算' }}</span>
     </header>
     <p class="fb__rules">
-      同 Notebook 的 <code translate="no">task.check(start)</code>、<code translate="no">task.compare(start)</code>：先过七种形状，过了才在 {{ TIMING_SHAPE }} 上和 torch、拷贝一起计时。读写显存照代码数，最快多久按峰值带宽算，「相对 torch」是 torch 搬的 ÷ 这一行搬的。
+      同 Notebook 的 <code translate="no">task.check(start)</code>、<code translate="no">task.compare(start)</code>：先过七种形状，过了才在 {{ TIMING_SHAPE }} 上和 torch、拷贝一起计时。读写显存照代码数，最快多久按峰值带宽算，「相对 torch」是 <RichText text="$\text{torch 搬的} / \text{这一行搬的}$。" />
     </p>
 
     <div class="fb__knobs">
       <Knob label="算子" code="OP" :options="OP_OPTIONS" v-model="op" />
-      <Knob label="起点后几遍读 x" mode="switch" on="在缓存里" off="从显存读" :disabled="!rereads" v-model="cached" />
+      <Knob label="起点后几遍读 $x$" mode="switch" on="在缓存里" off="从显存读" :disabled="!rereads" v-model="cached" />
     </div>
 
     <ol class="ss__steps">
@@ -85,7 +86,7 @@ const readout = computed(() => {
       </li>
       <li class="ss__step">
         <span class="ss__num" aria-hidden="true">2</span>
-        <span class="ss__step-text"><strong>计时</strong>：对比表三行，起点从显存读 x {{ rows[1].xReads }} 遍。</span>
+        <span class="ss__step-text"><strong>计时</strong>：对比表三行，起点从显存读 <RichText text="$x$" /> {{ rows[1].xReads }} 遍。</span>
       </li>
     </ol>
 
@@ -99,7 +100,7 @@ const readout = computed(() => {
           <span class="ss__fill" :style="{ width: row.width }" />
         </span>
         <dl class="ss__nums">
-          <div><dt>读 x</dt><dd>{{ row.xReads }} 遍</dd></div>
+          <div><dt>读 <RichText text="$x$" /></dt><dd>{{ row.xReads }} 遍</dd></div>
           <div><dt>读写显存</dt><dd>{{ trafficBytes(row.bytes) }}</dd></div>
           <div><dt>最快</dt><dd>{{ row.ms }}</dd></div>
           <div><dt>相对 torch（按字节）</dt><dd>{{ row.vsTorch }}</dd></div>
@@ -107,7 +108,7 @@ const readout = computed(() => {
       </li>
     </ol>
 
-    <p class="fb__readout" aria-live="polite">{{ readout }}</p>
+    <p class="fb__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="fb__verdict">起点对，所以计时；它也是挑战里 Agent 的起点。你的版本「相对 torch」不小于 1 只是最起码的，报告还要看快出的幅度够不够大。</p>
     <p class="fb__note">
       按 {{ sig(peak.gbps) }} GB/s 的峰值带宽算，只算搬数据，没算启动和计算。{{ !rereads ? '这个算子的起点只读一遍 x，开关不起作用。' : '' }}真卡上量的在 Notebook 的对比表里：参考记录（RX 9070 XT）里 torch {{ START_MS[op].torch }} ms，起点 {{ START_MS[op].start }} ms（Triton 路线的起点 {{ START_MS[op].tritonStart }} ms），拷贝 {{ START_MS[op].copy }} ms。

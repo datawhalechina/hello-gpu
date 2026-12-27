@@ -9,6 +9,7 @@
 import { computed, ref, useId } from 'vue'
 import { withBase } from 'vitepress'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { stageById } from '@course/outline.ts'
 import { msText, sig } from '../../roofline/roofline.ts'
 import { usePeak } from '../../roofline/scenes/usePeak.ts'
@@ -59,16 +60,16 @@ const readout = computed(() => {
   const times = (a: number, b: number) => `${ratioText(a / b)} 倍`
   switch (upto.value) {
     case 'steps':
-      return `第 1 轮：照公式分步写，${steps.kernels} 个 kernel 一个接一个，中间结果 p、t 和 x 一样大，进出显存。一共 ${trafficBytes(steps.bytes)}，`
+      return `第 1 轮：照公式分步写，${steps.kernels} 个 kernel 一个接一个，中间结果 \`p\`、\`t\` 和 \`x\` 一样大，进出显存。一共 ${trafficBytes(steps.bytes)}，`
         + `按峰值带宽最快 ${msText(fastestMs(steps.bytes, peak.value.gbps))}。Notebook 表里的带宽按最少要搬的 ${trafficBytes(roundsBytesMoved())} 算，`
         + `steps 实际搬的是它的 ${times(steps.bytes, roundsBytesMoved())}。`
     case 'two_pass': {
-      const common = `第 2 轮：${steps.kernels} 个算子合成一个 kernel。r 每行一个数，组里合好发给每个线程，不进显存；中间结果也都没了。`
+      const common = `第 2 轮：${steps.kernels} 个算子合成一个 kernel。\`r\` 每行一个数，组里合好发给每个线程，不进显存；中间结果也都没了。`
       if (cached.value) {
         return `${common}第二遍读的是这一组刚读过的那一行，还在缓存里，不回显存：一共 ${trafficBytes(two.bytes)}，按字节算比 steps 快 ${times(steps.bytes, two.bytes)}。`
       }
       const hit = roundPlan('two_pass', true)
-      return `${common}x 读两遍、y 写一遍，一共 ${trafficBytes(two.bytes)}：按字节算比 steps 快 ${times(steps.bytes, two.bytes)}。`
+      return `${common}\`x\` 读两遍、\`y\` 写一遍，一共 ${trafficBytes(two.bytes)}：按字节算比 steps 快 ${times(steps.bytes, two.bytes)}。`
         + `第二遍要是在缓存里，只搬 ${trafficBytes(hit.bytes)}，快 ${times(steps.bytes, hit.bytes)}。Notebook 表里「比上一轮快」落在哪？`
     }
     case 'one_read':
@@ -76,9 +77,9 @@ const readout = computed(() => {
         return `第 3 轮：整行读进寄存器，第二遍从寄存器里拿。two_pass 的第二遍本来就在缓存里，两轮搬的一样多（${trafficBytes(one.bytes)}）：`
           + '省下的只是从缓存再读一遍的时间。'
       }
-      return `第 3 轮：整行读进寄存器，第二遍从寄存器里拿，x 只读一遍：一共 ${trafficBytes(one.bytes)}，按字节算比 two_pass 快 ${times(two.bytes, one.bytes)}。`
+      return `第 3 轮：整行读进寄存器，第二遍从寄存器里拿，\`x\` 只读一遍：一共 ${trafficBytes(one.bytes)}，按字节算比 two_pass 快 ${times(two.bytes, one.bytes)}。`
     case 'torch':
-      return `第 4 轮：F.rms_norm 在 GPU 上也是一个 kernel（_fused_rms_norm），计数器数出 ${trafficBytes(torch.bytes)}，只比最少要搬的多写每行一个 rstd。`
+      return `第 4 轮：\`F.rms_norm\` 在 GPU 上也是一个 kernel（\`_fused_rms_norm\`），计数器数出 ${trafficBytes(torch.bytes)}，只比最少要搬的多写每行一个 rstd。`
         + 'one_read 离它还差多少，看 Notebook 表里最后两行。'
   }
 })
@@ -97,7 +98,7 @@ const readout = computed(() => {
 
     <div class="nr__knobs">
       <Knob label="记到第几轮" code="rounds.add" :options="OPTIONS" v-model="upto" />
-      <Knob label="two_pass 第二遍读 x" mode="switch" on="在缓存里" off="回显存" v-model="cached" />
+      <Knob label="two_pass 第二遍读 `x`" mode="switch" on="在缓存里" off="回显存" v-model="cached" />
       <p class="nr__source">
         <span>{{ source }}</span>
         <button v-if="hasMine" type="button" class="nr__switch" @click="showReference = !showReference">
@@ -120,7 +121,7 @@ const readout = computed(() => {
         </span>
         <dl class="nr__nums">
           <div><dt>kernel</dt><dd>{{ row.plan.kernels }} 个</dd></div>
-          <div><dt>读 x</dt><dd>{{ row.plan.xReads }} 遍</dd></div>
+          <div><dt>读 <code translate="no">x</code></dt><dd>{{ row.plan.xReads }} 遍</dd></div>
           <div><dt>读写显存</dt><dd>{{ trafficBytes(row.plan.bytes) }}</dd></div>
           <div><dt>最快</dt><dd>{{ row.ms }}</dd></div>
           <div><dt>比上一轮快</dt><dd>{{ row.faster }}</dd></div>
@@ -128,9 +129,9 @@ const readout = computed(() => {
       </li>
     </ol>
 
-    <p class="nr__readout" aria-live="polite">{{ readout }}</p>
-    <p class="nr__verdict">融合把统计量和中间结果都留在了组里，剩下要搬的只有读 x、写 y。两轮差几倍，先拿字节之比估一个上限，再看 Notebook 量到多少。</p>
-    <p class="nr__note">最快多久只按搬的字节算，没算启动和计算，也没扣掉缓存截住的读写。峰值是拷贝测的，不是上限：Notebook 量到的可能慢一些，也可能快一点。w 只有 16.4 KB，每组都读它，按一遍算。横条按 steps 那一轮定长短。</p>
+    <p class="nr__readout" aria-live="polite"><RichText :text="readout" /></p>
+    <p class="nr__verdict">融合把统计量和中间结果都留在了组里，剩下要搬的只有读 <code translate="no">x</code>、写 <code translate="no">y</code>。两轮差几倍，先拿字节之比估一个上限，再看 Notebook 量到多少。</p>
+    <p class="nr__note">最快多久只按搬的字节算，没算启动和计算，也没扣掉缓存截住的读写。峰值是拷贝测的，不是上限：Notebook 量到的可能慢一些，也可能快一点。<code translate="no">w</code> 只有 16.4 KB，每组都读它，按一遍算。横条按 steps 那一轮定长短。</p>
   </section>
 </template>
 

@@ -127,8 +127,8 @@ export const BEST_GUARD = 'g < R * C'
 /** 两种排法：顺着 a 排，第 g 个线程读 a[g]；顺着 b 排，第 g 个线程写 b[g]。只差 r、c 两行。 */
 export type Order = 'a' | 'b'
 export const ORDERS: readonly { value: Order; label: string }[] = [
-  { value: 'a', label: '顺着 a 排' },
-  { value: 'b', label: '顺着 b 排' },
+  { value: 'a', label: '顺着 `a` 排' },
+  { value: 'b', label: '顺着 `b` 排' },
 ]
 export const ORDER_DECODE: Record<Order, Record<Lang, { r: string; c: string }>> = {
   a: { hip: { r: 'g / C', c: 'g % C' }, python: { r: 'g // C', c: 'g % C' } },
@@ -168,15 +168,15 @@ export function launchLine(lang: Lang): string {
 const [WIDE, TALL] = VARIANT_SHAPES
 
 export const STAR_LABELS = [
-  `b 正好是 a 的转置：${SIZE} 个数都搬到了对的位置`,
-  '没有线程读写到 a、b 外面',
+  `\`b\` 正好是 \`a\` 的转置：${SIZE} 个数都搬到了对的位置`,
+  '没有线程读写到 `a`、`b` 外面',
   `换成 ${WIDE.rows} 行 ${WIDE.cols} 列、${TALL.rows} 行 ${TALL.cols} 列的矩阵，同一份代码照样成立`,
 ] as const
 
 export const HINTS: Hints = {
-  direction: 'a 一行有 C 个数。第 g 个数前面有几整行？它在这一行里排第几？',
-  location: `看 r、c 两行：一行有几个数，就拿 g 除以几。a 一行有 C 个数，不是 R 个。再看条件：派了 ${THREADS} 个线程，只有 R × C 个数。`,
-  answer: `r 写成 g / C，c 写成 g % C（Python 风格写 g // C），条件写成 ${BEST_GUARD}。也可以顺着 b 排：r 写成 g % R，c 写成 g / R。`,
+  direction: '`a` 一行有 `C` 个数。第 `g` 个数前面有几整行？它在这一行里排第几？',
+  location: `看 \`r\`、\`c\` 两行：一行有几个数，就拿 \`g\` 除以几。\`a\` 一行有 \`C\` 个数，不是 \`R\` 个。再看条件：派了 ${THREADS} 个线程，只有 $R \\times C$ 个数。`,
+  answer: `\`r\` 写成 \`g / C\`，\`c\` 写成 \`g % C\`（Python 风格写 \`g // C\`），条件写成 \`${BEST_GUARD}\`。也可以顺着 \`b\` 排：\`r\` 写成 \`g % R\`，\`c\` 写成 \`g / R\`。`,
 }
 
 // ── 判定 ─────────────────────────────────────────────────────────────────
@@ -269,13 +269,13 @@ export function checkTranspose(run: SandboxRun, shape: Shape): TransposeCheck {
 }
 
 function who(m: Move): string {
-  return `block ${m.block} 的 ${m.thread} 号线程（g = ${m.g}）`
+  return `block ${m.block} 的 ${m.thread} 号线程（\`g = ${m.g}\`）`
 }
 
 /** 「读到了 a 外面（a[288]，模拟器里读到 0），又写进了 b[9]」：这个线程搬了什么。 */
 function moveText(m: Move, size: number): string {
-  const read = m.from >= 0 && m.from < size ? `读的是 a[${m.from}]` : `读到了 a 外面（a[${m.from}]，模拟器里读到 0）`
-  const write = m.to >= 0 && m.to < size ? `写进了 b[${m.to}]` : `写到了 b 外面（b[${m.to}]）`
+  const read = m.from >= 0 && m.from < size ? `读的是 \`a[${m.from}]\`` : `读到了 \`a\` 外面（\`a[${m.from}]\`，模拟器里读到 0）`
+  const write = m.to >= 0 && m.to < size ? `写进了 \`b[${m.to}]\`` : `写到了 \`b\` 外面（\`b[${m.to}]\`）`
   return `${read}，又${write}`
 }
 
@@ -283,7 +283,7 @@ function moveText(m: Move, size: number): string {
 function slotText(k: number, { rows, cols }: Shape): string {
   const row = Math.floor(k / rows)
   const col = k % rows
-  return `b[${k}]（b 的第 ${row} 行第 ${col} 列）该放 a 第 ${col} 行第 ${row} 列的数 a[${col * cols + row}] = ${col * cols + row + 1}`
+  return `\`b[${k}]\`（\`b\` 的第 ${row} 行第 ${col} 列）该放 \`a\` 第 ${col} 行第 ${row} 列的数 \`a[${col * cols + row}] = ${col * cols + row + 1}\``
 }
 
 /**
@@ -303,26 +303,26 @@ function wrongText(run: SandboxRun, c: TransposeCheck): ChallengeError {
     `没人搬的位置：${c.uncovered.length} 个；被不止一个线程搬的位置：${c.doubled.length} 个`,
     `读写到 a、b 外面的线程：${c.outside.length} 个`,
   ].join('\n')
-  const symptom = `b 里有 ${c.wrong.length} 个数不对：比如 ${slotText(k, c.shape)}，运行后是 ${c.values[k]}。`
+  const symptom = `\`b\` 里有 ${c.wrong.length} 个数不对：比如 ${slotText(k, c.shape)}，运行后是 ${c.values[k]}。`
 
   if (c.strays.length) {
     const s = c.strays[0]
     const decode = c.strays.some((m) => m.g < c.size)
     return {
       symptom,
-      cause: `有的线程算出的行、列超出了 a：比如 ${who(s)}算出 r = ${s.r}、c = ${s.c}，可 a 只有 ${rows} 行 ${cols} 列（r 是 0～${rows - 1}，c 是 0～${cols - 1}）。它${moveText(s, c.size)}。`,
+      cause: `有的线程算出的行、列超出了 \`a\`：比如 ${who(s)}算出 \`r = ${s.r}\`、\`c = ${s.c}\`，可 \`a\` 只有 ${rows} 行 ${cols} 列（\`r\` 是 0～${rows - 1}，\`c\` 是 0～${cols - 1}）。它${moveText(s, c.size)}。`,
       fix: decode
-        ? '换算行和列时，拿 g 除以「一行有几个数」：商是第几行，余数是这一行的第几个。a 一行有 C 个数，不是 R 个。'
-        : '写入前的条件要拦住多派的线程：g 从 0 到 R × C − 1 正好一个线程一个数，g 不小于 R × C 的线程什么都不做。',
+        ? '换算行和列时，拿 `g` 除以「一行有几个数」：商是第几行，余数是这一行的第几个。`a` 一行有 `C` 个数，不是 `R` 个。'
+        : '写入前的条件要拦住多派的线程：`g` 从 0 到 $R \\times C - 1$ 正好一个线程一个数，`g` 不小于 $R \\times C$ 的线程什么都不做。',
       raw,
     }
   }
   if (c.doubled.length && c.uncovered.length) {
     return {
       symptom,
-      cause: `每个线程算出的行、列都在 a 里，可有的数被好几个线程搬、有的没人搬：比如 b[${c.doubled[0]}] 被搬了不止一次，b[${c.uncovered[0]}] 没人搬。`
-        + '算出来的 r、c 覆盖不到 a 的每一行、每一列。',
-      fix: '第 g 个数的行和列，拿同一个除数去除（一行有几个数）：商是第几行，余数是这一行的第几个。',
+      cause: `每个线程算出的行、列都在 \`a\` 里，可有的数被好几个线程搬、有的没人搬：比如 \`b[${c.doubled[0]}]\` 被搬了不止一次，\`b[${c.uncovered[0]}]\` 没人搬。`
+        + '算出来的 `r`、`c` 覆盖不到 `a` 的每一行、每一列。',
+      fix: '第 `g` 个数的行和列，拿同一个除数去除（一行有几个数）：商是第几行，余数是这一行的第几个。',
       raw,
     }
   }
@@ -330,14 +330,14 @@ function wrongText(run: SandboxRun, c: TransposeCheck): ChallengeError {
     return {
       symptom,
       cause: `每个线程搬的数都放对了位置，可有 ${c.uncovered.length} 个位置没有线程搬：条件把该干活的线程拦在了外面。`,
-      fix: '条件只拦住 g 不小于 R × C 的线程。',
+      fix: '条件只拦住 `g` 不小于 $R \\times C$ 的线程。',
       raw,
     }
   }
   return {
     symptom,
-    cause: 'b 里这一格的数不是 a 转置过来的。',
-    fix: '只改 r、c 和条件三个空，搬的那一行保持原样：b[c * R + r] = a[r * C + c]。',
+    cause: '`b` 里这一格的数不是 `a` 转置过来的。',
+    fix: '只改 `r`、`c` 和条件三个空，搬的那一行保持原样：`b[c * R + r] = a[r * C + c]`。',
     raw,
   }
 }
@@ -347,14 +347,14 @@ function variantProblem(run: SandboxRun, shape: Shape): string | null {
   const c = checkTranspose(run, shape)
   const lead = `换成 ${shape.rows} 行 ${shape.cols} 列（派 ${run.launch.grid} 组、每组 ${run.launch.block} 个线程）再跑一次`
   if (!run.result.ok) return `${lead}，程序出错了：${run.result.error.message}`
-  const fixed = 'r、c 和条件里有没有写死的数？一行几个数用 C，一共几行用 R。'
+  const fixed = '`r`、`c` 和条件里有没有写死的数？一行几个数用 `C`，一共几行用 `R`。'
   if (!c.correct) {
     const error = wrongText(run, c)
-    return `${lead}，b 里有 ${c.wrong.length} 个数不对。${error.cause}${c.strays.length ? fixed : error.fix}`
+    return `${lead}，\`b\` 里有 ${c.wrong.length} 个数不对。${error.cause}${c.strays.length ? fixed : error.fix}`
   }
   if (c.outside.length) {
     const m = c.outside[0]
-    return `${lead}：${c.outside.length} 个线程读写到了 a、b 外面，比如 ${who(m)}${moveText(m, c.size)}。${fixed}`
+    return `${lead}：${c.outside.length} 个线程读写到了 \`a\`、\`b\` 外面，比如 ${who(m)}${moveText(m, c.size)}。${fixed}`
   }
   return null
 }
@@ -388,12 +388,12 @@ export function sideCars(events: readonly SimEvent[]): SideCars {
 
 /** 一句话：读 a、写 b 各搬了几车，哪一侧挨着、哪一侧跨行（模拟）。 */
 export function carsText(cars: SideCars): string {
-  const head = `读 a 一共搬了 ${cars.read} 车，写 b 搬了 ${cars.write} 车，理想情况下各 ${cars.readIdeal} 车（模拟）`
+  const head = `读 \`a\` 一共搬了 ${cars.read} 车，写 \`b\` 搬了 ${cars.write} 车，理想情况下各 ${cars.readIdeal} 车（模拟）`
   if (cars.read === cars.readIdeal && cars.write > cars.writeIdeal) {
-    return `${head}：小队读 a 挨着读，每次 ${cars.firstRead} 车；写 b 要跨行，每次 ${cars.firstWrite} 车。`
+    return `${head}：小队读 \`a\` 挨着读，每次 ${cars.firstRead} 车；写 \`b\` 要跨行，每次 ${cars.firstWrite} 车。`
   }
   if (cars.write === cars.writeIdeal && cars.read > cars.readIdeal) {
-    return `${head}：小队写 b 挨着写，每次 ${cars.firstWrite} 车；读 a 要跨行，每次 ${cars.firstRead} 车。`
+    return `${head}：小队写 \`b\` 挨着写，每次 ${cars.firstWrite} 车；读 \`a\` 要跨行，每次 ${cars.firstRead} 车。`
   }
   return `${head}。`
 }
@@ -416,13 +416,13 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
     const m = c.outside[0]
     const offByOne = c.outside.every((o) => o.g === c.size)
     const why = offByOne
-      ? '条件差了一个：g 等于 R × C 的线程也放进来了。最后一个数是第 R × C − 1 个，条件写 g < R * C。'
+      ? '条件差了一个：`g` 等于 $R \\times C$ 的线程也放进来了。最后一个数是第 $R \\times C - 1$ 个，条件写 `g < R * C`。'
       : c.outside.every((o) => o.r >= 0 && o.r < ROWS)
-        ? `这几个线程算出的 r 都在 0～${ROWS - 1} 里：拦它们要看 g，不能只看 r。`
-        : '写入前的条件要拦住 g 不小于 R × C 的线程。'
+        ? `这几个线程算出的 \`r\` 都在 0～${ROWS - 1} 里：拦它们要看 \`g\`，不能只看 \`r\`。`
+        : '写入前的条件要拦住 `g` 不小于 $R \\times C$ 的线程。'
     return {
       earned: [true, false, false],
-      next: `${SIZE} 个数都搬对了。可多派的 ${extra} 个线程里，有 ${c.outside.length} 个读写到了 a、b 外面：比如 ${who(m)}算出 r = ${m.r}、c = ${m.c}，${moveText(m, c.size)}。${why}`,
+      next: `${SIZE} 个数都搬对了。可多派的 ${extra} 个线程里，有 ${c.outside.length} 个读写到了 \`a\`、\`b\` 外面：比如 ${who(m)}算出 \`r = ${m.r}\`、\`c = ${m.c}\`，${moveText(m, c.size)}。${why}`,
     }
   }
   if (!others.length) return { earned: [true, true, false], next: `再换一种形状跑一次，才知道代码里有没有写死的数。${cars}` }
@@ -439,21 +439,21 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
 /** 结果上面那一行：b 搬对了多少（9 行 32 列那一次）。单步时只在最后一步写。 */
 export function placeText(result: RunResult | null): string {
   if (!result) return ''
-  if (!result.ok) return '程序没有跑完：b 停在出错那一刻的样子。'
+  if (!result.ok) return '程序没有跑完：`b` 停在出错那一刻的样子。'
   const shape = RUN_SHAPES[0]
   const b = result.arrays.b ?? []
   const wrong = b.flatMap((v, k) => (v === expectedAt(k, shape) ? [] : [k]))
-  if (!wrong.length) return `b 的 ${b.length} 个数都搬对了：b 的第 c 行第 r 列，正好是 a 的第 r 行第 c 列。`
+  if (!wrong.length) return `\`b\` 的 ${b.length} 个数都搬对了：\`b\` 的第 \`c\` 行第 \`r\` 列，正好是 \`a\` 的第 \`r\` 行第 \`c\` 列。`
   const k = wrong[0]
-  return `b 的 ${b.length} 个数：搬对了 ${b.length - wrong.length} 个，${wrong.length} 个不对。比如 b[${k}] 该是 ${expectedAt(k, shape)}，现在是 ${b[k]}。`
+  return `\`b\` 的 ${b.length} 个数：搬对了 ${b.length - wrong.length} 个，${wrong.length} 个不对。比如 \`b[${k}]\` 该是 ${expectedAt(k, shape)}，现在是 ${b[k]}。`
 }
 
 /** 题解里两种排法的那一句（03 第 1 节第 4 条：一句话解读）。 */
 export function orderText(order: Order, cars: SideCars): string {
   if (order === 'a') {
-    return `顺着 a 排：小队的 ${WAVE} 个线程读 a 的同一行，挨着读，每次 ${cars.firstRead} 车；写 b 时隔 ${ROWS} 个写一个，每次 ${cars.firstWrite} 车。`
+    return `顺着 \`a\` 排：小队的 ${WAVE} 个线程读 \`a\` 的同一行，挨着读，每次 ${cars.firstRead} 车；写 \`b\` 时隔 ${ROWS} 个写一个，每次 ${cars.firstWrite} 车。`
       + `一共 ${cars.read + cars.write} 车，理想 ${cars.readIdeal + cars.writeIdeal} 车（模拟）。`
   }
-  return `顺着 b 排：小队写 b 挨着写，每次 ${cars.firstWrite} 车；读 a 时要跨 ${ROWS} 行，每次 ${cars.firstRead} 车。`
+  return `顺着 \`b\` 排：小队写 \`b\` 挨着写，每次 ${cars.firstWrite} 车；读 \`a\` 时要跨 ${ROWS} 行，每次 ${cars.firstRead} 车。`
     + `一共 ${cars.read + cars.write} 车，理想 ${cars.readIdeal + cars.writeIdeal} 车（模拟）。`
 }

@@ -8,6 +8,7 @@ import {
   ARGS, BLANKS, BLOCK, CODE, LAUNCH, NO_WAIT, SYNC_CALL, VARIANTS, VARIANT_BLOCKS, checkScan, judge, prefixOf, roundsFor, scanArgs,
   scanBoard, stepStory, waitsFor,
 } from '../../docs/dungeon/prefix-sum/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 副本「前缀和入门」：64 个零件（合格 1、不合格 0）的前缀和，1 组 64 个线程在货架上每轮隔的格数翻倍。
@@ -58,7 +59,7 @@ test('原样运行：取完不等，小队 1 取到小队 0 这一轮已经加�
   assert.deepEqual([c.wrong.length, c.wrong[0], c.waits, c.rounds], [31, 32, waitsFor(BLOCK), roundsFor(BLOCK)])
   const r = c.races.stale[0]
   assert.deepEqual([r.index, r.first.thread, r.first.op, r.second.thread, r.second.op], [31, 31, 'write', 32, 'read'])
-  assert.match(verdict.error.symptom, /out\[32\] 应该是 23，运行后是 36。线程 32 在第 1 轮取第 31 格的时候，线程 31 这一轮已经把左边的数加进去了/)
+  assert.match(textOf(verdict.error.symptom), /out\[32\] 应该是 23，运行后是 36。线程 32 在第 1 轮取第 31 格的时候，线程 31 这一轮已经把左边的数加进去了/)
   assert.match(verdict.error.cause, /线程 31 在小队 0，模拟器让它先走完这一轮，小队 1 才来取/)
   assert.match(verdict.error.fix, /取完、放之前同步一次/)
 })
@@ -69,7 +70,7 @@ test('★1：取之前、取完都等，out 都对，可每支小队等了 19 �
   const c = checkScan(runs[0])
   assert.deepEqual(c.values, prefixOf(BLOCK))
   assert.deepEqual([c.waits, c.rounds], [1 + 3 * roundsFor(BLOCK), roundsFor(BLOCK)])
-  assert.match(verdict.next, /out\[63\] = 46。每支小队等了 19 次，只要等 13 次：取之前那一次是多余的/)
+  assert.match(textOf(verdict.next), /out\[63\] = 46。每支小队等了 19 次，只要等 13 次：取之前那一次是多余的/)
 })
 
 test('★2：只在取完、放之前等，每支小队 13 次；终点写死 64，换成每组 128 个线程只走 6 轮，out[64] 起都少加了', () => {
@@ -78,7 +79,7 @@ test('★2：只在取完、放之前等，每支小队 13 次；终点写死 64
   assert.equal(checkScan(runs[0]).waits, waitsFor(BLOCK))
   const big = checkScan(runs[1])
   assert.deepEqual([big.block, big.rounds, big.wrong.length, big.wrong[0]], [128, 6, 64, 64])
-  assert.match(verdict.next, /换成每组 128 个线程再跑一次，out 有 64 个数不对：比如 out\[64\].*终点是不是写死了/)
+  assert.match(textOf(verdict.next), /换成每组 128 个线程再跑一次，out 有 64 个数不对：比如 out\[64\].*终点是不是写死了/)
   // 每组 32 个线程时多走一轮：数对，可多等两次
   const small = checkScan(runs[2])
   assert.deepEqual([small.wrong.length, small.rounds, small.waits], [0, 6, waitsFor(32) + 2])
@@ -99,7 +100,7 @@ test('★3：终点写 blockDim.x，三种派法都对、都不多等（64、128
 test('终点写 128：多走一轮（s = 64 那一轮没有线程要取），只有一颗星；写 32：只走 5 轮，out[32] 起少加了，没过', () => {
   const extra = attempt({ ...FIXED, stop: '128' })
   assert.deepEqual(extra.verdict.earned, [true, false, false])
-  assert.match(extra.verdict.next, /多走了 1 轮：s = 64 那一轮，t 都小于 s，没有线程要取/)
+  assert.match(textOf(extra.verdict.next), /多走了 1 轮：s = 64 那一轮，t 都小于 s，没有线程要取/)
 
   const short = attempt({ ...FIXED, stop: '32' })
   assert.deepEqual(short.verdict.earned, [false, false, false])

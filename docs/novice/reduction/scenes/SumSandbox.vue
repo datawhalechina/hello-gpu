@@ -11,6 +11,7 @@
 import { computed, onMounted, ref } from 'vue'
 import Sandbox from '@kit/Sandbox.vue'
 import { lazy } from '@kit/lazy.ts'
+import RichText from '@kit/RichText.vue'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
 import {
@@ -64,14 +65,14 @@ onMounted(() => {
           <span class="ss__launch-label">启动时这样写：</span>
           <code translate="no">{{ line }}</code>
         </p>
-        <p class="ss__note">a 里 {{ SUM_N }} 个数，a[j] = j + 1，加起来是 {{ SUM_TOTAL }}；out 只有 1 格，一开始是 0。派 {{ SUM_LAUNCH.grid }} 组，每组 {{ SUM_LAUNCH.block }} 个线程。点「运行」以后，同一份代码还会换成 {{ VARIANT_LAUNCH.grid }} 组、每组 {{ VARIANT_LAUNCH.block }} 个线程，再跑一次（第三颗星看它）。</p>
+        <p class="ss__note"><code>a</code> 里 {{ SUM_N }} 个数，<code>a[j] = j + 1</code>，加起来是 {{ SUM_TOTAL }}；<code>out</code> 只有 1 格，一开始是 0。派 {{ SUM_LAUNCH.grid }} 组，每组 {{ SUM_LAUNCH.block }} 个线程。点「运行」以后，同一份代码还会换成 {{ VARIANT_LAUNCH.grid }} 组、每组 {{ VARIANT_LAUNCH.block }} 个线程，再跑一次（第三颗星看它）。</p>
       </div>
     </template>
     <template #result="{ result, step, runs, source, jumpStep, stepList }">
       <div class="ss__result">
         <div v-if="runs.length && !step" class="ss__runs-bar">
           <ul class="ss__runs">
-            <li v-for="(run, k) in runs" :key="k">{{ runSummary(run) }}<span v-if="k > 0" class="ss__runs-tag">（第三颗星看这一次）</span></li>
+            <li v-for="(run, k) in runs" :key="k"><RichText :text="runSummary(run)" /><span v-if="k > 0" class="ss__runs-tag">（第三颗星看这一次）</span></li>
           </ul>
           <div v-if="runs.length > 1" class="ss__run-tabs" role="group" aria-label="切换查看哪一次运行">
             <button

@@ -10,6 +10,8 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
+import { plainText } from '@course/richText.ts'
 import {
   ARCH, HIP_BLOCK, HIP_BOUNDS, HIP_CS, HIP_WAVES_PER_GROUP, LANES, LIMITER_NAMES, LOADCNT_MAX, MAX_VGPRS, SIMDS_PER_WGP,
   THREADS_PER_GROUP, TRITON_BLOCKS, TRITON_STAGES, TRITON_WARPS, VGPRS_PER_SIMD, VGPR_GRANULE, WAVE_SLOTS, boundsText,
@@ -38,8 +40,8 @@ const needed = computed(() => neededOf(row.value))
 const spilledRegs = computed(() => needed.value - row.value.vgpr)
 
 const configText = computed(() => (props.route === 'hip'
-  ? `C = ${c.value}，${boundsText(bounds.value)}`
-  : `BLOCK = ${block.value}，num_warps = ${warps.value}，num_stages = ${stages.value}`))
+  ? `$C = ${c.value}$，${boundsText(bounds.value)}`
+  : `\`BLOCK = ${block.value}\`，\`num_warps = ${warps.value}\`，\`num_stages = ${stages.value}\``))
 
 /** 预算为什么是这个数：一组最多的 wave 平均分到一个 WGP 的 4 条 SIMD，每条都要住得下（hipBudget、tritonBudget 的算法）。 */
 const budgetWhy = computed(() => {
@@ -50,12 +52,12 @@ const budgetWhy = computed(() => {
   const b = bounds.value
   if (!b) {
     const n = perSimd(THREADS_PER_GROUP)
-    return `没写 launch bounds：hipcc 按一组最多 ${THREADS_PER_GROUP} 个线程（${THREADS_PER_GROUP / LANES} 个 wave）算，每条 SIMD 要住得下 ${n} 个，${VGPRS_PER_SIMD} ÷ ${n} = ${budget.value}。`
+    return `没写 launch bounds：hipcc 按一组最多 ${THREADS_PER_GROUP} 个线程（${THREADS_PER_GROUP / LANES} 个 wave）算，每条 SIMD 要住得下 ${n} 个，$${VGPRS_PER_SIMD} / ${n} = ${budget.value}$。`
   }
   if (b.length === 1) {
     return `一组最多 ${b[0]} 个线程（${b[0] / LANES} 个 wave），每条 SIMD 只要住得下 ${perSimd(b[0])} 个，预算到了一个 wave 的上限 ${MAX_VGPRS}。`
   }
-  return `还要求每条 SIMD 至少住 ${b[1]} 个 wave：${VGPRS_PER_SIMD} ÷ ${b[1]} = ${Math.floor(VGPRS_PER_SIMD / b[1])}，按 ${VGPR_GRANULE} 个一块往下取，是 ${budget.value}。`
+  return `还要求每条 SIMD 至少住 ${b[1]} 个 wave：$${VGPRS_PER_SIMD} / ${b[1]} = ${Math.floor(VGPRS_PER_SIMD / b[1])}$，按 ${VGPR_GRANULE} 个一块往下取，是 ${budget.value}。`
 })
 
 /** VGPR 条：0 到 256（一个 wave 的上限）。用了的、按块凑整多分的、预算线各占几成。 */
@@ -94,15 +96,15 @@ const readout = computed(() => {
   <section class="rb" :aria-labelledby="titleId">
     <header class="rb__head">
       <span class="rb__eyebrow" aria-hidden="true">LAB</span>
-      <strong :id="titleId" class="rb__title">寄存器多了会怎样：{{ route === 'hip' ? 'C 和 launch bounds' : 'BLOCK、num_warps、num_stages' }}</strong>
+      <strong :id="titleId" class="rb__title">寄存器多了会怎样：<RichText :text="route === 'hip' ? '`C` 和 launch bounds' : '`BLOCK`、`num_warps`、`num_stages`'" /></strong>
       <span class="rb__tag">参考机器上编的</span>
     </header>
-    <p v-if="route === 'hip'" class="rb__rules">add_batch 一圈每个线程先读 C 个 a、C 个 b，再一起加、写，按每组 {{ HIP_BLOCK }} 个线程（{{ HIP_WAVES_PER_GROUP }} 个 wave）算。数据是这份源码在参考机器上为 {{ ARCH }} 编出的汇编。</p>
+    <p v-if="route === 'hip'" class="rb__rules">add_batch 一圈每个线程先读 <RichText text="$C$" /> 个 <code>a</code>、<RichText text="$C$" /> 个 <code>b</code>，再一起加、写，按每组 {{ HIP_BLOCK }} 个线程（{{ HIP_WAVES_PER_GROUP }} 个 wave）算。数据是这份源码在参考机器上为 {{ ARCH }} 编出的汇编。</p>
     <p v-else class="rb__rules">add_batch_kernel 一个 program 一圈算 BLOCK 个数，num_warps 个 wave 分着算；num_stages 是循环提前几圈把读发出去。数据是这份源码在参考机器上为 {{ ARCH }} 编出的汇编。</p>
 
     <div class="rb__knobs">
       <template v-if="route === 'hip'">
-        <Knob label="一圈每个线程读几个 a" code="C" :options="HIP_CS" v-model="c" />
+        <Knob label="一圈每个线程读几个 `a`" code="C" :options="HIP_CS" v-model="c" />
         <Knob label="launch bounds" code="__launch_bounds__" :options="BOUND_OPTIONS" v-model="boundsKey" />
       </template>
       <template v-else>
@@ -112,7 +114,7 @@ const readout = computed(() => {
       </template>
     </div>
 
-    <div class="rb__gauge" role="img" :aria-label="readout">
+    <div class="rb__gauge" role="img" :aria-label="plainText(readout)">
       <div class="rb__gauge-head">
         <span>VGPR（每个 lane）</span>
         <span class="rb__gauge-num">{{ row.vgpr }} 个 · 预算 {{ budget }}</span>
@@ -133,7 +135,7 @@ const readout = computed(() => {
     </div>
 
     <ul class="rb__facts">
-      <li><strong>预算从哪来</strong>{{ budgetWhy }}</li>
+      <li><strong>预算从哪来</strong><RichText :text="budgetWhy" /></li>
       <li><strong>住几个 wave</strong>{{ occText }}</li>
       <li><strong>在路上的读</strong>{{ inflightText }}</li>
     </ul>
@@ -142,7 +144,7 @@ const readout = computed(() => {
       <span v-for="i in WAVE_SLOTS" :key="i" class="rb__slot" :class="{ 'is-on': i <= occ.waves }" />
     </div>
 
-    <p class="rb__readout" aria-live="polite">{{ readout }}</p>
+    <p class="rb__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="rb__note">深色是用了的 VGPR，浅色是按 {{ VGPR_GRANULE }} 个一块凑整多分的，竖线是编译器的预算；下面 {{ WAVE_SLOTS }} 格是一条 SIMD 的 wave 槽。在你的卡上，以 Notebook 里 hg.occupancy 打印的为准。</p>
   </section>
 </template>

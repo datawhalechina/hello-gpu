@@ -9,6 +9,7 @@
 import { computed, useId } from 'vue'
 import { withBase } from 'vitepress'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { stageById } from '@course/outline.ts'
 import { msText, sig } from '../../roofline/roofline.ts'
 import { usePeak } from '../../roofline/scenes/usePeak.ts'
@@ -50,12 +51,12 @@ const readout = computed(() => {
   const fused = msText(fastestMs(row.least, peak.value.gbps))
   switch (op.value) {
     case 'bias_gelu':
-      return `F.gelu(x + b) 是两个 kernel：x + b 的结果 v 先写回显存，GELU 再把它读回来。一共 ${trafficBytes(row.total)}，`
+      return `F.gelu(x + b) 是两个 kernel：$x + b$ 的结果 v 先写回显存，GELU 再把它读回来。一共 ${trafficBytes(row.total)}，`
         + `是最少要搬的 ${ratioText(row.ratio)} 倍。一个 kernel 算完只搬 ${trafficBytes(row.least)}，按峰值最快 ${fused}：`
         + `按字节算，最多比 torch 快 ${ratioText(row.ratio)} 倍。`
     case 'softmax':
       return `torch.softmax 在 GPU 上是一个 kernel（aten::_softmax），计数器数出它只搬最少的 ${trafficBytes(row.total)}。`
-        + '按字节算没有可省的：要赢，你的 kernel 得比它更贴近屋顶。kernel 里面读了几遍 x，计数器看不见，要看耗时。'
+        + '按字节算没有可省的：要赢，你的 kernel 得比它更贴近屋顶。kernel 里面读了几遍 $x$，计数器看不见，要看耗时。'
     case 'rms_norm':
       return `F.rms_norm 在 GPU 上也是一个 kernel（aten::_fused_rms_norm），只比最少要搬的多写每行一个 rstd：`
         + `一共 ${trafficBytes(row.total)}，${ratioText(row.ratio)} 倍。按字节算没有可省的，要赢只能比它更贴近屋顶。`
@@ -72,7 +73,7 @@ const readout = computed(() => {
       <span class="fb__tag">{{ peak.source === 'spec' ? '示意' : '按峰值算' }}</span>
     </header>
     <p class="fb__rules">
-      同 Notebook 的 <code translate="no">hg.traffic</code>：x 是 16384 × 4096 的 FP32，每个算子把读的读一遍、写的写一遍。最快多久只按搬的字节和峰值带宽算，是耗时的下限。
+      同 Notebook 的 <code translate="no">hg.traffic</code>：<RichText text="$x$" /> 是 16384 × 4096 的 FP32，每个算子把读的读一遍、写的写一遍。最快多久只按搬的字节和峰值带宽算，是耗时的下限。
     </p>
 
     <div class="fb__knobs">
@@ -100,13 +101,13 @@ const readout = computed(() => {
         <dl class="sc__nums">
           <div><dt>GPU 上的算子</dt><dd>{{ row.kernels }} 个</dd></div>
           <div><dt>一共</dt><dd>{{ trafficBytes(row.total) }}</dd></div>
-          <div><dt>一共 ÷ 最少</dt><dd>{{ ratioText(row.ratio) }}</dd></div>
+          <div><dt><RichText text="$\text{一共} / \text{最少}$" /></dt><dd>{{ ratioText(row.ratio) }}</dd></div>
           <div><dt>最快</dt><dd>{{ row.ms }}</dd></div>
         </dl>
       </li>
     </ol>
 
-    <p class="fb__readout" aria-live="polite">{{ readout }}</p>
+    <p class="fb__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="fb__verdict">计数器告诉你 torch 多搬了几倍；torch 离屋顶多远，要拿它的耗时和拷贝比。差得越多，越好打。</p>
     <p class="fb__note">
       横条按一共搬的字节定长短。{{ OP_INFO.rms_norm.torch }} 按 GPU 上的一个算子画：PyTorch 2.9 起它在 GPU 上是 _fused_rms_norm，CPU 上分 6 步算。拷贝 {{ trafficBytes(COPY.total) }}，四行真实的耗时在 Notebook 里量。

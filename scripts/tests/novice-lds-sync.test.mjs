@@ -9,6 +9,7 @@ import {
   SYNC_CALL, VARIANT_LAUNCH, WAITS, flipExpected, judge, labCode, labText, shelfBoard, shelfRaces, squadsAt, stepStory,
   waitsOf,
 } from '../../docs/novice/lds-sync/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 1-9 车间里的货架。实验台：同步写在放和取之间，整组都放好才取；挪到放之前或者删掉，小队 0 取早了。
@@ -74,7 +75,7 @@ test('探索一：同步写在放和取之间，先放好的小队停在同步�
   assert.match(stories[arrive + 4], /都到齐了，一起往下走。$/)
   // 到齐以后才取：两支小队取的格子都放好了
   assert.match(stories[arrive + 5], /^小队 0：32 个线程取货架的第 63～32 格，存进 out\[0\]～out\[31\]。这些格子都放好了。$/)
-  assert.match(labText('between', result), /^两支小队都放好了才取：out 的 64 个数全倒过来了，一处数据竞争也没有/)
+  assert.match(textOf(labText('between', result)), /^两支小队都放好了才取：out 的 64 个数全倒过来了，一处数据竞争也没有/)
 })
 
 test('探索二：删掉同步或者挪到放之前，小队 0 取早了：out 前 32 个是 0，后 32 个碰巧对；64 处数据竞争，32 处取早、32 处碰巧', () => {
@@ -132,7 +133,7 @@ test('挑战 ★2：删掉放之前那次同步，只等一次；63 写死，换
   assert.equal(waitsOf(main.events), 1)
   assert.deepEqual(verdict.earned, [true, true, false])
   assert.deepEqual(variant.arrays.out.slice(0, 32), new Array(32).fill(0), '每组 32 个线程只放了第 0～31 格，第 63～32 格没人放')
-  assert.match(verdict.next, /换成 4 组、每组 32 个线程再跑一次：out\[0\] 是 0，应该是 32。对面那一格要跟着每组的人数变：每组 32 个线程时，线程 0 要第 31 格。每组几个线程，写在 blockDim.x 里。$/)
+  assert.match(textOf(verdict.next), /换成 4 组、每组 32 个线程再跑一次：out\[0\] 是 0，应该是 32。对面那一格要跟着每组的人数变：每组 32 个线程时，线程 0 要第 31 格。每组几个线程，写在 blockDim.x 里。$/)
 })
 
 test('挑战 ★3：只在放和取之间同步，取第 blockDim.x - 1 - t 格，每组 64 个、32 个线程都倒对了、只等一次', () => {
@@ -149,7 +150,7 @@ test('挑战 ★3：只在放和取之间同步，取第 blockDim.x - 1 - t 格�
 test('挑战：只留放之前那次同步，或者两次都删掉，小队 0 取早了，一颗星都没有，说清同步错在哪', () => {
   const misplaced = challenge(both((lang) => ({ between: NO_WAIT[lang] }))).verdict
   assert.deepEqual(misplaced.earned, [false, false, false])
-  assert.match(misplaced.error.symptom, /^out 有 64 个数不对，模拟器还记下 128 处数据竞争。比如第 32 格（block 0 的货架）：线程 31 在第 \d+ 行取它的时候，线程 32 还没在第 \d+ 行放。$/)
+  assert.match(textOf(misplaced.error.symptom), /^out 有 64 个数不对，模拟器还记下 128 处数据竞争。比如第 32 格（block 0 的货架）：线程 31 在第 \d+ 行取它的时候，线程 32 还没在第 \d+ 行放。$/)
   assert.match(misplaced.error.cause, /^同步写在了放之前/)
   assert.match(misplaced.error.fix, /^在放和取之间同步/)
   const none = challenge(both((lang) => ({ before: NO_WAIT[lang], between: '' }))).verdict
@@ -171,8 +172,8 @@ test('挑战：取第几格算错，一颗星都没有：按全局下标 i 数�
   // t：取自己放的那一格，out 和 a 一模一样
   const own = challenge(both((lang) => ({ ...ONLY_BETWEEN[lang], take: 't' }))).verdict
   assert.deepEqual(own.earned, [false, false, false])
-  assert.match(own.error.symptom, /^out 有 128 个数不对：比如 out\[0\] 是 1，应该是 64。$/)
-  assert.match(own.error.fix, /线程 t 取的那一格，加上 t 正好是 63。$/)
+  assert.match(textOf(own.error.symptom), /^out 有 128 个数不对：比如 out\[0\] 是 1，应该是 64。$/)
+  assert.match(textOf(own.error.fix), /线程 t 取的那一格，加上 t 正好是 63。$/)
 })
 
 test('挑战：同步写进只有一半线程会走的分支，模拟器报「在分支里同步」，一颗星都没有', () => {

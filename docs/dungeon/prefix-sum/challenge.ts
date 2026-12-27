@@ -161,15 +161,15 @@ export function launchLine(lang: Lang): string {
 }
 
 export const STAR_LABELS = [
-  `out 的 ${BLOCK} 个数都对：每一格都是从第 0 个零件数到这一个，没有数据竞争`,
+  `\`out\` 的 ${BLOCK} 个数都对：每一格都是从第 0 个零件数到这一个，没有数据竞争`,
   `每支小队只等 ${waitsFor(BLOCK)} 次：放好以后一次，每一轮两次，不多走一轮`,
   `换成每组 ${VARIANT_BLOCKS[0]} 个、${VARIANT_BLOCKS[1]} 个线程，同一份代码照样对、照样不多等`,
 ] as const
 
 export const HINTS: Hints = {
-  direction: '看第一个不对的数 out[32]：线程 32 去取第 31 格的时候，线程 31 这一轮已经把左边的数加过来了吗？',
-  location: '取（v = box[t - s]）和放（box[t] += v）之间要等：整组都取完，才能放。取之前那一行是多余的：上一轮最后已经等过了。终点要跟着每组的人数变。',
-  answer: `取完、放之前写 ${SYNC_CALL.hip}（Python 风格写 ${SYNC_CALL.python}），取之前那一行改成不等；终点写 ${BEST_STOP}。`,
+  direction: '看第一个不对的数 `out[32]`：线程 32 去取第 31 格的时候，线程 31 这一轮已经把左边的数加过来了吗？',
+  location: '取（`v = box[t - s]`）和放（`box[t] += v`）之间要等：整组都取完，才能放。取之前那一行是多余的：上一轮最后已经等过了。终点要跟着每组的人数变。',
+  answer: `取完、放之前写 \`${SYNC_CALL.hip}\`（Python 风格写 \`${SYNC_CALL.python}\`），取之前那一行改成不等；终点写 \`${BEST_STOP}\`。`,
 }
 
 // ── 数一数 ─────────────────────────────────────────────────────────────────
@@ -298,8 +298,8 @@ function wrongText(run: SandboxRun, c: ScanCheck): ChallengeError {
     `读到数组外面 ${c.oobReads.length} 次，写到数组外面 ${c.oobWrites} 次`,
   ].join('\n')
   const symptom = first === undefined
-    ? `out 的 ${c.block} 个数碰巧都对，可模拟器在货架上记下 ${c.races.total} 处数据竞争。`
-    : `out 有 ${c.wrong.length} 个数不对：比如 out[${first}] 应该是 ${c.expected[first]}，运行后是 ${c.values[first]}。`
+    ? `\`out\` 的 ${c.block} 个数碰巧都对，可模拟器在货架上记下 ${c.races.total} 处数据竞争。`
+    : `\`out\` 有 ${c.wrong.length} 个数不对：比如 \`out[${first}]\` 应该是 ${c.expected[first]}，运行后是 ${c.values[first]}。`
 
   if (c.oobReads.length || c.oobWrites) {
     const d = c.oobReads[0]
@@ -307,8 +307,8 @@ function wrongText(run: SandboxRun, c: ScanCheck): ChallengeError {
       symptom: d
         ? `有 ${c.oobReads.length} 次读到了数组外面：比如线程 ${d.thread} 读 ${d.array}[${d.index}]，可 ${d.array} 只有第 0～${d.length - 1} 格（模拟器里读到 0）。`
         : `有 ${c.oobWrites} 次写到了数组外面。`,
-      cause: '线程 t 取左边隔 s 格的数，可 t 小于 s 的线程左边没有那么多格：它们这一轮什么都不用取。',
-      fix: '取之前的条件写 t >= s，只让左边有数的线程去取。',
+      cause: '线程 `t` 取左边隔 `s` 格的数，可 `t` 小于 `s` 的线程左边没有那么多格：它们这一轮什么都不用取。',
+      fix: '取之前的条件写 `t >= s`，只让左边有数的线程去取。',
       raw,
     }
   }
@@ -330,8 +330,8 @@ function wrongText(run: SandboxRun, c: ScanCheck): ChallengeError {
     const reach = 2 ** c.rounds
     return {
       symptom,
-      cause: `循环只走了 ${c.rounds} 轮：每一格只加到了左边 ${reach - 1} 个数，${c.block} 个数要走 ${need} 轮。out[${reach}] 起，前面还有数没加进来。`,
-      fix: '让循环一直走到 s 不小于每组的人数为止：每组几个线程，写在 blockDim.x 里。',
+      cause: `循环只走了 ${c.rounds} 轮：每一格只加到了左边 ${reach - 1} 个数，${c.block} 个数要走 ${need} 轮。\`out[${reach}]\` 起，前面还有数没加进来。`,
+      fix: '让循环一直走到 `s` 不小于每组的人数为止：每组几个线程，写在 `blockDim.x` 里。',
       raw,
     }
   }
@@ -357,7 +357,7 @@ function extraWaitText(c: ScanCheck): string {
   const need = roundsFor(c.block)
   const want = waitsFor(c.block)
   if (c.rounds > need) {
-    return `多走了 ${c.rounds - need} 轮：s = ${2 ** need} 那一轮，t 都小于 s，没有线程要取，整组白等了。每支小队等了 ${c.waits} 次，${c.block} 个线程只要等 ${want} 次。`
+    return `多走了 ${c.rounds - need} 轮：\`s = ${2 ** need}\` 那一轮，\`t\` 都小于 \`s\`，没有线程要取，整组白等了。每支小队等了 ${c.waits} 次，${c.block} 个线程只要等 ${want} 次。`
   }
   return `每支小队等了 ${c.waits} 次，只要等 ${want} 次：取之前那一次是多余的。上一轮最后已经等过一次，大家都放好了，才走到这一轮。`
 }
@@ -369,11 +369,11 @@ function variantProblem(run: SandboxRun): string | null {
   if (!run.result.ok) return `${lead}，程序出错了：${run.result.error.message}`
   if (!c.correct) {
     const error = wrongText(run, c)
-    const fixed = c.rounds < roundsFor(c.block) ? '终点是不是写死了？每组几个线程，写在 blockDim.x 里。' : error.fix
+    const fixed = c.rounds < roundsFor(c.block) ? '终点是不是写死了？每组几个线程，写在 `blockDim.x` 里。' : error.fix
     return `${lead}，${error.symptom}${fixed}`
   }
   if (c.waits > waitsFor(c.block)) {
-    const fixed = c.rounds > roundsFor(c.block) ? '终点要跟着每组的人数变：写 blockDim.x。' : ''
+    const fixed = c.rounds > roundsFor(c.block) ? '终点要跟着每组的人数变：写 `blockDim.x`。' : ''
     return `${lead}，${extraWaitText(c)}${fixed}`
   }
   return null
@@ -390,7 +390,7 @@ export function judge(runs: readonly SandboxRun[]): AttemptResult {
     const error = wrongText(main, c)
     return { earned: [false, false, false], next: error.fix, error }
   }
-  const head = `out 的 ${c.block} 个数都对，没有数据竞争（模拟）：${c.rounds} 轮就加完了，out[${c.block - 1}] = ${c.values[c.block - 1]}。`
+  const head = `\`out\` 的 ${c.block} 个数都对，没有数据竞争（模拟）：${c.rounds} 轮就加完了，\`out[${c.block - 1}] = ${c.values[c.block - 1]}\`。`
   if (c.waits > waitsFor(c.block)) return { earned: [true, false, false], next: `${head}${extraWaitText(c)}` }
   if (!others.length) return { earned: [true, true, false], next: `${head}换个每组线程数再跑一次，才知道代码里有没有写死的数。` }
   for (const other of others) {
@@ -410,7 +410,7 @@ export function runSummary(run: SandboxRun): string {
   const lead = `每组 ${launch.block} 个线程`
   if (!result.ok) return `${lead}：程序没有跑完。`
   const c = checkScan(run)
-  const outText = c.wrong.length ? `out 有 ${c.wrong.length} 个不对` : `out 的 ${c.block} 个都对`
+  const outText = c.wrong.length ? `\`out\` 有 ${c.wrong.length} 个不对` : `\`out\` 的 ${c.block} 个都对`
   const raceText = c.races.total ? `${c.races.total} 处数据竞争` : '没有数据竞争'
   return `${lead}：${outText}，${raceText}；走了 ${c.rounds} 轮，每支小队等了 ${c.waits} 次（模拟）。`
 }
@@ -553,9 +553,9 @@ export function stepStory(result: RunResult, index: number): string {
   const load = shelfOp('load')
   const store = shelfOp('store')
   const out = own.find((e) => e.op === 'store' && e.space === 'global' && e.array === OUT_NAME)
-  if (store && !load) return `${squad}：${store.addrs?.length ?? 0} 个线程把 a 里的数放上货架的第 ${spans(store.addrs ?? [])} 格。`
+  if (store && !load) return `${squad}：${store.addrs?.length ?? 0} 个线程把 \`a\` 里的数放上货架的第 ${spans(store.addrs ?? [])} 格。`
   if (store && load) return `${squad}：${store.addrs?.length ?? 0} 个线程把手上的数加到自己那一格（第 ${spans(store.addrs ?? [])} 格）。`
-  if (out) return `${squad}：${out.addrs?.length ?? 0} 个线程把货架上的数存进 ${spans(out.addrs ?? [], (v) => `out[${v}]`)}。`
+  if (out) return `${squad}：${out.addrs?.length ?? 0} 个线程把货架上的数存进 ${spans(out.addrs ?? [], (v) => `\`out[${v}]\``)}。`
   if (!load) return ''
   const lanes = lanesOf(load)
   const addrs = load.addrs ?? []

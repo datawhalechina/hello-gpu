@@ -51,7 +51,7 @@ const checkpoint = [
     ],
   },
   {
-    q: '假设 Agent 交的一版读 x 读出去太远，GPU 报了访存错误，运行候选的进程直接退出了。Agent 拿到什么？',
+    q: '假设 Agent 交的一版读 `x` 读出去太远，GPU 报了访存错误，运行候选的进程直接退出了。Agent 拿到什么？',
     options: [
       { label: '什么也拿不到：Notebook 跟着崩了，Agent 也停了', why: '候选在单独的进程里运行。那个进程退出了，Notebook 和 Agent 所在的进程照常运行。' },
       { label: '一份 reason 是 crashed 的观察：停在哪一步、退出码、日志最后几行', correct: true, why: '工具箱发现子进程没交回结果就退出了，按它退出时在哪一步写 stage，再附上退出码和日志最后 8 行。Agent 照样能读，接着改。' },
@@ -61,8 +61,8 @@ const checkpoint = [
   {
     q: 'analyze 交回 vs_torch 2.1、vs_copy 0.97、near_roof 为 true。Agent 想接着把 erf 换成查表，少算几次。值得吗？',
     options: [
-      { label: '值得：vs_torch 还能再大', why: 'vs_copy 是 0.97：这一版和拷贝一遍 x 差不多快了。拷贝不做计算，少算几次也快不过它。' },
-      { label: '不值得：已经贴近拷贝的速度，这个算子归带宽管', correct: true, why: '它读 x、bias，写 out，搬的字节和拷贝差不多，时间花在搬数据上。就算追平拷贝，也只快 3%（1 ÷ 0.97 ≈ 1.03）。' },
+      { label: '值得：vs_torch 还能再大', why: 'vs_copy 是 0.97：这一版和拷贝一遍 `x` 差不多快了。拷贝不做计算，少算几次也快不过它。' },
+      { label: '不值得：已经贴近拷贝的速度，这个算子归带宽管', correct: true, why: '它读 `x`、bias，写 `out`，搬的字节和拷贝差不多，时间花在搬数据上。就算追平拷贝，也只快 3%（$1 / 0.97 \\approx 1.03$）。' },
       { label: '先把 near_roof 的门槛从 0.8 提到 0.99，再接着改', why: '门槛改高，变的只是「近不近屋顶」的说法，速度一点没变。贴近屋顶就该停，下一关讲 Agent 怎么判断该停。' },
     ],
   },
@@ -84,7 +84,7 @@ Agent 看不到整页的报错日志，也看不到你画的图，只读得到�
 
 <Mission :stage="S" :goal="GOAL" :stars="STARS">
 
-三颗星都在实验室 Notebook 里拿：★1 看你写的分析工具，六个样例全对；★2、★3 量 Agent 交上来的那一版，在你的卡上和 torch 的分步写法比、和拷贝一遍 x 比。
+三颗星都在实验室 Notebook 里拿：★1 看你写的分析工具，六个样例全对；★2、★3 量 Agent 交上来的那一版，在你的卡上和 torch 的分步写法比、和拷贝一遍 `x` 比。
 
 </Mission>
 
@@ -160,7 +160,7 @@ Notebook 里是 `run = agentlab.replay(tools)`：思考照录，工具在你的�
 | call | bad_arguments、unknown_tool | — | 照工具说明重新调用 |
 | compile | compile_error、syntax、signature、load_error、missing_entry | line、column、code、error | 改那一行；signature 对照约定的签名 |
 | check | wrong_value、not_finite | shape、passed、index、row、col、expected、got | 从第一个错的元素倒推哪一行算错了 |
-| check | out_of_bounds、unwritten | shape、before、after、first、last、missing | 查边界检查，查结果写没写进 out |
+| check | out_of_bounds、unwritten | shape、before、after、first、last、missing | 查边界检查，查结果写没写进 `out` |
 | check | exception | shape、line、error | 看那一行为什么在这个形状上出错 |
 | 任何一步 | crashed、timeout | exit_code、log、limit_s | 查越界读写、死循环 |
 | 任何一步 | environment | — | 不是源码的错，先修环境 |
@@ -217,7 +217,7 @@ bench、analyze 先跑校验，没过校验时交回的就是上面 check 那几
 
 <StarGoals :stage="S" :stars="STARS" :heads="['工具写对', '比分步写法快', '贴近屋顶']" unordered note="" />
 
-**写分析工具**：bench 只给耗时，Agent 不知道这个数算快还是慢。`tools.measure(source)` 先过校验，再在同一个进程里量三个数：这一版的 median_ms、torch 分步写法 `F.gelu(x + bias)` 的 torch_ms、拷贝一遍 x 的 copy_ms。
+**写分析工具**：bench 只给耗时，Agent 不知道这个数算快还是慢。`tools.measure(source)` 先过校验，再在同一个进程里量三个数：这一版的 median_ms、torch 分步写法 `F.gelu(x + bias)` 的 torch_ms、拷贝一遍 `x` 的 copy_ms。
 
 拷贝读一遍、写一遍，搬的字节和这个算子差不多，又不做计算，是它能追的上限（{{ FUSION.code }} 关的 ★3 也拿它比）。vs_copy 到 {{ NEAR_ROOF }} 算贴近屋顶。
 
@@ -245,11 +245,11 @@ tools.analyze(run.final)
 metrics = tools.metrics()  # median_ms、p10_ms、p90_ms、gbps、torch_ms、copy_ms
 ```
 
-vs_torch 不小于 1.5 拿 ★2，vs_copy 不小于 {{ NEAR_ROOF }} 拿 ★3。这两颗星看的是 Agent 交的那一版在你的卡上多快。参考记录（RX 9070 XT）里，它比 torch 的分步写法快：vs_torch 1.99（HIP）、1.96（Triton），分步写法把中间结果写回显存再读回来，多搬了一倍字节；vs_copy 是 1.03、1.02，比拷贝一遍 x 还快一点。拷贝用的是 PyTorch 的 copy_，它是追的目标，不是上限。你也可以自己改一版，或者用自己的大模型交别的版本（练习 1）。
+vs_torch 不小于 1.5 拿 ★2，vs_copy 不小于 {{ NEAR_ROOF }} 拿 ★3。这两颗星看的是 Agent 交的那一版在你的卡上多快。参考记录（RX 9070 XT）里，它比 torch 的分步写法快：vs_torch 1.99（HIP）、1.96（Triton），分步写法把中间结果写回显存再读回来，多搬了一倍字节；vs_copy 是 1.03、1.02，比拷贝一遍 `x` 还快一点。拷贝用的是 PyTorch 的 copy_，它是追的目标，不是上限。你也可以自己改一版，或者用自己的大模型交别的版本（练习 1）。
 
 <LabCard />
 
-导入通关码以后，LabCard 列出这次测量的数：torch_ms、copy_ms 分别是 torch 分步写法、拷贝一遍 x 的耗时中位数。
+导入通关码以后，LabCard 列出这次测量的数：torch_ms、copy_ms 分别是 torch 分步写法、拷贝一遍 `x` 的耗时中位数。
 
 ## 你现在能……
 

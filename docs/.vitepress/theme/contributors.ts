@@ -1,52 +1,32 @@
 /**
- * Public contributor snapshot, verified 2026-09-12.
- * Source: https://api.github.com/repos/datawhalechina/hello-gpu/contributors?per_page=100
- * Names: the linked public GitHub profiles, except 刘伟鸿 and his attribution,
- * which follow this repository's README.md (贡献者名单).
- * Includes every User returned by the endpoint; bot accounts are excluded.
- * GitHub's contributor endpoint reflects commits in the default branch and can
- * lag recent merges. This is a build-time snapshot, not a live contribution feed.
+ * 贡献者名单。
+ *
+ * 名单本身在 contributors.json，由 scripts/fetch-contributors.mjs 从 GitHub 读。网站每次部署前都会重新读一次，
+ * 有新的贡献者不用改代码；这里只补 GitHub 上没有的资料。
  */
+import list from './contributors.json' with { type: 'json' }
+
+/** 手写的资料，键是 GitHub 账号名：想换个写法的名字、要写明的身份。 */
+export const NOTES: Record<string, { name?: string; role?: string; affiliation?: string }> = {
+  'Weihong-Liu': { role: '项目负责人', affiliation: 'Datawhale 成员' },
+}
+
 export interface Contributor {
   login: string
   name: string
   role: string
   affiliation?: string
   url: string
-  avatar: string
+  /** 头像在本站的路径；没读到头像时是 null，页面上用名字的第一个字代替。 */
+  avatar: string | null
 }
 
-export const contributors: Contributor[] = [
-  {
-    login: 'Weihong-Liu',
-    name: '刘伟鸿',
-    role: '项目负责人',
-    affiliation: 'Datawhale 成员',
-    url: 'https://github.com/Weihong-Liu',
-    avatar: '/images/contributors/weihong-liu.webp',
-  },
-  {
-    login: 'amdjiahangpan',
-    name: 'paniford',
-    role: '贡献者',
-    url: 'https://github.com/amdjiahangpan',
-    avatar: '/images/contributors/amdjiahangpan.webp',
-  },
-  {
-    login: 'LucaChen',
-    name: '陈榆',
-    role: '贡献者',
-    url: 'https://github.com/LucaChen',
-    avatar: '/images/contributors/lucachen.webp',
-  },
-  {
-    login: 'youyoulyz',
-    name: 'youyoulyz',
-    role: '贡献者',
-    url: 'https://github.com/youyoulyz',
-    avatar: '/images/contributors/youyoulyz.webp',
-  },
-]
+export function toContributors(people: Pick<Contributor, 'login' | 'name' | 'avatar'>[], notes = NOTES): Contributor[] {
+  return people.map((p) => ({ ...p, role: '贡献者', url: `https://github.com/${p.login}`, ...notes[p.login] }))
+}
+
+/** 提交多的在前。 */
+export const contributors = toContributors(list.people)
 
 export const contributorsUrl = 'https://github.com/datawhalechina/hello-gpu/graphs/contributors'
 export const contributeUrl = 'https://github.com/datawhalechina/hello-gpu/blob/dev/CONTRIBUTING.md'

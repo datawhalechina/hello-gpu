@@ -8,6 +8,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { TRAFFIC_KINDS, ratioText, trafficBytes } from '../../fusion/fusion.ts'
 import {
   EXTENTS, NORM_INPUTS, NORM_LINES, NORM_OUTPUT, NOTEBOOK_SHAPE, countNormTraffic, extentBytes, lineOf, readsOf,
@@ -65,6 +66,9 @@ function share(bytes: number): string {
   return `${((bytes / MAX_TOTAL) * 100).toFixed(2)}%`
 }
 
+// 算子之间传的 Tensor，名字和上面每一行的代码一样，按代码写。
+const names = (list: readonly string[]) => list.map((name) => `\`${name}\``).join('、')
+
 const readout = computed(() => {
   const t = traffic.value
   const l = t.line
@@ -73,17 +77,17 @@ const readout = computed(() => {
   if (l.fused) {
     const op = l.ops[0].op
     const extra = t.rowTemps.length === 1
-      ? `另外每行写一个 ${t.rowTemps[0]}（${trafficBytes(t.sums.write_temp)}，反向传播要用）`
-      : `另外每行写 ${t.rowTemps.join('、')} 两个数（一共 ${trafficBytes(t.sums.write_temp)}，反向传播要用）`
-    const inputs = l.ops[0].reads.join('、')
+      ? `另外每行写一个 ${names(t.rowTemps)}（${trafficBytes(t.sums.write_temp)}，反向传播要用）`
+      : `另外每行写 ${names(t.rowTemps)} 两个数（一共 ${trafficBytes(t.sums.write_temp)}，反向传播要用）`
+    const inputs = names(l.ops[0].reads)
     const when = l.norm === 'rms' ? '在 GPU 上（PyTorch 2.9 起）' : ''
-    return `${l.code} ${when}是一个算子 ${op}：${inputs} 各读一遍，y 写一遍，${extra}。一共 ${total}，是最少要搬的 ${ratioText(t.ratio)} 倍。`
+    return `\`${l.code}\` ${when}是一个算子 \`${op}\`：${inputs} 各读一遍，\`y\` 写一遍，${extra}。一共 ${total}，是最少要搬的 ${ratioText(t.ratio)} 倍。`
   }
   const big = t.fullTemps
   const reread = big.filter((name) => readsOf(l, name) > 1)
-  const again = reread.length ? `（${reread.join('、')} 被后面读了 ${readsOf(l, reread[0])} 遍）` : ''
-  return `照公式分步写的 ${norm.value === 'rms' ? 'RMSNorm' : 'LayerNorm'} 是 ${l.ops.length} 个算子。中间结果 ${big.join('、')} 和 x 一样大，`
-    + `各写回显存一遍、再读回来${again}；${t.rowTemps.join('、')} 每行一个数，每个只有 ${ROW_TEXT}。x 本身读了 ${readsOf(l, 'x')} 遍。`
+  const again = reread.length ? `（${names(reread)} 被后面读了 ${readsOf(l, reread[0])} 遍）` : ''
+  return `照公式分步写的 ${norm.value === 'rms' ? 'RMSNorm' : 'LayerNorm'} 是 ${l.ops.length} 个算子。中间结果 ${names(big)} 和 \`x\` 一样大，`
+    + `各写回显存一遍、再读回来${again}；${names(t.rowTemps)} 每行一个数，每个只有 ${ROW_TEXT}。\`x\` 本身读了 ${readsOf(l, 'x')} 遍。`
     + `一共 ${total}，是最少要搬（${least}）的 ${ratioText(t.ratio)} 倍。`
 })
 </script>
@@ -96,7 +100,7 @@ const readout = computed(() => {
       <span class="nt__tag">按算法数</span>
     </header>
     <p class="nt__rules">
-      x 是 {{ SHAPE }} 的 FP32（{{ X_TEXT }}），w、b 每列一个数（{{ COL_TEXT }}）。每个算子把读的 Tensor 读一遍、写的写一遍，同 <code translate="no">hg.traffic</code> 分四类记账。
+      <code translate="no">x</code> 是 {{ SHAPE }} 的 FP32（{{ X_TEXT }}），<code translate="no">w</code>、<code translate="no">b</code> 每列一个数（{{ COL_TEXT }}）。每个算子把读的 Tensor 读一遍、写的写一遍，同 <code translate="no">hg.traffic</code> 分四类记账。
     </p>
 
     <div class="nt__knobs">
@@ -130,7 +134,7 @@ const readout = computed(() => {
       <div><dt>一共搬</dt><dd>{{ trafficBytes(traffic.total) }}</dd></div>
       <div><dt>其中中间结果</dt><dd>{{ trafficBytes(traffic.temp) }}</dd></div>
       <div><dt>最少要搬</dt><dd>{{ trafficBytes(traffic.least) }}</dd></div>
-      <div><dt>一共 ÷ 最少</dt><dd>{{ ratioText(traffic.ratio) }}×</dd></div>
+      <div><dt><RichText text="$\text{一共} / \text{最少}$" /></dt><dd>{{ ratioText(traffic.ratio) }}×</dd></div>
     </dl>
 
     <div class="nt__bars" aria-hidden="true">
@@ -145,10 +149,10 @@ const readout = computed(() => {
       </span>
     </div>
 
-    <p class="nt__readout" aria-live="polite">{{ readout }}</p>
-    <p class="nt__verdict">多搬的大头是和 x 一样大的中间结果，其余是 x 多读的一遍。统计量每行只有一两个数，进出显存花不了多少；把整行的活合进一个 kernel，大的中间结果就不用落进显存。</p>
+    <p class="nt__readout" aria-live="polite"><RichText :text="readout" /></p>
+    <p class="nt__verdict">多搬的大头是和 <code translate="no">x</code> 一样大的中间结果，其余是 <code translate="no">x</code> 多读的一遍。统计量每行只有一两个数，进出显存花不了多少；把整行的活合进一个 kernel，大的中间结果就不用落进显存。</p>
     <p class="nt__note">
-      实心是读、空心是写，带斜线的是中间结果。方块和 x 一样大（{{ X_TEXT }}），竖条每行一个数（{{ ROW_TEXT }}），横条每列一个数（{{ COL_TEXT }}）。横条图按 layer_steps 那一行的一共定长短，斜线那段是多搬的。F.rms_norm 按 GPU 上的一个算子画，在 CPU 上它还是分步的 6 个算子。
+      实心是读、空心是写，带斜线的是中间结果。方块和 <code translate="no">x</code> 一样大（{{ X_TEXT }}），竖条每行一个数（{{ ROW_TEXT }}），横条每列一个数（{{ COL_TEXT }}）。横条图按 layer_steps 那一行的一共定长短，斜线那段是多搬的。F.rms_norm 按 GPU 上的一个算子画，在 CPU 上它还是分步的 6 个算子。
     </p>
   </section>
 </template>

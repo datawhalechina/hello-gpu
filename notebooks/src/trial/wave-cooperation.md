@@ -31,15 +31,15 @@ import triton.language as tl
 一个 wave 的 32 个 lane 各有各的 VGPR。要拿别的 lane 的数，有这几种指令（ISA 7.9 节有一张总表）：
 
 - `ds_bpermute_b32`：借 LDS 的硬件按下标换，哪两个 lane 都行。它不往 LDS 里存，也不占 LDS；可它是 LDS 指令，要用 `s_wait_dscnt` 等结果回来（ISA 12.5.2 节）。
-- DPP：加在运算指令上的修饰，第一个源操作数从别的 lane 取，取数和运算是同一条指令。它只在一行 16 个 lane 里取，lane 0–15、16–31 各是一行：`row_shr:k` 取同一行往前第 k 个，`row_xmask:k` 取同一行的 lane ^ k（ISA 7.9.1 节）。
+- DPP：加在运算指令上的修饰，第一个源操作数从别的 lane 取，取数和运算是同一条指令。它只在一行 16 个 lane 里取，lane 0–15、16–31 各是一行：`row_shr:k` 取同一行往前第 $k$ 个，`row_xmask:k` 取同一行的 `lane ^ k`（ISA 7.9.1 节）。
 - `v_permlanex16_b32`：到另一行去取（ISA 7.9 节）。
 - `v_readlane_b32`：把一个 lane 的数读进 SGPR，整个 wave 共用这一份（ISA 7.2 节）。
 
-HIP 版：`__shfl_xor`、`__shfl_up`、`__shfl` 编出来都是 `ds_bpermute_b32`（ROCm 的 `hip/amd_detail/amd_warp_functions.h`）。DPP 用 `__builtin_amdgcn_update_dpp(old, src, dpp_ctrl, row_mask, bank_mask, bound_ctrl)`，`dpp_ctrl` 按 ISA 7.9.1 节的编码写：`row_shr:k` 是 0x110 + k，`row_xmask:k` 是 0x160 + k。取不到的 lane 在 `bound_ctrl` 是 false 时不写，结果是 `old`。`__builtin_amdgcn_permlanex16`、`__builtin_amdgcn_readlane` 只收整数：传 float 会先把值转成整数（1.5 变成 1），不是按位搬。
+HIP 版：`__shfl_xor`、`__shfl_up`、`__shfl` 编出来都是 `ds_bpermute_b32`（ROCm 的 `hip/amd_detail/amd_warp_functions.h`）。DPP 用 `__builtin_amdgcn_update_dpp(old, src, dpp_ctrl, row_mask, bank_mask, bound_ctrl)`，`dpp_ctrl` 按 ISA 7.9.1 节的编码写：`row_shr:k` 是 0x110 + $k$，`row_xmask:k` 是 0x160 + $k$。取不到的 lane 在 `bound_ctrl` 是 false 时不写，结果是 `old`。`__builtin_amdgcn_permlanex16`、`__builtin_amdgcn_readlane` 只收整数：传 float 会先把值转成整数（1.5 变成 1），不是按位搬。
 
 Triton 版没有直接的 shuffle。`tl.gather(v, index, 0)` 按下标取：一个 program 只有一个 wave 时，编译器在 wave 里换。
 
-每个 lane 先拿出自己的编号（x 是 0 到 31），换完拿到几，就是从哪个 lane 来的。HIP 版派 7 组，第 g 组用第 g 种换法；Triton 版一个 program 四种都做。
+每个 lane 先拿出自己的编号（`x` 是 0 到 31），换完拿到几，就是从哪个 lane 来的。HIP 版派 7 组，第 $g$ 组用第 $g$ 种换法；Triton 版一个 program 四种都做。
 
 ```hip route=hip exchange --entry exchange --preset thread_out_f32
 __global__ void exchange(const float* x, float* out, int rows, int cols) {  // 一组一个 wave，第 g 组用第 g 种换法
@@ -102,12 +102,12 @@ moves = hg.exchanges(compiled)
 
 看按源码一行一行的那张表。
 
-- HIP 版：三个 `__shfl` 各编成一条 `ds_bpermute_b32`，最后写回 out 那一行有一条 `s_wait_dscnt`，一起等它们回来；两个 DPP 是 `v_mov_b32_dpp`，后面写着 `row_shr:1`、`row_xmask:1`；最后两行是 `v_permlanex16_b32` 和 `v_readlane_b32`，都不用等 LDS。
+- HIP 版：三个 `__shfl` 各编成一条 `ds_bpermute_b32`，最后写回 `out` 那一行有一条 `s_wait_dscnt`，一起等它们回来；两个 DPP 是 `v_mov_b32_dpp`，后面写着 `row_shr:1`、`row_xmask:1`；最后两行是 `v_permlanex16_b32` 和 `v_readlane_b32`，都不用等 LDS。
 - Triton 版：按下标取的 lane ^ 1、lane - 1、lane ^ 16 各是一条 `ds_bpermute_b32`。都拿 lane 0 的那一种，编译器换成了 `v_readlane_b32`：下标在整个 wave 里都一样，读一个 lane 就够。Triton 3.8.0 的 AMD 后端里，按下标取、往前取都用 `ds_bpermute`（[`Utility.cpp`](https://github.com/triton-lang/triton/blob/v3.8.0/third_party/amd/lib/TritonAMDGPUToLLVM/Utility.cpp) 的 `shuffleCommonImpl`）。
 
 ### 归约：LDS 还是 wave 内
 
-把一组数合成一个，2-8 用过两种办法：数放进 LDS，半距树每轮 `__syncthreads()`（2-8 的练习 3）；wave 内直接换寄存器（2-8 的 `block_sum`）。2-8 的归约每组先从显存读数，合的那几步夹在等显存的时间里，看不清它本身多慢。这一段让数留在寄存器里：每组只读一次，再合 64 次，每次先给每个数加上 r（第几次），编译器就不能把 64 次并成一次。
+把一组数合成一个，2-8 用过两种办法：数放进 LDS，半距树每轮 `__syncthreads()`（2-8 的练习 3）；wave 内直接换寄存器（2-8 的 `block_sum`）。2-8 的归约每组先从显存读数，合的那几步夹在等显存的时间里，看不清它本身多慢。这一段让数留在寄存器里：每组只读一次，再合 64 次，每次先给每个数加上 `r`（第几次），编译器就不能把 64 次并成一次。
 
 - HIP 版：一组一个 wave，三种写法。`lds_tree`：数放进 LDS，半距树 5 轮，每轮 `__syncthreads()`。`wave_shfl`：`__shfl_xor` 蝶形交换 5 步，每个 lane 都拿到 32 个数的和。`wave_dpp`：前 4 步换成 DPP 的 `row_xmask:8、4、2、1`，在一行 16 个 lane 里换；最后一步跨行，用 `v_permlanex16_b32` 拿另一行的和。
 - Triton 版：一个 program 合 256 个数，用 `tl.reduce` 配上自己写的 `add`（和 `tl.sum` 一样），派 1、2、4、8 个 wave。1 个 wave 时每个 lane 先在寄存器里加 8 个数，再在 wave 里合；8 个 wave 时每个 lane 一个数，每个 wave 合完，8 个和经过 LDS 再合。
@@ -175,7 +175,7 @@ def sums(x, out, num_warps):  # 一个 program 256 个数；返回编好的 kern
     return sums_kernel[(x.numel() // 256,)](x, out, BLOCK=256, num_warps=num_warps)
 ```
 
-数据是 2²² 个 -8 到 8 的整数，存成 FP32；个数是 32 和 256 的整数倍，kernel 里不查越界。加到哪一步，和都远小于 2²⁴，每一步都没有舍入：几种写法、按什么顺序加，结果都逐位相同。记录本还是 2-8 的 `hg.rounds`：每一轮先算两遍，都和参考答案逐位相同才计时。
+数据是 $2^{22}$ 个 -8 到 8 的整数，存成 FP32；个数是 32 和 256 的整数倍，kernel 里不查越界。加到哪一步，和都远小于 $2^{24}$，每一步都没有舍入：几种写法、按什么顺序加，结果都逐位相同。记录本还是 2-8 的 `hg.rounds`：每一轮先算两遍，都和参考答案逐位相同才计时。
 
 ```python
 n = 1 << 22
@@ -204,7 +204,7 @@ rounds = hg.rounds(64 * x.view(-1, 256).sum(1) + 256 * sum(range(64)))  # 每个
 rounds.add({f"{w} 个 wave": summed(w) for w in (1, 2, 4, 8)})
 ```
 
-看「比第一轮快」那一列：第一轮的耗时 ÷ 这一轮的，大于 1 是比第一轮快。哪种写法最快？下面看它们各编成了什么。
+看「比第一轮快」那一列：$\text{第一轮的耗时} \,/\, \text{这一轮的耗时}$，大于 1 是比第一轮快。哪种写法最快？下面看它们各编成了什么。
 
 ```python route=hip
 moves = hg.exchanges({"LDS 树": lds_tree, "__shfl_xor": wave_shfl, "DPP": wave_dpp})
@@ -221,9 +221,9 @@ moves = hg.exchanges({f"{w} 个 wave": sums(x, torch.empty(n // 256, device="cud
 
 ### 前缀和
 
-前缀和（扫描，scan）：第 i 个位置是前 i + 1 个数的和，`torch.cumsum` 算的就是它。一个 wave 里扫 32 个数，常用 Hillis–Steele 的办法：第 d 步（d = 1、2、4、8、16）每个 lane 加上往前第 d 个 lane 手里的数，往前没有第 d 个的不加；5 步以后，lane i 手里就是前 i + 1 个数的和。
+前缀和（扫描，scan）：第 $i$ 个位置是前 $i + 1$ 个数的和，`torch.cumsum` 算的就是它。一个 wave 里扫 32 个数，常用 Hillis–Steele 的办法：第 $d$ 步（$d = 1$、2、4、8、16）每个 lane 加上往前第 $d$ 个 lane 手里的数，往前没有第 $d$ 个的不加；5 步以后，lane $i$ 手里就是前 $i + 1$ 个数的和。
 
-- HIP 版：`scan_shfl` 用 `__shfl_up` 取往前第 d 个，编出来是 `ds_bpermute_b32`。`scan_dpp` 前 4 步用 DPP 的 `row_shr:1、2、4、8`，两行各扫各的：一行开头往前没有的 lane 取不到，`old` 是 0，加 0。第 5 步跨行：第二行的 16 个 lane 都加上第一行的和，也就是 lane 15 手里的数，用 `v_readlane_b32` 读进 SGPR。
+- HIP 版：`scan_shfl` 用 `__shfl_up` 取往前第 $d$ 个，编出来是 `ds_bpermute_b32`。`scan_dpp` 前 4 步用 DPP 的 `row_shr:1、2、4、8`，两行各扫各的：一行开头往前没有的 lane 取不到，`old` 是 0，加 0。第 5 步跨行：第二行的 16 个 lane 都加上第一行的和，也就是 lane 15 手里的数，用 `v_readlane_b32` 读进 SGPR。
 - Triton 版：`tl.associative_scan(v, 0, add)`，和 `tl.cumsum(v, 0)` 一样。一行 128 个数，派 1 个 wave 时每个 lane 拿 4 个挨着的数，先在寄存器里扫，再在 lane 之间扫；派 4 个 wave 时每个 lane 一个数，4 个 wave 各扫各的，再经过 LDS 加上前面几个 wave 的和。
 
 ```hip route=hip scan_shfl --preset rows_f32 --entry scan_shfl
@@ -264,7 +264,7 @@ def scan(rows, out, num_warps):  # rows 的每一行扫一遍，一行几个数�
     return scan_kernel[(rows.shape[0],)](rows, out, BLOCK=rows.shape[1], num_warps=num_warps)
 ```
 
-还是那组整数，前 2²⁰ 个排成一行一行的；参考答案是 torch 的 `cumsum`，也拿来计时对照。
+还是那组整数，前 $2^{20}$ 个排成一行一行的；参考答案是 torch 的 `cumsum`，也拿来计时对照。
 
 ```python route=hip
 rows = x[: 1 << 20].view(-1, 32)  # 32768 行，一行 32 个数：一组（一个 wave）扫一行
@@ -315,7 +315,7 @@ big_out, small_out = torch.empty_like(big_x), torch.empty_like(small_x)  # 前�
 big_copy, small_copy = torch.empty_like(big_x), torch.empty_like(small_x)  # 拷贝的目的地
 ```
 
-`naive` 是动手第三段的扫描接成一整行：一组一个 wave，一段 32 个数地往后走；每段扫完加上前面几段的和 `carry`，再把这一段的和（lane 31 扫到的）加进 `carry`。HIP 版用 2-9 的 `rows_f32` 写法：派 rows 组，第 g 组算第 g 行，out 和 x 一样大。Triton 版一个 program 算一行，`BLOCK` 是一段几个数；这一段的和用 `tl.sum` 再合一遍。
+`naive` 是动手第三段的扫描接成一整行：一组一个 wave，一段 32 个数地往后走；每段扫完加上前面几段的和 `carry`，再把这一段的和（lane 31 扫到的）加进 `carry`。HIP 版用 2-9 的 `rows_f32` 写法：派 rows 组，第 $g$ 组算第 $g$ 行，`out` 和 `x` 一样大。Triton 版一个 program 算一行，`BLOCK` 是一段几个数；这一段的和用 `tl.sum` 再合一遍。
 
 ```hip route=hip naive --preset rows_f32 --entry naive
 __global__ void naive(const float* x, float* out, int rows, int cols) {  // 第 g 组扫 x 的第 g 行；一组一个 wave
@@ -362,7 +362,7 @@ small = hg.compare({"copy": lambda: small_copy.copy_(small_x), "cumsum": lambda:
                     "naive": lambda: naive(small_x, small_out)}, bytes_moved=8 * small_x.numel())
 ```
 
-看两张表的「相对 copy」那一列（copy 的耗时 ÷ 这一行的耗时）：naive 比 1 小多少？一组只有一个 wave，每个 lane 一段只读 4 个字节；读回来、扫 5 步、写出去，才轮到下一段。`cumsum` 是 PyTorch 自己的扫描，拿来对照。
+看两张表的「相对 copy」那一列（$\text{copy 的耗时} \,/\, \text{这一行的耗时}$）：naive 比 1 小多少？一组只有一个 wave，每个 lane 一段只读 4 个字节；读回来、扫 5 步、写出去，才轮到下一段。`cumsum` 是 PyTorch 自己的扫描，拿来对照。
 
 ### 改 mine
 
@@ -372,7 +372,7 @@ small = hg.compare({"copy": lambda: small_copy.copy_(small_x), "cumsum": lambda:
 - lane 之间那 5 步换成 DPP（动手第三段的 `scan_dpp`），`carry` 用 `v_readlane_b32` 读 lane 31 的。
 - 一组派几个 wave，一段分给它们：每个 wave 扫完，把自己的和放进 LDS，`__syncthreads()` 以后加上前面几个 wave 的和。
 
-Triton 版改 `mine` 的 `BLOCK` 和 `num_warps`：BLOCK 越大，每个 lane 拿的数越多；num_warps 多了，一段分给几个 wave，wave 之间经过 LDS。BLOCK 要是 2 的幂。
+Triton 版改 `mine` 的 `BLOCK` 和 `num_warps`：`BLOCK` 越大，每个 lane 拿的数越多；`num_warps` 多了，一段分给几个 wave，wave 之间经过 LDS。`BLOCK` 要是 2 的幂。
 
 ```hip route=hip mine --preset rows_f32 --entry mine
 __global__ void mine(const float* x, float* out, int rows, int cols) {
@@ -396,7 +396,7 @@ def mine(x, out):  # TODO：改 BLOCK 和 num_warps：一段多拿几个数，�
     return rows_kernel[(x.shape[0],)](x, out, x.shape[1], BLOCK=32, num_warps=1)
 ```
 
-用七种形状校验：一行一个数的、一行只有 3 个数的、比一段还短的、一行 4097 个数的都有。参考答案按 FP64 扫再转回 FP32；一行几千个数加下来，换个顺序加，舍入就不一样，所以误差放到 atol = 1e-3、rtol = 1e-4。`guard=True` 同 2-2，还查有没有写到输出外面。HIP 版改了一组几个线程，就把 `mine_block` 改成一样的数。
+用七种形状校验：一行一个数的、一行只有 3 个数的、比一段还短的、一行 4097 个数的都有。参考答案按 FP64 扫再转回 FP32；一行几千个数加下来，换个顺序加，舍入就不一样，所以误差放到 `atol = 1e-3`、`rtol = 1e-4`。`guard=True` 同 2-2，还查有没有写到输出外面。HIP 版改了一组几个线程，就把 `mine_block` 改成一样的数。
 
 ```python route=hip
 mine_block = 32  # mine 一组几个线程：一组派几个 wave 时改这里
@@ -449,4 +449,4 @@ metrics = big.metrics("mine") | small.metrics("mine", prefix="small_")  # 小的
 
 1. 一组 8 个 wave 时差多少？2-8 的 `block_sum` 一组 256 个线程：先在 wave 内合，8 个 wave 的和再经过 LDS。HIP 版：`lds_tree` 的半距树改成从 `blockDim.x / 2` 开始；`wave_dpp` 合完以后，lane 0 把这个 wave 的和放进 LDS，`__syncthreads()` 以后线程 0 再加 8 个数。都用 `block=256` 运行，参考答案换成每 256 个数一组，再记一本 `hg.rounds`。Triton 版：`sums` 里的 256 换成 1024，再派 1、4、8、16 个 wave，看看一个 lane 在寄存器里先加几个数时最快。
 2. DPP 还有别的取法。HIP 版在 `exchange` 里再加几种（`names` 跟着加）：`row_mirror`（0x140）、`row_half_mirror`（0x141）、`row_ror:4`（0x124）、`quad_perm:[3,2,1,0]`（0x1B）；`permlanex16` 的两个选择数都写成 -1。先猜每个 lane 拿到谁的，再用 `hg.lanes` 对。Triton 版：`tl.gather(v, 31 - lane, 0)`、`tl.gather(v, lane // 2, 0)` 拿到的是谁的，用 `hg.exchanges` 看编成了什么。
-3. 前缀最大值：第 i 个位置是前 i + 1 个数里最大的，参考答案是 `torch.cummax(x, 1).values`。HIP 版把 `scan_dpp` 的加法换成 `fmaxf`，取不到时的 `old` 写成 `-INFINITY`；Triton 版写一个 `maximum(a, b)` 交给 `tl.associative_scan`。用 `hg.check` 校验，再用 `hg.exchanges` 看：求最大值时，DPP 还和运算并成一条指令吗？
+3. 前缀最大值：第 $i$ 个位置是前 $i + 1$ 个数里最大的，参考答案是 `torch.cummax(x, 1).values`。HIP 版把 `scan_dpp` 的加法换成 `fmaxf`，取不到时的 `old` 写成 `-INFINITY`；Triton 版写一个 `maximum(a, b)` 交给 `tl.associative_scan`。用 `hg.check` 校验，再用 `hg.exchanges` 看：求最大值时，DPP 还和运算并成一条指令吗？

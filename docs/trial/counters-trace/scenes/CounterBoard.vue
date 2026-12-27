@@ -8,6 +8,7 @@
  * 键盘：每一行是一组单选按钮（方向键换选项，Tab 到下一行）。
  */
 import { computed, reactive, useId } from 'vue'
+import RichText from '@kit/RichText.vue'
 import { HARDWARE_DEVICES, formatParam } from '@course/hardware.ts'
 import { COUNTERS, COUNTER_INFO, RUN, VERDICTS, asmOf, countKind, median, referenceOf, runsAt, verdictOf, type Verdict } from '../trace.ts'
 
@@ -81,7 +82,7 @@ const tally = computed(() => {
       <span class="cb__tag">参考记录（RX 9070 XT）</span>
     </header>
     <p class="cb__meta">
-      这一关的参考运行在 {{ RUN.device }}（{{ RUN.software }}，{{ RUN.date }}，功耗模式 {{ RUN.perfLevel }}）上读的，就是 Notebook 里的 <code>hg.counters(vector_add, n=n)</code>：n = {{ launch.n }}，一组 {{ launch.block }} 个线程，wave{{ launch.wave }}；
+      这一关的参考运行在 {{ RUN.device }}（{{ RUN.software }}，{{ RUN.date }}，功耗模式 {{ RUN.perfLevel }}）上读的，就是 Notebook 里的 <code>hg.counters(vector_add, n=n)</code>：<RichText :text="`$n = ${launch.n}$，`" />一组 {{ launch.block }} 个线程，wave{{ launch.wave }}；
       每组计数器先热身 {{ RUN.calls.warmup }} 次，再读 {{ RUN.calls.repeat }} 次。给每一行选一个核对结论。
     </p>
 
@@ -91,7 +92,7 @@ const tally = computed(() => {
           <legend class="cb__name"><code>{{ row.counter }}</code><span class="cb__info">{{ row.info }}</span></legend>
           <dl class="cb__facts">
             <div><dt>每次启动</dt><dd>{{ row.reading }}</dd></div>
-            <div><dt>对照</dt><dd>{{ row.reference }}</dd></div>
+            <div><dt>对照</dt><dd><RichText :text="row.reference" /></dd></div>
           </dl>
           <div class="cb__choices">
             <label v-for="v in VERDICTS" :key="v.value" class="cb__choice" :class="{ 'is-on': picks[row.counter] === v.value }">
@@ -100,8 +101,8 @@ const tally = computed(() => {
             </label>
           </div>
           <p class="cb__verdict" aria-live="polite">
-            <template v-if="picks[row.counter] === row.answer"><strong class="cb__mark is-right">✓ 对。</strong>{{ row.why }}</template>
-            <template v-else-if="picks[row.counter]"><strong class="cb__mark is-wrong">这一行该选「{{ row.answerLabel }}」。</strong>{{ row.why }}</template>
+            <template v-if="picks[row.counter] === row.answer"><strong class="cb__mark is-right">✓ 对。</strong><RichText :text="row.why" /></template>
+            <template v-else-if="picks[row.counter]"><strong class="cb__mark is-wrong">这一行该选「{{ row.answerLabel }}」。</strong><RichText :text="row.why" /></template>
           </p>
         </fieldset>
       </li>

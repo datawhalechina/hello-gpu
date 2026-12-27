@@ -12,6 +12,7 @@
 import { computed, nextTick, ref, useId } from 'vue'
 import { withBase } from 'vitepress'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { isPublished, stageById, stageHref } from '@course/outline.ts'
 import { formatParam } from '@course/hardware.ts'
 import { BOOK, KINDS, LEVELS, N, factsOf, partsAt, stepPart, type Level } from '../microarch.ts'
@@ -235,7 +236,7 @@ function copy(id: string) {
         </dl>
         <ul v-if="part.derived?.length" class="mc__derived">
           <li v-for="d in part.derived" :key="d.label">
-            <span class="mc__badge">推算</span>{{ d.label }}：<strong>{{ d.text }}</strong>（{{ d.how }}）
+            <span class="mc__badge">推算</span>{{ d.label }}：<strong>{{ d.text }}</strong>（<RichText :text="d.how" />）
           </li>
         </ul>
         <p v-if="!facts.length && !part.derived?.length" class="mc__none">官方资料里没有给它的数，这里只写它管什么。</p>
@@ -327,8 +328,7 @@ function copy(id: string) {
   padding: 12px;
   border: var(--hg-border-width) dashed var(--hg-border-strong);
   border-radius: var(--hg-radius-control);
-  background-image: var(--hg-dot-pattern);
-  background-size: var(--hg-dot-gap) var(--hg-dot-gap);
+  background: var(--hg-surface-2);
 }
 
 .mc__frame {

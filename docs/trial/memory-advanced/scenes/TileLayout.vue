@@ -10,6 +10,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import {
   BANK_MODELS, DIRECTION_NAMES, LAYOUTS, TILE, WORD_BYTES, bankStep, heatLevel, layoutById, ldsBytesOf, roundsText, tileRounds,
   tileStep, type Direction, type LayoutId,
@@ -71,7 +72,7 @@ const readout = computed(() => {
       <strong :id="titleId" class="tl__title">一块 32 × 32 的 tile 在 LDS 里怎么放</strong>
       <span class="tl__tag">按模型算</span>
     </header>
-    <p class="tl__rules">tile 的第 r 行第 c 列放在第 <code>{{ layout.code }}</code> 个字。按行写：同一步 {{ TILE }} 个 lane 写一行的 {{ TILE }} 列；按列读：同一步 {{ TILE }} 个 lane 读一列的 {{ TILE }} 行。</p>
+    <p class="tl__rules">tile 的第 <RichText text="$r$" /> 行第 <RichText text="$c$" /> 列放在第 <code>{{ layout.code }}</code> 个字。按行写：同一步 {{ TILE }} 个 lane 写一行的 {{ TILE }} 列；按列读：同一步 {{ TILE }} 个 lane 读一列的 {{ TILE }} 行。</p>
 
     <div class="tl__knobs">
       <Knob label="排布" :options="LAYOUT_OPTIONS" v-model="layoutId" />

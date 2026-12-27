@@ -8,6 +8,7 @@
  */
 import { computed } from 'vue'
 import type { Launch, SandboxStep } from '@kit/sandbox/run.ts'
+import RichText from '@kit/RichText.vue'
 import type { Arg, RunResult } from '@sim/lockstep.ts'
 import { WAVE, scanBoard, spans, stepStory } from '../challenge.ts'
 
@@ -58,17 +59,17 @@ const outStat = computed(() => {
   if (!written.length) return '还一格都没存。'
   const wrong = b.out.filter((c) => c.state === 'wrong').map((c) => c.index)
   const now = b.out.filter((c) => c.now).map((c) => c.index)
-  const parts = [`存了 ${written.length} 格`, wrong.length ? `${wrong.length} 格不对（${spans(wrong, (v) => `out[${v}]`)}）` : '都对']
-  if (now.length) parts.push(`这一步存了 ${spans(now, (v) => `out[${v}]`)}`)
+  const parts = [`存了 ${written.length} 格`, wrong.length ? `${wrong.length} 格不对（${spans(wrong, (v) => `\`out[${v}]\``)}）` : '都对']
+  if (now.length) parts.push(`这一步存了 ${spans(now, (v) => `\`out[${v}]\``)}`)
   return `${parts.join('，')}。`
 })
 </script>
 
 <template>
   <div class="sc">
-    <p v-if="!result || !board" class="sc__empty">{{ emptyText }}</p>
+    <p v-if="!result || !board" class="sc__empty"><RichText :text="emptyText" /></p>
     <template v-else>
-      <p v-if="story" class="sc__story">{{ story }}</p>
+      <p v-if="story" class="sc__story"><RichText :text="story" /></p>
 
       <section class="sc__part" aria-label="货架（LDS）">
         <p class="sc__title">货架（LDS）：第 0～{{ launch.block - 1 }} 格</p>
@@ -87,10 +88,10 @@ const outStat = computed(() => {
       </section>
 
       <section class="sc__part" aria-label="out">
-        <p class="sc__title">out：out[0]～out[{{ launch.block - 1 }}]</p>
-        <p class="sc__stat">{{ outStat }}</p>
+        <p class="sc__title"><code>out</code>：<code>out[0]</code>～<code>out[{{ launch.block - 1 }}]</code></p>
+        <p class="sc__stat"><RichText :text="outStat" /></p>
         <div v-for="(part, k) in outParts" :key="k" class="sc__chunk" aria-hidden="true">
-          <span class="sc__chunk-label">out[{{ part[0].index }}]～[{{ part[part.length - 1].index }}]</span>
+          <span class="sc__chunk-label"><code>out[{{ part[0].index }}]</code>～[{{ part[part.length - 1].index }}]</span>
           <div class="sc__cells">
             <span v-for="c in part" :key="c.index" class="sc__cell" :class="[`is-${c.state}`, { 'is-now': c.now }]">{{ c.value ?? '' }}</span>
           </div>
@@ -101,7 +102,7 @@ const outStat = computed(() => {
         <li><span class="sc__sw is-empty" aria-hidden="true" />还没放</li>
         <li><span class="sc__sw is-filled" aria-hidden="true" />放了（写着现在的数）</li>
         <li><span class="sc__sw is-stale" aria-hidden="true" />被取时这一轮已经加过了</li>
-        <li><span class="sc__sw is-wrong" aria-hidden="true" />out 不对</li>
+        <li><span class="sc__sw is-wrong" aria-hidden="true" /><code>out</code> 不对</li>
         <li v-if="step"><span class="sc__sw is-now" aria-hidden="true" />这一步取、放、存的格子</li>
       </ul>
     </template>

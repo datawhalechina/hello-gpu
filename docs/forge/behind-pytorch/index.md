@@ -53,19 +53,19 @@ const BIG = powerText(Math.log2(STEPS_N))
 const ARRAY = bytesText(4 * STEPS_N)
 const C = SAMPLE_COST
 
-const qSlowest = `x、w 都是 ${SIZE} 的 FP32 矩阵。F.gelu(x @ w + b) 在 GPU 上的三步里，哪一步最耗时？`
+const qSlowest = `\`x\`、\`w\` 都是 ${SIZE} 的 FP32 矩阵。\`F.gelu(x @ w + b)\` 在 GPU 上的三步里，哪一步最耗时？`
 const pSlowest = [
-  { label: '矩阵乘 x @ w', correct: true, why: `按 ${HW.name} 的标称峰值算（${PREV.code} 的屋顶线）：矩阵乘做 ${countText(MLP.mm.flops)}次浮点运算，最快 ${MM_MS}；加偏置、GELU 各搬约 ${bytesText(MLP.gelu.bytes)}，最快各 ${GELU_MS}。` },
-  { label: '加偏置 + b', why: `加偏置读一遍 x @ w 的结果和 b、写一遍结果，约 ${bytesText(MLP.add.bytes)}，按 ${BW} 最快 ${ADD_MS}。矩阵乘最快也要 ${MM_MS}。` },
+  { label: '矩阵乘 `x @ w`', correct: true, why: `按 ${HW.name} 的标称峰值算（${PREV.code} 的屋顶线）：矩阵乘做 ${countText(MLP.mm.flops)}次浮点运算，最快 ${MM_MS}；加偏置、GELU 各搬约 ${bytesText(MLP.gelu.bytes)}，最快各 ${GELU_MS}。` },
+  { label: '加偏置 `+ b`', why: `加偏置读一遍 \`x @ w\` 的结果和 \`b\`、写一遍结果，约 ${bytesText(MLP.add.bytes)}，按 ${BW} 最快 ${ADD_MS}。矩阵乘最快也要 ${MM_MS}。` },
   { label: 'GELU（公式最长）', why: `GELU 每个数多算几步，可它归带宽管：读一遍、写一遍，约 ${bytesText(MLP.gelu.bytes)}，最快 ${GELU_MS}。矩阵乘的每个结果要做 ${2 * MLP_SHAPE.k} 次浮点运算。` },
   { label: '三步差不多', why: `差得远：按标称峰值，矩阵乘最快 ${MM_MS}，是 GELU（${GELU_MS}）的 ${sig(MLP.mm.us / MLP.gelu.us)} 倍。` },
 ]
 
 const checkpoint = [
   {
-    q: `一行 y = torch.relu(x) * 2 + 1，x 是 ${BIG} 个 FP32 数。trace 里有 3 个 kernel，GPU 忙的比例 99%。想让这一行更快，先做哪件事？`,
+    q: `一行 \`y = torch.relu(x) * 2 + 1\`，\`x\` 是 ${BIG} 个 FP32 数。trace 里有 3 个 kernel，GPU 忙的比例 99%。想让这一行更快，先做哪件事？`,
     options: [
-      { label: '把三步合进一个 kernel', correct: true, why: 'GPU 一直在忙，时间花在 kernel 里。三个逐元素 kernel 一共读 3 遍、写 3 遍和 x 一样大的数组；合成一个只要各 1 遍，归带宽管的活少搬三分之二。' },
+      { label: '把三步合进一个 kernel', correct: true, why: 'GPU 一直在忙，时间花在 kernel 里。三个逐元素 kernel 一共读 3 遍、写 3 遍和 `x` 一样大的数组；合成一个只要各 1 遍，归带宽管的活少搬三分之二。' },
       { label: '让 CPU 交活更快，比如改用 C++ 调用', why: 'GPU 忙的比例 99%：CPU 早就交完了，kernel 在队列里排着。CPU 交得再快，GPU 上的活一点没少。' },
       { label: '换一张算力更高的卡', why: `逐元素运算在 ${PREV.code} 屋顶线的拐点左边，归带宽管：算力再高，搬数据的时间也不变。` },
     ],
@@ -108,7 +108,7 @@ const checkpoint = [
 
 ## 热身：哪一步最耗时？
 
-Notebook 动手第一段记的是神经网络里常见的一层：矩阵乘、加偏置、过 GELU，写成一行 `F.gelu(x @ w + b)`。x、w 都是 {{ SIZE }} 的矩阵，b 有 {{ MLP_SHAPE.n }} 个数。
+Notebook 动手第一段记的是神经网络里常见的一层：矩阵乘、加偏置、过 GELU，写成一行 `F.gelu(x @ w + b)`。`x`、`w` 都是 {{ SIZE }} 的矩阵，`b` 有 {{ MLP_SHAPE.n }} 个数。
 
 <Predict :stage="S" id="bp-p-slowest" :question="qSlowest" :options="pSlowest">
 
@@ -122,7 +122,7 @@ Notebook 动手第一段记的是神经网络里常见的一层：矩阵乘、�
 
 下面是 `F.gelu(x @ w + b)` 的 trace。点 GPU 那条道上的一段，或者表里的一行，看它是哪个算子启动的：
 
-<TraceBrowser :prefer="['mlp']" title="F.gelu(x @ w + b) 的 trace" />
+<TraceBrowser :prefer="['mlp']" title="`F.gelu(x @ w + b)` 的 trace" />
 
 GPU 上的时间大多花在矩阵乘的 kernel 上：热身按屋顶线算过，它最快也要 GELU 的 {{ MM_TIMES }} 倍。实验档案馆的参考记录（{{ REF.name }}）里，矩阵乘跑了 9.77 ms，占 GPU 时间的 96.0%；加偏置、GELU 各 0.2 ms 上下。
 
@@ -152,7 +152,7 @@ Notebook 动手的三段各存一份 trace：mlp、mlp_small、steps。在下面
 
 <PassCount />
 
-一步一个 kernel，要读 {{ STEPS.reads }} 遍、写 {{ STEPS.writes }} 遍和 x 一样大的数组（{{ ARRAY }}）；合进一个 kernel，只读 x、写 y 各一遍。这些逐元素运算都在 {{ PREV.code }} 屋顶线的拐点左边，归带宽管：遍数多几倍，耗时也差不多多几倍。Notebook「反复读写显存」一段记下分步写法的 trace；上面的浏览器切到 steps，看 {{ STEP_COUNT }} 个 kernel 各跑了多久。
+一步一个 kernel，要读 {{ STEPS.reads }} 遍、写 {{ STEPS.writes }} 遍和 `x` 一样大的数组（{{ ARRAY }}）；合进一个 kernel，只读 `x`、写 `y` 各一遍。这些逐元素运算都在 {{ PREV.code }} 屋顶线的拐点左边，归带宽管：遍数多几倍，耗时也差不多多几倍。Notebook「反复读写显存」一段记下分步写法的 trace；上面的浏览器切到 steps，看 {{ STEP_COUNT }} 个 kernel 各跑了多久。
 
 参考记录里，steps 的 {{ STEP_COUNT }} 个 kernel 在 GPU 上一共 7.9 ms。只读一个数组的 6 步各 0.84–0.87 ms，读两个数组的两步（第 4 步的加法、最后的乘法）各 1.36 ms 上下：多读一遍，多花一半的时间。
 
@@ -225,7 +225,7 @@ checks = hg.check(mine, gelu_steps, [1000, (64, 1000), (3, 333, 77)])
 
 `hg.check` 拿三种形状的随机数，比 `mine` 和 `gelu_steps` 的结果，都 ✓ 才拿 ★1。提示：探索一那一行里的 `F.gelu` 有个参数，用 `help(F.gelu)` 看一看。
 
-**数据大、数据小各比一次**：`hg.trace` 把两种写法在 {{ BIG }} 个数和 {{ STEPS_SMALL_N }} 个数上各记一遍。★2 比数据大时 GPU 上的时间，★3 比数据小时从开始到算完的时间：
+**数据大、数据小各比一次**：`hg.trace` 把两种写法在 <RichText :text="BIG" /> 个数和 {{ STEPS_SMALL_N }} 个数上各记一遍。★2 比数据大时 GPU 上的时间，★3 比数据小时从开始到算完的时间：
 
 ```python
 tiny = torch.randn(1 << 10, device="cuda")  # 1024 个数

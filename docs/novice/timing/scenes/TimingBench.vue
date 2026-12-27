@@ -14,6 +14,7 @@
 import { computed, onMounted, ref, useId, watch } from 'vue'
 import HintLadder from '@kit/HintLadder.vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
 import ClockTimeline from './ClockTimeline.vue'
@@ -84,8 +85,8 @@ const rows = computed(() => {
       <span class="tb__tag">模拟</span>
     </header>
     <p class="tb__rules">
-      两版求和都是 {{ SUM_N }} 个数，派 2 组、每组 64 个线程。改前：每个线程都把自己那一格原子加进 out[0]；
-      改后：先在货架上搭树，每组只派线程 0 原子加一次。同一份计时代码把两版各量一次，代码里的 n 是 {{ SUM_N }}。
+      两版求和都是 {{ SUM_N }} 个数，派 2 组、每组 64 个线程。改前：每个线程都把自己那一格原子加进 <code>out[0]</code>；
+      改后：先在货架上搭树，每组只派线程 0 原子加一次。同一份计时代码把两版各量一次，代码里的 <code>n</code> 是 {{ SUM_N }}。
     </p>
 
     <div class="tb__knobs">
@@ -100,7 +101,7 @@ const rows = computed(() => {
       <button type="button" class="tb-button is-primary" @click="run">开始计时</button>
       <button type="button" class="tb-button" @click="reset">重置计时代码</button>
     </div>
-    <p class="tb__status" role="status">{{ status }}</p>
+    <p class="tb__status" role="status"><RichText :text="status" /></p>
 
     <template v-if="lastRun">
       <ClockTimeline :session="lastRun.session" :kernels="SUM_KERNELS" label="这次的计时：两版求和各量一次" />
@@ -121,7 +122,7 @@ const rows = computed(() => {
           <tr>
             <th scope="row">改后的有效带宽</th>
             <td colspan="2">
-              {{ lastRun.bytes }} ÷ {{ lastRun.readings[1] }} ≈ {{ decimal(lastRun.bandwidth) }} 字节/周期
+              <RichText :text="`$${lastRun.bytes} / ${lastRun.readings[1]} \\approx ${decimal(lastRun.bandwidth)}$`" /> 字节/周期
               <span class="tb-result__truth">（按该读写的 {{ SUM_TOTAL_BYTES }} 字节、GPU 上算的 {{ SUM_KERNELS[1].cycles }} 个周期：{{ decimal(lastRun.trueBandwidth) }}）</span>
             </td>
           </tr>

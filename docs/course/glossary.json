@@ -85,7 +85,7 @@
     "en": "global index",
     "zone": "novice",
     "short": "线程在整个网格里的编号，用它决定自己算哪个元素。",
-    "analogy": "机器人的工号：组号 × 每组人数 + 组内编号。",
+    "analogy": "机器人的工号：$\\text{组号} \\times \\text{每组人数} + \\text{组内编号}$。",
     "analogyLimit": "工号只是算出来的数，线程并不知道别人拿到了哪个号。",
     "links": ["novice-thread-groups", "novice-coalescing", "novice-boss"]
   },
@@ -319,7 +319,7 @@
     "en": "out of bounds",
     "zone": "novice",
     "short": "线程算出的下标超出了数组的范围，读写到了数组外面：可能读到不相干的数，或者写坏别的数据。",
-    "analogy": "城外仓库里这一排只有 0～n − 1 号格子，机器人照着工作单算出 n 号，就把货放到了隔壁那一排的格子上。",
+    "analogy": "城外仓库里这一排只有 0～$n - 1$ 号格子，机器人照着工作单算出 $n$ 号，就把货放到了隔壁那一排的格子上。",
     "analogyLimit": "比喻里隔壁总有一排格子。真卡上写到数组外面，可能悄悄改掉别的数据，也可能碰上不让写的地方、程序报错；模拟器把写到外面的单独放进越界区、读外面一律读到 0，那是模拟器的约定。",
     "links": ["novice-boss"]
   },
@@ -408,7 +408,7 @@
     "term": "屋顶线",
     "en": "roofline",
     "zone": "forge",
-    "short": "一个算子最快能到的算力：峰值带宽 × 算术强度，和峰值算力取小的；画出来是斜坡接平顶。",
+    "short": "一个算子最快能到的算力：$\\text{峰值带宽} \\times \\text{算术强度}$，和峰值算力取小的；画出来是斜坡接平顶。",
     "analogy": "工坊城一天能交多少货，要么卡在城门口运货的速度，要么卡在车间加工的速度，看哪个先到顶。",
     "analogyLimit": "屋顶只管这两条上限：启动的开销、缓存、分支都不在里面。点离屋顶多远、为什么，要靠计时和别的工具查。",
     "links": ["forge-roofline", "trial-gemm-tiling", "trial-boss"]
@@ -417,7 +417,7 @@
     "term": "拐点",
     "en": "ridge point",
     "zone": "forge",
-    "short": "屋顶线上斜坡和平顶的交点，算术强度等于峰值算力 ÷ 峰值带宽；左边归带宽管，右边归算力管。",
+    "short": "屋顶线上斜坡和平顶的交点，算术强度等于$\\text{峰值算力} / \\text{峰值带宽}$；左边归带宽管，右边归算力管。",
     "analogy": "",
     "analogyLimit": "",
     "links": ["forge-roofline"]
@@ -489,7 +489,7 @@
     "term": "中间结果",
     "en": "intermediate result",
     "zone": "forge",
-    "short": "一行代码里算出来、给后面的步骤用、最后不返回的 Tensor，例如 F.gelu(x + b) 里 x + b 的结果。",
+    "short": "一行代码里算出来、给后面的步骤用、最后不返回的 Tensor，例如 `F.gelu(x + b)` 里 `x + b` 的结果。",
     "analogy": "做到一半的半成品：这道工序做完先运回城外的大仓库，下一道工序再运回来。",
     "analogyLimit": "半成品进不进仓库，看两道工序是不是写在同一张工作单上：合进一个 kernel，它就留在机器人手边的工具台上。",
     "links": ["forge-fusion", "forge-norm", "trial-attention", "trial-boss"]
@@ -525,7 +525,7 @@
     "term": "单位元",
     "en": "identity element",
     "zone": "forge",
-    "short": "和谁合都不改变结果的数：求和是 0，求最大值是 -∞。没有数的位置拿它顶上。",
+    "short": "和谁合都不改变结果的数：求和是 0，求最大值是 $-\\infty$。没有数的位置拿它顶上。",
     "analogy": "",
     "analogyLimit": "",
     "links": ["forge-reduction-practice", "forge-softmax", "forge-norm", "trial-wave-cooperation"]
@@ -552,7 +552,7 @@
     "term": "在线 softmax",
     "en": "online softmax",
     "zone": "forge",
-    "short": "只读一遍就求出最大值 m 和以 m 为基准的指数和 s：最大值变了，旧的 s 先乘 e^(m − m′) 换到新基准。",
+    "short": "只读一遍就求出最大值 $m$ 和以 $m$ 为基准的指数和 $s$：最大值变了，旧的 $s$ 先乘 $e^{m-m'}$ 换到新基准。",
     "analogy": "",
     "analogyLimit": "",
     "links": ["forge-softmax", "trial-attention"]
@@ -561,7 +561,7 @@
     "term": "RMSNorm",
     "en": "root mean square normalization",
     "zone": "forge",
-    "short": "每行除以均方根 √(mean(x²) + ε)，再乘每列的 w；不减均值，没有 b。",
+    "short": "每行除以均方根 $\\sqrt{\\operatorname{mean}(x^2) + \\varepsilon}$，再乘每列的 $w$；不减均值，没有 $b$。",
     "analogy": "",
     "analogyLimit": "",
     "links": ["forge-norm", "forge-torch-integration"]
@@ -570,7 +570,7 @@
     "term": "LayerNorm",
     "en": "layer normalization",
     "zone": "forge",
-    "short": "每行减去均值 μ、除以 √(σ² + ε)，再乘每列的 w、加每列的 b。",
+    "short": "每行减去均值 $\\mu$、除以 $\\sqrt{\\sigma^2 + \\varepsilon}$，再乘每列的 $w$、加每列的 $b$。",
     "analogy": "",
     "analogyLimit": "",
     "links": ["forge-norm"]
@@ -579,7 +579,7 @@
     "term": "灾难性抵消",
     "en": "catastrophic cancellation",
     "zone": "forge",
-    "short": "两个相近的大数相减，前面的有效位都抵消了，差里大半是舍入误差，例如 mean(x²) − μ²。",
+    "short": "两个相近的大数相减，前面的有效位都抵消了，差里大半是舍入误差，例如 $\\operatorname{mean}(x^2) - \\mu^2$。",
     "analogy": "",
     "analogyLimit": "",
     "links": ["forge-norm"]
@@ -723,8 +723,8 @@
     "term": "访存计数器",
     "en": "memory dependency counter",
     "zone": "trial",
-    "short": "每个 wave 为每类访存记着还有几条没做完：发出一条加 1，做完减 1；s_wait_*cnt 等它不超过 N。",
-    "analogy": "小队队长手里的取货登记：派人去城外大仓库取货记一笔，货到了划掉一笔；要用货之前，先等登记不超过 N 笔。",
+    "short": "每个 wave 为每类访存记着还有几条没做完：发出一条加 1，做完减 1；`s_wait_*cnt` 等它不超过 $N$。",
+    "analogy": "小队队长手里的取货登记：派人去城外大仓库取货记一笔，货到了划掉一笔；要用货之前，先等登记不超过 $N$ 笔。",
     "analogyLimit": "登记只数趟数，不管一趟搬多少：一条读 4 字节和一条读 16 字节都算一笔。同类的货按派出的顺序到，所以只用记个数。",
     "links": ["trial-read-isa", "trial-counters-trace"]
   },
@@ -813,7 +813,7 @@
     "term": "swizzle",
     "en": "swizzle (XOR layout)",
     "zone": "trial",
-    "short": "按行号换一行里各列的位置，常用异或：第 r 行第 c 列放到第 c ^ r 列，同一列的数落进不同的 bank。",
+    "short": "按行号换一行里各列的位置，常用异或：第 $r$ 行第 $c$ 列放到第 $c \\oplus r$ 列，同一列的数落进不同的 bank。",
     "analogy": "每层货架按层号换一换各件货的位置：原来竖着叠在同一列的货，分散到了不同的列。",
     "analogyLimit": "放和取要按同一个规则换，换错一边就拿错货；它不多占货架（每行多留一格要多占），只是算位置多一步。",
     "links": ["trial-memory-advanced"]
@@ -840,16 +840,16 @@
     "term": "前缀和",
     "en": "prefix sum (scan)",
     "zone": "trial",
-    "short": "第 i 个位置是前 i + 1 个数合起来的结果，也叫扫描（scan）；torch.cumsum 算的就是它。",
+    "short": "第 $i$ 个位置是前 $i + 1$ 个数合起来的结果，也叫扫描（scan）；`torch.cumsum` 算的就是它。",
     "analogy": "小队里的机器人排成一排报账：每人报出从队头到自己为止的总数。",
-    "analogyLimit": "比喻里一个接一个报，后面的要等前面的；真卡上 32 个 lane 一起动，每步加上往前第 d 个的，5 步就扫完。",
+    "analogyLimit": "比喻里一个接一个报，后面的要等前面的；真卡上 32 个 lane 一起动，每步加上往前第 $d$ 个的，5 步就扫完。",
     "links": ["trial-wave-cooperation"]
   },
   "tiling": {
     "term": "分块",
     "en": "tiling",
     "zone": "trial",
-    "short": "一组线程把 A、B 的一块读进 LDS，一起用完再换下一块：读进来的每个数用很多次。",
+    "short": "一组线程把 $A$、$B$ 的一块读进 LDS，一起用完再换下一块：读进来的每个数用很多次。",
     "analogy": "一组机器人把城外大仓库的一车货运上车间的共享货架，整组围着货架加工完，再运下一车。",
     "analogyLimit": "货架只有这么大：一车运得越多，同时进得了车间的组越少；货架上的货别的组拿不到，算别的块时还要再运一趟。",
     "links": ["trial-gemm-tiling", "trial-gemm-matrix-cores", "trial-attention"]
@@ -876,7 +876,7 @@
     "term": "WMMA",
     "en": "wave matrix multiply-accumulate",
     "zone": "trial",
-    "short": "RDNA 的矩阵指令：一个 wave 的 32 个 lane 一起算一小块矩阵乘 D = A·B + C。",
+    "short": "RDNA 的矩阵指令：一个 wave 的 32 个 lane 一起算一小块矩阵乘 $D = AB + C$。",
     "analogy": "小队一起开一台压块机：每个机器人把手里的一份料按规定的位置递进去，机器一次压出一整块 16 × 16 的零件。",
     "analogyLimit": "压块机只认规定的摆法：递错了位置不会报错，压出来的零件就是错的；整队都得在场才开机，不能有人先走。",
     "links": ["trial-gemm-matrix-cores", "trial-attention"]
@@ -887,7 +887,7 @@
     "zone": "trial",
     "short": "一个矩阵分到一个 lane 寄存器里的那一份：16 × 16 的 FP16 矩阵，每个 lane 拿 8 个数。",
     "analogy": "一整块料拆成 32 份，每个机器人的工具台上放一份。",
-    "analogyLimit": "哪一份放在谁的台上由指令规定，不按料原来的样子摆：A 按行分，B 按列分，结果 D 按列分成上下两半；想换个摆法，得先在机器人之间换手。",
+    "analogyLimit": "哪一份放在谁的台上由指令规定，不按料原来的样子摆：$A$ 按行分，$B$ 按列分，结果 $D$ 按列分成上下两半；想换个摆法，得先在机器人之间换手。",
     "links": ["trial-gemm-matrix-cores", "trial-attention"]
   },
   "mixed-precision": {
@@ -903,7 +903,7 @@
     "term": "attention",
     "en": "attention",
     "zone": "trial",
-    "short": "O = softmax(Q·Kᵀ/√d)·V：每个 query 按它和每个 key 的分数，把 V 的各行加权平均。",
+    "short": "$O = \\operatorname{softmax}(QK^\\top / \\sqrt{d})\\,V$：每个 query 按它和每个 key 的分数，把 $V$ 的各行加权平均。",
     "analogy": "一个机器人拿着一张订单（query），把仓库里每件货的标签（key）和订单比一比、打个分，再按分数的比例从每件货（value）里取一点，混成交付的那一份。",
     "analogyLimit": "比喻里每件货都取一点；真算时分数先过 softmax，差几分，比例就差好几倍，大多数货几乎取不到。分数也不是现成的：每个 key 都要和 query 做一遍点积。",
     "links": ["trial-attention"]
@@ -912,9 +912,9 @@
     "term": "FlashAttention",
     "en": "FlashAttention",
     "zone": "trial",
-    "short": "把 attention 的三步融合进一个 kernel：K、V 分块读，在线 softmax 换基准，S、P 不进显存。",
-    "analogy": "机器人一车一车地把货（K、V）运上工具台，边比边混，账本上只记三样：最高分、分数的总和、混到现在的那一份，不在仓库里留分数单。",
-    "analogyLimit": "最高分一变，前面混好的都要按新的基准折一下（乘 α）；一车运得越多，工具台越挤，一条流水线上同时住得下的小队越少。",
+    "short": "把 attention 的三步融合进一个 kernel：$K$、$V$ 分块读，在线 softmax 换基准，$S$、$P$ 不进显存。",
+    "analogy": "机器人一车一车地把货（$K$、$V$）运上工具台，边比边混，账本上只记三样：最高分、分数的总和、混到现在的那一份，不在仓库里留分数单。",
+    "analogyLimit": "最高分一变，前面混好的都要按新的基准折一下（乘 $\\alpha$）；一车运得越多，工具台越挤，一条流水线上同时住得下的小队越少。",
     "links": ["trial-attention"]
   },
   "sdpa-backend": {
@@ -948,7 +948,7 @@
     "term": "几何平均",
     "en": "geometric mean",
     "zone": "trial",
-    "short": "n 个正数乘起来再开 n 次方。几个形状的加速比合成一个数时用它：2 倍和 0.5 倍合起来是 1 倍。",
+    "short": "$n$ 个正数乘起来再开 $n$ 次方。几个形状的加速比合成一个数时用它：2 倍和 0.5 倍合起来是 1 倍。",
     "analogy": "",
     "analogyLimit": "",
     "links": ["trial-experiment-method", "trial-geak"]
@@ -1020,7 +1020,7 @@
     "term": "阿姆达尔定律",
     "en": "Amdahl's law",
     "zone": "trial",
-    "short": "占比 s 的一部分快了 k 倍，整体只快 1 ÷ (1 − s + s ÷ k) 倍，最多 1 ÷ (1 − s) 倍。",
+    "short": "占比 $s$ 的一部分快了 $k$ 倍，整体只快 $1 / (1 - s + s/k)$ 倍，最多 $1 / (1 - s)$ 倍。",
     "analogy": "",
     "analogyLimit": "",
     "links": ["trial-boss"]

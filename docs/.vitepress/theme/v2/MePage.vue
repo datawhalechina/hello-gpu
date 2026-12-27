@@ -25,6 +25,7 @@ import { GLOSSARY } from '@course/glossary.ts'
 import { codexItems, codexZones, dateText, sinceText } from '@course/growth.ts'
 import { zoneProgress } from '@course/journey.ts'
 import { MAX_STARS, XP_PER_LEVEL, XP_SOURCE_LABEL, type ImportResult, type StateSummary, type XpSource } from '@course/progress.ts'
+import { plainText } from '@course/richText.ts'
 import { copyText, downloadSave, persistedState, readSaveFile } from '@course/storage.ts'
 import { useProgress } from '@course/useProgress.ts'
 
@@ -227,7 +228,7 @@ async function cancelImport() {
 // ── 设置 ──────────────────────────────────────────────────────────────
 
 const SWITCHES = [
-  { key: 'plain', name: '简洁模式', desc: '收起点阵底纹和小核插画，奖励只用文字提示，动效也一起减弱。' },
+  { key: 'plain', name: '简洁模式', desc: '收起背景的柔光、3D 画面和小核插画，奖励只用文字提示，动效也一起减弱。' },
   { key: 'reducedMotion', name: '减弱动效', desc: '关掉页面上的过渡和动画，奖励只用文字提示。系统打开了「减弱动态效果」时，这里关着也会减弱。' },
 ] as const
 
@@ -360,10 +361,10 @@ async function confirmClear() {
         </div>
         <ul v-if="codex.length" class="me-terms">
           <li v-for="t in codex" :key="t.key">
-            <a v-if="t.href && t.stage" class="me-term" :href="t.href" :title="t.short">
+            <a v-if="t.href && t.stage" class="me-term" :href="t.href" :title="plainText(t.short)">
               {{ t.name }}<span class="me-term__stage" aria-hidden="true">{{ t.stage.code }}</span><span class="me-hidden">，回到 {{ t.stage.code }} {{ t.stage.title }}</span>
             </a>
-            <span v-else class="me-term is-soon" :title="t.short">
+            <span v-else class="me-term is-soon" :title="plainText(t.short)">
               {{ t.name }}<template v-if="t.stage"><span class="me-term__stage" aria-hidden="true">{{ t.stage.code }}</span><span class="me-hidden">，{{ t.stage.code }} {{ t.stage.title }}还在建设中</span></template>
             </span>
           </li>

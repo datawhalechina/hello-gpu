@@ -17,11 +17,15 @@
  *   默认插槽是揭晓后补充的话，可以不写。
  *   </Predict>
  *
+ * 问题、选项和解释里的公式写成 `$…$`，代码放在反引号里（RichText）。
+ *
  * id 是这道预测在全站的唯一编号（存档按它去重），stage 是关卡 id。
  * 选项不标 correct 也可以——「说说你的第一反应」这类题只对照不判对错。
  */
 import { computed, ref, useId } from 'vue'
+import { plainText } from '@course/richText.ts'
 import { useProgress } from '@course/useProgress.ts'
+import RichText from './RichText.vue'
 
 interface PredictOption {
   /** 选项文字，用读者的话说。 */
@@ -93,14 +97,14 @@ const mineWhy = computed(() => {
 })
 
 /** 选项都很短时按设计稿排成一行（「2 组 / 3 组 / 4 组 / 我不确定」），长句子仍然竖排。 */
-const compact = computed(() => props.options.every((o) => o.label.length <= 10))
+const compact = computed(() => props.options.every((o) => plainText(o.label).length <= 10))
 </script>
 
 <template>
   <section class="hg-predict" :class="{ 'is-locked': locked }">
     <p :id="titleId" class="hg-predict__head">
       <span class="hg-predict__eyebrow" aria-hidden="true">PREDICT</span>
-      <span class="hg-predict__question">{{ question }}</span>
+      <span class="hg-predict__question"><RichText :text="question" /></span>
     </p>
 
     <div class="hg-predict__options" :class="{ 'is-compact': compact }" role="radiogroup" :aria-labelledby="titleId">
@@ -122,7 +126,7 @@ const compact = computed(() => props.options.every((o) => o.label.length <= 10))
           :disabled="locked"
           @change="picked = index"
         >
-        <span class="hg-predict__label">{{ option.label }}</span>
+        <span class="hg-predict__label"><RichText :text="option.label" /></span>
         <!-- 两枚徽章作为一组整体换行：窄格子里先把徽章挤到第二行，不把「3 组」拆成两行。 -->
         <span v-if="locked && (chosen === index || option.correct)" class="hg-predict__badges">
           <span v-if="chosen === index" class="hg-predict__badge is-you">你的选择</span>
@@ -141,11 +145,11 @@ const compact = computed(() => props.options.every((o) => o.label.length <= 10))
 
     <div v-show="locked" class="hg-predict__reveal" aria-live="polite">
       <template v-if="locked">
-        <p class="hg-predict__verdict">{{ verdict }}</p>
-        <p v-if="mineWhy" class="hg-predict__note">{{ mineWhy }}</p>
+        <p class="hg-predict__verdict"><RichText :text="verdict" /></p>
+        <p v-if="mineWhy" class="hg-predict__note"><span><RichText :text="mineWhy" /></span></p>
         <div v-if="right" class="hg-predict__answer">
-          <p class="hg-predict__answer-text"><span class="hg-predict__badge is-right">✓ 正确答案</span>{{ right.label }}</p>
-          <p v-if="right.why" class="hg-predict__answer-why">{{ right.why }}</p>
+          <p class="hg-predict__answer-text"><span class="hg-predict__badge is-right">✓ 正确答案</span><span><RichText :text="right.label" /></span></p>
+          <p v-if="right.why" class="hg-predict__answer-why"><RichText :text="right.why" /></p>
         </div>
         <div v-if="$slots.default" class="hg-predict__more"><slot /></div>
       </template>

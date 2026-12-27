@@ -6,6 +6,7 @@ import {
   SPEC_PEAK, addWork, archivePeak, balance, boundOf, cardPeak, copyCase, countText, decadeLabel, fmaWork, intensityOf, logFraction,
   logValueAt, mmIntensity, mmWork, msText, nearestK, percentText, pickPeak, powerText, ridgeOf, roofAt, roofAxes, specPeak,
 } from '../../docs/forge/roofline/roofline.ts'
+import { textOf } from './textOf.mjs'
 
 /** 2-4 性能的天花板：峰值从哪来、屋顶线（同 hg.roofline）、三段探索里的数。 */
 
@@ -209,6 +210,6 @@ test('写法：时间 0.1 ms 以下换成微秒；比例 10% 以下留一位小�
   assert.equal(countText(2 * 4096 * 2 ** 23), '687 亿')
   assert.equal(countText(512), '512')
   assert.deepEqual([-3, -1, 0, 1, 4].map(decadeLabel), ['0.001', '0.1', '1', '10', '10000'])
-  assert.equal(powerText(26), '2²⁶')
-  assert.equal(powerText(14), '2¹⁴')
+  assert.equal(textOf(powerText(26)), '2²⁶')
+  assert.equal(textOf(powerText(14)), '2¹⁴')
 })

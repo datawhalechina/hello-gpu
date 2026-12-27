@@ -1,0 +1,57 @@
+/* 公式（KaTeX）：正文 Markdown 和组件里的 RichText 共用，新旧页面都一样。 */
+
+/* 默认 1.21 倍是配西文正文的；中文字面大，这个大小时字母和旁边的汉字看着一样高。 */
+.katex {
+  font-size: 1.12em;
+}
+
+/* 公式里的汉字（\text{…}）和正文同一种字体、一样大。 */
+.katex .cjk_fallback {
+  font-family: -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  font-size: 0.893em;
+}
+
+/* 图（SVG）里标的变量，和公式里的字母一样。 */
+text.hg-tex-letter,
+tspan.hg-tex-letter {
+  font-family: KaTeX_Math, KaTeX_Main, 'Times New Roman', serif !important;
+  font-style: italic;
+  font-weight: 400 !important;
+}
+
+/* 同一处的等号、加号、数字，和写在右上角的小字。 */
+.hg-tex-main,
+.hg-tex-sup {
+  font-family: KaTeX_Main, 'Times New Roman', serif !important;
+  font-style: normal;
+  font-weight: 400 !important;
+}
+
+.hg-tex-sup {
+  font-size: 0.7em;
+}
+
+/* 单独一行的公式：放不下时自己横向滚动，不撑宽页面。 */
+.katex-display {
+  margin: 0;
+  padding: 4px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.hg-math-block {
+  margin: 18px 0;
+}
+
+/* 给读屏软件的那一份不参与选中，复制出来不会重复一遍。 */
+.katex .katex-mathml {
+  user-select: none;
+}
+
+/* 写错的公式，只在开发时看得到；构建会停下来。 */
+.hg-math-error {
+  color: #c0392b;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}

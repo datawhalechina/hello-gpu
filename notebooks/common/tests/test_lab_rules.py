@@ -38,6 +38,17 @@ def test_invalid_rules_are_rejected(case):
         stars.evaluate(case["stars"], credential)
 
 
+@pytest.mark.parametrize("case", FIXTURES["texts"], ids=lambda case: case["name"])
+def test_star_texts_lose_their_marks_in_the_terminal(case):
+    assert stars.plain(case["text"]) == case["plain"]
+
+
+def test_no_star_text_shows_marks_in_the_terminal():
+    for stage, lab in LAB_STAGES.items():
+        for star in lab["stars"]:
+            assert not set("$`\\{}") & set(stars.plain(star["text"])), f"{stage}：{stars.plain(star['text'])}"
+
+
 @pytest.mark.parametrize("sample", FIXTURES["codes"], ids=lambda sample: sample["name"])
 def test_codes_from_python_and_node_decode_to_the_same_payload(sample):
     prefix, payload = codes.decode(sample["code"])

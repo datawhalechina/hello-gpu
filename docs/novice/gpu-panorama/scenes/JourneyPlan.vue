@@ -14,6 +14,7 @@ import HintLadder from '@kit/HintLadder.vue'
 import Knob from '@kit/Knob.vue'
 import LangCode from '@kit/LangCode.vue'
 import { highlight, type Tone } from '@kit/sandbox/highlight.ts'
+import RichText from '@kit/RichText.vue'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
 import {
@@ -29,8 +30,8 @@ const challenge = useChallenge({
   id: 'journey',
   hints: {
     direction: '先把五排数分三类：GPU 要用的、CPU 要看的、只在 GPU 上倒一次手的。',
-    location: '看中间结果 t：第一次启动把它写进显存，第二次启动从显存里读它，CPU 用不到它。',
-    answer: 'a、b、c 拷进显存；t 留在显存；out 拷回 CPU。一共拷贝 4 次。',
+    location: '看中间结果 `t`：第一次启动把它写进显存，第二次启动从显存里读它，CPU 用不到它。',
+    answer: '`a`、`b`、`c` 拷进显存；`t` 留在显存；`out` 拷回 CPU。一共拷贝 4 次。',
   },
 })
 
@@ -104,8 +105,8 @@ const rows = computed(() => (lastRun.value?.steps ?? []).filter((s) => s.op.kind
 const outcomeText = computed(() => {
   const trip = lastRun.value
   if (!trip) return ''
-  if (!trip.delivered) return 'CPU 没拿到 out'
-  return trip.correct ? 'CPU 拿到了 out，结果对' : 'CPU 拿到的 out 不对'
+  if (!trip.delivered) return 'CPU 没拿到 `out`'
+  return trip.correct ? 'CPU 拿到了 `out`，结果对' : 'CPU 拿到的 `out` 不对'
 })
 </script>
 
@@ -117,7 +118,7 @@ const outcomeText = computed(() => {
       <span class="jp__tag">模拟</span>
     </header>
     <p class="jp__rules">
-      工作单 add 一次只加两排数，所以要启动两次：先算 <code>t = a + b</code>，再算 <code>out = t + c</code>。CPU 只要 out。
+      工作单 add 一次只加两排数，所以要启动两次：先算 <code>t = a + b</code>，再算 <code>out = t + c</code>。CPU 只要 <code>out</code>。
       每排 {{ ARRAY_LENGTH }} 个数，每个数 {{ BYTES_PER_NUMBER }} 字节（字节是数据大小的单位），拷一排就是 {{ ARRAY_BYTES }} 字节。
     </p>
 
@@ -141,7 +142,7 @@ const outcomeText = computed(() => {
       <button type="button" class="jp-button is-primary" @click="run">出发</button>
       <button type="button" class="jp-button" @click="reset">重置搬法</button>
     </div>
-    <p class="jp__status" role="status">{{ status }}</p>
+    <p class="jp__status" role="status"><RichText :text="status" /></p>
 
     <table v-if="lastRun" class="jp-result">
       <caption>这次的旅程（按顺序；字节数是算出来的）</caption>
@@ -163,7 +164,7 @@ const outcomeText = computed(() => {
         </tr>
       </tbody>
       <tfoot>
-        <tr><th scope="row" colspan="2">拷贝 {{ lastRun.copies }} 次</th><td class="is-num">{{ lastRun.bytes }} 字节</td><td :class="{ 'is-bad': !lastRun.correct }">{{ outcomeText }}</td></tr>
+        <tr><th scope="row" colspan="2">拷贝 {{ lastRun.copies }} 次</th><td class="is-num">{{ lastRun.bytes }} 字节</td><td :class="{ 'is-bad': !lastRun.correct }"><RichText :text="outcomeText" /></td></tr>
       </tfoot>
     </table>
 

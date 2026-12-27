@@ -373,7 +373,7 @@ function pickRoute(value: Route) {
 
 <style scoped>
 /*
- * --zh-soft：浅强调色底。--hg-accent-soft 在暗色下是半透明的，直接铺在页面上会透出点阵，
+ * --zh-soft：浅强调色底。--hg-accent-soft 在暗色下是半透明的，直接铺在页面上会透出底色和柔光，
  * 所以叠在一层不透明的卡片底色上。
  */
 .zh {
@@ -681,7 +681,6 @@ function pickRoute(value: Route) {
 /* ---------- 选路线（铸造城、试炼场） ---------- */
 
 .zh-route__intro {
-  max-width: 44em;
   margin: 0 0 14px;
   color: var(--hg-ink-2);
 }

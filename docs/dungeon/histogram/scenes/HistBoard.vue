@@ -9,6 +9,7 @@
  */
 import { computed } from 'vue'
 import type { Launch, SandboxStep } from '@kit/sandbox/run.ts'
+import RichText from '@kit/RichText.vue'
 import type { RunResult } from '@sim/lockstep.ts'
 import { BLOCK_COUNTS, EXPECTED, HIST_NAME, LEVELS, SHADES, SHELF_NAME, addTable } from '../challenge.ts'
 
@@ -77,10 +78,10 @@ const tableStat = computed(() => {
 
 <template>
   <div class="hb">
-    <p v-if="!result" class="hb__empty">{{ emptyText }}</p>
+    <p v-if="!result" class="hb__empty"><RichText :text="emptyText" /></p>
     <template v-else>
       <section v-if="finished" class="hb__part" aria-label="hist 的 8 档">
-        <p class="hb__title">hist：每一档几个像素</p>
+        <p class="hb__title"><code>hist</code>：每一档几个像素</p>
         <p class="hb__stat">{{ barsStat }}</p>
         <div class="hb__bars" role="img" :aria-label="barsLabel">
           <div v-for="b in bars" :key="b.level" class="hb__col" :class="{ 'is-wrong': !b.ok }" aria-hidden="true">
@@ -96,17 +97,17 @@ const tableStat = computed(() => {
           </div>
         </div>
       </section>
-      <p v-else class="hb__stat">hist 的数跑完再画。下面先看每组往 hist 加了几次。</p>
+      <p v-else class="hb__stat"><code>hist</code> 的数跑完再画。下面先看每组往 <code>hist</code> 加了几次。</p>
 
       <section class="hb__part" aria-label="每组往 hist 原子加了几次">
-        <p class="hb__title">每组往 hist 的每一格原子加了几次（显存上排的队，模拟）</p>
+        <p class="hb__title">每组往 <code>hist</code> 的每一格原子加了几次（显存上排的队，模拟）</p>
         <p class="hb__stat">{{ tableStat }}</p>
         <div class="hb__table-wrap">
           <table class="hb__table">
             <thead>
               <tr>
                 <th scope="col">组</th>
-                <th v-for="level in LEVELS" :key="level" scope="col">hist[{{ level - 1 }}]</th>
+                <th v-for="level in LEVELS" :key="level" scope="col"><code>hist[{{ level - 1 }}]</code></th>
                 <th scope="col">合计</th>
               </tr>
             </thead>

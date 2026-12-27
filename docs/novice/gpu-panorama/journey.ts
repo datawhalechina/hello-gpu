@@ -39,12 +39,12 @@ export function journeySteps(bus?: string): JourneyStep[] {
     {
       label: '出发前',
       title: '出发前',
-      narration: 'a、b 两排数在 CPU 的内存里，显存还是空的。点「播放」，跟着这份活走一趟。',
+      narration: '`a`、`b` 两排数在 CPU 的内存里，显存还是空的。点「播放」，跟着这份活走一趟。',
     },
     {
       label: '拷进显存',
       title: '① 拷进显存',
-      narration: `a、b 从 CPU 的内存出发，${road}，拷进显存。GPU 干活时从显存里取数据。`,
+      narration: `\`a\`、\`b\` 从 CPU 的内存出发，${road}，拷进显存。GPU 干活时从显存里取数据。`,
     },
     {
       label: '启动',
@@ -54,12 +54,12 @@ export function journeySteps(bus?: string): JourneyStep[] {
     {
       label: '计算',
       title: '③ 计算',
-      narration: '工位从显存取来 a[i]、b[i]，放进手边的寄存器，相加，再把 c[i] 写回显存。CPU 在等它算完。',
+      narration: '工位从显存取来 `a[i]`、`b[i]`，放进手边的寄存器，相加，再把 `c[i]` 写回显存。CPU 在等它算完。',
     },
     {
       label: '拷回',
       title: '④ 拷回',
-      narration: 'c 从显存拷回 CPU 的内存。拷回来以后，CPU 才能用 c：打印、检查，或者交给下一步。',
+      narration: '`c` 从显存拷回 CPU 的内存。拷回来以后，CPU 才能用 `c`：打印、检查，或者交给下一步。',
     },
   ]
   return steps.map((s) => ({ ...s, duration: stepDuration(s.narration) }))

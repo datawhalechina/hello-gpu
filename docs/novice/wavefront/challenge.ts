@@ -203,7 +203,7 @@ export function squadText(report: SquadReport, launch: Launch): string {
       : `每组 ${launch.block} 个线程，每组最后一支只坐了 ${launch.block % size} 人`
     parts.push(`${seated}，${partial} 支没坐满的小队一共空着 ${empty} 个工位`)
   }
-  if (idle) parts.push(`有 ${idle} 支小队的线程全被 if (i < n) 拦下，一个数也没算，照样占着流水线`)
+  if (idle) parts.push(`有 ${idle} 支小队的线程全被 \`if (i < n)\` 拦下，一个数也没算，照样占着流水线`)
   return `${parts.join('；')}。`
 }
 
@@ -275,7 +275,7 @@ function wrong(run: SandboxRun): ChallengeError | null {
   const raw = `运行后 c = [${c.join(', ')}]`
   return {
     symptom: `${missing.length} 个数没人算：${cellList(missing)}。`,
-    cause: `一共只派出 ${threads} 个线程（${launch.grid} 组 × 每组 ${launch.block} 个），比 ${c.length} 个数少。`,
+    cause: `一共只派出 ${threads} 个线程（$${launch.grid} \\text{ 组} \\times \\text{每组 } ${launch.block} \\text{ 个}$），比 ${c.length} 个数少。`,
     fix: `组数要向上取整：每组 ${launch.block} 个，至少要派 ${minBlocks(c.length, launch.block)} 组。`,
     raw,
   }

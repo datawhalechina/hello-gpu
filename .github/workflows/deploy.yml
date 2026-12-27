@@ -30,6 +30,11 @@ jobs:
         uses: actions/configure-pages@v4
       - name: Install dependencies
         run: npm install
+      # 首页的贡献者每次部署时现读；连不上 GitHub 就用仓库里的那一份，不影响部署。
+      - name: Refresh contributors from GitHub
+        run: npm run docs:contributors
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Build with VitePress
         run: npm run docs:build
       - name: Upload artifact

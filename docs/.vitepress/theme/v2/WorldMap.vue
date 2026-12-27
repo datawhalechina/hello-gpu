@@ -5,9 +5,11 @@
  * 三个区域、大纲里的全部关卡（包括还没上线的），编号、名称、推荐等级、星级和状态都从
  * outline.json 和进度存档算出来（规则在 docs/course/journey.ts），这里不手写任何关卡信息。
  *
- * 排法：桌面（≥ 960px）是深色地图面板，三个区域从左到右，每个区域三列、按大纲顺序走「之」字：
+ * 排法：桌面（≥ 960px）是三块连着的土地，三个区域从左到右，每个区域三列、按大纲顺序走「之」字：
  *   新手村往上爬、铸造城往下走、试炼场再往上，整条路线一笔连下来（02 第 3 节：时间从左到右）。
- *   横向位置按面板宽度的百分比、纵向按像素，节点和路线都是 HTML，宽度变了照样对得齐。
+ *   横向位置按面板宽度的百分比、纵向按像素；路是一张拉满面板的 SVG（线宽不跟着拉伸），宽度变了照样对得齐。
+ *   区域的名字、环境、进度写在每块土地的上方，旁边是这个区域的 3D 浮岛（ZoneIsland，和首页同一座），
+ *   不另外放一排区域卡片。小核站在「你在这」的那一关上。
  *   窄屏和手机是纵向路线。两种排法是同一份 DOM、只换 CSS，键盘和读屏的顺序都是大纲顺序。
  * 「你在这」：已上线、没完成的关卡里最近打开的那一关，没有就是下一个推荐关卡；呼吸光圈
  *   （02 第 3 节），减弱动效下改成静态描边。存档读出来之前不画，免得先标在 1-1 再跳走。
@@ -22,6 +24,7 @@
 import { computed, onMounted, ref, useId, watch } from 'vue'
 import { useRoute, withBase } from 'vitepress'
 import Mascot from '@kit/Mascot.vue'
+import ZoneIsland from './home/ZoneIsland.vue'
 import {
   dungeonHref, exercisesOf, isPublished, MAP_STAGE_PARAM, stageById, stageHref, STAGES, ZONES, type StageMeta,
 } from '@course/outline.ts'
@@ -42,22 +45,23 @@ const uid = useId()
 // ── 桌面版面：只由大纲决定，和读者的进度无关，不用响应式 ──────────────────────
 
 const COLS = 3
-/** 面板左右留白、区域之间的空隙，占面板宽度的百分比。 */
-const PAD_X = 1.5
-const GAP_X = 1.5
 /**
- * 区域标签那一条的高度、一行关卡的高度、行顶到点的圆心，单位 px。一行最高的是「你在这」那一站：
- * 点 46 + 两行名字 + 「你在这 Lv.N」和星换成两行，约 95px 在圆心下面，120 的行高还留几像素空。
+ * 区域标题那一条的高度、一行关卡的高度、行顶到点的圆心，单位 px。一行最高的是「你在这」那一站：
+ * 点 48 + 两行名字 + 「你在这 Lv.N」和星换成两行，约 95px 在圆心下面；行高要再给下一行的小核留出头顶。
  */
-const TOP = 60
-const ROW_H = 120
+const TOP = 164
+const ROW_H = 138
 const DOT_Y = 25
+/** 中间一列往上抬一点，路就有起伏。 */
+const WOBBLE = 12
+/** 换行处的弯往外鼓多少，占一列宽度的比例（控制点的位置，实际鼓出四分之三）。 */
+const BEND = 0.5
 
-const ZONE_W = (100 - 2 * PAD_X - (ZONES.length - 1) * GAP_X) / ZONES.length
-const zoneLeft = (k: number) => PAD_X + k * (ZONE_W + GAP_X)
+const ZONE_W = 100 / ZONES.length
+const zoneLeft = (k: number) => k * ZONE_W
 const zoneStages = ZONES.map((zone) => STAGES.filter((s) => s.zone === zone.id))
 const ROWS = Math.max(1, ...zoneStages.map((list) => Math.ceil(list.length / COLS)))
-const CANVAS_H = TOP + ROWS * ROW_H + 20
+const CANVAS_H = TOP + ROWS * ROW_H
 const round = (n: number) => Math.round(n * 1000) / 1000
 
 interface Spot {
@@ -83,29 +87,23 @@ zoneStages.forEach((list, k) => {
       index: spots.length,
       zone: k,
       x: round(zoneLeft(k) + (ZONE_W * (col + 0.5)) / COLS),
-      y: TOP + line * ROW_H + DOT_Y,
+      y: TOP + line * ROW_H + DOT_Y - (col === 1 ? WOBBLE : 0),
     })
   })
 })
 
-interface Segment {
-  /** 这段路通向哪一站（Spot.index）。 */
-  to: number
-  dir: 'h' | 'v'
-  style: Record<string, string>
-}
-
-const across = (x1: number, x2: number, y: number, to: number): Segment =>
-  ({ to, dir: 'h', style: { left: `${round(Math.min(x1, x2))}%`, width: `${round(Math.abs(x2 - x1))}%`, top: `${y}px` } })
-const down = (x: number, y1: number, y2: number, to: number): Segment =>
-  ({ to, dir: 'v', style: { left: `${round(x)}%`, top: `${Math.min(y1, y2)}px`, height: `${Math.abs(y2 - y1)}px` } })
-
-/** 相邻两站之间的路：同一行横着走，换行竖着走（「之」字的拐角在同一列）；跨区域时在两个区域的空隙里拐弯。 */
-function route(a: Spot, b: Spot): Segment[] {
-  if (a.y === b.y) return [across(a.x, b.x, a.y, b.index)]
-  if (a.zone === b.zone) return [down(a.x, a.y, b.y, b.index)]
-  const mid = round(zoneLeft(b.zone) - GAP_X / 2)
-  return [across(a.x, mid, a.y, b.index), down(mid, a.y, b.y, b.index), across(mid, b.x, b.y, b.index)]
+/**
+ * 相邻两站之间的路（SVG 路径，x 是百分比、y 是像素）：同一行横着走，轻轻起伏；
+ * 换行时从区域的边上绕一个弯，不从关卡名字上穿过去；跨区域是一条 S 形的坡。
+ */
+function road(a: Spot, b: Spot): string {
+  if (a.zone === b.zone && Math.abs(a.y - b.y) > ROW_H / 2) {
+    const middle = zoneLeft(a.zone) + ZONE_W / 2
+    const out = round(a.x + Math.sign(a.x - middle) * (ZONE_W / COLS) * BEND)
+    return `M${a.x} ${a.y}C${out} ${a.y} ${out} ${b.y} ${b.x} ${b.y}`
+  }
+  const mid = round((a.x + b.x) / 2)
+  return `M${a.x} ${a.y}C${mid} ${a.y} ${mid} ${b.y} ${b.x} ${b.y}`
 }
 
 const layout = ZONES.map((zone, k) => {
@@ -114,8 +112,8 @@ const layout = ZONES.map((zone, k) => {
     zone,
     left: round(zoneLeft(k)),
     spots: own,
-    // 进入这个区域的路（包括从上一个区域的 Boss 过来的那段）画在这个区域里，颜色跟这个区域。
-    segments: own.filter((s) => s.index > 0).flatMap((s) => route(spots[s.index - 1], s)),
+    // 进入这个区域的路（包括从上一个区域的 Boss 过来的那段）颜色跟这个区域。
+    roads: own.filter((s) => s.index > 0).map((s) => ({ to: s.index, d: road(spots[s.index - 1], s) })),
   }
 })
 
@@ -199,6 +197,7 @@ const nodes = computed<MapNode[]>(() => spots.map((spot) => {
 
 const zones = computed(() => layout.map((z) => ({
   ...z,
+  card: cards.value.find((c) => c.zone.id === z.zone.id)!,
   nodes: z.spots.map((s) => nodes.value[s.index]),
   dungeon: exercisesOf(z.zone.id).length ? withBase(dungeonHref(z.zone.id)) : '',
 })))
@@ -345,13 +344,18 @@ const cards = computed(() => zoneProgress(state).map((p) => {
 
     <section
       class="hg-wmap"
-      data-hg-theme="dark"
       :aria-labelledby="`${uid}-map`"
       :aria-describedby="`${uid}-keys`"
     >
       <h2 :id="`${uid}-map`" class="hg-world__hidden">关卡路线</h2>
 
       <div class="hg-wmap__canvas" :style="canvasStyle">
+        <svg class="hg-wmap__roads" :viewBox="`0 0 100 ${CANVAS_H}`" preserveAspectRatio="none" aria-hidden="true">
+          <g v-for="z in zones" :key="z.zone.id" :data-zone="z.zone.id">
+            <path v-for="r in z.roads" :key="r.to" class="is-bed" :d="r.d" />
+            <path v-for="r in z.roads" :key="r.to" :class="r.to <= trailUntil ? 'is-trail' : 'is-ahead'" :d="r.d" />
+          </g>
+        </svg>
         <section
           v-for="z in zones"
           :key="z.zone.id"
@@ -361,21 +365,24 @@ const cards = computed(() => zoneProgress(state).map((p) => {
           :aria-labelledby="`${uid}-${z.zone.id}`"
         >
           <span class="hg-wmap__area" aria-hidden="true" />
-          <span
-            v-for="(seg, i) in z.segments"
-            :key="i"
-            class="hg-wmap__seg"
-            :class="[`is-${seg.dir}`, { 'is-trail': seg.to <= trailUntil }]"
-            :style="seg.style"
-            aria-hidden="true"
-          />
 
-          <div class="hg-wmap__zonehead">
-            <h3 :id="`${uid}-${z.zone.id}`" class="hg-wmap__tag">
-              <span class="hg-wmap__zcode">{{ z.zone.code }} · </span>{{ z.zone.name }} · Lv.{{ z.zone.lv[0] }}–{{ z.zone.lv[1] }}
-            </h3>
-            <a v-if="z.dungeon" class="hg-wmap__dungeon" :href="z.dungeon">副本</a>
-            <span v-else class="hg-wmap__dungeon">副本 · 建设中</span>
+          <div class="hg-wmap__zonehead" data-island-host>
+            <div class="hg-wmap__zoneinfo">
+              <h3 :id="`${uid}-${z.zone.id}`" class="hg-wmap__zname">
+                <a :href="withBase(`/${z.zone.id}/`)">{{ z.zone.name }}</a>
+                <span class="hg-wmap__zlv">Lv.{{ z.zone.lv[0] }}–{{ z.zone.lv[1] }}</span>
+              </h3>
+              <p class="hg-wmap__zmeta"><span>{{ z.zone.env }}</span><span>{{ z.card.count }}</span></p>
+              <span class="hg-wmap__bar" aria-hidden="true"><span :style="{ width: z.card.percent }" /></span>
+              <p class="hg-wmap__zprogress">
+                <span>已通关 {{ loaded ? z.card.done : '—' }} / {{ z.card.total }}</span>
+                <span v-if="loaded && z.card.exempt">已豁免 {{ z.card.exempt }}</span>
+                <span>★ {{ loaded ? z.card.stars : '—' }} / {{ z.card.total * MAX_STARS }}</span>
+                <a v-if="z.dungeon" class="hg-wmap__dungeon" :href="z.dungeon" :aria-label="`${z.zone.name}的副本`">副本</a>
+                <span v-else class="hg-wmap__dungeon">副本 · 建设中</span>
+              </p>
+            </div>
+            <ZoneIsland class="hg-wmap__art" :zone="z.zone.id" />
           </div>
 
           <ol class="hg-wmap__stops">
@@ -406,6 +413,7 @@ const cards = computed(() => zoneProgress(state).map((p) => {
                 @focus="focused = n.spot.index"
                 @keydown="onKeydown($event, n.spot.index)"
               >
+                <Mascot v-if="n.here" class="hg-wmap__me" :size="46" aria-hidden="true" />
                 <span class="hg-wmap__dot" aria-hidden="true">
                   {{ n.spot.stage.code }}
                   <span v-if="STATUS_ICONS[n.status]" class="hg-wmap__badge">
@@ -446,24 +454,6 @@ const cards = computed(() => zoneProgress(state).map((p) => {
           键盘：Tab 进入地图，方向键沿路线前后移动，Home / End 到起点 / 终点，Enter 进入关卡。
         </p>
       </div>
-    </section>
-
-    <section class="hg-zones" :aria-labelledby="`${uid}-zones`">
-      <h2 :id="`${uid}-zones`" class="hg-world__hidden">各区域进度</h2>
-      <ul class="hg-zones__list">
-        <li v-for="c in cards" :key="c.zone.id" class="hg-zones__card" :data-zone="c.zone.id">
-          <p class="hg-zones__code">{{ c.zone.code }}</p>
-          <h3 class="hg-zones__name"><a :href="withBase(`/${c.zone.id}/`)">{{ c.zone.name }}</a></h3>
-          <p class="hg-zones__meta">
-            <span>{{ c.zone.env }}</span> · <span>{{ c.count }}</span> · <span>推荐 Lv.{{ c.zone.lv[0] }}–{{ c.zone.lv[1] }}</span>
-          </p>
-          <span class="hg-zones__bar" aria-hidden="true"><span :style="{ width: c.percent }" /></span>
-          <p class="hg-zones__progress">
-            已通关 {{ loaded ? c.done : '—' }} / {{ c.total }}<template v-if="loaded && c.exempt"> · 已豁免 {{ c.exempt }}</template>
-            · ★ {{ loaded ? c.stars : '—' }} / {{ c.total * MAX_STARS }}
-          </p>
-        </li>
-      </ul>
     </section>
 
     <p class="hg-world__note">区域从不上锁：推荐等级只是建议。</p>
@@ -508,6 +498,13 @@ const cards = computed(() => zoneProgress(state).map((p) => {
 
 .hg-welcome__mascot {
   flex: none;
+}
+
+/* 桌面上小核站在地图里「你在这」的那一关上，欢迎区就不再画一个。 */
+@media (min-width: 960px) {
+  .hg-welcome__mascot {
+    display: none;
+  }
 }
 
 /* 简洁模式收起插画（01 第 4 节）。 */
@@ -592,72 +589,141 @@ const cards = computed(() => zoneProgress(state).map((p) => {
 
 /*
  * ---------- 地图面板 ----------
- * 面板永远是深色（data-hg-theme="dark"，设计稿 Map），每个区域写 data-zone，强调色跟着区域换（01 第 4 节）。
- * 先写窄屏的纵向路线，≥ 960px 再换成三个区域并排的地图。
+ * 三块土地各写 data-zone，底色和插画用区域自己的颜色（--hg-accent-2），进度和走过的路用强调色（01 第 4 节）。
+ * 面板跟着亮暗切换。先写窄屏的纵向路线，≥ 960px 再换成三个区域并排的地图。
  */
 
-/* --hg-wmap-bg 在面板上取值，区域里面（试炼场会改 --hg-bg）也拿得到面板本身的底色。 */
 .hg-wmap {
-  --hg-wmap-bg: var(--hg-bg);
   display: flex;
   flex-direction: column;
   border: var(--hg-border-width) solid var(--hg-border);
-  border-radius: var(--hg-radius-card);
-  background-color: var(--hg-wmap-bg);
-  background-image: var(--hg-dot-pattern);
-  background-size: 18px 18px;
-  box-shadow: var(--hg-shadow-hero);
+  border-radius: 24px;
+  background: var(--hg-surface);
+  box-shadow: var(--hg-shadow);
   color: var(--hg-ink);
   overflow: hidden;
-}
-
-.hg-shell.is-plain .hg-wmap {
-  background-image: none;
 }
 
 .hg-wmap__canvas {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px;
 }
 
-/* --hg-wmap-plate：区域底色（面板底色上叠 7% 的区域色），文字的衬底、Boss 双圈的间隙都用它，看上去是挖空的。 */
+/* --hg-wmap-plate：土地的底色；文字的衬底、Boss 双圈的间隙都用它，看上去是挖空的。 */
 .hg-wmap__zone {
-  --hg-wmap-plate: color-mix(in srgb, var(--hg-accent-2) 7%, var(--hg-wmap-bg));
-  padding: 12px 8px 8px;
-  border: var(--hg-border-width) solid color-mix(in srgb, var(--hg-accent-2) 65%, transparent);
-  border-radius: var(--hg-radius-card);
-  background: color-mix(in srgb, var(--hg-accent-2) 7%, transparent);
+  --hg-wmap-plate: color-mix(in srgb, var(--hg-accent-2) 7%, var(--hg-surface));
+  padding: 20px 14px 18px;
+  background: var(--hg-wmap-plate);
 }
 
 .hg-wmap__area,
-.hg-wmap__seg {
+.hg-wmap__roads {
   display: none;
 }
 
+/* 区域的 3D 岛在右上角，往上探出一截；名字、环境、进度条给它让出位置，最后一行小字占满整行。 */
 .hg-wmap__zonehead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 10px;
-  margin: 0 0 6px;
+  --art: 142px;
+  --room: 118px;
+  position: relative;
+  margin: 0 0 14px;
   padding: 0 4px;
 }
 
-.hg-wmap__tag {
-  margin: 0;
-  padding: 2px 10px;
-  border: var(--hg-border-width) solid var(--hg-accent);
-  border-radius: var(--hg-radius-tag);
-  background: color-mix(in srgb, var(--hg-bg) 85%, transparent);
+.hg-wmap__zname,
+.hg-wmap__zmeta,
+.hg-wmap__bar {
+  margin-right: var(--room);
+}
+
+.hg-wmap__art {
+  position: absolute;
+  top: calc(var(--art) * var(--lift, -0.16));
+  right: -10px;
+  width: var(--art);
+  aspect-ratio: 1 / 1.02;
+}
+
+.hg-shell.is-plain .hg-wmap__art,
+.hg-shell.is-plain .hg-wmap__me {
+  display: none;
+}
+
+.hg-shell.is-plain .hg-wmap {
+  margin-top: 0;
+}
+
+.hg-shell.is-plain .hg-wmap__zonehead {
+  --room: 0px;
+}
+
+.hg-wmap__zname {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin-block: 0;
+  font-family: var(--hg-font-display);
+  font-size: 24px;
+  line-height: 1.3;
+}
+
+.hg-wmap__zname a {
+  color: var(--hg-ink);
+  text-decoration: none;
+}
+
+.hg-wmap__zname a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.hg-wmap__zlv {
   color: var(--hg-accent-ink);
   font-family: var(--hg-font-mono);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 1.6;
-  letter-spacing: 0.06em;
+}
+
+.hg-wmap__zmeta {
+  margin-block: 4px 10px;
+  color: var(--hg-ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.hg-wmap__zmeta span {
+  display: block;
+}
+
+.hg-wmap__bar {
+  display: block;
+  height: 6px;
+  border-radius: var(--hg-radius-pill);
+  background: color-mix(in srgb, var(--hg-accent-2) 20%, var(--hg-surface));
+  overflow: hidden;
+}
+
+.hg-wmap__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hg-accent);
+  transition: width var(--motion-base) var(--motion-ease-out);
+}
+
+.hg-wmap__zprogress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  color: var(--hg-ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.hg-wmap__zprogress > span {
   white-space: nowrap;
 }
 
@@ -665,20 +731,26 @@ const cards = computed(() => zoneProgress(state).map((p) => {
   padding: 1px 10px;
   border: var(--hg-border-width) dashed var(--hg-border-strong);
   border-radius: var(--hg-radius-pill);
-  color: var(--hg-ink-3);
+  color: var(--hg-ink-2);
   font-size: 12px;
   white-space: nowrap;
 }
 
 a.hg-wmap__dungeon {
   border-style: solid;
-  border-color: var(--hg-accent);
+  border-color: color-mix(in srgb, var(--hg-accent-ink) 45%, transparent);
+  background: var(--hg-surface);
   color: var(--hg-accent-ink);
   font-weight: 600;
   text-decoration: none;
 }
 
-a.hg-wmap__dungeon:focus-visible {
+a.hg-wmap__dungeon:hover {
+  border-color: var(--hg-accent-ink);
+}
+
+a.hg-wmap__dungeon:focus-visible,
+.hg-wmap__zname a:focus-visible {
   outline: 2px solid var(--hg-accent-ink);
   outline-offset: 2px;
 }
@@ -712,7 +784,7 @@ a.hg-wmap__dungeon:focus-visible {
   content: '';
   position: absolute;
   left: calc(6px + var(--slot) / 2 - 1px);
-  border-left: 2px dashed var(--hg-idle);
+  border-left: 2px dashed color-mix(in srgb, var(--hg-accent-2) 50%, var(--hg-surface));
 }
 
 .hg-wmap__stop::before {
@@ -757,7 +829,11 @@ a.hg-wmap__dungeon:focus-visible {
 }
 
 a.hg-wmap__node:hover .hg-wmap__dot {
-  border-color: var(--hg-ink);
+  transform: translateY(-3px);
+}
+
+a.hg-wmap__node:active .hg-wmap__dot {
+  transform: translateY(2px);
 }
 
 a.hg-wmap__node:hover .hg-wmap__name {
@@ -765,9 +841,14 @@ a.hg-wmap__node:hover .hg-wmap__name {
   text-underline-offset: 3px;
 }
 
-/* ---------- 点：编号在点里，状态靠底色、描边、角标三样一起表达（01 第 7 节） ---------- */
+/*
+ * ---------- 点：一枚有厚度的键帽，和首页芯片上的方块是一家 ----------
+ * 编号在键帽上，状态靠底色、描边、角标三样一起表达（01 第 7 节）。--edge 是键帽侧面的颜色，--ring 留给 Boss 的外圈。
+ */
 
 .hg-wmap__dot {
+  --edge: color-mix(in srgb, var(--hg-accent-2) 42%, var(--hg-surface));
+  --ring: 0 0 0 0 transparent;
   position: relative;
   display: grid;
   flex: none;
@@ -775,53 +856,57 @@ a.hg-wmap__node:hover .hg-wmap__name {
   width: var(--dot);
   height: var(--dot);
   margin-inline: calc((var(--slot, var(--dot)) - var(--dot)) / 2);
-  border: 1.5px solid var(--hg-ink-3);
-  border-radius: 50%;
+  border: 1.5px solid var(--edge);
+  border-radius: 30%;
   background: var(--hg-surface);
+  box-shadow: 0 4px 0 var(--edge), var(--ring);
   color: var(--hg-ink);
   font-family: var(--hg-font-mono);
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
   transition:
+    transform var(--motion-fast) var(--motion-ease-out),
     background-color var(--motion-base) var(--motion-ease-out),
     border-color var(--motion-base) var(--motion-ease-out),
     color var(--motion-base) var(--motion-ease-out);
 }
 
+/* 完成：整枚换成区域强调色。填充用文字那一档的深浅，编号才够清楚。 */
 .is-done .hg-wmap__dot {
+  --edge: color-mix(in srgb, var(--hg-accent-ink) 72%, var(--hg-art-line));
   border-color: var(--hg-accent-ink);
-  background: var(--hg-accent);
-  color: var(--hg-bg);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--hg-accent) 18%, transparent);
+  background: var(--hg-accent-ink);
+  color: var(--hg-surface);
 }
 
 .is-doing .hg-wmap__dot {
-  border-color: var(--hg-accent);
+  --edge: var(--hg-accent);
   color: var(--hg-accent-ink);
 }
 
 .is-exempt .hg-wmap__dot {
-  border-color: var(--hg-accent);
+  --edge: var(--hg-accent);
   /* --hg-accent-soft 在暗色下是半透明的，路线会从点里透出来，所以混进不透明的卡片底色。 */
   background: color-mix(in srgb, var(--hg-accent) 14%, var(--hg-surface));
   color: var(--hg-accent-ink);
 }
 
-/* 建设中：虚线、暗一档，不是链接。 */
+/* 建设中：虚线、暗一档，没有厚度，不是链接。 */
 .is-soon .hg-wmap__dot {
+  --edge: transparent;
   border-style: dashed;
   border-color: var(--hg-idle);
   background: var(--hg-surface-2);
   color: var(--hg-ink-3);
 }
 
-/* 你在这（设计稿 Map：琥珀色，比别的点大一圈）。 */
+/* 你在这（设计稿 Map：琥珀色，比别的点大一圈）。琥珀底上固定用深墨字。 */
 .is-here .hg-wmap__dot {
-  border-color: var(--hg-amber-ink);
+  --edge: color-mix(in srgb, var(--hg-amber) 72%, var(--hg-art-line));
+  border-color: var(--edge);
   background: var(--hg-amber);
-  color: var(--hg-bg);
-  box-shadow: 0 0 20px color-mix(in srgb, var(--hg-amber) 50%, transparent);
+  color: var(--hg-art-line);
 }
 
 /* 链接点名的一关（定级推荐）：点外面再套一圈琥珀色的环；旁边写「定级推荐」，不只靠颜色。Boss 的粉圈外面再套。 */
@@ -836,7 +921,7 @@ a.hg-wmap__node:hover .hg-wmap__name {
 
 /* Boss：更大，外面再套一圈粉色描边，点里写 BOSS（设计稿 Map）。 */
 .is-boss .hg-wmap__dot {
-  box-shadow: 0 0 0 3px var(--hg-wmap-plate), 0 0 0 4.5px var(--hg-map-boss);
+  --ring: 0 2px 0 4px var(--hg-wmap-plate), 0 2px 0 6px var(--hg-map-boss);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
@@ -883,7 +968,7 @@ a.hg-wmap__node:hover .hg-wmap__name {
   width: calc(var(--dot) + 18px);
   height: calc(var(--dot) + 18px);
   border: 2px solid var(--hg-amber);
-  border-radius: 50%;
+  border-radius: 30%;
   pointer-events: none;
   transform: translate(-50%, -50%);
   animation: hg-wmap-pulse 1.8s var(--motion-ease-out) infinite;
@@ -910,6 +995,11 @@ a.hg-wmap__node:hover .hg-wmap__name {
 
 [data-hg-motion='reduce'] .hg-wmap__pulse {
   animation: none;
+}
+
+/* 小核站在这一关上；窄屏的纵向路线里不画（欢迎区有一个）。 */
+.hg-wmap__me {
+  display: none;
 }
 
 /* ---------- 名字和一行小字 ---------- */
@@ -940,7 +1030,7 @@ a.hg-wmap__node:hover .hg-wmap__name {
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 8px;
-  color: var(--hg-ink-3);
+  color: var(--hg-ink-2);
   font-family: var(--hg-font-mono);
   font-size: 12px;
   line-height: 18px;
@@ -954,10 +1044,11 @@ a.hg-wmap__node:hover .hg-wmap__name {
   padding: 0 6px;
   border-radius: var(--hg-radius-tag);
   background: var(--hg-amber);
-  color: var(--hg-bg);
+  color: var(--hg-art-line);
   font-family: var(--hg-font-body);
   font-size: 11px;
   font-weight: 700;
+  text-shadow: none;
 }
 
 .hg-wmap__pick {
@@ -1016,15 +1107,12 @@ a.hg-wmap__node:hover .hg-wmap__name {
 }
 
 .hg-wmap__key.is-boss .hg-wmap__dot {
-  box-shadow: 0 0 0 2px var(--hg-wmap-bg), 0 0 0 3px var(--hg-map-boss);
+  margin-inline: 3px;
+  box-shadow: 0 0 0 2px var(--hg-surface), 0 0 0 3.5px var(--hg-map-boss);
 }
 
 .hg-wmap__key.is-picked .hg-wmap__dot {
   outline-offset: 2px;
-}
-
-.hg-wmap__key.is-done .hg-wmap__dot svg {
-  color: var(--hg-bg);
 }
 
 .hg-wmap__keys {
@@ -1046,58 +1134,78 @@ a.hg-wmap__node:hover .hg-wmap__name {
 
   .hg-wmap__zone {
     padding: 0;
-    border: 0;
-    border-radius: 0;
     background: none;
   }
 
   .hg-wmap__area {
     position: absolute;
-    top: 12px;
-    bottom: 12px;
+    top: 0;
+    bottom: 0;
     left: calc(var(--zx) * 1%);
     display: block;
     width: calc(var(--zw) * 1%);
-    border: var(--hg-border-width) solid color-mix(in srgb, var(--hg-accent-2) 65%, transparent);
-    border-radius: var(--hg-radius-card);
-    background: color-mix(in srgb, var(--hg-accent-2) 7%, transparent);
+    background: var(--hg-wmap-plate);
   }
 
-  /* 路线：没走过的是虚线，走过的（到「你在这」为止）是区域强调色的实线。 */
-  .hg-wmap__seg {
+  /* 三座岛探出面板的上边，所以面板不裁切，由土地自己收圆角；上面给岛留出位置。 */
+  .hg-wmap {
+    margin-top: 64px;
+    overflow: visible;
+  }
+
+  .hg-wmap__zone:first-of-type .hg-wmap__area {
+    border-top-left-radius: 23px;
+  }
+
+  .hg-wmap__zone:last-of-type .hg-wmap__area {
+    border-top-right-radius: 23px;
+  }
+
+  /*
+   * 路：一条浅色的路面；没走过的在中间点虚线，走过的（到「你在这」为止）铺上区域强调色的实线。
+   * SVG 横向拉满面板，线宽用 non-scaling-stroke 保持不变。
+   */
+  .hg-wmap__roads {
     position: absolute;
     z-index: 1;
+    inset: 0;
     display: block;
+    width: 100%;
+    height: 100%;
     pointer-events: none;
   }
 
-  .hg-wmap__seg.is-h {
-    border-top: 2px dashed var(--hg-idle);
-    transform: translateY(-1px);
+  .hg-wmap__roads path {
+    fill: none;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
   }
 
-  .hg-wmap__seg.is-v {
-    border-left: 2px dashed var(--hg-idle);
-    transform: translateX(-1px);
+  .hg-wmap__roads .is-bed {
+    stroke: color-mix(in srgb, var(--hg-accent-2) 19%, var(--hg-surface));
+    stroke-width: 16px;
   }
 
-  .hg-wmap__seg.is-trail.is-h {
-    border-top: 3px solid var(--hg-accent);
-    transform: translateY(-1.5px);
+  .hg-wmap__roads .is-ahead {
+    stroke: color-mix(in srgb, var(--hg-accent-2) 62%, var(--hg-surface));
+    stroke-dasharray: 1 8;
+    stroke-width: 3px;
   }
 
-  .hg-wmap__seg.is-trail.is-v {
-    border-left: 3px solid var(--hg-accent);
-    transform: translateX(-1.5px);
+  .hg-wmap__roads .is-trail {
+    stroke: var(--hg-accent);
+    stroke-width: 6px;
   }
 
   .hg-wmap__zonehead {
+    --art: 196px;
+    --room: 142px;
+    --lift: -0.6;
     position: absolute;
     z-index: 3;
     top: 24px;
-    left: calc(var(--zx) * 1% + 12px);
-    flex-wrap: nowrap;
-    width: calc(var(--zw) * 1% - 24px);
+    left: calc(var(--zx) * 1% + 22px);
+    width: calc(var(--zw) * 1% - 40px);
     margin: 0;
     padding: 0;
   }
@@ -1108,7 +1216,7 @@ a.hg-wmap__node:hover .hg-wmap__name {
 
   /* 一站的锚点是点的圆心：左右居中，往上挪半个点。 */
   .hg-wmap__stop {
-    --dot: 42px;
+    --dot: 44px;
     position: absolute;
     z-index: 2;
     top: calc(var(--y) * 1px);
@@ -1118,11 +1226,11 @@ a.hg-wmap__node:hover .hg-wmap__name {
   }
 
   .hg-wmap__stop.is-here {
-    --dot: 46px;
+    --dot: 48px;
   }
 
   .hg-wmap__stop.is-boss {
-    --dot: 50px;
+    --dot: 54px;
   }
 
   .hg-wmap__stop::before,
@@ -1133,7 +1241,7 @@ a.hg-wmap__node:hover .hg-wmap__name {
   .hg-wmap__node {
     flex-direction: column;
     align-items: center;
-    gap: 5px;
+    gap: 9px;
     padding: 0 0 2px;
     text-align: center;
   }
@@ -1146,20 +1254,28 @@ a.hg-wmap__node:hover .hg-wmap__name {
     margin-inline: 0;
   }
 
-  /* 换行处的竖线从名字后面穿过去：名字和小字垫一块区域底色，线就像从文字下面走。 */
+  .hg-wmap__me {
+    position: absolute;
+    z-index: 2;
+    top: -39px;
+    display: inline-flex;
+    pointer-events: none;
+  }
+
+  /* 名字长的时候会碰到路边：文字外面描一圈区域底色，压在路上也看得清，路也不会断开。 */
   .hg-wmap__text {
     align-items: center;
     max-width: 100%;
     padding: 1px 3px;
-    border-radius: var(--hg-radius-tag);
-    background: var(--hg-wmap-plate);
+    text-shadow: 0 0 2px var(--hg-wmap-plate), 0 0 3px var(--hg-wmap-plate), 0 0 4px var(--hg-wmap-plate);
   }
 
   .hg-wmap__name {
     display: -webkit-box;
     overflow: hidden;
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.3;
+    text-wrap: balance;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
@@ -1196,103 +1312,12 @@ a.hg-wmap__node:hover .hg-wmap__name {
   }
 }
 
-/* 窄一点的桌面（960–1099px）一个区域只有两百多像素宽，标签省掉「ZONE N」，副本入口才放得下；区域卡片里照样写。 */
-@media (min-width: 960px) and (max-width: 1099px) {
-  .hg-wmap__zcode {
-    display: none;
+/* 窄一点的桌面（960–1159px）一个区域只有三百像素宽，插画缩小，文字才放得下。 */
+@media (min-width: 960px) and (max-width: 1159px) {
+  .hg-wmap__zonehead {
+    --art: 150px;
+    --room: 88px;
   }
-}
-
-/* ---------- 区域卡片（设计稿 Map 底部） ---------- */
-
-.hg-zones__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hg-zones__card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 16px 18px;
-  border: var(--hg-border-width) solid color-mix(in srgb, var(--hg-accent) 45%, var(--hg-border));
-  border-radius: var(--hg-radius-card);
-  background: var(--hg-surface);
-  color: var(--hg-ink);
-}
-
-/* 试炼场是深色区域（01 第 4 节），卡片用它的深紫底。 */
-.hg-zones__card[data-zone='trial'] {
-  background: var(--hg-bg);
-}
-
-.hg-zones__code {
-  margin: 0;
-  color: var(--hg-accent-ink);
-  font-family: var(--hg-font-mono);
-  font-size: 11px;
-  letter-spacing: var(--hg-tracking-eyebrow);
-}
-
-.hg-zones__name {
-  margin: 0;
-  font-family: var(--hg-font-display);
-  font-size: 19px;
-  line-height: 1.3;
-}
-
-.hg-zones__name a {
-  color: var(--hg-ink);
-  text-decoration: none;
-}
-
-.hg-zones__name a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.hg-zones__name a:focus-visible {
-  outline: 2px solid var(--hg-accent-ink);
-  outline-offset: 2px;
-}
-
-.hg-zones__meta {
-  margin: 0;
-  color: var(--hg-ink-2);
-  font-size: 13px;
-}
-
-/* 每一段整段换行，「Lv.20–30」不会断在中间。 */
-.hg-zones__meta span {
-  white-space: nowrap;
-}
-
-.hg-zones__bar {
-  display: block;
-  height: 6px;
-  margin-top: 4px;
-  border-radius: var(--hg-radius-pill);
-  background: var(--hg-border);
-  overflow: hidden;
-}
-
-.hg-zones__bar span {
-  display: block;
-  height: 100%;
-  background: var(--hg-accent);
-  transition: width var(--motion-base) var(--motion-ease-out);
-}
-
-.hg-zones__progress {
-  margin: 0;
-  color: var(--hg-ink-2);
-  font-family: var(--hg-font-mono);
-  font-size: 12px;
 }
 
 .hg-world__note {

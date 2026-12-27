@@ -17,6 +17,7 @@
 import { computed, onMounted, ref, useId } from 'vue'
 import { useRoute, withBase } from 'vitepress'
 import PrefSwitch from './PrefSwitch.vue'
+import RichText from '@kit/RichText.vue'
 import { GLOSSARY } from '@course/glossary.ts'
 import { data } from '@course/handbook.data.ts'
 import {
@@ -25,7 +26,6 @@ import {
   cardAnchor,
   cardMatches,
   englishName,
-  inlineSegments,
   letterAnchor,
   queryTokens,
   stageLink,
@@ -47,7 +47,6 @@ const cards = CARDS.map((card) => ({
   ...card,
   anchor: cardAnchor(card.id),
   stageLinks: card.stages.flatMap((id) => stageLink(id) ?? []),
-  noteParts: card.notes.map(inlineSegments),
   panes: card.code
     ? PANES.map((pane) => ({
       ...pane,
@@ -194,7 +193,7 @@ const target = computed(() => (mounted.value ? route.hash.replace(/^#/, '') : ''
             <li v-for="card in shownCards" :id="card.anchor" :key="card.id" class="hb-card" :class="{ 'is-target': target === card.anchor }">
               <h3 class="hb-card__title">{{ card.title }}</h3>
 
-              <p v-for="line in card.formula ?? []" :key="line" class="hb-formula">{{ line }}</p>
+              <p v-for="line in card.formula ?? []" :key="line" class="hb-formula"><RichText :text="line" /></p>
 
               <div v-if="card.panes.length" class="hb-code">
                 <div v-for="pane in card.panes" :key="pane.lang" class="hb-code__pane" :data-lang="pane.lang">
@@ -221,9 +220,7 @@ const target = computed(() => (mounted.value ? route.hash.replace(/^#/, '') : ''
               </table>
 
               <ul class="hb-notes">
-                <li v-for="(parts, k) in card.noteParts" :key="k">
-                  <template v-for="(part, j) in parts" :key="j"><code v-if="part.code">{{ part.text }}</code><template v-else>{{ part.text }}</template></template>
-                </li>
+                <li v-for="note in card.notes" :key="note"><RichText :text="note" /></li>
               </ul>
 
               <div class="hb-card__foot">
@@ -270,10 +267,10 @@ const target = computed(() => (mounted.value ? route.hash.replace(/^#/, '') : ''
                     <span v-if="terms[key].en" class="hb-term__en" lang="en">{{ terms[key].en }}</span>
                   </dt>
                   <dd class="hb-term__body">
-                    <p class="hb-term__short">{{ terms[key].short }}</p>
+                    <p class="hb-term__short"><RichText :text="terms[key].short" /></p>
                     <template v-if="terms[key].analogy">
-                      <p class="hb-term__analogy"><span class="hb-line__key">工坊城里</span>{{ terms[key].analogy }}</p>
-                      <p class="hb-term__analogy"><span class="hb-line__key">比喻边界</span>{{ terms[key].limit }}</p>
+                      <p class="hb-term__analogy"><span class="hb-line__key">工坊城里</span><RichText :text="terms[key].analogy" /></p>
+                      <p class="hb-term__analogy"><span class="hb-line__key">比喻边界</span><RichText :text="terms[key].limit" /></p>
                     </template>
                     <p class="hb-line">
                       <span class="hb-line__key">出现在</span>
@@ -314,8 +311,8 @@ const target = computed(() => (mounted.value ? route.hash.replace(/^#/, '') : ''
             <tbody>
               <tr v-for="key in shownAnalogies" :key="key">
                 <th scope="row"><a :href="`#${key}`">{{ terms[key].term }}</a></th>
-                <td>{{ terms[key].analogy }}</td>
-                <td>{{ terms[key].limit }}</td>
+                <td><RichText :text="terms[key].analogy" /></td>
+                <td><RichText :text="terms[key].limit" /></td>
               </tr>
             </tbody>
           </table>
@@ -395,7 +392,6 @@ html[data-hg-lang='python'] .hb-code__pane[data-lang='python'] {
 }
 
 .hb-head__lead {
-  max-width: 44em;
   margin: 0;
   color: var(--hg-ink-2);
 }
@@ -648,8 +644,7 @@ html[data-hg-lang='python'] .hb-code__pane[data-lang='python'] {
   border-radius: var(--hg-radius-tag);
   background: var(--hg-surface-2);
   color: var(--hg-ink);
-  font-family: var(--hg-font-mono);
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.6;
 }
 

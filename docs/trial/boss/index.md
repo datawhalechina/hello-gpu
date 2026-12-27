@@ -118,16 +118,16 @@ const verdict = (pair) => `${pair.accepted ? '收下' : '没收下'}（${pair.ga
 const pHotspot = [
   { label: '矩阵乘：占前向的大头', why: `它确实占得最多（参考记录里 ${share(MM_ROW.share)}），可它是库的 kernel，FP32 下只到屋顶的 ${percentText(MM_ROW.ofRoof)}：RDNA4 的矩阵指令不支持 FP32（${MATRIX.code} 关）。在它身上省时间要换精度，不是自己写一个 kernel。` },
   { label: '注意力：3-9 刚写过', why: `注意力也是库的：SDPA 按输入挑后端。参考记录里它占前向的 ${share(ATTN_ROW.share)}，FP32 下只到屋顶的 ${percentText(ATTN_ROW.ofRoof)}；${ATTN.code} 关的星级门槛是追上它的一半，不是超过它。` },
-  { label: 'RMSNorm：照公式写的 6 个算子', correct: true, why: `照公式写的几处里，它多搬的字节最多：6 个算子每次调用把和 x 一样大的数据读写 7 遍，最少只要 2 遍；一次前向调用 ${NORM_CALLS} 次。做成一个贴着屋顶的 kernel，省得最多，你也写得出来。` },
+  { label: 'RMSNorm：照公式写的 6 个算子', correct: true, why: `照公式写的几处里，它多搬的字节最多：6 个算子每次调用把和 \`x\` 一样大的数据读写 7 遍，最少只要 2 遍；一次前向调用 ${NORM_CALLS} 次。做成一个贴着屋顶的 kernel，省得最多，你也写得出来。` },
   { label: '残差相加：每层两次', why: '加法读两个、写一个，本来就是最少的字节。要省，只能和前后的算子合进一个 kernel。' },
   { label: '我不确定', why: '下面的 profile 把一次前向的账摆出来。' },
 ]
 
 const pGain = [
   { label: `快 ${ONE_K} 倍：kernel 快多少，前向就快多少`, why: `前向里只有 RMSNorm 那 ${share(NORM_ROW.share)} 跟着快，其余 ${share(1 - NORM_ROW.share)} 一点没变。` },
-  { label: `快 ${share(ONE_GAIN)} 左右`, correct: true, why: `${share(NORM_ROW.share)} × (1 − 1 ÷ ${ONE_K}) = ${share(ONE_GAIN)}：RMSNorm 那部分省下 1 − 1 ÷ ${ONE_K}，再乘上它占的比例。` },
-  { label: `快 ${share(NORM_ROW.share)}：RMSNorm 那部分全省了`, why: '全省掉是把 RMSNorm 拿掉的上限。换上的 kernel 还要读一遍 x、写一遍结果，省不到全部。' },
-  { label: '我不确定', why: '下面的模拟把 k 和 s 分开调。' },
+  { label: `快 ${share(ONE_GAIN)} 左右`, correct: true, why: `$${share(NORM_ROW.share)} \\times (1 - 1 / ${ONE_K}) = ${share(ONE_GAIN)}$：RMSNorm 那部分省下 $1 - 1 / ${ONE_K}$，再乘上它占的比例。` },
+  { label: `快 ${share(NORM_ROW.share)}：RMSNorm 那部分全省了`, why: '全省掉是把 RMSNorm 拿掉的上限。换上的 kernel 还要读一遍 `x`、写一遍结果，省不到全部。' },
+  { label: '我不确定', why: '下面的模拟把 $k$ 和 $s$ 分开调。' },
 ]
 
 const checkpoint = [
@@ -135,8 +135,8 @@ const checkpoint = [
     q: '另一个模型换成 BF16，矩阵乘走矩阵指令。profile 里矩阵乘占前向 55%，照公式写的 LayerNorm（9 个算子，读写是最少的 6 倍）占 12%，每一步都贴着带宽。把 LayerNorm 做成一个贴着屋顶的 kernel，前向最多快多少？',
     options: [
       { label: '6 倍：kernel 快了 6 倍', why: 'kernel 快 6 倍，前向里只有那 12% 跟着快，其余 88% 一点没变。' },
-      { label: '约 1.11 倍：省下 12% 的六分之五，也就是 10%', correct: true, why: 's = 12%、k = 6：前向的改进 = 12% × (1 − 1 ÷ 6) = 10%，1 ÷ (1 − 0.10) ≈ 1.11 倍。这还是两边都贴着屋顶时的上限。' },
-      { label: '约 1.14 倍：LayerNorm 那部分全省了', why: '1 ÷ (1 − 0.12) ≈ 1.14 倍是把 LayerNorm 整个拿掉。做成一个 kernel 还要读一遍 x、写一遍结果，省不到全部。' },
+      { label: '约 1.11 倍：省下 12% 的六分之五，也就是 10%', correct: true, why: '$s = 12\\%$、$k = 6$：前向的改进是 $12\\% \\times (1 - \\frac{1}{6}) = 10\\%$，$\\frac{1}{1 - 0.10} \\approx 1.11$ 倍。这还是两边都贴着屋顶时的上限。' },
+      { label: '约 1.14 倍：LayerNorm 那部分全省了', why: '$\\frac{1}{1 - 0.12} \\approx 1.14$ 倍是把 LayerNorm 整个拿掉。做成一个 kernel 还要读一遍 `x`、写一遍结果，省不到全部。' },
     ],
   },
   {
@@ -152,7 +152,7 @@ const checkpoint = [
     options: [
       { label: '★3 拿到了：kernel 快了 3 倍', why: '★3 看的是前向，不是 kernel。+0.4% 没快出 ±0.6% 的噪声带。' },
       { label: '多测几次，挑一次超出噪声带的交', why: '挑最好的那次交，就是在噪声里碰运气。别人拿去重跑一遍，结论多半翻回来。' },
-      { label: '照实写：在这个模型上测不出前向的收益，记成负结果，写清模型、形状和噪声带', correct: true, why: '0.6% × (1 − 1 ÷ 3) = 0.4%，本来就小于噪声带。这是一条有边界的负结果（3-10）：换一个 RMSNorm 占得多的输入，或者先把噪声带降下来，再测。' },
+      { label: '照实写：在这个模型上测不出前向的收益，记成负结果，写清模型、形状和噪声带', correct: true, why: '$0.6\\% \\times (1 - \\frac{1}{3}) = 0.4\\%$，本来就小于噪声带。这是一条有边界的负结果（3-10）：换一个 RMSNorm 占得多的输入，或者先把噪声带降下来，再测。' },
     ],
   },
 ]
@@ -212,7 +212,7 @@ prof = boss.profile(net, h)  # 每个模块套一个 record_function 标注，ke
 
 **最多能省，不等于你能省**。矩阵乘、注意力「最多省」各有 {{ msText(MM_ROW.savedMs) }}、{{ msText(ATTN_ROW.savedMs) }}，都是 RMSNorm 的 {{ LIBRARY_TIMES }} 倍以上，可那是按 FP32 的 FMA 峰值算的屋顶：库的 kernel 只到 {{ percentText(MM_ROW.ofRoof) }}、{{ percentText(ATTN_ROW.ofRoof) }}，你自己写的 GEMM、attention 更到不了（{{ TILING.code }}、{{ MATRIX.code }}、{{ ATTN.code }} 关）。所以 `boss.profile` 只在照公式写的几处里挑，挑出来的是{{ SITE_INFO[profile.pick].short }}。
 
-**照公式写的几处里，RMSNorm 离屋顶最远**。它的 6 个算子只到屋顶的 {{ percentText(NORM_ROW.ofRoof) }}：中间结果 x²、均值、x·r 写回显存再读回来（{{ FUSION.code }} 关的[中间结果](/handbook/#intermediate)）；SwiGLU 门控到了 {{ percentText(GATE_ROW.ofRoof) }}，残差相加 {{ percentText(RESIDUAL_ROW.ofRoof) }}（超过 100% 是有一部分从缓存里读）。可 RMSNorm 只占前向的 {{ share(NORM_ROW.share) }}，做到屋顶，前向最多快 {{ NORM_ROW.bound.toFixed(3) }} 倍。这么小的收益测不测得出来，探索三和 ★3 回答。
+**照公式写的几处里，RMSNorm 离屋顶最远**。它的 6 个算子只到屋顶的 {{ percentText(NORM_ROW.ofRoof) }}：中间结果 $x^2$、均值、$x \cdot r$ 写回显存再读回来（{{ FUSION.code }} 关的[中间结果](/handbook/#intermediate)）；SwiGLU 门控到了 {{ percentText(GATE_ROW.ofRoof) }}，残差相加 {{ percentText(RESIDUAL_ROW.ofRoof) }}（超过 100% 是有一部分从缓存里读）。可 RMSNorm 只占前向的 {{ share(NORM_ROW.share) }}，做到屋顶，前向最多快 {{ NORM_ROW.bound.toFixed(3) }} 倍。这么小的收益测不测得出来，探索三和 ★3 回答。
 
 ## 探索二：计数器作证
 
@@ -231,7 +231,7 @@ ev = task.evidence()  # 每个实现另起一个进程，热身 1 次、再调�
 
 ## 探索三：先换一版进模型
 
-先换一版算得对、但不一定够快的：起点读两遍 x（{{ NORM.code }} 关的 rms_two，也是{{ FORGE_BOSS.title }}里 Agent 的起点）。它先过七种形状，再换进模型：{{ NORM_CALLS }} 个 RMSNorm 都换成它，权重沿用原来的。
+先换一版算得对、但不一定够快的：起点读两遍 `x`（{{ NORM.code }} 关的 rms_two，也是{{ FORGE_BOSS.title }}里 Agent 的起点）。它先过七种形状，再换进模型：{{ NORM_CALLS }} 个 RMSNorm 都换成它，权重沿用原来的。
 
 ```python
 start = task.version(task.start, name="start")  # HIP 版这一步要编译，要等一会儿
@@ -239,23 +239,27 @@ task.check(start)
 ab = task.ab(start)  # 先核对前向的输出，再和原模型轮流测 30 轮
 ```
 
-`task.ab` 先核对：三种输入，换好的模型和按 FP64 算的原模型比，rtol、atol 都是 1e-4（{{ INTEG.code }} 关）。对上了才计时：每一轮原模型跑两次、换好的跑一次，谁先谁后每轮换一次。
+`task.ab` 先核对：三种输入，换好的模型和按 FP64 算的原模型比，`rtol`、`atol` 都是 1e-4（{{ INTEG.code }} 关）。对上了才计时：每一轮原模型跑两次、换好的跑一次，谁先谁后每轮换一次。
 
 <Predict :stage="S" id="tb-p-gain" :question="`RMSNorm 占前向 ${share(NORM_ROW.share)}（探索一的 profile）。换上一版按字节比模型的写法快 ${ONE_K} 倍的 kernel，前向快多少？`" :options="pGain">
 
-下面的模拟把 k 和 s 分开调。
+下面的模拟把 $k$ 和 $s$ 分开调。
 
 </Predict>
 
 <ForwardAB />
 
-**kernel 快几倍，前向只快几个百分点**。前向的改进是 s × (1 − 1 ÷ k)，s 是这一处占前向的比例：kernel 再快，前向的改进也超不过 s。这条式子就是下面原理一节的阿姆达尔定律。
+**kernel 快几倍，前向只快几个百分点**。$s$ 是这一处占前向的比例，它快了 $k$ 倍：
+
+$$\text{前向的改进} = s \left(1 - \frac{1}{k}\right)$$
+
+kernel 再快，前向的改进也超不过 $s$。这条式子就是下面原理一节的阿姆达尔定律。
 
 **快没快，交给前向 A/B 判**。改进只有几个百分点时，一次前向的抖动就能把它淹掉。原模型自己和自己比，量出[噪声带](/handbook/#noise-band)；换上的和原模型[配对比较](/handbook/#paired-comparison)，改进的中位数不小于噪声带才算快（{{ LOOP.code }} 关）。
 
 <a :href="INTEG_HREF">{{ INTEG.code }} 关的参考记录</a>（RX 9070 XT，同样 {{ MODEL.batch }} × {{ MODEL.seq }} 个 token 的 FP32 小模型，没有注意力）里，Norm 全拿掉，前向快 {{ share(real.share) }}；换上只读一遍的版本，快 {{ share(real.gain) }}。反推回去，Norm 那部分快了 {{ sig(real.speedup) }} 倍，和按字节算的 {{ ONE_K }} 倍差不多。那三次是 `hg.compare` 各测各的，不是配对比的。
 
-这一关的参考记录里配对测了：动手部分里换上起点（读两遍 x），HIP 路线前向快 {{ share(RPT.hip.startAB.gain) }}（噪声带 ±{{ share(RPT.hip.startAB.noise) }}），Triton 路线快 {{ share(RPT.triton.startAB.gain) }}（±{{ share(RPT.triton.startAB.noise) }}），都判「比原模型快」。按阿姆达尔定律，s = {{ share(NORM_ROW.share) }}、k 取按字节算的 {{ START_K.toFixed(2) }} 到 {{ ONE_K }} 倍，前向该快 {{ share(START_GAIN) }} 到 {{ share(ONE_GAIN) }}，实测落在这中间。机器安静时噪声带只有零点几个百分点，几个百分点的改进测得出来；模拟里抖 3% 的机器就测不出来。
+这一关的参考记录里配对测了：动手部分里换上起点（读两遍 `x`），HIP 路线前向快 {{ share(RPT.hip.startAB.gain) }}（噪声带 ±{{ share(RPT.hip.startAB.noise) }}），Triton 路线快 {{ share(RPT.triton.startAB.gain) }}（±{{ share(RPT.triton.startAB.noise) }}），都判「比原模型快」。按阿姆达尔定律，$s = {{ share(NORM_ROW.share) }}$、$k$ 取按字节算的 {{ START_K.toFixed(2) }} 到 {{ ONE_K }} 倍，前向该快 {{ share(START_GAIN) }} 到 {{ share(ONE_GAIN) }}，实测落在这中间。机器安静时噪声带只有零点几个百分点，几个百分点的改进测得出来；模拟里抖 3% 的机器就测不出来。
 
 ## 原理：热点、阿姆达尔定律和前向 A/B
 
@@ -281,9 +285,9 @@ ab = task.ab(start)  # 先核对前向的输出，再和原模型轮流测 30 �
 
 探索三的那条式子，也是 profile 表里「前向最多快」那一列的来历：
 
-<ConceptCard term="amdahls-law" code="1 / (1 - s + s / k)">
+<ConceptCard term="amdahls-law" formula="\dfrac{1}{1 - s + s/k}">
 
-两个数都要量：s 读 profile 表的「占前向」，k 读 kernel 对比表里的倍数。探索一的「前向最多快」，就是把 k 取到屋顶时的值。名字来自 Gene Amdahl 1967 年的论文（<a :href="AMDAHL">AFIPS 1967</a>）。
+两个数都要量：$s$ 读 profile 表的「占前向」，$k$ 读 kernel 对比表里的倍数。探索一的「前向最多快」，就是把 $k$ 取到屋顶时的值。名字来自 Gene Amdahl 1967 年的论文（<a :href="AMDAHL">AFIPS 1967</a>）。
 
 </ConceptCard>
 
@@ -297,9 +301,9 @@ ab = task.ab(start)  # 先核对前向的输出，再和原模型轮流测 30 �
 
 <DeepDive title="出处：模型、profile 和计数器">
 
-- 模型照 Llama 2 的参考实现 <a :href="LLAMA">model.py</a>：`RMSNorm._norm` 是 `x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps)`，TransformerBlock 里传的 ε 是 `ModelArgs.norm_eps = 1e-5`；`FeedForward.forward` 是 `w2(F.silu(w1(x)) * w3(x))`，中间层是 4 · dim 的三分之二，再向上取 256 的整数倍；`TransformerBlock` 两处残差。本关省掉了 RoPE 和词表那一层，注意力换成 {{ ATTN.code }} 关的 `F.scaled_dot_product_attention`。实现在 hello_gpu 的 <a :href="TRIALBOSS_PY">trialboss.py</a>。
+- 模型照 Llama 2 的参考实现 <a :href="LLAMA">model.py</a>：`RMSNorm._norm` 是 `x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps)`，TransformerBlock 里传的 $\varepsilon$ 是 `ModelArgs.norm_eps = 1e-5`；`FeedForward.forward` 是 `w2(F.silu(w1(x)) * w3(x))`，中间层是 4 · dim 的三分之二，再向上取 256 的整数倍；`TransformerBlock` 两处残差。本关省掉了 RoPE 和词表那一层，注意力换成 {{ ATTN.code }} 关的 `F.scaled_dot_product_attention`。实现在 hello_gpu 的 <a :href="TRIALBOSS_PY">trialboss.py</a>。
 - profile：每个模块套一个 <a :href="PROFILER_DOC">torch.profiler.record_function</a> 标注（名字是 `hg.site:<位置>`），profiler 记下的每个 kernel 从启动它的算子往上找最近的标注；记 5 遍，取 GPU 时间排在中间的那一遍。
-- 屋顶：最少要搬的字节 ÷ 峰值带宽、要算的次数 ÷ 峰值算力，取大的；峰值是 `hg.peak()`（{{ ROOF.code }} 关），参考记录里是同一次运行开跑前测的。矩阵乘、注意力按 FP32 的 FMA 峰值算。
+- 屋顶：$\max\left(\frac{\text{最少要搬的字节}}{\text{峰值带宽}},\ \frac{\text{要算的次数}}{\text{峰值算力}}\right)$；峰值是 `hg.peak()`（{{ ROOF.code }} 关），参考记录里是同一次运行开跑前测的。矩阵乘、注意力按 FP32 的 FMA 峰值算。
 - 计数器：`rocprofv3 --pmc`，每个实现另起一个进程，按 kernel 名的重复认出最后 3 次调用各启动了哪几个 kernel；三个计数器一遍读不出来，就拆开一个一个读。功耗模式的说明在 <a :href="PERF_DOC">ROCprofiler-SDK 文档</a>。
 
 </DeepDive>
@@ -309,7 +313,7 @@ ab = task.ab(start)  # 先核对前向的输出，再和原模型轮流测 30 �
 - 探索一是参考机器上的一次 profile（RX 9070 XT，FP32）：库的几处跟着卡和库的版本变，换一张卡要自己重测。屋顶按显存带宽算，没算缓存：残差相加读的有一部分落在缓存里，达到了屋顶的 100% 以上。
 - 参考机器上，前向里的 FP32 矩阵乘有的进程里慢三四倍，整个进程都这样，换个新进程才可能变，原因没查明：另外开的 20 个新进程里有 9 个是慢的。两条路线的参考记录走的都是快的那种（HIP 那条是第 2 次跑到的）。你的前向要是到了五六百毫秒，先重启内核再量：慢的进程里矩阵乘占得更多，RMSNorm 能换来的比例就小了。
 - 探索二的字节按算法数，同 `hg.traffic`；读数是这一关的参考记录在 auto 下读的。profile_standard 下 FETCH_SIZE 的读数 [待实测]：切换功耗模式要管理员权限，参考机器上没有。
-- 探索三的 {{ PAIRS }} 轮是模拟的：每次前向乘上 1 + 抖动 × z，没有进程之间的差别，也没有越测越慢，所以谁先谁后不影响结果；真卡上要轮换次序。k 的两档按字节、两边都贴着屋顶算；真卡上第二遍读 x 可能落在缓存里（{{ FORGE_BOSS.title }}的探索三）。
+- 探索三的 {{ PAIRS }} 轮是模拟的：每次前向乘上 $1 + \text{抖动} \times z$，没有进程之间的差别，也没有越测越慢，所以谁先谁后不影响结果；真卡上要轮换次序。$k$ 的两档按字节、两边都贴着屋顶算；真卡上第二遍读 `x` 可能落在缓存里（{{ FORGE_BOSS.title }}的探索三）。
 
 </DeepDive>
 
@@ -330,7 +334,7 @@ ab = task.ab(start)  # 先核对前向的输出，再和原模型轮流测 30 �
 
 ### 写你的版本
 
-起手代码只把 x 乘上了 w。补上标了 TODO 的那一行，再往屋顶推：读几遍 x、每个线程拿几个数（{{ OCC.code }} 关）、一次读几个字节（{{ MEM.code }} 关）、组里怎么合（{{ WAVE.code }} 关），你定。TODO 原样时校验全 ✗。
+起手代码只把 `x` 乘上了 $w$。补上标了 TODO 的那一行，再往屋顶推：读几遍 `x`、每个线程拿几个数（{{ OCC.code }} 关）、一次读几个字节（{{ MEM.code }} 关）、组里怎么合（{{ WAVE.code }} 关），你定。TODO 原样时校验全 ✗。
 
 <RouteBlock route="hip">
 
@@ -349,7 +353,7 @@ __global__ void rms_norm(const float* x, const float* w, const float* b, float* 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**起手代码**：kernel 和启动函数写在一个单元里，启动函数叫 `rms_norm`。一个 program 管一行，BLOCK 取不小于列数的 2 的幂。
+**起手代码**：kernel 和启动函数写在一个单元里，启动函数叫 `rms_norm`。一个 program 管一行，`BLOCK` 取不小于列数的 2 的幂。
 
 ```python
 @triton.jit
@@ -366,7 +370,7 @@ def rms_norm(x, w, out=None, num_warps=4):  # 一个 program 管一行；配置�
     return out
 ```
 
-**约定**：配置写在启动函数的默认参数里，num_warps 默认 4。团队、报告只认这个单元的源码，在新进程里重新编译。
+**约定**：配置写在启动函数的默认参数里，`num_warps` 默认 4。团队、报告只认这个单元的源码，在新进程里重新编译。
 
 </RouteBlock>
 
@@ -378,7 +382,7 @@ task.check(mine)  # 七种形状全 ✓ 才算对
 result = task.compare(mine)  # 在模型里的形状上，和模型的写法、torch 的融合版、拷贝一遍 x 比
 ```
 
-看 mine 那一行的带宽，和 copy 那一行比：拷贝 ÷ 它不小于 {{ STAR2 }}，才算贴近屋顶。
+看 mine 那一行的带宽，和 copy 那一行比：$\text{拷贝} / \text{它} \ge {{ STAR2 }}$，才算贴近屋顶。
 
 ### 和团队一起往屋顶推
 
@@ -410,7 +414,7 @@ ab = task.ab(joint)  # 换进模型，前向 A/B
 
 </RouteBlock>
 
-录好的输出里，工程师交的是完整源码，不是在你的版本上改的。参考记录里，你的版本已经只读一遍 x（HIP 每个线程拿 16 个数留在寄存器里，Triton 整行一次读进来）。HIP 团队的「{{ TEAM_PLANS.hip.directions[0].title }}」和你的版本几乎是同一份写法，{{ verdict(RPT.hip.team[TEAM_PLANS.hip.directions[0].key]) }}；「{{ TEAM_PLANS.hip.directions[1].title }}」{{ verdict(RPT.hip.team[TEAM_PLANS.hip.directions[1].key]) }}。Triton 团队的「{{ TEAM_PLANS.triton.directions[0].title }}」{{ verdict(RPT.triton.team[TEAM_PLANS.triton.directions[0].key]) }}，「{{ TEAM_PLANS.triton.directions[1].title }}」{{ verdict(RPT.triton.team[TEAM_PLANS.triton.directions[1].key]) }}。贴近屋顶以后，换上的也只快零点几个百分点。换上了，联合版本就是团队的，★2、★3 量的也是它。
+录好的输出里，工程师交的是完整源码，不是在你的版本上改的。参考记录里，你的版本已经只读一遍 `x`（HIP 每个线程拿 16 个数留在寄存器里，Triton 整行一次读进来）。HIP 团队的「{{ TEAM_PLANS.hip.directions[0].title }}」和你的版本几乎是同一份写法，{{ verdict(RPT.hip.team[TEAM_PLANS.hip.directions[0].key]) }}；「{{ TEAM_PLANS.hip.directions[1].title }}」{{ verdict(RPT.hip.team[TEAM_PLANS.hip.directions[1].key]) }}。Triton 团队的「{{ TEAM_PLANS.triton.directions[0].title }}」{{ verdict(RPT.triton.team[TEAM_PLANS.triton.directions[0].key]) }}，「{{ TEAM_PLANS.triton.directions[1].title }}」{{ verdict(RPT.triton.team[TEAM_PLANS.triton.directions[1].key]) }}。贴近屋顶以后，换上的也只快零点几个百分点。换上了，联合版本就是团队的，★2、★3 量的也是它。
 
 ### 交一份可复现的报告
 
@@ -423,18 +427,18 @@ checks, metrics = report.checks, report.metrics()
 boss.verify(report.path)  # 指纹、校验和快不快的结论都重现了，才算复核通过
 ```
 
-checks 是两版的校验，每版七种形状加一项换进模型，全对拿 ★1。metrics 里拷贝的耗时 ÷ 联合版本的耗时不小于 {{ STAR2 }} 拿 ★2；forward_gain ÷ forward_noise 不小于 1 拿 ★3。前向没变快时没有 forward_gain；你的版本没过校验，报告不计时，一颗星都没有。计数器和 profile 只进报告，不进星级：auto 下读字节的计数器是 0。
+checks 是两版的校验，每版七种形状加一项换进模型，全对拿 ★1。metrics 里 $\frac{\text{拷贝的耗时}}{\text{联合版本的耗时}} \ge {{ STAR2 }}$ 拿 ★2；$\mathrm{forward\_gain} / \mathrm{forward\_noise} \ge 1$ 拿 ★3。前向没变快时没有 forward_gain；你的版本没过校验，报告不计时，一颗星都没有。计数器和 profile 只进报告，不进星级：auto 下读字节的计数器是 0。
 
 参考机器上两条路线的报告（RX 9070 XT，参考解）：
 
-- <a :href="RPT.hip.href">HIP 路线</a>：联合版本是{{ RPT.hip.jointText }}，拷贝 ÷ 它 {{ RPT.hip.copyRatio }}，前向的配对改进 {{ pct(RPT.hip.gain) }}（噪声带 ±{{ share(RPT.hip.noise) }}），{{ RPT.hip.stars }}。
-- <a :href="RPT.triton.href">Triton 路线</a>：联合版本是{{ RPT.triton.jointText }}，拷贝 ÷ 它 {{ RPT.triton.copyRatio }}，前向的配对改进 {{ pct(RPT.triton.gain) }}（噪声带 ±{{ share(RPT.triton.noise) }}），{{ RPT.triton.stars }}。
+- <a :href="RPT.hip.href">HIP 路线</a>：联合版本是{{ RPT.hip.jointText }}，$\text{拷贝} / \text{它}$ 是 {{ RPT.hip.copyRatio }}，前向的配对改进 {{ pct(RPT.hip.gain) }}（噪声带 ±{{ share(RPT.hip.noise) }}），{{ RPT.hip.stars }}。
+- <a :href="RPT.triton.href">Triton 路线</a>：联合版本是{{ RPT.triton.jointText }}，$\text{拷贝} / \text{它}$ 是 {{ RPT.triton.copyRatio }}，前向的配对改进 {{ pct(RPT.triton.gain) }}（噪声带 ±{{ share(RPT.triton.noise) }}），{{ RPT.triton.stars }}。
 
-两条路线都是三颗星。联合版本比拷贝一遍 x 还快一点，前向的提速是噪声带的十几倍：把 6 个算子合成一个 kernel，前向就快 2% 多。★3 的门槛不高，动手部分里读两遍 x 的起点换进模型，前向也快出了噪声带；它卡住的是没把模型的写法换掉、或者换进去算错的报告。
+两条路线都是三颗星。联合版本比拷贝一遍 `x` 还快一点，前向的提速是噪声带的十几倍：把 6 个算子合成一个 kernel，前向就快 2% 多。★3 的门槛不高，动手部分里读两遍 `x` 的起点换进模型，前向也快出了噪声带；它卡住的是没把模型的写法换掉、或者换进去算错的报告。
 
 <LabCard />
 
-导入通关码以后，LabCard 列出报告里的数：model_ms、torch_ms、copy_ms 是模型的写法、torch 的融合版、拷贝一遍 x 的耗时中位数；forward_ms、swapped_ms 是原模型和换上联合版本的前向；forward_gain、forward_noise 是比例，0.05 就是 5%。
+导入通关码以后，LabCard 列出报告里的数：model_ms、torch_ms、copy_ms 是模型的写法、torch 的融合版、拷贝一遍 `x` 的耗时中位数；forward_ms、swapped_ms 是原模型和换上联合版本的前向；forward_gain、forward_noise 是比例，0.05 就是 5%。
 
 ## 你现在能……
 

@@ -23,6 +23,7 @@
  */
 import data from './samples.json' with { type: 'json' }
 import { HARDWARE_DEVICES } from '../../course/hardware.ts'
+import { texNumber } from '../../course/richText.ts'
 import { TRAFFIC_KINDS, trafficBytes, type TrafficKind } from '../../forge/fusion/fusion.ts'
 import { BOOK } from '../rdna4-microarch/microarch.ts'
 import { ROOF, readMsOf } from '../gemm-tiling/gemm.ts'
@@ -55,15 +56,8 @@ export function g4(value: number): string {
   return trim(value.toFixed(3 - exponent))
 }
 
-/** 很小的误差写成 2.2 × 10⁻¹⁶ 这样（两位有效数字）；0 写「0」。 */
-export function tinyText(value: number): string {
-  if (value === 0) return '0'
-  const [mantissa, power] = value.toExponential(1).split('e')
-  const digits = '⁰¹²³⁴⁵⁶⁷⁸⁹'
-  const exponent = Number(power)
-  const sup = String(Math.abs(exponent)).split('').map((d) => digits[Number(d)]).join('')
-  return `${mantissa} × 10${exponent < 0 ? '⁻' : ''}${sup}`
-}
+/** 很小的误差写进公式：两位有效数字，2.2 \times 10^{-16}；0 写「0」。 */
+export const tinyTex = (value: number) => (value === 0 ? '0' : texNumber(value.toExponential(1)))
 
 // ── 探索一：在线 softmax，一块一块地推（同 hg.online） ───────────────────────
 
@@ -108,8 +102,8 @@ export const RTOL = 1e-9
 export type StepKind = 'right' | 'acc' | 'l'
 export const STEP_KINDS: readonly { key: StepKind; label: string; line: string }[] = [
   { key: 'right', label: '照 Notebook 写', line: 'return m_new, l * alpha + p.sum(), acc * alpha + p @ v' },
-  { key: 'acc', label: 'acc 不乘 α', line: 'return m_new, l * alpha + p.sum(), acc + p @ v' },
-  { key: 'l', label: 'l 不乘 α', line: 'return m_new, l + p.sum(), acc * alpha + p @ v' },
+  { key: 'acc', label: '$\\mathrm{acc}$ 不乘 $\\alpha$', line: 'return m_new, l * alpha + p.sum(), acc + p @ v' },
+  { key: 'l', label: '$l$ 不乘 $\\alpha$', line: 'return m_new, l + p.sum(), acc * alpha + p @ v' },
 ]
 
 /** 一个 query 读到某一步的三样状态：m、l 各一个数，acc 是 d 个数。 */
@@ -160,27 +154,30 @@ export function scoresOf(q: readonly number[], k: readonly (readonly number[])[]
   return k.map((row) => row.reduce((sum, x, d) => sum + x * q[d], 0) * scale)
 }
 
-/** hg.online 的 _step_problem：读完第 t 块（scores、values 是读过的全部 key）以后，(m, l, acc) 对不对。 */
+/**
+ * hg.online 的 _step_problem：读完第 t 块（scores、values 是读过的全部 key）以后，(m, l, acc) 对不对。
+ * 公式写成 `$…$`，换成纯文字（plainText）和 hg.online 打印的一字不差。
+ */
 export function stepProblem(t: number, state: OnlineState, scores: readonly number[], values: readonly (readonly number[])[],
   rtol = RTOL): string | null {
   const { m, l, acc } = state
   if (![m, l, ...acc].every(Number.isFinite)) {
-    return `第 ${t} 块读完，m、l、acc 里出现了 inf 或 nan：e 的指数要先减去最大值，m 一开始是 -∞ 时也是`
+    return `第 ${t} 块读完，$m$、$l$、$\\mathrm{acc}$ 里出现了 inf 或 nan：$e$ 的指数要先减去最大值，$m$ 一开始是 $-\\infty$ 时也是`
   }
   const biggest = Math.max(...scores)
   if (Math.abs(m - biggest) > rtol * Math.max(1, Math.abs(biggest))) {
-    return `第 ${t} 块读完，m 是 ${g4(m)}，读过的分数里最大的是 ${g4(biggest)}：m 要记见过的最大分数，新的一块来了取 max(m, 这一块的最大分数)`
+    return `第 ${t} 块读完，$m$ 是 ${g4(m)}，读过的分数里最大的是 ${g4(biggest)}：$m$ 要记见过的最大分数，新的一块来了取 $\\max(m, \\text{这一块的最大分数})$`
   }
   const weights = scores.map((s) => Math.exp(s - m))
   const wantL = weights.reduce((a, b) => a + b, 0)
   if (Math.abs(l - wantL) > rtol * wantL) {
-    return `第 ${t} 块读完，l 是 ${g4(l)}，按 m = ${g4(m)} 当基准应该是 Σ e^(s − m) = ${g4(wantL)}：旧的 l 换到新的基准上了吗（乘 e^(m − m′)）？`
+    return `第 ${t} 块读完，$l$ 是 ${g4(l)}，按 $m = ${texNumber(g4(m))}$ 当基准应该是 $\\sum e^{s-m} = ${texNumber(g4(wantL))}$：旧的 $l$ 换到新的基准上了吗（乘 $e^{m-m'}$）？`
   }
   for (let i = 0; i < acc.length; i++) {
     const want = weights.reduce((sum, w, j) => sum + w * values[j][i], 0)
     const scale = weights.reduce((sum, w, j) => sum + w * Math.abs(values[j][i]), 0)
     if (Math.abs(acc[i] - want) > rtol * scale + 1e-300) {
-      return `第 ${t} 块读完，acc[${i}] 是 ${g4(acc[i])}，按 m = ${g4(m)} 当基准应该是 Σ e^(s − m)·v[:, ${i}] = ${g4(want)}：旧的 acc 也要换到新的基准上（乘 e^(m − m′)），再加上这一块的 e^(s − m′)·v`
+      return `第 ${t} 块读完，acc[${i}] 是 ${g4(acc[i])}，按 $m = ${texNumber(g4(m))}$ 当基准应该是 $\\sum e^{s-m} \\cdot v[:, ${i}] = ${texNumber(g4(want))}$：旧的 $\\mathrm{acc}$ 也要换到新的基准上（乘 $e^{m-m'}$），再加上这一块的 $e^{s-m'} \\cdot v$`
     }
   }
   return null
@@ -497,9 +494,9 @@ export function benchLines(route: Route, s: Shape = HANDS_ON): BenchLine[] {
     { name: 'flash', writes: false, multiply: null, note: 'FLASH_ATTENTION：三步融合进一个 kernel，ROCm 上默认用 AOTriton' },
     { name: 'efficient', writes: false, multiply: null, note: 'EFFICIENT_ATTENTION：也融合进一个 kernel' },
     { name: 'math', writes: true, multiply: '矩阵库', note: 'MATH：照公式一步一步算；FP16 的输入默认先换成 FP32 再算' },
-    { name: 'row', writes: false, multiply: '一个一个的乘加', note: `${own.row}：K、V 每个 head 读 ${kvPasses(1, s)} 遍` },
+    { name: 'row', writes: false, multiply: '一个一个的乘加', note: `${own.row}：$K$、$V$ 每个 head 读 ${kvPasses(1, s)} 遍` },
     ...own.tiles.map(({ name, who, bm }) => ({
-      name, writes: false, multiply: 'WMMA', note: `${who}：K、V 每个 head 读 ${kvPasses(bm, s)} 遍`,
+      name, writes: false, multiply: 'WMMA', note: `${who}：$K$、$V$ 每个 head 读 ${kvPasses(bm, s)} 遍`,
     })),
   ]
 }

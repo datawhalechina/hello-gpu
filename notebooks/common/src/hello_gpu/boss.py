@@ -35,6 +35,7 @@ import torch
 from . import agentlab, lab
 from .lab import CheckCase, CheckReport
 from .paths import artifact_root
+from .stars import plain
 
 STAGE = agentlab.BOSS_STAGE
 #: 三个候选算子：同 agentlab 的 _OPS。
@@ -346,7 +347,7 @@ class Task:
         stars = _stars()
         if stars:
             lines.append("三颗星（关卡页按报告里的数算）：")
-            lines += [f"  ★{number} {star['text']}" for number, star in enumerate(stars, 1)]
+            lines += [f"  ★{number} {plain(star['text'])}" for number, star in enumerate(stars, 1)]
         return "\n".join(lines)
 
 

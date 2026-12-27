@@ -59,26 +59,26 @@ const GOAL = '挑一个 torch 算子，用你这条路线写一版比它快的�
 const STARS = stageById(S).lab.stars.map((star) => star.text)
 
 const pScout = [
-  { label: 'bias_gelu：x + b 的结果先写回显存，GELU 再读回来', correct: true, why: `F.gelu(x + b) 是两个 kernel，中间结果进出显存一次，搬的字节是最少要搬的 ${HEADROOM} 倍。一个 kernel 算完，按字节最多快这么多。` },
-  { label: 'softmax：一行要读好几遍，torch 肯定慢', why: 'torch.softmax 在 GPU 上是一个 kernel，计数器只看到它读一遍 x、写一遍结果。kernel 里面读几遍，光数字节看不出来，要看耗时。' },
+  { label: 'bias_gelu：$x + b$ 的结果先写回显存，GELU 再读回来', correct: true, why: `\`F.gelu(x + b)\` 是两个 kernel，中间结果进出显存一次，搬的字节是最少要搬的 ${HEADROOM} 倍。一个 kernel 算完，按字节最多快这么多。` },
+  { label: 'softmax：一行要读好几遍，torch 肯定慢', why: 'torch.softmax 在 GPU 上是一个 kernel，计数器只看到它读一遍 $x$、写一遍结果。kernel 里面读几遍，光数字节看不出来，要看耗时。' },
   { label: 'rms_norm：照公式要分 6 步，中间结果最多', why: `分 6 步是 ${NORM.code} 关照公式写的写法。F.rms_norm 在 GPU 上是一个 kernel（PyTorch 2.9 起），只多写每行一个数。` },
   { label: '我不确定', why: '不确定也没关系，探索一里会数给你看，三个对手各搬了多少。' },
 ]
 
 const checkpoint = [
   {
-    q: '又来一个对手：SwiGLU 的后半 F.silu(x) * y，x、y 一样大。照 hg.traffic 的算法，把它融合成一个 kernel，按字节算最多比 torch 快几倍？',
+    q: '又来一个对手：SwiGLU 的后半 `F.silu(x) * y`，$x$、$y$ 一样大。照 hg.traffic 的算法，把它融合成一个 kernel，按字节算最多比 torch 快几倍？',
     options: [
-      { label: '2 倍：分两步，就是两个 kernel', why: '两个 kernel 不等于多搬一倍。中间结果 s = F.silu(x) 写一遍、读一遍，多搬 2 份；最少要搬的是读 x、读 y、写结果，3 份。' },
-      { label: '约 1.67 倍：一共搬 5 份 x 那么大，最少只要 3 份', correct: true, why: 'silu 读 x、写 s；乘法读 s、读 y、写结果，一共 5 份。融合以后剩读 x、读 y、写结果 3 份，5 ÷ 3 ≈ 1.67。前提是两边都贴着屋顶：torch 离屋顶越远，能赢得越多。' },
-      { label: '1 倍：逐元素操作没什么可省的', why: '逐元素也有中间结果：s 和 x 一样大，要写回显存再读回来。融合把它留在寄存器里，省下 2 份。' },
+      { label: '2 倍：分两步，就是两个 kernel', why: '两个 kernel 不等于多搬一倍。中间结果 `s = F.silu(x)` 写一遍、读一遍，多搬 2 份；最少要搬的是读 $x$、读 $y$、写结果，3 份。' },
+      { label: '约 1.67 倍：一共搬 5 份 $x$ 那么大，最少只要 3 份', correct: true, why: 'silu 读 $x$、写 $s$；乘法读 $s$、读 $y$、写结果，一共 5 份。融合以后剩读 $x$、读 $y$、写结果 3 份，$5 / 3 \\approx 1.67$。前提是两边都贴着屋顶：torch 离屋顶越远，能赢得越多。' },
+      { label: '1 倍：逐元素操作没什么可省的', why: '逐元素也有中间结果：$s$ 和 $x$ 一样大，要写回显存再读回来。融合把它留在寄存器里，省下 2 份。' },
     ],
   },
   {
     q: 'task.compare 显示你的版本「相对 torch」是 1.03。交了报告：你的版本和 torch 配对，改进的中位数 +2.6%；同一次复测里，torch 自己和自己比的噪声带 ±3.4%。★2 拿得到吗？',
     options: [
       { label: '拿得到：相对 torch 大于 1，就是比 torch 快', why: '相对 torch 是两次单独计时的中位数之比。★2 看报告里的配对改进够不够大：+2.6% 没快出 ±3.4%。' },
-      { label: '拿不到：改进的中位数没到噪声带，gain ÷ noise 约 0.76', correct: true, why: '这张卡上 torch 自己和自己比都能差 3.4%，2.6% 分不清是改动带来的还是碰上的。要么再改快一截，要么查查卡上是不是有别的程序在跑。' },
+      { label: '拿不到：改进的中位数没到噪声带，$\\mathrm{gain} / \\mathrm{noise} \\approx 0.76$', correct: true, why: '这张卡上 torch 自己和自己比都能差 3.4%，2.6% 分不清是改动带来的还是碰上的。要么再改快一截，要么查查卡上是不是有别的程序在跑。' },
       { label: '拿得到：多交几次报告，总有一次超过噪声带', why: '挑最好的那次交，就是在噪声里碰运气。别人拿去复核，重跑一遍，结论多半翻回来。' },
     ],
   },
@@ -114,7 +114,7 @@ const checkpoint = [
 
 ## 热身：先挑一个对手
 
-三个对手是三行 torch。x 是 16384 × 4096 的 FP32，b、w 每列一个数：
+三个对手是三行 torch。$x$ 是 16384 × 4096 的 FP32，$b$、$w$ 每列一个数：
 
 ```python
 F.gelu(x + b)                    # bias_gelu
@@ -132,7 +132,7 @@ F.rms_norm(x, (4096,), w, 1e-5)  # rms_norm
 
 对手好不好打，看两个数：torch 搬的字节是最少要搬的几倍，它离屋顶多远。前一个用计数器数，后一个拿它的耗时和拷贝比。
 
-Notebook 用 {{ FUSION.code }} 关的[读写字节计数器](/handbook/#traffic-counter) `hg.traffic` 数四行：拷贝一遍 x 是屋顶（{{ ROOF.code }} 关），另外三行是三个对手。
+Notebook 用 {{ FUSION.code }} 关的[读写字节计数器](/handbook/#traffic-counter) `hg.traffic` 数四行：拷贝一遍 $x$ 是屋顶（{{ ROOF.code }} 关），另外三行是三个对手。
 
 ```python
 scout = hg.traffic({
@@ -145,7 +145,7 @@ scout = hg.traffic({
 
 <OpScout v-model="op" />
 
-按字节算，只有 bias_gelu 有可省的：torch 多搬了一倍。softmax、rms_norm 在 GPU 上各是一个 kernel，只搬最少的字节，要赢只能比它们更贴近屋顶。参考记录（RX 9070 XT）里，拷贝一遍 x 要 0.9197 ms；F.gelu(x + b) 要 1.765 ms，耗时是拷贝的 1.9 倍；torch.softmax 0.899 ms、F.rms_norm 0.9327 ms，和拷贝差不多（softmax 比拷贝还快 3%：拷贝不是上限）。
+按字节算，只有 bias_gelu 有可省的：torch 多搬了一倍。softmax、rms_norm 在 GPU 上各是一个 kernel，只搬最少的字节，要赢只能比它们更贴近屋顶。参考记录（RX 9070 XT）里，拷贝一遍 $x$ 要 0.9197 ms；`F.gelu(x + b)` 要 1.765 ms，耗时是拷贝的 1.9 倍；torch.softmax 0.899 ms、F.rms_norm 0.9327 ms，和拷贝差不多（softmax 比拷贝还快 3%：拷贝不是上限）。
 
 选好一个，写进 `OP`。`task = boss.task(OP, ROUTE)` 打印任务卡：参考答案就是要打败的 torch 写法，七种形状，计时用的数据，你这条路线的约定，三颗星。这一页的算子选项是连着的：在哪一段换了算子，后面几段、起手代码和 Agent 回放都跟着换。
 
@@ -177,7 +177,7 @@ result = task.compare(start)  # 和 torch、拷贝一起计时
 
 <StartScore v-model="op" />
 
-softmax、rms_norm 的起点多读了 x：后几遍从显存读，按字节就比 torch 慢；落在缓存里，差距小得多。bias_gelu 的起点搬的字节最少，慢在 double 上。Notebook 表里「相对 torch」是 torch 的耗时 ÷ 这一版的耗时，小于 1 就是比 torch 慢。
+softmax、rms_norm 的起点多读了 $x$：后几遍从显存读，按字节就比 torch 慢；落在缓存里，差距小得多。bias_gelu 的起点搬的字节最少，慢在 double 上。Notebook 表里「相对 torch」是 $\text{torch 的耗时} / \text{这一版的耗时}$，小于 1 就是比 torch 慢。
 
 参考记录（RX 9070 XT）里是落在缓存里的那一头：读三遍的 softmax 起点 0.9871 ms，「相对 torch」0.91；读两遍的 rms_norm 起点 0.9295 ms，「相对 torch」1.00，和 torch 一样快。bias_gelu 的起点按 double 算，9.987 ms，「相对 torch」只有 0.18。Triton 路线的起点是另一份源码，耗时在场景的说明里。
 
@@ -201,7 +201,7 @@ softmax、rms_norm 的起点多读了 x：后几遍从显存读，按字节就�
 
 </ConceptCard>
 
-报告的结论只有一句：配对改进的中位数不小于噪声带，才算比 torch 快。gain 是每一轮 (torch − 你的版本) ÷ torch 的中位数，noise 是同一次复测里 torch 自己和自己比的噪声带。这是 {{ LOOP.code }} 关的[配对比较](/handbook/#paired-comparison)和[噪声带](/handbook/#noise-band)，只是当前版本换成了 torch。
+报告的结论只有一句：配对改进的中位数不小于噪声带，才算比 torch 快。gain 是每一轮 $\frac{\text{torch} - \text{你的版本}}{\text{torch}}$ 的中位数，noise 是同一次复测里 torch 自己和自己比的噪声带。这是 {{ LOOP.code }} 关的[配对比较](/handbook/#paired-comparison)和[噪声带](/handbook/#noise-band)，只是当前版本换成了 torch。
 
 **复核**：拿到报告的人先确认源码没被改过，再重跑一遍。确认靠指纹：
 
@@ -220,7 +220,7 @@ softmax、rms_norm 的起点多读了 x：后几遍从显存读，按字节就�
 <DeepDive title="出处：报告和复核怎么做">
 
 - 报告在 hello_gpu 的 <a :href="BOSS_PY">boss.py</a>：`task.report` 把两版源码交给工具箱的工作进程（<a :href="AGENTLAB">agentlab.py</a> 的 report），新进程里各编译一次、各过一遍七种形状，遇到第一个没过的形状就停。
-- 你的版本过了，才在 {{ TIMING_SHAPE }} 上轮流测 {{ PAIRS }} 轮：每轮 torch 跑两次（量噪声）、每一版各跑一次，谁先谁后每轮换一次。每次调用之前先读一遍 512 MiB 的缓冲区换掉缓存（{{ TIMING.code }} 关的冷缓存），再单独计时：不换的话，上一个调用留在缓存里的数据会让下一个调用快一截，谁总排在谁后面，谁就占了便宜。计时以后再算一遍、再对一遍，最后量拷贝一遍 x。
+- 你的版本过了，才在 {{ TIMING_SHAPE }} 上轮流测 {{ PAIRS }} 轮：每轮 torch 跑两次（量噪声）、每一版各跑一次，谁先谁后每轮换一次。每次调用之前先读一遍 512 MiB 的缓冲区换掉缓存（{{ TIMING.code }} 关的冷缓存），再单独计时：不换的话，上一个调用留在缓存里的数据会让下一个调用快一截，谁总排在谁后面，谁就占了便宜。计时以后再算一遍、再对一遍，最后量拷贝一遍 $x$。
 - noise 取 torch 两次配对改进的 p10、p90 里离 0 远的那个（同 {{ LOOP.code }} 关），最小按 0.01% 算：每次调用的耗时只记 5 位有效数字，再小的差别分不出来。
 - `boss.verify(path)` 用报告里的任务重跑；环境出错、超时、进程崩了，写「复核没做成」，不下结论。卡不一样时提醒倍数会变，结论照比。SHA-256 用 Python 标准库的 [hashlib](https://docs.python.org/3/library/hashlib.html)。
 
@@ -228,8 +228,8 @@ softmax、rms_norm 的起点多读了 x：后几遍从显存读，按字节就�
 
 <DeepDive title="数从哪来，简化了什么">
 
-- 探索一、三的「最快」只按搬的字节和峰值带宽算，没算启动和计算；b、w 每组都读，按一遍算。起点后几遍读 x 从缓存读还是从显存读，是手动开关，不是模拟。三行真卡上的耗时照参考记录。
-- 探索二不对的个数照参考记录（RX 9070 XT）。没有 GPU 的机器上算出来的差几个，过没过一样：tanh 近似差到 4.7 × 10⁻⁴，远超误差；nan 和除错了数也和舍入无关。
+- 探索一、三的「最快」只按搬的字节和峰值带宽算，没算启动和计算；$b$、$w$ 每组都读，按一遍算。起点后几遍读 $x$ 从缓存读还是从显存读，是手动开关，不是模拟。三行真卡上的耗时照参考记录。
+- 探索二不对的个数照参考记录（RX 9070 XT）。没有 GPU 的机器上算出来的差几个，过没过一样：tanh 近似差到 $4.7 \times 10^{-4}$，远超误差；nan 和除错了数也和舍入无关。
 - 挑战里回放的是示意轨迹：思考是教程作者写的，只录了校验。收不收、闭环停在哪，是参考记录里在真卡上配对测出来的，你的卡上可能不一样。
 - 复核演示是参考记录里的两份报告（HIP 路线练习 2 的 rms_norm、Triton 路线的 softmax）：源码、指纹、配对改进、噪声带都照档案；改源码的两种情况，参考记录末尾附的两个单元就是这样改的。
 
@@ -243,7 +243,7 @@ softmax、rms_norm 的起点多读了 x：后几遍从显存读，按字节就�
 
 ### 写你的版本
 
-Notebook 里三个起手单元都有，签名和调用方式照任务卡上的约定，只改你选的那一个。怎么写由你定：读几遍 x、每个线程拿几个数、每组多大。TODO 保持原样时 kernel 算的不是这个算子，校验全 ✗。
+Notebook 里三个起手单元都有，签名和调用方式照任务卡上的约定，只改你选的那一个。怎么写由你定：读几遍 $x$、每个线程拿几个数、每组多大。TODO 保持原样时 kernel 算的不是这个算子，校验全 ✗。
 
 <RouteBlock route="hip">
 
@@ -289,7 +289,7 @@ __global__ void rms_norm(const float* x, const float* w, const float* b, float* 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**起手代码**：每个算子一个单元，kernel 和启动函数写在一起，启动函数叫算子名：报告按这个单元的源码在新进程里重新编译。softmax、rms_norm 一个 program 管一行，BLOCK 取不小于列数的 2 的幂。
+**起手代码**：每个算子一个单元，kernel 和启动函数写在一起，启动函数叫算子名：报告按这个单元的源码在新进程里重新编译。softmax、rms_norm 一个 program 管一行，`BLOCK` 取不小于列数的 2 的幂。
 
 <OpPick v-model="op">
 <template #bias_gelu>
@@ -346,7 +346,7 @@ def rms_norm(x, w, out=None, num_warps=4):  # 一个 program 管一行
 </template>
 </OpPick>
 
-**配置**：`config = {"num_warps": 4}`，校验、比较、报告都带着它。Agent 也能在启动函数里改 num_warps。
+**配置**：`config = {"num_warps": 4}`，校验、比较、报告都带着它。Agent 也能在启动函数里改 `num_warps`。
 
 </RouteBlock>
 
@@ -358,7 +358,7 @@ task.check(mine)  # 七种形状全 ✓ 才算对
 result = task.compare(mine)  # 没过校验时不计时 mine
 ```
 
-「相对 torch」不小于 1 才可能打败 torch。不够快就回头看 {{ ROUTE.code }}、{{ SOFTMAX.code }}、{{ NORM.code }} 关：读几遍 x、每个线程拿几个数、每组多大。参考记录（RX 9070 XT）里的参考解：softmax、rms_norm 只读一遍，HIP 每组 512 个线程、Triton 的 num_warps 取 16，「相对 torch」1.01、1.04；bias_gelu 按 float 算，1.95（HIP）、1.99（Triton）。
+「相对 torch」不小于 1 才可能打败 torch。不够快就回头看 {{ ROUTE.code }}、{{ SOFTMAX.code }}、{{ NORM.code }} 关：读几遍 $x$、每个线程拿几个数、每组多大。参考记录（RX 9070 XT）里的参考解：softmax、rms_norm 只读一遍，HIP 每组 512 个线程、Triton 的 `num_warps` 取 16，「相对 torch」1.01、1.04；bias_gelu 按 float 算，1.95（HIP）、1.99（Triton）。
 
 ### 让 Agent 复现
 
@@ -379,7 +379,7 @@ loop.table()  # 台账：哪个没过校验，哪个落在噪声带里，哪个�
 </RouteBlock>
 <RouteBlock route="triton">
 
-**录好的候选**：Agent 改的是 Triton 的 kernel 和启动函数，num_warps 也能改。下面回放的是示意轨迹，不调用大模型：
+**录好的候选**：Agent 改的是 Triton 的 kernel 和启动函数，`num_warps` 也能改。下面回放的是示意轨迹，不调用大模型：
 
 <BossAgent v-model="op" route="triton" />
 
@@ -387,7 +387,7 @@ loop.table()  # 台账：哪个没过校验，哪个落在噪声带里，哪个�
 
 每个算子的第一个候选都是一处「省事」，只在一部分数据上对：softmax 不减最大值、rms_norm 把除以列数换成乘 1/4096，1×1 上就查出来；bias_gelu 把取模换成位与，停在 3×1000。过了校验的候选收不收、闭环停在哪，要在你的卡上配对测出来，轨迹里没有录。闭环最后的当前版本，就是 Agent 交的版本。
 
-参考记录（RX 9070 XT）里，闭环在真卡上这样走：bias_gelu 两条路线一样，候选 2 的配对改进落在噪声带里，候选 3 按 float 算，快了九成多，收下以后拷贝 ÷ 当前版本过了 0.8，停在屋顶。softmax、rms_norm 的起点本来就贴近屋顶，闭环交完候选 2 就停：只有 softmax 的 HIP 路线收下了在线算法（+7.3%），别的候选 2 都落在噪声带里。录好的后几个候选没交上去，所以这两个算子 Agent 交的是起点或者在线算法。
+参考记录（RX 9070 XT）里，闭环在真卡上这样走：bias_gelu 两条路线一样，候选 2 的配对改进落在噪声带里，候选 3 按 float 算，快了九成多，收下以后 $\text{拷贝} / \text{当前版本}$ 过了 0.8，停在屋顶。softmax、rms_norm 的起点本来就贴近屋顶，闭环交完候选 2 就停：只有 softmax 的 HIP 路线收下了在线算法（+7.3%），别的候选 2 都落在噪声带里。录好的后几个候选没交上去，所以这两个算子 Agent 交的是起点或者在线算法。
 
 ### 交一份可复核的报告
 
@@ -399,13 +399,13 @@ checks, metrics = report.checks, report.metrics()
 boss.verify(report.path)  # 指纹、校验结果、比 torch 的结论都重现了，才算复核通过
 ```
 
-checks 是两版各七种形状，全对拿 ★1。metrics 里 gain、agent_gain 是两版的配对改进（不比 torch 快时没有），noise 是噪声带：gain ÷ noise 不小于 1 拿 ★2，agent_gain ÷ noise 不小于 1 拿 ★3。你的版本没过校验，报告不计时，一颗星都没有：Agent 的版本再快也不行。
+checks 是两版各七种形状，全对拿 ★1。metrics 里 gain、agent_gain 是两版的配对改进（不比 torch 快时没有），noise 是噪声带：$\mathrm{gain} / \mathrm{noise} \ge 1$ 拿 ★2，$\mathrm{agent\_gain} / \mathrm{noise} \ge 1$ 拿 ★3。你的版本没过校验，报告不计时，一颗星都没有：Agent 的版本再快也不行。
 
 参考记录（RX 9070 XT）里，softmax 最难赢：HIP 路线 ★★☆，你的版本快 1.0%，噪声带 ±0.27%；Triton 路线只有 ★☆☆，快 0.24%，没超出 ±0.40% 的噪声带。Agent 交的版本比 torch 慢 4.5%、5.3%。练习 2 换成 rms_norm，HIP 路线 ★★★（你的版本快 5.3%；Agent 的版本是起点，快 2.0%，噪声带 ±0.10%），Triton 路线 ★★☆（你的版本快 3.8%，Agent 的版本慢 1.4%）；换成 bias_gelu，两条路线都是 ★★★。想拿三颗星，bias_gelu 最稳。
 
 <LabCard />
 
-导入通关码以后，LabCard 列出报告里的数：torch_ms、agent_ms、copy_ms 是 torch、Agent 的版本、拷贝一遍 x 的耗时中位数；gain、agent_gain、noise 是比例，0.05 就是 5%。
+导入通关码以后，LabCard 列出报告里的数：torch_ms、agent_ms、copy_ms 是 torch、Agent 的版本、拷贝一遍 $x$ 的耗时中位数；gain、agent_gain、noise 是比例，0.05 就是 5%。
 
 ## 你现在能……
 
@@ -428,7 +428,7 @@ checks 是两版各七种形状，全对拿 ★1。metrics 里 gain、agent_gain
 
 <EvidenceCard kind="mixed" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-boss/hip-rx-9070-xt-2026-12-23">探索一的字节按算法数，同 hg.traffic，参考记录里数出来的算子也一样；「最快」按峰值带宽算，导入了带峰值的 GPU 卡片就按你的卡，档案馆里有 {{ ROOF.code }} 关的记录就按记录，都没有时按 {{ HW.name }} 的标称带宽（{{ BW }}，出自 AMD 产品页），标「示意」。三个对手、三个起点的耗时，探索二的校验结果，挑战里参考解的「相对 torch」、闭环在真卡上怎么走、三份报告的配对改进和噪声带，复核演示的报告和重跑，都来自实验档案馆的参考记录：在 {{ REF.name }} 上照 Notebook 从头跑了一遍，三个起手单元填的是参考解，OP 用默认的 softmax，末尾接了练习 2（rms_norm、bias_gelu 各考一遍）和练习 3。这张卡记的是 HIP 路线，Triton 路线见下一张。挑战回放的候选来自示意轨迹：思考是教程作者写的。</EvidenceCard>
 
-<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-boss/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍，配置换成 num_warps = 16；复核演示里「另一份」报告就是这一次挑战交的 softmax。</EvidenceCard>
+<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-boss/triton-rx-9070-xt-2026-12-23">Triton 路线的参考记录：同一台机器、同一天，照 Triton 版 Notebook 从头跑了一遍，配置换成 <code>num_warps = 16</code>；复核演示里「另一份」报告就是这一次挑战交的 softmax。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同新手村各关和 2-1 到 2-13 的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

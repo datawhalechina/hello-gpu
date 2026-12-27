@@ -9,6 +9,7 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { OP_OPTIONS, SCOPE_DEFAULT, SCOPE_OPTIONS, TIMING_SHAPE, TRAP_RUNS, shapeReason, trapShapes, type CheckScope, type OpName } from '../boss.ts'
 
 const props = defineProps<{ modelValue: OpName }>()
@@ -36,7 +37,7 @@ const readout = computed(() => {
   switch (op.value) {
     case 'bias_gelu':
       return seven
-        ? 'tanh 近似和 erf 每个数只差一点，最大 4.7 × 10⁻⁴，可 FP32 的默认误差是 10⁻⁵ 上下：七种形状里大半的数都超了。'
+        ? 'tanh 近似和 erf 每个数只差一点，最大 $4.7 \\times 10^{-4}$，可 FP32 的默认误差是 $10^{-5}$ 上下：七种形状里大半的数都超了。'
         : 'tanh 近似公式每个数都差一点，计时那一种形状就查得出来：这个错不挑形状。'
     case 'softmax':
       return seven
@@ -68,7 +69,7 @@ const readout = computed(() => {
     </div>
 
     <div class="tc__trap">
-      <p class="tc__label">常见的错（task.trap）：{{ trap.note }}</p>
+      <p class="tc__label">常见的错（task.trap）：<RichText :text="trap.note" /></p>
       <code class="tc__code" translate="no">{{ trap.code }}</code>
     </div>
 
@@ -76,12 +77,12 @@ const readout = computed(() => {
       <li v-for="run in shapes" :key="run.shape" class="tc__shape" :class="run.passed ? 'is-pass' : 'is-fail'">
         <span class="fb__state">{{ run.passed ? '✓' : '✗' }}</span>
         <strong class="tc__shape-name" translate="no">{{ run.shape }}</strong>
-        <span class="tc__reason">{{ run.reason }}</span>
+        <span class="tc__reason"><RichText :text="run.reason" /></span>
       </li>
     </ul>
 
     <p class="fb__verdict" aria-live="polite">{{ summary }}</p>
-    <p class="fb__readout">{{ readout }}</p>
+    <p class="fb__readout"><RichText :text="readout" /></p>
     <p class="fb__note">
       数照参考记录（RX 9070 XT）里 <code translate="no">task.check(task.trap)</code> 打印的，两条路线一样；只核对 {{ TIMING_SHAPE }} 那一种来自参考记录末尾附的单元。没有 GPU 的机器上算出来的不对的个数差几个，过没过一样。
     </p>

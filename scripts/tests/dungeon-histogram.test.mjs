@@ -8,6 +8,7 @@ import {
   ARGS, BLANKS, BLOCK_COUNTS, CLEARS, CODE, COUNTS, EXPECTED, FEWEST, LAUNCH, MERGES, MERGE_CAP, PIXELS, addTable, checkHistogram,
   histText, judge,
 } from '../../docs/dungeon/histogram/challenge.ts'
+import { textOf } from './textOf.mjs'
 
 /**
  * 副本「直方图」：16 × 16 的小图，4 组、每组 64 个线程数 8 档亮度。读者补三个空：清零、数、合并。
@@ -54,10 +55,10 @@ test('原样运行：普通加让同一支小队里同一档的线程只留下�
   assert.equal(c.crowdedHist, true)
   assert.equal(c.globalAdds, 0)
   assert.deepEqual([c.values[5], EXPECTED[5]], [3, 56])
-  assert.match(verdict.error.symptom, /hist\[5\] 应该是 56，运行后是 3/)
-  assert.match(verdict.error.cause, /hist 上用的是普通加.*写回去只留下一个/)
+  assert.match(textOf(verdict.error.symptom), /hist\[5\] 应该是 56，运行后是 3/)
+  assert.match(textOf(verdict.error.cause), /hist 上用的是普通加.*写回去只留下一个/)
   assert.match(verdict.error.fix, /atomicAdd\(&hist\[a\[i\]\], 1\).*atomic_add\(hist, a\[i\], 1\)/)
-  assert.match(histText(r.result), /数对了 0 档；hist 前一共排了 0 次队/)
+  assert.match(textOf(histText(r.result)), /数对了 0 档；hist 前一共排了 0 次队/)
 })
 
 test('★1：每个像素直接往 hist 原子加，8 档都对，可 hist 前排了 256 次队，每组往每一档加的次数就是这一组这一档的像素数', () => {
@@ -67,7 +68,7 @@ test('★1：每个像素直接往 hist 原子加，8 档都对，可 hist 前�
   assert.deepEqual(c.values, [...EXPECTED])
   assert.equal(c.globalAdds, PIXELS)
   assert.deepEqual(c.adds, BLOCK_COUNTS.map((row) => [...row]))
-  assert.match(verdict.next, /hist 前一共排了 256 次队.*hist\[5\] 前就排了 56 个/)
+  assert.match(textOf(verdict.next), /hist 前一共排了 256 次队.*hist\[5\] 前就排了 56 个/)
 })
 
 test('★2：先在货架上数、每组每档合并一次，hist 前只排 32 次队；block 0 只有 6、7 两档，另外 6 档加的是 0', () => {
@@ -78,7 +79,7 @@ test('★2：先在货架上数、每组每档合并一次，hist 前只排 32 �
   assert.ok(c.adds.every((row) => row.every((n) => n === 1)))
   assert.deepEqual(c.wasted.filter((w) => w.block === 0).map((w) => w.level), [0, 1, 2, 3, 4, 5])
   assert.equal(c.wasted.length, MERGE_CAP - FEWEST)
-  assert.match(verdict.next, /block 0 管的 4 行只有 6、7 档：hist\[0～5\] 加的都是 0，白排了 6 次队/)
+  assert.match(textOf(verdict.next), /block 0 管的 4 行只有 6、7 档：hist\[0～5\] 加的都是 0，白排了 6 次队/)
 })
 
 test('★3：只合并数到的档，hist 前只排 11 次队，一次也没白排', () => {
@@ -96,12 +97,12 @@ test('货架没清零：模拟器里货架一开始是 0，8 档碰巧都对，�
   const c = checkHistogram(r)
   assert.deepEqual(c.values, [...EXPECTED])
   assert.deepEqual(c.unzeroed[0], { block: 0, thread: 0, index: 6, op: 'atomic' })
-  assert.match(verdict.error.symptom, /碰巧都对，可货架没清零就用了：block 0 的线程 0 往 box\[6\] 上加的时候/)
+  assert.match(textOf(verdict.error.symptom), /碰巧都对，可货架没清零就用了：block 0 的线程 0 往 box\[6\] 上加的时候/)
   assert.match(verdict.error.cause, /真卡上货架不会自己清零/)
   // 只往 hist 上加、合并时读了没清零的 box，也算用了没清零的格子
   const read = attempt({ ...ATOMIC_HIST, merge: 3 })
   assert.deepEqual(read.verdict.earned, [false, false, false])
-  assert.match(read.verdict.error.symptom, /读 box\[0\] 的时候/)
+  assert.match(textOf(read.verdict.error.symptom), /读 box\[0\] 的时候/)
 })
 
 test('合并用普通加：组一个接一个跑，模拟器里碰巧都加上了，可组和组之间有数据竞争，没过', () => {
@@ -127,7 +128,7 @@ test('合并写成 hist[t] = box[t]：后写的组盖掉前面组的数，hist �
 test('只在货架上数、不合并：hist 一次也没加过；货架上普通加：同一档只留下一个', () => {
   const lost = attempt({ clear: 2, count: 3, merge: 0 })
   assert.deepEqual(lost.verdict.earned, [false, false, false])
-  assert.match(lost.verdict.error.symptom, /hist 的 8 档都是 0：hist 一次也没加过/)
+  assert.match(textOf(lost.verdict.error.symptom), /hist 的 8 档都是 0：hist 一次也没加过/)
   assert.match(lost.verdict.error.fix, /atomicAdd\(&hist\[t\], box\[t\]\)/)
 
   const plain = attempt({ clear: 2, count: 2, merge: 2 })
@@ -141,7 +142,7 @@ test('清零写成 box[t] = 0：每组线程 8～63 写到货架外面，没过'
   assert.deepEqual(verdict.earned, [false, false, false])
   const c = checkHistogram(r)
   assert.equal(c.oobWrites.length, LAUNCH.grid * (LAUNCH.block - 8))
-  assert.match(verdict.error.symptom, /block 0 的线程 8～63 往 box\[8～63\] 写，可货架只有 box\[0\]～box\[7\]/)
+  assert.match(textOf(verdict.error.symptom), /block 0 的线程 8～63 往 box\[8～63\] 写，可货架只有 box\[0\]～box\[7\]/)
   assert.match(verdict.error.fix, /if \(t < 8\) box\[t\] = 0;/)
 })
 

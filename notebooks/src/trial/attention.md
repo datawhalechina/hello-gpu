@@ -4,7 +4,7 @@
 
 ## 准备
 
-这一关把 attention 的三步（算分数、softmax、乘 V）放进一个 kernel：先在 CPU 上一块一块地推在线 softmax 的三样状态，再看照公式算时中间矩阵有多大、库实现省掉了什么，最后写一个分块的 attention，分数和权重都留在寄存器里；挑战是一个任意长度都算对、比照公式算快的 attention。HIP 版用 3-8 的 WMMA 自己排数；Triton 版写两个 `tl.dot`，到汇编里看编译器怎么排。先跑一键检查，再打一张 GPU 卡片。
+这一关把 attention 的三步（算分数、softmax、乘 $V$）放进一个 kernel：先在 CPU 上一块一块地推在线 softmax 的三样状态，再看照公式算时中间矩阵有多大、库实现省掉了什么，最后写一个分块的 attention，分数和权重都留在寄存器里；挑战是一个任意长度都算对、比照公式算快的 attention。HIP 版用 3-8 的 WMMA 自己排数；Triton 版写两个 `tl.dot`，到汇编里看编译器怎么排。先跑一键检查，再打一张 GPU 卡片。
 
 ```python
 import math
@@ -26,15 +26,15 @@ import triton.language as tl
 
 ## 动手
 
-三段：在线 softmax 一块一块地推；照公式算时中间矩阵要搬多少，融合成一个 kernel 省掉了什么；分块：一组 query 一起读 K、V，用矩阵指令算。状态推进器和原理看[关卡页](https://datawhalechina.github.io/hello-gpu/trial/attention/)。
+三段：在线 softmax 一块一块地推；照公式算时中间矩阵要搬多少，融合成一个 kernel 省掉了什么；分块：一组 query 一起读 $K$、$V$，用矩阵指令算。状态推进器和原理看[关卡页](https://datawhalechina.github.io/hello-gpu/trial/attention/)。
 
 ### 在线 softmax：一块一块地推
 
-一个 query q 对 L 个 key 的 attention：分数 s_j = q·k_j / √d，权重是 s 的 softmax，输出 o = Σ_j softmax(s)_j·v_j，d 是每个 head 的维数。[2-9](https://datawhalechina.github.io/hello-gpu/forge/softmax/) 的在线 softmax 边读边记两个数：见过的最大分数 m，以 m 为基准的指数和 l = Σ e^(s_j − m)。attention 再记第三样：acc = Σ e^(s_j − m)·v_j，d 个数。
+一个 query $q$ 对 $L$ 个 key 的 attention：分数 $s_j = q \cdot k_j / \sqrt{d}$，权重是 $s$ 的 softmax，输出 $o = \sum_j \operatorname{softmax}(s)_j \, v_j$，$d$ 是每个 head 的维数。[2-9](https://datawhalechina.github.io/hello-gpu/forge/softmax/) 的在线 softmax 边读边记两个数：见过的最大分数 $m$，以 $m$ 为基准的指数和 $l = \sum e^{s_j - m}$。attention 再记第三样：$\mathrm{acc} = \sum e^{s_j - m} v_j$，$d$ 个数。
 
-K、V 一块一块地读。新读进一块，m 变成 m′ = max(m, 这一块的最大分数)；旧的 l、acc 都乘上 α = e^(m − m′)，换到新的基准上，再加上这一块的。读完，o = acc / l。这就是 FlashAttention（[Dao 等，2022](https://arxiv.org/abs/2205.14135)）3.1 节的 m、ℓ，加上输出。
+$K$、$V$ 一块一块地读。新读进一块，$m$ 变成 $m' = \max(m, \text{这一块的最大分数})$；旧的 $l$、`acc` 都乘上 $\alpha = e^{m - m'}$，换到新的基准上，再加上这一块的。读完，$o = \mathrm{acc} / l$。这就是 FlashAttention（[Dao 等，2022](https://arxiv.org/abs/2205.14135)）3.1 节的 $m$、$\ell$，加上输出。
 
-下面的 `step` 读进一块。`hg.online` 按块调用它，打印每一块读完的状态，再按定义核对：m 是不是读过的最大分数，l、acc 按你的 m 当基准对不对。
+下面的 `step` 读进一块。`hg.online` 按块调用它，打印每一块读完的状态，再按定义核对：$m$ 是不是读过的最大分数，$l$、`acc` 按你的 $m$ 当基准对不对。
 
 ```python
 def step(m, l, acc, s, v):  # 读进一块 key：s 是这一块的分数（已经乘过 1/√d），v 是这一块的 V
@@ -51,15 +51,15 @@ v = torch.randn(16, 8, dtype=torch.float64)
 walk = hg.online(step, q, k, v, block=4)  # 一块 4 个 key，每读一块调用一次 step
 ```
 
-看表：key 越往后分数越大，每读一块 m 都变大，α 小于 1，旧的 l、acc 跟着缩小。表下面写着 o = acc / l 和照定义算的差多少，FP64 下是 1e-16 这个量级。改一改再运行：`block=1` 是 2-9 的写法，一个一个地读；`block=16` 一次读完，就是普通的 softmax；o 都一样。把 `step` 里的 `acc * alpha` 改成 `acc`，`hg.online` 会指出第 2 块读完 acc 就不对了。
+看表：key 越往后分数越大，每读一块 $m$ 都变大，$\alpha$ 小于 1，旧的 $l$、`acc` 跟着缩小。表下面写着 $o = \mathrm{acc} / l$ 和照定义算的差多少，FP64 下是 1e-16 这个量级。改一改再运行：`block=1` 是 2-9 的写法，一个一个地读；`block=16` 一次读完，就是普通的 softmax；$o$ 都一样。把 `step` 里的 `acc * alpha` 改成 `acc`，`hg.online` 会指出第 2 块读完 `acc` 就不对了。
 
-一个 query 要记的只有这三样：m、l 两个数，acc 是 d 个数。不管有多少个 key，读完一块就可以丢掉，不用存下 L 个分数。
+一个 query 要记的只有这三样：$m$、$l$ 两个数，`acc` 是 $d$ 个数。不管有多少个 key，读完一块就可以丢掉，不用存下 $L$ 个分数。
 
 ### 中间矩阵：照公式算要搬多少
 
-一个 head 有 N 个 query、L 个 key，S = Q·Kᵀ / √d 是 N × L，P = softmax(S) 也是 N × L。照公式一步一步算，S、P 都要写进显存再读回来。这一段的数据：batch 1、16 个 head，N = L = 4096，d = 64，FP16。Q、K、V、O 各是 16 × 4096 × 64 × 2 字节 ≈ 8.4 MB；S 是 16 × 4096 × 4096 × 2 字节 ≈ 537 MB，P 一样大。
+一个 head 有 $N$ 个 query、$L$ 个 key，$S = Q K^{\top} / \sqrt{d}$ 是 $N \times L$，$P = \operatorname{softmax}(S)$ 也是 $N \times L$。照公式一步一步算，$S$、$P$ 都要写进显存再读回来。这一段的数据：batch 1、16 个 head，$N = L = 4096$，$d = 64$，FP16。$Q$、$K$、$V$、$O$ 各是 $16 \times 4096 \times 64 \times 2$ 字节，约 8.4 MB；$S$ 是 $16 \times 4096 \times 4096 \times 2$ 字节，约 537 MB，$P$ 一样大。
 
-库实现是 [`F.scaled_dot_product_attention`](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html)（下文简称 SDPA）。它有几个后端，PyTorch 按输入挑：FLASH_ATTENTION 和 EFFICIENT_ATTENTION 把三步放进一个 kernel，FLASH_ATTENTION 在 ROCm 上默认用 AMD 的 [AOTriton](https://github.com/ROCm/aotriton)（预先用 Triton 编好的 attention kernel，见 `torch.backends.cuda.preferred_rocm_fa_library` 的说明）；MATH 照公式一步一步算。FLASH_ATTENTION、EFFICIENT_ATTENTION 在 GPU 上只收四维的输入 (batch, head, N, d)，三维的只能走 MATH（PyTorch 源码 `sdp_utils_cpp.h` 的 `check_tensor_shapes`），所以数据多写了一维 batch。`hg.sdpa` 用 [`sdpa_kernel`](https://docs.pytorch.org/docs/stable/generated/torch.nn.attention.sdpa_kernel.html) 把每个后端指定一遍：能不能用、和 FP32 照公式算的差多少、不指定时默认挑哪个。两条路线这一步一样。
+库实现是 [`F.scaled_dot_product_attention`](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html)（下文简称 SDPA）。它有几个后端，PyTorch 按输入挑：FLASH_ATTENTION 和 EFFICIENT_ATTENTION 把三步放进一个 kernel，FLASH_ATTENTION 在 ROCm 上默认用 AMD 的 [AOTriton](https://github.com/ROCm/aotriton)（预先用 Triton 编好的 attention kernel，见 `torch.backends.cuda.preferred_rocm_fa_library` 的说明）；MATH 照公式一步一步算。FLASH_ATTENTION、EFFICIENT_ATTENTION 在 GPU 上只收四维的输入 $(\text{batch}, \text{head}, N, d)$，三维的只能走 MATH（PyTorch 源码 `sdp_utils_cpp.h` 的 `check_tensor_shapes`），所以数据多写了一维 batch。`hg.sdpa` 用 [`sdpa_kernel`](https://docs.pytorch.org/docs/stable/generated/torch.nn.attention.sdpa_kernel.html) 把每个后端指定一遍：能不能用、和 FP32 照公式算的差多少、不指定时默认挑哪个。两条路线这一步一样。
 
 ```python
 q, k, v = (torch.randn(1, 16, 4096, 64, device="cuda", dtype=torch.float16) for _ in range(3))  # batch 1、16 个 head，N = L = 4096，d = 64
@@ -76,13 +76,13 @@ libs = hg.sdpa(q, k, v)  # 返回 {名字: 无参函数}：torch 是不指定后
 seen = hg.traffic({"naive": lambda: naive(q, k, v), "sdpa": libs["torch"]})
 ```
 
-naive 那一行是四个算子：`q @ k.mT` 写 S，除以 √d 读 S、写一份新的，softmax 读它、写 P，`@ v` 读 P。「其中中间结果」那一列是 S、P 这些 N × L 的矩阵读写的字节，「最少要搬」只有 Q、K、V 读一遍、O 写一遍。sdpa 那一行：默认后端是 FLASH_ATTENTION 或 EFFICIENT_ATTENTION 时只有一个算子，一共搬的和最少要搬的差不多；是 MATH 时和 naive 一样，有中间矩阵。
+naive 那一行是四个算子：`q @ k.mT` 写 $S$，除以 $\sqrt{d}$ 读 $S$、写一份新的，softmax 读它、写 $P$，`@ v` 读 $P$。「其中中间结果」那一列是 $S$、$P$ 这些 $N \times L$ 的矩阵读写的字节，「最少要搬」只有 $Q$、$K$、$V$ 读一遍、$O$ 写一遍。sdpa 那一行：默认后端是 FLASH_ATTENTION 或 EFFICIENT_ATTENTION 时只有一个算子，一共搬的和最少要搬的差不多；是 MATH 时和 naive 一样，有中间矩阵。
 
-再自己写一个融合的：一个线程（HIP 版）或一个 program（Triton 版）管一个 query，K、V 一个一个（一块一块）地读，第一段的三样状态都在寄存器里，S、P 一个数也不写进显存。
+再自己写一个融合的：一个线程（HIP 版）或一个 program（Triton 版）管一个 query，$K$、$V$ 一个一个（一块一块）地读，第一段的三样状态都在寄存器里，$S$、$P$ 一个数也不写进显存。
 
-HIP 版用 `--preset attention_f16`：q、k、v、out 都是 FP16，q 和 out 是 (..., N, d)，k、v 是 (..., L, d)，前面的维（这里是 batch 1 和 16 个 head）一样，合起来算作 head 数。kernel 拿到 (q, k, v, o, N, L, scale)，scale = 1/√d。源码里写 `constexpr int BM`（一组管几个 query）和 `constexpr int D`（d，要和输入的最后一维一样）：第 blockIdx.y 个 head、第 blockIdx.x 组，组数是 ceil(N / BM) × head 数，第 h 个 head 从 `q + h * N * D`、`k + h * L * D` 开始。`row` 一组 64 个线程，一个线程管一个 query。
+HIP 版用 `--preset attention_f16`：`q`、`k`、`v`、`out` 都是 FP16，`q` 和 `out` 是 $(\ldots, N, d)$，`k`、`v` 是 $(\ldots, L, d)$，前面的维（这里是 batch 1 和 16 个 head）一样，合起来算作 head 数。kernel 拿到 `(q, k, v, o, N, L, scale)`，`scale` 是 $1 / \sqrt{d}$。源码里写 `constexpr int BM`（一组管几个 query）和 `constexpr int D`（$d$，要和输入的最后一维一样）：第 blockIdx.y 个 head、第 blockIdx.x 组，组数是 $\lceil N / \mathrm{BM} \rceil \times \text{head 数}$，第 $h$ 个 head 从 `q + h * N * D`、`k + h * L * D` 开始。`row` 一组 64 个线程，一个线程管一个 query。
 
-Triton 版：`row_kernel` 一个 program 管一个 query，K、V 一圈读 BN 个 key，分数用乘加再求和算（`tl.sum`），没有 `tl.dot`。
+Triton 版：`row_kernel` 一个 program 管一个 query，$K$、$V$ 一圈读 $\mathrm{BN}$ 个 key，分数用乘加再求和算（`tl.sum`），没有 `tl.dot`。
 
 ```hip route=hip row --preset attention_f16 --entry row
 constexpr int BM = 64; constexpr int D = 64;  // 一组 64 个线程，一个线程管一个 query；d = 64
@@ -132,7 +132,7 @@ def ready(fn, q, k, v, **config):  # 返回无参函数：启动一次，返回�
     return run
 ```
 
-用 [2-8](https://datawhalechina.github.io/hello-gpu/forge/reduction-practice/) 的 `hg.rounds` 记下每种写法：先和参考答案比，对了再计时。参考答案是同一个 naive 换成 FP32 算、再存成 FP16。FP16 的输出最后一位约是千分之一，权重存成 FP16 再乘 V 也有舍入，误差放到 atol = rtol = 2e-3。
+用 [2-8](https://datawhalechina.github.io/hello-gpu/forge/reduction-practice/) 的 `hg.rounds` 记下每种写法：先和参考答案比，对了再计时。参考答案是同一个 naive 换成 FP32 算、再存成 FP16。FP16 的输出最后一位约是千分之一，权重存成 FP16 再乘 $V$ 也有舍入，误差放到 `atol = rtol = 2e-3`。
 
 ```python
 expect = naive(q.float(), k.float(), v.float()).half()  # 参考答案：照公式用 FP32 算，再存成 FP16
@@ -148,21 +148,21 @@ rounds.add({"row": row.prepare(q, k, v, block=64)})  # 一组 64 个线程
 rounds.add({"row": ready(row, q, k, v)})
 ```
 
-看表里 row 那一行：S、P 一个数也没写进显存，却未必比 naive 快。每个 query 自己把整个 K、V 读一遍，一个 head 的 4096 个 query 各读一遍；分数和输出都用一个一个的乘加算，用不上 3-8 的矩阵指令。naive 的两次矩阵乘交给矩阵库（3-8 比过的 rocBLAS、hipBLASLt）。
+看表里 row 那一行：$S$、$P$ 一个数也没写进显存，却未必比 naive 快。每个 query 自己把整个 $K$、$V$ 读一遍，一个 head 的 4096 个 query 各读一遍；分数和输出都用一个一个的乘加算，用不上 3-8 的矩阵指令。naive 的两次矩阵乘交给矩阵库（3-8 比过的 rocBLAS、hipBLASLt）。
 
 ### 分块：一组 query 一起读 K、V
 
-一组管一块 query（BM 个），K、V 一圈读一块 key（BN 个）：S 的一块 BM × BN 用矩阵指令算，读进来的每个 key 给 BM 个 query 用。m、l 每个 query 各一份，acc 是 BM × d；S、P 那一块算完就丢，不出寄存器。外层循环管 query、内层循环读 K、V，每一组只在最后写一次 O：这是 FlashAttention-2（[Dao，2023](https://arxiv.org/abs/2307.08691)）3.2 节的分工。
+一组管一块 query（$\mathrm{BM}$ 个），$K$、$V$ 一圈读一块 key（$\mathrm{BN}$ 个）：$S$ 的一块 $\mathrm{BM} \times \mathrm{BN}$ 用矩阵指令算，读进来的每个 key 给 $\mathrm{BM}$ 个 query 用。$m$、$l$ 每个 query 各一份，`acc` 是 $\mathrm{BM} \times d$；$S$、$P$ 那一块算完就丢，不出寄存器。外层循环管 query、内层循环读 $K$、$V$，每一组只在最后写一次 $O$：这是 FlashAttention-2（[Dao，2023](https://arxiv.org/abs/2307.08691)）3.2 节的分工。
 
-HIP 版 `tile16`：一组一个 wave，管 16 个 query，一圈读 16 个 key。d = 64 分成 4 份，每份 16 维。
+HIP 版 `tile16`：一组一个 wave，管 16 个 query，一圈读 16 个 key。$d = 64$ 分成 4 份，每份 16 维。
 
-- 分数这一步算 Sᵀ = K·Qᵀ，不算 S = Q·Kᵀ：A 是 K 的 16 行（16 个 key × 16 维），B 是 Qᵀ（16 维 × 16 个 query），4 份各一条 WMMA 累加。照 3-8 的排法，D = Sᵀ 的第 i 列在 lane i 和 lane i + 16：lane i 拿着第 i 个 query 对前 8 个 key 的分数，lane i + 16 拿着后 8 个。
-- 于是一个 query 的 m、l 只在两个 lane 上：每个 lane 在自己的 8 个分数里取最大值，再用一次 `__shfl_xor(x, 16)`（[3-6](https://datawhalechina.github.io/hello-gpu/trial/wave-cooperation/)）和对面合起来；指数和也一样。
-- 权重 P 不用换 lane：乘 V 这一步算 Oᵀ = Vᵀ·Pᵀ，B 是 Pᵀ（16 个 key × 16 个 query），它的第 i 列也在 lane i 和 i + 16，排法和刚算出的 Sᵀ 一样。每个 lane 把自己的 8 个权重换成 FP16，就是 B。
-- A 是 Vᵀ 的 16 行（16 维 × 16 个 key）：lane i 要第 16c + i 维上 8 个 key 的数，在 V 里隔 d 个一个，读 8 次。acc 是 4 份 float8，每份一条 WMMA。
-- `wmma(a, b, c)` 是这种写法自带的，就是 3-8 的 `__builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(a, b, c)`；`half8`、`float8` 同 3-8。`tile16` 不查越界：N、L 要是 16 的倍数。
+- 分数这一步算 $S^{\top} = K Q^{\top}$，不算 $S = Q K^{\top}$：$A$ 是 $K$ 的 16 行（16 个 key × 16 维），$B$ 是 $Q^{\top}$（16 维 × 16 个 query），4 份各一条 WMMA 累加。照 3-8 的排法，$D = S^{\top}$ 的第 $i$ 列在 lane $i$ 和 lane $i + 16$：lane $i$ 拿着第 $i$ 个 query 对前 8 个 key 的分数，lane $i + 16$ 拿着后 8 个。
+- 于是一个 query 的 $m$、$l$ 只在两个 lane 上：每个 lane 在自己的 8 个分数里取最大值，再用一次 `__shfl_xor(x, 16)`（[3-6](https://datawhalechina.github.io/hello-gpu/trial/wave-cooperation/)）和对面合起来；指数和也一样。
+- 权重 $P$ 不用换 lane：乘 $V$ 这一步算 $O^{\top} = V^{\top} P^{\top}$，$B$ 是 $P^{\top}$（16 个 key × 16 个 query），它的第 $i$ 列也在 lane $i$ 和 $i + 16$，排法和刚算出的 $S^{\top}$ 一样。每个 lane 把自己的 8 个权重换成 FP16，就是 $B$。
+- $A$ 是 $V^{\top}$ 的 16 行（16 维 × 16 个 key）：lane $i$ 要第 $16c + i$ 维上 8 个 key 的数，在 $V$ 里隔 $d$ 个一个，读 8 次。`acc` 是 4 份 float8，每份一条 WMMA。
+- `wmma(a, b, c)` 是这种写法自带的，就是 3-8 的 `__builtin_amdgcn_wmma_f32_16x16x16_f16_w32_gfx12(a, b, c)`；`half8`、`float8` 同 3-8。`tile16` 不查越界：$N$、$L$ 要是 16 的倍数。
 
-Triton 版 `tile_kernel`：一个 program 管 BM 个 query，一圈读 BN 个 key。`tl.dot(q, tl.trans(k))` 算 S 的一块 BM × BN，出界的 key 记 -∞；`p.to(v.dtype)` 把权重换成 FP16，再和 V 做 `tl.dot`。两个 `tl.dot` 的输入都是 FP16，编成 WMMA。读的时候用 mask，任意长度都对。
+Triton 版 `tile_kernel`：一个 program 管 $\mathrm{BM}$ 个 query，一圈读 $\mathrm{BN}$ 个 key。`tl.dot(q, tl.trans(k))` 算 $S$ 的一块 $\mathrm{BM} \times \mathrm{BN}$，出界的 key 记 $-\infty$；`p.to(v.dtype)` 把权重换成 FP16，再和 $V$ 做 `tl.dot`。两个 `tl.dot` 的输入都是 FP16，编成 WMMA。读的时候用 mask，任意长度都对。
 
 ```hip route=hip tile16 --preset attention_f16 --entry tile16
 constexpr int BM = 16; constexpr int D = 64;  // 一组一个 wave，管 16 个 query；d = 64
@@ -230,17 +230,17 @@ isa = hg.isa(built["64×64 · 4 个 wave"], listing=False)
 scores, values = isa.line("tl.dot(q, tl.trans(k))"), isa.line("l, m, acc")
 ```
 
-- HIP 版（按参考机器上的 hipcc（HIP 7.15）为 gfx1201 编出来的看）：分数那一行是 4 条 `global_load_b128`（K 的一行上 64 维，每条 8 维）和 4 条 `v_wmma_f32_16x16x16_f16`。乘 V 那一行是 32 条 2 字节的读（`global_load_d16_b16`、`global_load_d16_hi_b16` 各 16 条：V 的一列上的数隔 d 个一个）、acc 换基准的乘法（`v_mul_f32`，大多两个装进一条 `v_dual_mul_f32`）和 4 条 WMMA。权重那一行有 8 个 `expf`，每个编成十几条指令（`v_exp_f32` 算 2 的幂，前后还要拆指数、查范围），还有一条 `ds_bpermute_b32`，就是 `__shfl_xor`。整个循环里没有一条往显存写的指令，S、P 都在寄存器里。
-- Triton 版（按参考机器上的 Triton 3.8.0 编出来的看）：64 × 64、4 个 wave，一圈 (64 ÷ 16)·(64 ÷ 16)·(64 ÷ 16) = 64 条 WMMA 算分数，一个 wave 16 条；乘 V 也是 16 条。K、V 都先放进 LDS（`ds_store_*`），再按 WMMA 要的排法读出来（`ds_load_b128`），同 3-8 的 B。合一行的最大值和指数和时，Triton 用 `v_permlanex16_b32` 在两半个 wave 之间换数（3-6）。
-- 占用率：row 每个 lane 要放一个 query 的 acc，64 个数；分块的 acc 分给几个 lane 一起放：tile16 是 16 个 query × 64 维、32 个 lane，每个 lane 32 个，Triton 的 64 × 64、4 个 wave 也是每个 lane 32 个。看 `occ` 打印的 VGPR 和一条 SIMD 住几个 wave。
+- HIP 版（按参考机器上的 hipcc（HIP 7.15）为 gfx1201 编出来的看）：分数那一行是 4 条 `global_load_b128`（$K$ 的一行上 64 维，每条 8 维）和 4 条 `v_wmma_f32_16x16x16_f16`。乘 $V$ 那一行是 32 条 2 字节的读（`global_load_d16_b16`、`global_load_d16_hi_b16` 各 16 条：$V$ 的一列上的数隔 $d$ 个一个）、`acc` 换基准的乘法（`v_mul_f32`，大多两个装进一条 `v_dual_mul_f32`）和 4 条 WMMA。权重那一行有 8 个 `expf`，每个编成十几条指令（`v_exp_f32` 算 2 的幂，前后还要拆指数、查范围），还有一条 `ds_bpermute_b32`，就是 `__shfl_xor`。整个循环里没有一条往显存写的指令，$S$、$P$ 都在寄存器里。
+- Triton 版（按参考机器上的 Triton 3.8.0 编出来的看）：64 × 64、4 个 wave，一圈 $(64 / 16) \cdot (64 / 16) \cdot (64 / 16) = 64$ 条 WMMA 算分数，一个 wave 16 条；乘 $V$ 也是 16 条。$K$、$V$ 都先放进 LDS（`ds_store_*`），再按 WMMA 要的排法读出来（`ds_load_b128`），同 3-8 的 $B$。合一行的最大值和指数和时，Triton 用 `v_permlanex16_b32` 在两半个 wave 之间换数（3-6）。
+- 占用率：row 每个 lane 要放一个 query 的 `acc`，64 个数；分块的 `acc` 分给几个 lane 一起放：tile16 是 16 个 query × 64 维、32 个 lane，每个 lane 32 个，Triton 的 64 × 64、4 个 wave 也是每个 lane 32 个。看 `occ` 打印的 VGPR 和一条 SIMD 住几个 wave。
 
 ## 挑战
 
-一个任意长度都算对、又够快的 attention：`mine` 算 O = softmax(Q·Kᵀ/√d)·V，Q、K、V、O 都是 FP16，d = 64，不带 mask，同 `F.scaled_dot_product_attention(q, k, v)`。三颗星的标准在[关卡页](https://datawhalechina.github.io/hello-gpu/trial/attention/)的任务卡上：在一组长序列上，比照公式算的 naive 快多少，到 SDPA（PyTorch 默认挑的后端）的几成。
+一个任意长度都算对、又够快的 attention：`mine` 算 $O = \operatorname{softmax}(Q K^{\top} / \sqrt{d}) \, V$，$Q$、$K$、$V$、$O$ 都是 FP16，$d = 64$，不带 mask，同 `F.scaled_dot_product_attention(q, k, v)`。三颗星的标准在[关卡页](https://datawhalechina.github.io/hello-gpu/trial/attention/)的任务卡上：在一组长序列上，比照公式算的 naive 快多少，到 SDPA（PyTorch 默认挑的后端）的几成。
 
 ### 直接算
 
-长序列：batch 1、8 个 head，N = L = 8192。S 有 8 × 8192 × 8192 × 2 字节 ≈ 1.07 GB，naive 要写进显存再读回来好几遍。两次矩阵乘各 2·N·L·d 次浮点运算，8 个 head 一共 4 × 8 × 8192² × 64 ≈ 137 GFLOP（softmax 的指数不算）。
+长序列：batch 1、8 个 head，$N = L = 8192$。$S$ 有 $8 \times 8192 \times 8192 \times 2$ 字节，约 1.07 GB，naive 要写进显存再读回来好几遍。两次矩阵乘各 $2NLd$ 次浮点运算，8 个 head 一共 $4 \times 8 \times 8192^2 \times 64 \approx 137$ GFLOP（softmax 的指数不算）。
 
 ```python
 lq, lk, lv = (torch.randn(1, 8, 8192, 64, device="cuda", dtype=torch.float16) for _ in range(3))  # 长序列：batch 1、8 个 head
@@ -259,18 +259,18 @@ board = hg.compare({"torch": lambda: F.scaled_dot_product_attention(lq, lk, lv),
                     "row": ready(row, lq, lk, lv), "tile": ready(tile, lq, lk, lv)}, flops=flops)
 ```
 
-看「相对 torch」那一列（torch 的耗时 ÷ 这一行的耗时）：naive 有 SDPA 的几分之一？动手的两种写法呢？
+看「相对 torch」那一列（$\text{torch 的耗时} \,/\, \text{这一行的耗时}$）：naive 有 SDPA 的几分之一？动手的两种写法呢？
 
 ### 改 mine
 
 `mine` 的骨架是动手第二段的 `row`：任意长度都对，只是慢。HIP 版改 `mine` 里标了 TODO 的地方，照动手第三段改成分块的；动手的 `tile16` 不查越界，挑战要查：
 
-- 出界的 query（最后一组不满）读 0、不写 O。WMMA 要整个 wave 一起做（ISA 16.10 节的伪代码先把 EXEC 设成全 1），出界的 lane 不能先 `return`；有 `__syncthreads()` 时也要走到同步点。
-- 出界的 key（L 不是一圈的整数倍时，最后一圈）分数记 -∞，权重就是 0；V 那几行读 0，不要读到别的 head 去。每一圈至少有一个 key 没出界，m 读完第一圈就是有限的数，α = e^(-∞) = 0。
-- 再往快里改：一组几个 wave，各管 16 个 query，共用 LDS 里的一块 K、V，读一次给几个 wave 用（FlashAttention-2 的 3.3 节）；V 转过来放进 LDS，每个 lane 要的 8 个数挨着，一条 `ds_load_b128` 读完；一圈多读几个 key，少换几次基准。
+- 出界的 query（最后一组不满）读 0、不写 $O$。WMMA 要整个 wave 一起做（ISA 16.10 节的伪代码先把 EXEC 设成全 1），出界的 lane 不能先 `return`；有 `__syncthreads()` 时也要走到同步点。
+- 出界的 key（$L$ 不是一圈的整数倍时，最后一圈）分数记 $-\infty$，权重就是 0；$V$ 那几行读 0，不要读到别的 head 去。每一圈至少有一个 key 没出界，$m$ 读完第一圈就是有限的数，$\alpha = e^{-\infty} = 0$。
+- 再往快里改：一组几个 wave，各管 16 个 query，共用 LDS 里的一块 $K$、$V$，读一次给几个 wave 用（FlashAttention-2 的 3.3 节）；$V$ 转过来放进 LDS，每个 lane 要的 8 个数挨着，一条 `ds_load_b128` 读完；一圈多读几个 key，少换几次基准。
 - `BM` 跟着你的写法改，`D` 不要改；一组几个线程改了，就把下面的 `mine_block` 改成一样的数。
 
-Triton 版改 `mine`：换成动手第三段的 `tile`，挑 BM、BN（2 的幂，至少 16）、`num_warps`、`num_stages`。
+Triton 版改 `mine`：换成动手第三段的 `tile`，挑 $\mathrm{BM}$、$\mathrm{BN}$（2 的幂，至少 16）、`num_warps`、`num_stages`。
 
 ```hip route=hip mine --preset attention_f16 --entry mine
 constexpr int BM = 64; constexpr int D = 64;  // TODO：BM 跟着你的写法改（一组管几个 query）；D 不要改
@@ -294,7 +294,7 @@ def mine(q, k, v, out):  # TODO：换成 tile，挑 BM、BN、num_warps、num_st
     return row(q, k, v, out)
 ```
 
-用七种形状校验，每种是 head 数、N、L：一个 query 一个 key 的、一个 query 一千个 key 的、一千个 query 一个 key 的、正好整块的、N 和 L 都不是 16 的倍数的、key 有 4097 个的、N 比 L 大的都有。参考答案是 SDPA 按 FP64 算、再存成 FP16。`guard=True` 同 2-2，还查有没有写到输出外面。
+用七种形状校验，每种是 head 数、$N$、$L$：一个 query 一个 key 的、一个 query 一千个 key 的、一千个 query 一个 key 的、正好整块的、$N$ 和 $L$ 都不是 16 的倍数的、key 有 4097 个的、$N$ 比 $L$ 大的都有。参考答案是 SDPA 按 FP64 算、再存成 FP16。`guard=True` 同 2-2，还查有没有写到输出外面。
 
 ```python
 mine_block = 64  # mine 一组几个线程（HIP 版）：kernel 的线程数改了，这里跟着改
@@ -332,7 +332,7 @@ board = hg.compare({"torch": lambda: F.scaled_dot_product_attention(lq, lk, lv),
 metrics = board.metrics("mine")  # 带上 torch_ms、naive_ms
 ```
 
-看 mine 那一行：naive 的耗时 ÷ mine 的不小于 2，才有 ★2；「相对 torch」不小于 0.5，才有 ★3。不够快时，用 `hg.occupancy(mine)` 看 VGPR、LDS 和一条 SIMD 住几个 wave，用 `hg.isa(mine)` 数一圈读几次 K、V、做几条 WMMA、算几个指数。HIP 版的 `hg.occupancy` 要写 `block=mine_block`；Triton 版把 `mine(lq, lk, lv, lo)` 的返回值传给它们。
+看 mine 那一行：$\text{naive 的耗时} \,/\, \text{mine 的耗时}$ 不小于 2，才有 ★2；「相对 torch」不小于 0.5，才有 ★3。不够快时，用 `hg.occupancy(mine)` 看 VGPR、LDS 和一条 SIMD 住几个 wave，用 `hg.isa(mine)` 数一圈读几次 $K$、$V$、做几条 WMMA、算几个指数。HIP 版的 `hg.occupancy` 要写 `block=mine_block`；Triton 版把 `mine(lq, lk, lv, lo)` 的返回值传给它们。
 
 ## 交成绩
 
@@ -340,6 +340,6 @@ metrics = board.metrics("mine")  # 带上 torch_ms、naive_ms
 
 ## 练习
 
-1. 因果 mask：语言模型里第 i 个 query 只看前 i 个 key，SDPA 写 `is_causal=True`。在 `mine` 里把 key 的序号大于 query 的分数记 -∞；整块都在对角线上方的 key 可以不读，省下差不多一半的计算。用 `hg.check` 和 `F.scaled_dot_product_attention(..., is_causal=True)` 比，再用 `hg.compare` 量。想一想：要是一行的 key 全被遮住，m 一直是 -∞，e^(m − m) 会是什么？
-2. 用 2 当底数：HIP 版的 `expf` 每个编成十几条指令（`hg.isa(tile16).line("p[e] = expf")`）。e^x = 2^(x·log₂e)：把 scale 和 log₂e 先乘在一起，m 也按乘过的分数记，再用 `exp2f`（HIP）或 `tl.exp2`（Triton），[Triton 的 fused attention 教程](https://triton-lang.org/main/getting-started/tutorials/06-fused-attention.html)就是这样写的。用 `hg.isa` 数一圈的指令，用 `hg.compare` 量快了多少，`hg.check` 看误差变了没有。
-3. 只有一个 query：生成文本时每一步只有一个新的 query（N = 1），对着很长的 K、V（例如 L = 32768）。一组只管一个 query，16 个 head 只有 16 组，GPU 的大部分 CU 闲着。把 L 分成几段，每段一组，各算一份 (m, l, acc)，最后合起来：m = max(m₁, m₂)，l = l₁·e^(m₁ − m) + l₂·e^(m₂ − m)，acc 同 l，o = acc / l。先在 CPU 上验证这个合法：照动手第一段再造一组 q、k、v（d = 8，16 个 key，第一段的变量后面换成了 GPU 上的大张量），前 8 个 key 和后 8 个 key 各用 `hg.online` 走一遍（`table` 的最后一行有 m、l，`out` 是 acc / l），合起来，和走一遍全部 16 个 key 的 `out` 比。
+1. 因果 mask：语言模型里第 $i$ 个 query 只看前 $i$ 个 key，SDPA 写 `is_causal=True`。在 `mine` 里把 key 的序号大于 query 的分数记 $-\infty$；整块都在对角线上方的 key 可以不读，省下差不多一半的计算。用 `hg.check` 和 `F.scaled_dot_product_attention(..., is_causal=True)` 比，再用 `hg.compare` 量。想一想：要是一行的 key 全被遮住，$m$ 一直是 $-\infty$，$e^{m - m}$ 会是什么？
+2. 用 2 当底数：HIP 版的 `expf` 每个编成十几条指令（`hg.isa(tile16).line("p[e] = expf")`）。$e^x = 2^{x \log_2 e}$：把 `scale` 和 $\log_2 e$ 先乘在一起，$m$ 也按乘过的分数记，再用 `exp2f`（HIP）或 `tl.exp2`（Triton），[Triton 的 fused attention 教程](https://triton-lang.org/main/getting-started/tutorials/06-fused-attention.html)就是这样写的。用 `hg.isa` 数一圈的指令，用 `hg.compare` 量快了多少，`hg.check` 看误差变了没有。
+3. 只有一个 query：生成文本时每一步只有一个新的 query（$N = 1$），对着很长的 $K$、$V$（例如 $L = 32768$）。一组只管一个 query，16 个 head 只有 16 组，GPU 的大部分 CU 闲着。把 $L$ 分成几段，每段一组，各算一份 $(m, l, \mathrm{acc})$，最后合起来：$m = \max(m_1, m_2)$，$l = l_1 e^{m_1 - m} + l_2 e^{m_2 - m}$，$\mathrm{acc}$ 同 $l$，$o = \mathrm{acc} / l$。先在 CPU 上验证这个合法：照动手第一段再造一组 `q`、`k`、`v`（$d = 8$，16 个 key，第一段的变量后面换成了 GPU 上的大张量），前 8 个 key 和后 8 个 key 各用 `hg.online` 走一遍（`table` 的最后一行有 $m$、$l$，`out` 是 $\mathrm{acc} / l$），合起来，和走一遍全部 16 个 key 的 `out` 比。

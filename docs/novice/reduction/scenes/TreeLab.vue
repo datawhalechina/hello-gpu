@@ -15,6 +15,7 @@ import { parallelSteps, type ParallelStep } from '@kit/sandbox/parallel.ts'
 import { buildRequest, describeStep, stepGroups, type SandboxStep, type StepGroup } from '@kit/sandbox/run.ts'
 import { codeLines } from '@kit/sandbox/template.ts'
 import { buildBlockTimeline } from '@kit/wave-view/swimlane.ts'
+import RichText from '@kit/RichText.vue'
 import { createSimClient, type SimClient } from '@sim/client.ts'
 import type { RunResult } from '@sim/lockstep.ts'
 import type { Lang } from '@sim/syntax/ast.ts'
@@ -435,7 +436,7 @@ const wrong = computed(() => (result.value?.arrays.out?.[0] ?? LAB_TOTAL) !== LA
       empty-text="模拟器准备中……"
     />
 
-    <p v-if="readout" class="tl__readout" :class="{ 'is-wrong': wrong }">{{ readout }}</p>
+    <p v-if="readout" class="tl__readout" :class="{ 'is-wrong': wrong }"><RichText :text="readout" /></p>
     <p v-if="readout && wrong" class="tl__note">模拟器为了稳定复现问题，在缺少同步时让小队 0 先走到底；真卡上两支小队同时交错往前跑，谁快谁慢每次都可能不同，只要没同步就随时会取早。</p>
   </section>
 </template>

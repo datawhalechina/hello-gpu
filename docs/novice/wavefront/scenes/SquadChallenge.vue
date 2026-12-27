@@ -12,6 +12,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } f
 import HintLadder from '@kit/HintLadder.vue'
 import Knob from '@kit/Knob.vue'
 import { buildRequest, type Launch, type SandboxRun } from '@kit/sandbox/run.ts'
+import RichText from '@kit/RichText.vue'
 import { createSimClient, type SimClient } from '@sim/client.ts'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
@@ -131,22 +132,22 @@ const boards = computed(() => (last.value ?? []).filter((r) => r.result.ok).map(
       <span class="sc__launch-label">启动时这样写：</span>
       <code translate="no">{{ line }}</code>
     </p>
-    <p class="sc__note">一共派出 {{ grid * block }} 个线程，n 是 {{ CHALLENGE_N }}。</p>
+    <p class="sc__note">一共派出 {{ grid * block }} 个线程，<code>n</code> 是 {{ CHALLENGE_N }}。</p>
 
     <div class="sc__actions">
       <button type="button" class="sc__button is-primary" :disabled="running" @click="runBoth">运行</button>
       <button type="button" class="sc__button" @click="reset">重置派法</button>
     </div>
-    <p class="sc__status" role="status">{{ status }}</p>
+    <p class="sc__status" role="status"><RichText :text="status" /></p>
 
     <div v-if="boards.length" class="sc__boards">
       <section v-for="b in boards" :key="b.size" class="sc__board" :aria-label="`${b.size} 人一队的结果`">
-        <p class="sc__board-text"><span class="sc__wave" aria-hidden="true">wave{{ b.size }}</span>{{ b.text }}</p>
+        <p class="sc__board-text"><span class="sc__wave" aria-hidden="true">wave{{ b.size }}</span><RichText :text="b.text" /></p>
         <SquadBoard :squads="b.squads" :size="b.size" mode="bars" />
       </section>
       <ul class="sc__legend" aria-label="图例">
         <li><span class="sc__sw is-work" aria-hidden="true" />参与了计算（涂所在组的颜色）</li>
-        <li><span class="sc__sw is-skip" aria-hidden="true" />被 if (i &lt; n) 拦下</li>
+        <li><span class="sc__sw is-skip" aria-hidden="true" />被 <code>if (i &lt; n)</code> 拦下</li>
         <li><span class="sc__sw is-empty" aria-hidden="true" />空着的工位（没有线程）</li>
       </ul>
     </div>

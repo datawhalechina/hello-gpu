@@ -93,8 +93,8 @@ const TRITON_FIX = {
 // 先猜一：每个 lane 100 个 VGPR。
 const ALLOC_100 = allocOf(100)
 const pVgpr = [
-  { label: `${Math.floor(VGPRS_PER_SIMD / 100)} 个：${VGPRS_PER_SIMD} ÷ 100`, why: `VGPR 按 ${VGPR_GRANULE} 个一块分，100 个要分到 ${ALLOC_100} 个：${VGPRS_PER_SIMD} ÷ ${ALLOC_100} = ${(VGPRS_PER_SIMD / ALLOC_100).toFixed(1)}。` },
-  { label: `${Math.floor(VGPRS_PER_SIMD / ALLOC_100)} 个`, correct: true, why: `100 个按 ${VGPR_GRANULE} 个一块分到 ${ALLOC_100} 个，${VGPRS_PER_SIMD} ÷ ${ALLOC_100} = ${(VGPRS_PER_SIMD / ALLOC_100).toFixed(1)}，住 ${Math.floor(VGPRS_PER_SIMD / ALLOC_100)} 个。省到 ${VGPRS_PER_SIMD / WAVE_SLOTS} 个，正好 ${VGPRS_PER_SIMD / WAVE_SLOTS / VGPR_GRANULE} 块，才住得满 ${WAVE_SLOTS} 个。` },
+  { label: `${Math.floor(VGPRS_PER_SIMD / 100)} 个：$${VGPRS_PER_SIMD} / 100$`, why: `VGPR 按 ${VGPR_GRANULE} 个一块分，100 个要分到 ${ALLOC_100} 个：$${VGPRS_PER_SIMD} / ${ALLOC_100} = ${(VGPRS_PER_SIMD / ALLOC_100).toFixed(1)}$。` },
+  { label: `${Math.floor(VGPRS_PER_SIMD / ALLOC_100)} 个`, correct: true, why: `100 个按 ${VGPR_GRANULE} 个一块分到 ${ALLOC_100} 个，$${VGPRS_PER_SIMD} / ${ALLOC_100} = ${(VGPRS_PER_SIMD / ALLOC_100).toFixed(1)}$，住 ${Math.floor(VGPRS_PER_SIMD / ALLOC_100)} 个。省到 ${VGPRS_PER_SIMD / WAVE_SLOTS} 个，正好 ${VGPRS_PER_SIMD / WAVE_SLOTS / VGPR_GRANULE} 块，才住得满 ${WAVE_SLOTS} 个。` },
   { label: `${WAVE_SLOTS} 个：wave 槽有 ${WAVE_SLOTS} 个`, why: `wave 槽够，VGPR 先不够了：${VGPRS_PER_SIMD} 个 VGPR 只分得出 ${Math.floor(VGPRS_PER_SIMD / ALLOC_100)} 份 ${ALLOC_100} 个。` },
   { label: '我不确定', why: '不确定也没关系，下面的计算器默认就是每个 lane 100 个，拖一拖滑块看。' },
 ]
@@ -116,7 +116,7 @@ const TRITON_BEST = Math.max(...TRITON_ONE.points.map((p) => p.gbps))
 const tAt = (waves) => TRITON_ONE.points.find((p) => p.waves === waves)
 const pEnough = [
   { label: '1 个', why: `参考记录里，add_loop 每条 SIMD 派 1 个只有 ${at(1).gbps} GB/s，是它最快那一档的 ${share(1)}。` },
-  { label: '2 个', why: `派 2 个是 ${at(2).gbps} GB/s，${share(2)}：每条 SIMD 同时在路上的读只有 2 × 32 × 8 = 512 字节。` },
+  { label: '2 个', why: `派 2 个是 ${at(2).gbps} GB/s，${share(2)}：每条 SIMD 同时在路上的读只有 $2 \\times 32 \\times 8 = 512$ 字节。` },
   { label: '4 个', correct: true, why: `派 4 个到了 ${at(4).gbps} GB/s，是最快那一档的 ${share(4)}。Triton 版每个 lane 一圈读 1 + 1 个的配置也一样：派 2 个 ${percentText(tAt(2).gbps / TRITON_BEST)}，派 4 个 ${percentText(tAt(4).gbps / TRITON_BEST)}。` },
   { label: `${WAVE_SLOTS} 个：要住满`, why: `住满 ${WAVE_SLOTS} 个是 ${at(16).gbps} GB/s，比派 4 个只多 ${percentText(at(16).gbps / at(4).gbps - 1)}：在路上的读够了，再多住也快不了多少。` },
   { label: '我不确定', why: '不确定也没关系，下面是 2-6 关参考记录里的实测带宽。' },
@@ -142,8 +142,8 @@ const checkpoint = [
   {
     q: 'kernel A 每个 lane 同时有 16 字节的读在路上，一条 SIMD 住 16 个 wave；kernel B 每个 lane 有 128 字节在路上，VGPR 用得多，一条 SIMD 只住 2 个。两个都只是读、加、写。谁更可能先把显存带宽用满？',
     options: [
-      { label: 'A：占用率高', why: 'A 的 wave 多，每个却只有 16 字节在路上：16 × 32 × 16 = 8 KB，和 B 一样多。' },
-      { label: 'B：每个 wave 读得多', why: 'B 每个 wave 读得多，却只住 2 个：2 × 32 × 128 = 8 KB，和 A 一样多。' },
+      { label: 'A：占用率高', why: 'A 的 wave 多，每个却只有 16 字节在路上：$16 \\times 32 \\times 16 \\text{ 字节} = 8 \\text{ KB}$，和 B 一样多。' },
+      { label: 'B：每个 wave 读得多', why: 'B 每个 wave 读得多，却只住 2 个：$2 \\times 32 \\times 128 \\text{ 字节} = 8 \\text{ KB}$，和 A 一样多。' },
       { label: '差不多：一条 SIMD 同时在路上的读一样多', correct: true, why: '两个都是 8 KB。探索三的实测里，在路上的读一样多，带宽就差不多；多住 wave 只是凑出在路上的读的一种办法。' },
     ],
   },
@@ -161,7 +161,7 @@ const checkpoint = [
 
 寄存器用多了，住的 wave 就少；再多，放不下的值就存进显存，叫[寄存器溢出](/handbook/#register-spill)。这一关把三件事算清楚：占用率按 RDNA4 的规则算，溢出看编译器写的汇编，派几个 wave 才够看实测。
 
-占用率的算法两条路线一样。控制寄存器的手段不一样：HIP 写 [launch bounds](/handbook/#launch-bounds)，Triton 调 num_warps、num_stages 和块大小。下文的「ISA x 节」都指 <a :href="ISA">RDNA4 指令集手册</a>。
+占用率的算法两条路线一样。控制寄存器的手段不一样：HIP 写 [launch bounds](/handbook/#launch-bounds)，Triton 调 `num_warps`、`num_stages` 和块大小。下文的「ISA x 节」都指 <a :href="ISA">RDNA4 指令集手册</a>。
 
 做这一关要一块 AMD GPU，环境在 {{ YOUR_GPU.code }} 关准备好了。没有 GPU 也能读完；挑战另有观摩模式。
 
@@ -210,7 +210,7 @@ VGPR 和 LDS 都按块分。{{ BOOK.name }} 每条 SIMD 有 {{ VGPRS_PER_SIMD }}
 
 **汇编里写着什么**：启动 kernel 时返回的、编好的 kernel 里，`compiled.asm["amdgcn"]` 是同一种汇编，元数据和 `; Occupancy: N` 注释都在；`compiled.metadata.shared` 是 Triton 自己要的 LDS。`hg.occupancy` 读的就是这几样。
 
-**一组几个 wave**：一个 program 就是一组，有 num_warps 个 wave。把计算器的「每组几个 wave」选成 1，就是 num_warps = 1：每组同样要 48 KB LDS，一条 SIMD 只住得下 {{ occupancyOf({ vgpr: 8, wavesPerGroup: 1, lds: 48 * 1024 }).waves }} 个。这一关的 kernel 都不要 LDS，Notebook 用 `lds=` 假装每组多要一些。
+**一组几个 wave**：一个 program 就是一组，有 `num_warps` 个 wave。把计算器的「每组几个 wave」选成 1，就是 `num_warps = 1`：每组同样要 48 KB LDS，一条 SIMD 只住得下 {{ occupancyOf({ vgpr: 8, wavesPerGroup: 1, lds: 48 * 1024 }).waves }} 个。这一关的 kernel 都不要 LDS，Notebook 用 `lds=` 假装每组多要一些。
 
 </RouteBlock>
 
@@ -222,30 +222,32 @@ VGPR 和 LDS 都按块分。{{ BOOK.name }} 每条 SIMD 有 {{ VGPRS_PER_SIMD }}
 
 <RouteBlock route="hip">
 
-**换配置**：C 是每个线程一圈先读进寄存器的 a、b 各几个。hipcc 不知道每组会派多少线程，按最多 {{ THREADS_PER_GROUP }} 个算（<a :href="HIP_BOUNDS_DOC">HIP 文档 <code>\_\_launch_bounds\_\_</code> 一节</a>）：{{ THREADS_PER_GROUP / LANES }} 个 wave 分到 {{ SIMDS_PER_WGP }} 条 SIMD，每条要住得下 {{ HIP_DEFAULT_PER_SIMD }} 个，预算是 {{ VGPRS_PER_SIMD }} ÷ {{ HIP_DEFAULT_PER_SIMD }} = {{ HIP_DEFAULT_BUDGET }} 个。写上 `__launch_bounds__(256)`，一组最多 {{ HIP_WAVES_PER_GROUP }} 个 wave，预算涨到 {{ hipBudget([256]) }}；第二个数要求每条 SIMD 至少住几个 wave，`(256, 12)` 把预算压到 {{ hipBudget([256, 12]) }}。
+**换配置**：$C$ 是每个线程一圈先读进寄存器的 `a`、`b` 各几个。hipcc 不知道每组会派多少线程，按最多 {{ THREADS_PER_GROUP }} 个算（<a :href="HIP_BOUNDS_DOC">HIP 文档 <code>\_\_launch_bounds\_\_</code> 一节</a>）：{{ THREADS_PER_GROUP / LANES }} 个 wave 分到 {{ SIMDS_PER_WGP }} 条 SIMD，每条要住得下 {{ HIP_DEFAULT_PER_SIMD }} 个，预算是 ${{ VGPRS_PER_SIMD }} / {{ HIP_DEFAULT_PER_SIMD }} = {{ HIP_DEFAULT_BUDGET }}$ 个。写上 `__launch_bounds__(256)`，一组最多 {{ HIP_WAVES_PER_GROUP }} 个 wave，预算涨到 {{ hipBudget([256]) }}；第二个数要求每条 SIMD 至少住几个 wave，`(256, 12)` 把预算压到 {{ hipBudget([256, 12]) }}。
 
 <RegisterBudget route="hip" />
 
-**看哪几份**：C = 48 起，不写 launch bounds 就用满 {{ HIP_DEFAULT_BUDGET }} 个，开始溢出（C = 48 每个 lane {{ C48.scratch }} 字节，C = 64 是 {{ HEAVY_HIP.scratch }} 字节）。同一个 C 写上 `__launch_bounds__(256)` 可能就放得下了，代价是每个 wave 占得多、住得少。`(256, 12)` 住得最多，scratch 也最多。
+**看哪几份**：$C = 48$ 起，不写 launch bounds 就用满 {{ HIP_DEFAULT_BUDGET }} 个，开始溢出（$C = 48$ 每个 lane {{ C48.scratch }} 字节，$C = 64$ 是 {{ HEAVY_HIP.scratch }} 字节）。同一个 $C$ 写上 `__launch_bounds__(256)` 可能就放得下了，代价是每个 wave 占得多、住得少。`(256, 12)` 住得最多，scratch 也最多。
 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**换配置**：一个 program 一组，Triton 的 AMD 后端照 num_warps 告诉编译器一组最多几个线程（元数据 `max_flat_workgroup_size`）。num_warps 不超过 8 时，每条 SIMD 最多分到这一组的 2 个 wave，预算就是一个 wave 的上限 {{ tritonBudget(1) }}。BLOCK 和 num_warps 一起定每个 lane 一圈读几个数：BLOCK ÷ (32 × num_warps)。num_stages 写在 `tl.range` 里，把循环分成几级流水，最多同时有 num_stages 圈在路上（<a :href="TRITON_RANGE">Triton 文档</a>），先读回来的数也要放在寄存器里。
+**换配置**：一个 program 一组，Triton 的 AMD 后端照 `num_warps` 告诉编译器一组最多几个线程（元数据 `max_flat_workgroup_size`）。`num_warps` 不超过 8 时，每条 SIMD 最多分到这一组的 2 个 wave，预算就是一个 wave 的上限 {{ tritonBudget(1) }}。`BLOCK` 和 `num_warps` 一起定每个 lane 一圈读几个数：$\frac{\mathrm{BLOCK}}{32 \times \mathrm{num\_warps}}$。`num_stages` 写在 `tl.range` 里，把循环分成几级流水，最多同时有 `num_stages` 圈在路上（<a :href="TRITON_RANGE">Triton 文档</a>），先读回来的数也要放在寄存器里。
 
 <RegisterBudget route="triton" />
 
-**看哪几份**：num_warps = 1 时，BLOCK = 8192 用满 {{ HEAVY_TRI.vgpr }} 个、开始溢出；BLOCK 不变，num_warps 加倍，每个 lane 读的数减半。num_stages 每加一级，VGPR 都涨：BLOCK = 1024、num_warps = 1 时是 {{ STAGED.map((r) => r.vgpr).join('、') }} 个，到 4 级用了 scratch；每个 lane 在路上的读到 3 级才变多（{{ STAGED.map((r) => r.inflight).join('、') }} 字节）。启动参数里的 num_stages 不管这个循环：文档写着它只给传给 `tl.dot` 的数据读取做流水。
+**看哪几份**：`num_warps = 1` 时，`BLOCK = 8192` 用满 {{ HEAVY_TRI.vgpr }} 个、开始溢出；`BLOCK` 不变，`num_warps` 加倍，每个 lane 读的数减半。`num_stages` 每加一级，VGPR 都涨：`BLOCK = 1024`、`num_warps = 1` 时是 {{ STAGED.map((r) => r.vgpr).join('、') }} 个，到 4 级用了 scratch；每个 lane 在路上的读到 3 级才变多（{{ STAGED.map((r) => r.inflight).join('、') }} 字节）。启动参数里的 `num_stages` 不管这个循环：文档写着它只给传给 `tl.dot` 的数据读取做流水。
 
 </RouteBlock>
 
-溢出要付两份代价。scratch 的读写走访存那条路，比读寄存器慢得多，GPUOpen 那篇文章的最后一节专门提醒看 kernel 有没有溢出。放不下的值要先存、再读，读回来之前得等，在路上的读也少了：HIP 版的 heavy 每个 lane 只有 {{ HEAVY_HIP.inflight }} 字节在路上，比放得下的 C = 32（{{ C32.inflight }} 字节）还少；`(256, 12)` 那一份只剩 {{ TIGHT_HIP.inflight }} 字节。scratch_load 也记在 LOADcnt 上（ISA 5.7.1 节）。
+溢出要付两份代价。scratch 的读写走访存那条路，比读寄存器慢得多，GPUOpen 那篇文章的最后一节专门提醒看 kernel 有没有溢出。放不下的值要先存、再读，读回来之前得等，在路上的读也少了：HIP 版的 heavy 每个 lane 只有 {{ HEAVY_HIP.inflight }} 字节在路上，比放得下的 $C = 32$（{{ C32.inflight }} 字节）还少；`(256, 12)` 那一份只剩 {{ TIGHT_HIP.inflight }} 字节。scratch_load 也记在 LOADcnt 上（ISA 5.7.1 节）。
 
 ## 探索三：派几个 wave 才够
 
 占用率是最多住几个，真住几个看派了多少：组数乘每组的 wave，平均分到每条 SIMD。派的不超过占用率时，派的都住得下。
 
-每个 wave 一圈有多少字节的读在路上，{{ READ_ISA.code }} 关从汇编里数过。一条 SIMD 同时在路上的读，就是住着的 wave × 32 个 lane × 每个 lane 在路上的读。
+每个 wave 一圈有多少字节的读在路上，{{ READ_ISA.code }} 关从汇编里数过。一条 SIMD 同时在路上的读：
+
+$$\text{在路上的读} = \text{住着的 wave} \times 32 \times \text{每个 lane 在路上的读}$$
 
 <Predict :stage="S" id="tr4-p-enough" question="2-6 的 add_loop 一圈读 1 + 1 个数，每个 lane 只有 8 字节在路上。每条 SIMD 平均派几个 wave，带宽才到它最快那一档的九成？" :options="pEnough">
 
@@ -259,16 +261,16 @@ VGPR 和 LDS 都按块分。{{ BOOK.name }} 每条 SIMD 有 {{ VGPRS_PER_SIMD }}
 
 <ResidencyChart route="hip" />
 
-**怎么派**：Notebook 里 `hg.residency` 每组一个 wave（`block=32`），组数是 SIMD 数的 k 倍，k 取 1 到 16；比的是 C = 1 和 C = 16 的 add_batch。
+**怎么派**：Notebook 里 `hg.residency` 每组一个 wave（`block=32`），组数是 SIMD 数的 $k$ 倍，$k$ 取 1 到 16；比的是 $C = 1$ 和 $C = 16$ 的 add_batch。
 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**参考记录**：2-6 的练习 1，program 数是 CU 数的 1、2、8 倍；挑了三种 BLOCK、num_warps，每个 lane 一圈读 1 + 1、4 + 4、32 + 32 个。num_warps = 1、program 数 64 时一共 64 个 wave，平均每条 SIMD 0.5 个。
+**参考记录**：2-6 的练习 1，program 数是 CU 数的 1、2、8 倍；挑了三种 `BLOCK`、`num_warps`，每个 lane 一圈读 1 + 1、4 + 4、32 + 32 个。`num_warps = 1`、program 数 64 时一共 64 个 wave，平均每条 SIMD 0.5 个。
 
 <ResidencyChart route="triton" />
 
-**怎么派**：Notebook 里 `hg.residency` 每个 program 一个 wave（num_warps = 1），program 数是 SIMD 数的 k 倍，k 取 1 到 16；比的是 BLOCK = 32 和 BLOCK = 512。
+**怎么派**：Notebook 里 `hg.residency` 每个 program 一个 wave（`num_warps = 1`），program 数是 SIMD 数的 $k$ 倍，$k$ 取 1 到 16；比的是 `BLOCK = 32` 和 `BLOCK = 512`。
 
 </RouteBlock>
 
@@ -276,12 +278,12 @@ VGPR 和 LDS 都按块分。{{ BOOK.name }} 每条 SIMD 有 {{ VGPRS_PER_SIMD }}
 
 <RouteBlock route="hip">
 
-**这一关的参考记录**：Notebook 里 `hg.residency` 比的两个 add_batch（n = 2²⁴）。C = 1 每条 SIMD 派 1 个只有 {{ HR.hip.c1[0] }} GB/s，派到 {{ HR.hip.c1Enough }} 个（{{ HR.hip.c1At }} GB/s）才到它最快那一档的九成。C = 16 派 1 个就有 {{ HR.hip.c16[0] }} GB/s；派到 4 个以上反而降到 {{ HR.hip.c16Low }}–{{ HR.hip.c16High }} GB/s：住满不一定更快。
+**这一关的参考记录**：Notebook 里 `hg.residency` 比的两个 add_batch（$n = 2^{24}$）。$C = 1$ 每条 SIMD 派 1 个只有 {{ HR.hip.c1[0] }} GB/s，派到 {{ HR.hip.c1Enough }} 个（{{ HR.hip.c1At }} GB/s）才到它最快那一档的九成。$C = 16$ 派 1 个就有 {{ HR.hip.c16[0] }} GB/s；派到 4 个以上反而降到 {{ HR.hip.c16Low }}–{{ HR.hip.c16High }} GB/s：住满不一定更快。
 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**这一关的参考记录**：Notebook 里 `hg.residency` 比的两个 add_batch（n = 2²⁴）。BLOCK = 32 每条 SIMD 派 1 个只有 {{ HR.triton.b32[0] }} GB/s，派到 {{ HR.triton.b32Enough }} 个（{{ HR.triton.b32At }} GB/s）才到它最快那一档的九成。BLOCK = 512 从派 1 个到派 16 个，一直在 {{ HR.triton.b512Low }}–{{ HR.triton.b512High }} GB/s。
+**这一关的参考记录**：Notebook 里 `hg.residency` 比的两个 add_batch（$n = 2^{24}$）。`BLOCK = 32` 每条 SIMD 派 1 个只有 {{ HR.triton.b32[0] }} GB/s，派到 {{ HR.triton.b32Enough }} 个（{{ HR.triton.b32At }} GB/s）才到它最快那一档的九成。`BLOCK = 512` 从派 1 个到派 16 个，一直在 {{ HR.triton.b512Low }}–{{ HR.triton.b512High }} GB/s。
 
 </RouteBlock>
 
@@ -312,16 +314,16 @@ HIP 路线还有一个词：
 <DeepDive title="按整组住：编译器写的数为什么有时多一个">
 
 - GPUOpen 的<a :href="GPUOPEN">《Occupancy explained》</a>：计算 kernel 的一组，资源要一起分、一起还，VGPR、LDS 都要够整组用；所以有一类占用率限制叫「Limited by Thread Group Size」。
-- 编译器在汇编里写的 `; Occupancy`，VGPR 那一项是 {{ VGPRS_PER_SIMD }} ÷ 分到的个数，不按整组凑（LLVM 的 AMDGPU 后端）。一组的 wave 少时两种算法一样；一组 8 个 wave、每条 SIMD 放得下的个数是单数时，就差出来了。
-- 样例里 C = 64 写上 `__launch_bounds__(256)`：每个 lane {{ FIX_HIP.vgpr }} 个，按块分到 {{ FIX_HIP_OCC.alloc }} 个，一条 SIMD 放得下 {{ FIX_HIP_OCC.vgprWaves }} 个，编译器写的是 {{ FIX_HIP.compiler }}；按每组 8 个 wave 整组算，4 条 SIMD 的 {{ SIMDS_PER_WGP * FIX_HIP_OCC.vgprWaves }} 个位置只放得下 {{ FIX_HIP_OCC.groups.vgpr }} 组，平均每条 {{ FIX_HIP_OCC.waves }} 个。
+- 编译器在汇编里写的 `; Occupancy`，VGPR 那一项是 $\frac{ {{ VGPRS_PER_SIMD }} }{\text{分到的个数}}$，不按整组凑（LLVM 的 AMDGPU 后端）。一组的 wave 少时两种算法一样；一组 8 个 wave、每条 SIMD 放得下的个数是单数时，就差出来了。
+- 样例里 $C = 64$ 写上 `__launch_bounds__(256)`：每个 lane {{ FIX_HIP.vgpr }} 个，按块分到 {{ FIX_HIP_OCC.alloc }} 个，一条 SIMD 放得下 {{ FIX_HIP_OCC.vgprWaves }} 个，编译器写的是 {{ FIX_HIP.compiler }}；按每组 8 个 wave 整组算，4 条 SIMD 的 {{ SIMDS_PER_WGP * FIX_HIP_OCC.vgprWaves }} 个位置只放得下 {{ FIX_HIP_OCC.groups.vgpr }} 组，平均每条 {{ FIX_HIP_OCC.waves }} 个。
 - 这一页的计算器和探索二都按整组算；Notebook 里的 `hg.occupancy` 取的是编译器的数，所以这一份它会打印 {{ FIX_HIP.compiler }}。
 
 </DeepDive>
 
 <DeepDive title="预算怎么来的：从一组最多几个线程倒推">
 
-- 编译器要保证按每组线程数上限算，整组都能一起住下：这一组的 wave 分到 4 条 SIMD，每条要住得下 ⌈wave 数 ÷ 4⌉ 个；launch bounds 的第二个数再要求每条至少住几个。预算 = {{ VGPRS_PER_SIMD }} ÷ 要住的个数，往下取到 {{ VGPR_GRANULE }} 的倍数，最多 {{ MAX_VGPRS }} 个（LLVM 的 <a :href="LLVM_BUDGET">getMaxNumVGPRs</a>）。
-- HIP 不写 launch bounds：每组最多 {{ THREADS_PER_GROUP }} 个线程，每条 SIMD {{ HIP_DEFAULT_PER_SIMD }} 个，预算 {{ HIP_DEFAULT_BUDGET }}。`__launch_bounds__(256, 12)`：{{ VGPRS_PER_SIMD }} ÷ 12 = 128，往下取到 {{ hipBudget([256, 12]) }}。
+- 编译器要保证按每组线程数上限算，整组都能一起住下：这一组的 wave 分到 4 条 SIMD，每条要住得下 $\lceil \text{wave 数} / 4 \rceil$ 个；launch bounds 的第二个数再要求每条至少住几个。预算是 $\frac{ {{ VGPRS_PER_SIMD }} }{\text{要住的个数}}$，往下取到 {{ VGPR_GRANULE }} 的倍数，最多 {{ MAX_VGPRS }} 个（LLVM 的 <a :href="LLVM_BUDGET">getMaxNumVGPRs</a>）。
+- HIP 不写 launch bounds：每组最多 {{ THREADS_PER_GROUP }} 个线程，每条 SIMD {{ HIP_DEFAULT_PER_SIMD }} 个，预算 {{ HIP_DEFAULT_BUDGET }}。`__launch_bounds__(256, 12)`：${{ VGPRS_PER_SIMD }} / 12 = 128$，往下取到 {{ hipBudget([256, 12]) }}。
 - 样例里用了 scratch 的每一份，VGPR 都正好等于这样算出的预算：编译器先用满预算，再往 scratch 里放。
 - 一个 wave 用满 {{ MAX_VGPRS }} 个时，按 {{ VGPR_GRANULE }} 个一块要分到 {{ allocOf(MAX_VGPRS) }} 个，一条 SIMD 只放得下 {{ Math.floor(VGPRS_PER_SIMD / allocOf(MAX_VGPRS)) }} 个。
 
@@ -369,22 +371,22 @@ HIP 路线还有一个词：
 
 <RouteBlock route="hip">
 
-**heavy 放不下**：C = 64，每个线程一圈读 64 个 a、64 个 b。参考机器上编的样例里，不写 launch bounds 时，编译器用满 {{ HEAVY_HIP.vgpr }} 个 VGPR，每个 lane 另存 {{ HEAVY_HIP.scratch }} 字节 scratch，汇编里 {{ HEAVY_HIP.scratchOps }} 条 scratch_ 指令。头几条是这样的：
+**heavy 放不下**：$C = 64$，每个线程一圈读 64 个 `a`、64 个 `b`。参考机器上编的样例里，不写 launch bounds 时，编译器用满 {{ HEAVY_HIP.vgpr }} 个 VGPR，每个 lane 另存 {{ HEAVY_HIP.scratch }} 字节 scratch，汇编里 {{ HEAVY_HIP.scratchOps }} 条 scratch_ 指令。头几条是这样的：
 
 <pre class="tr4-asm"><code>{{ HIP_SPILL }}</code></pre>
 
-**给 heavy 松绑**：改 mine 里标了 TODO 的那一行：把 C 改小，或者写上 `__launch_bounds__(256)`，或者两样都改。样例里 C = 64 写上 `__launch_bounds__(256)`，用 {{ FIX_HIP.vgpr }} 个 VGPR、不用 scratch，每组 8 个 wave 时一条 SIMD 平均住 {{ FIX_HIP_OCC.waves }} 个。挑战按每组 256 个线程启动，launch bounds 的第一个数不能比 256 小。
+**给 heavy 松绑**：改 mine 里标了 TODO 的那一行：把 $C$ 改小，或者写上 `__launch_bounds__(256)`，或者两样都改。样例里 $C = 64$ 写上 `__launch_bounds__(256)`，用 {{ FIX_HIP.vgpr }} 个 VGPR、不用 scratch，每组 8 个 wave 时一条 SIMD 平均住 {{ FIX_HIP_OCC.waves }} 个。挑战按每组 256 个线程启动，launch bounds 的第一个数不能比 256 小。
 
 **拿证据**：`hg.occupancy(mine)` 的 scratch 那一行写着「没有」，是 ★2；`hg.compare` 的「相对 add」那一列，mine 不小于 0.9，是 ★3。
 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**heavy 放不下**：BLOCK = 8192、num_warps = 1，每个 lane 一圈读 256 个 a、256 个 b。参考机器上编的样例里，编译器用满 {{ HEAVY_TRI.vgpr }} 个 VGPR，每个 lane 另存 {{ HEAVY_TRI.scratch }} 字节 scratch，汇编里 {{ HEAVY_TRI.scratchOps }} 条 scratch_ 指令。头几条是这样的：
+**heavy 放不下**：`BLOCK = 8192`、`num_warps = 1`，每个 lane 一圈读 256 个 `a`、256 个 `b`。参考机器上编的样例里，编译器用满 {{ HEAVY_TRI.vgpr }} 个 VGPR，每个 lane 另存 {{ HEAVY_TRI.scratch }} 字节 scratch，汇编里 {{ HEAVY_TRI.scratchOps }} 条 scratch_ 指令。头几条是这样的：
 
 <pre class="tr4-asm"><code>{{ TRITON_SPILL }}</code></pre>
 
-**给 heavy 松绑**：改 mine 的 BLOCK、num_warps、num_stages，program 数不用改。样例里 num_warps 改成 4，同样 8192 个数分给 4 个 wave，每个 lane 读 64 + 64 个，只用 {{ FIX_TRI.vgpr }} 个 VGPR；改成 2 用 {{ TWO_TRI.vgpr }} 个，也不用 scratch。
+**给 heavy 松绑**：改 mine 的 `BLOCK`、`num_warps`、`num_stages`，program 数不用改。样例里 `num_warps` 改成 4，同样 8192 个数分给 4 个 wave，每个 lane 读 64 + 64 个，只用 {{ FIX_TRI.vgpr }} 个 VGPR；改成 2 用 {{ TWO_TRI.vgpr }} 个，也不用 scratch。
 
 **拿证据**：`hg.occupancy(mine(x, y, out))` 的 scratch 那一行写着「没有」，是 ★2；`hg.compare` 的「相对 add」那一列，mine 不小于 0.9，是 ★3。
 
@@ -394,12 +396,12 @@ HIP 路线还有一个词：
 
 <RouteBlock route="hip">
 
-**这一关的参考记录**：用和挑战一样的启动配置，heavy 的速度是 add 的 {{ speedText(HERE.hip.slow.add, HERE.hip.slow.heavy) }}；参考解把 C 改成 16，是 {{ speedText(HERE.hip.mine.add, HERE.hip.mine.mine) }}，三颗星。参考运行末尾另把几种松绑方案和 add、heavy 放在同一张表里计时：C = 64 写上 `__launch_bounds__(256)` 是 {{ HIP_FIX.bounds }}，C 改成 32、16、8 是 {{ HIP_FIX.c32 }}、{{ HIP_FIX.c16 }}、{{ HIP_FIX.c8 }}（同一张表里 heavy 是 {{ HIP_FIX.heavy }}）。这几种都不用 scratch，都过了九成。
+**这一关的参考记录**：用和挑战一样的启动配置，heavy 的速度是 add 的 {{ speedText(HERE.hip.slow.add, HERE.hip.slow.heavy) }}；参考解把 $C$ 改成 16，是 {{ speedText(HERE.hip.mine.add, HERE.hip.mine.mine) }}，三颗星。参考运行末尾另把几种松绑方案和 add、heavy 放在同一张表里计时：$C = 64$ 写上 `__launch_bounds__(256)` 是 {{ HIP_FIX.bounds }}，$C$ 改成 32、16、8 是 {{ HIP_FIX.c32 }}、{{ HIP_FIX.c16 }}、{{ HIP_FIX.c8 }}（同一张表里 heavy 是 {{ HIP_FIX.heavy }}）。这几种都不用 scratch，都过了九成。
 
 </RouteBlock>
 <RouteBlock route="triton">
 
-**这一关的参考记录**：用和挑战一样的启动配置，heavy 的速度是 add 的 {{ speedText(HERE.triton.slow.add, HERE.triton.slow.heavy) }}；参考解把 num_warps 改成 4，是 {{ speedText(HERE.triton.mine.add, HERE.triton.mine.mine) }}，三颗星。参考运行末尾另把几种松绑方案和 add、heavy 放在同一张表里计时：BLOCK 还是 8192，num_warps 改成 2、4、8 是 {{ TRITON_FIX.w2 }}、{{ TRITON_FIX.w4 }}、{{ TRITON_FIX.w8 }}；num_warps 还是 1，BLOCK 改成 1024、512 是 {{ TRITON_FIX.b1024 }}、{{ TRITON_FIX.b512 }}（同一张表里 heavy 是 {{ TRITON_FIX.heavy }}）。这几种都不用 scratch，都过了九成。
+**这一关的参考记录**：用和挑战一样的启动配置，heavy 的速度是 add 的 {{ speedText(HERE.triton.slow.add, HERE.triton.slow.heavy) }}；参考解把 `num_warps` 改成 4，是 {{ speedText(HERE.triton.mine.add, HERE.triton.mine.mine) }}，三颗星。参考运行末尾另把几种松绑方案和 add、heavy 放在同一张表里计时：`BLOCK` 还是 8192，`num_warps` 改成 2、4、8 是 {{ TRITON_FIX.w2 }}、{{ TRITON_FIX.w4 }}、{{ TRITON_FIX.w8 }}；`num_warps` 还是 1，`BLOCK` 改成 1024、512 是 {{ TRITON_FIX.b1024 }}、{{ TRITON_FIX.b512 }}（同一张表里 heavy 是 {{ TRITON_FIX.heavy }}）。这几种都不用 scratch，都过了九成。
 
 </RouteBlock>
 
@@ -408,8 +410,8 @@ HIP 路线还有一个词：
 ## 你现在能……
 
 - 按 VGPR、LDS、wave 槽三样资源算出一条 SIMD 最多住几个 wave，说出卡在哪一样，知道资源按整组分
-- 从汇编里认出寄存器溢出（scratch 字节、scratch_ 指令），用 launch bounds（HIP）或 num_warps、BLOCK、num_stages（Triton）把寄存器控制在预算里
-- 用「一条 SIMD 同时在路上的读 = 住着的 wave × 32 × 每个 lane 在路上的读」判断派几个 wave 才够，不为占用率追求住满
+- 从汇编里认出寄存器溢出（scratch 字节、scratch_ 指令），用 launch bounds（HIP）或 `num_warps`、`BLOCK`、`num_stages`（Triton）把寄存器控制在预算里
+- 用 $\text{在路上的读} = \text{住着的 wave} \times 32 \times \text{每个 lane 在路上的读}$ 判断派几个 wave 才够，不为占用率追求住满
 
 ## 检查点
 
@@ -428,7 +430,7 @@ HIP 路线还有一个词：
 
 <EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-route-advanced/hip-rx-9070-xt-2026-12-23">探索三的图和先猜三：{{ ROUTE.code }} 关在 {{ REF.name }} 上的参考记录，HIP 版见这一条，Triton 版见下一条；wave 槽 {{ WAVE_SLOTS }} 个也出自这一条里 rocminfo 的输出。</EvidenceCard>
 
-<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-route-advanced/triton-rx-9070-xt-2026-12-23">{{ ROUTE.code }} 关 Triton 路线的参考记录：练习 1 里 program 数是 CU 数的 1、2、8 倍时，BLOCK = 128（num_warps = 1、4）和 BLOCK = 1024（num_warps = 1）的耗时和带宽。</EvidenceCard>
+<EvidenceCard kind="measured" hardware="AMD Radeon RX 9070 XT" software="ROCm 10.0.0 · PyTorch 2.13.0+rocm10.0.0 · Triton 3.8.0+git4cff872c.rocm10.0.0" date="2026-12-23" entry="forge-route-advanced/triton-rx-9070-xt-2026-12-23">{{ ROUTE.code }} 关 Triton 路线的参考记录：练习 1 里 program 数是 CU 数的 1、2、8 倍时，<code>BLOCK = 128</code>（<code>num_warps</code> 是 1、4）和 <code>BLOCK = 1024</code>（<code>num_warps</code> 是 1）的耗时和带宽。</EvidenceCard>
 
 <style scoped>
 /* 小核开场：同 3-1 到 3-3 和铸造城各关的「小核 + 对话框」，对话框左上角收成小圆角，指向小核。 */

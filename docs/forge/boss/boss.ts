@@ -201,7 +201,7 @@ export const TRAP_RUNS: Readonly<Record<OpName, TrapRun>> = {
   },
   softmax: {
     code: 'torch.exp(x) / torch.exp(x).sum(-1, keepdim=True)',
-    note: '照公式直接算：exp(x) 除以这一行的 exp(x) 之和，没先减这一行的最大值',
+    note: '照公式直接算：$e^{x}$ 除以这一行的 $e^{x}$ 之和，没先减这一行的最大值',
     shapes: [
       { shape: '1×1', passed: false, bad: 1, of: 1, nan: true },
       { shape: '3×31', passed: false, bad: 62, of: 93, nan: true },
@@ -215,7 +215,7 @@ export const TRAP_RUNS: Readonly<Record<OpName, TrapRun>> = {
   },
   rms_norm: {
     code: 'x * torch.rsqrt(x.pow(2).sum(-1, keepdim=True) / 4096 + 1e-5) * w',
-    note: '列数写死成 4096：mean(x²) 用这一行的平方和除以 4096 算',
+    note: '列数写死成 4096：$\\operatorname{mean}(x^2)$ 用这一行的平方和除以 4096 算',
     shapes: [
       { shape: '1×1', passed: false, bad: 1, of: 1, maxError: 18.3 },
       { shape: '3×31', passed: false, bad: 93, of: 93, maxError: 40.9 },
@@ -245,13 +245,11 @@ export function trapShapes(op: OpName, scope: CheckScope): readonly ShapeRun[] {
   return scope === 'seven' ? run.shapes : [run.timing]
 }
 
-const SUPERSCRIPT: Readonly<Record<string, string>> = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' }
-
-/** 误差写成页面上的写法：不到 10⁻³ 的写成 4.73 × 10⁻⁴，其余照写。 */
+/** 误差写成页面上的写法：不到 0.001 的写成公式 `$4.73 \times 10^{-4}$`，其余照写。 */
 function errorText(value: number): string {
   if (value === 0 || Math.abs(value) >= 1e-3) return String(value)
   const [mantissa, exponent] = value.toExponential(2).split('e')
-  return `${mantissa} × 10${[...String(Number(exponent))].map((c) => SUPERSCRIPT[c]).join('')}`
+  return `$${mantissa} \\times 10^{${Number(exponent)}}$`
 }
 
 /** 一种形状没过的原因：几个元素不对、为什么。 */

@@ -3,12 +3,13 @@
  * 新版通用页面外壳（F-06）：地图、前言、我的成长、手册等非关卡页面共用。
  * 关卡页面走 StageLayout（F-10），顶栏里的等级芯片和亮暗切换两个组件和这里共用。
  *
- * 结构：吸顶顶栏 → 存储提示（存不住进度时才出现）→ 演示页提示 → 点阵底的正文 → 页脚；
+ * 结构：吸顶顶栏 → 存储提示（存不住进度时才出现）→ 演示页提示 → 正文 → 页脚；
  * 奖励反馈层（F-13）浮在底部，拿星、升级、得徽章时出现。
- * 区域换装看 frontmatter 的 zone：写成 data-zone，tokens.css 里换底色、点阵和强调色；
+ * 区域换装看 frontmatter 的 zone：写成 data-zone，tokens.css 里换底色、柔光和强调色；
  * 没写 zone 时不加这个属性，用默认主题（01 第 4 节）。
+ * frontmatter 写 immersive: true（首页）时正文铺满整个宽度，停在最上面时顶栏透明，规则在 shell.css。
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useData } from 'vitepress'
 import HgTopBar from './HgTopBar.vue'
 import HgNotices from './HgNotices.vue'
@@ -25,12 +26,23 @@ const zone = computed(() => {
   const value = frontmatter.value.zone
   return typeof value === 'string' && value ? value : undefined
 })
+
+const immersive = computed(() => frontmatter.value.immersive === true)
+const top = ref(true)
+const onScroll = () => {
+  top.value = window.scrollY < 12
+}
+onMounted(() => {
+  onScroll()
+  window.addEventListener('scroll', onScroll, { passive: true })
+})
+onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
 </script>
 
 <template>
   <div
     class="hg-shell"
-    :class="{ 'is-plain': plain }"
+    :class="{ 'is-plain': plain, 'is-immersive': immersive, 'is-top': immersive && top }"
     :data-zone="zone"
     :data-hg-motion="motion"
   >

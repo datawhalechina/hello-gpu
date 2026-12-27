@@ -84,8 +84,8 @@ const POLY_MIN_MS = roof ? polyMs.toFixed(2) : PENDING
 const POLY_TIMES = roof ? (polyMs / roof.metrics.add_ms).toFixed(1) : PENDING
 
 const pZero = [
-  { label: 'a、b 都在缓存里，不用读显存', why: `a、b 一共 ${INPUT_MIB} MiB，比 L2（${formatParam(REF.params.l2Cache)}）和 Infinity Cache（${formatParam(REF.params.infinityCache)}）加起来还大，每次启动至少一大半要从显存读。` },
-  { label: 'kernel 没跑起来', why: `同一次采集里 SQ_WAVES_sum 读到 ${RUN_WAVES}，正好是 ${N} 个线程 ÷ ${WAVE}：wave 都发出去了。` },
+  { label: '`a`、`b` 都在缓存里，不用读显存', why: `\`a\`、\`b\` 一共 ${INPUT_MIB} MiB，比 L2（${formatParam(REF.params.l2Cache)}）和 Infinity Cache（${formatParam(REF.params.infinityCache)}）加起来还大，每次启动至少一大半要从显存读。` },
+  { label: 'kernel 没跑起来', why: `同一次采集里 SQ_WAVES_sum 读到 ${RUN_WAVES}，正好是 $${N} / ${WAVE}$（线程数除以 wave 大小）：wave 都发出去了。` },
   { label: '这个计数器没测到，读数不能用', correct: true, why: `kernel 跑了，也读了 ${INPUT_MIB} MiB，读数却是 0。AMD 的文档写着：RDNA3、RDNA4 在 auto 功耗模式下，一部分硬件模块的计数器不计数。` },
   { label: '我不确定', why: '不确定也没关系，下面这张核对表就是那一次采集的全部读数。' },
 ]
@@ -101,13 +101,13 @@ const pWhere = [
 const pValu = [
   { label: `${POLY_VALU.written} 条左右：汇编里写了多少，就执行多少`, why: `循环要转 ${poly.trips} 圈：循环里的 ${POLY_LOOP_VALU} 条 v_ 指令，每转一圈都再执行一遍。` },
   { label: '一千出头', correct: true, why: `循环外的 ${POLY_VALU.written - POLY_LOOP_VALU} 条各执行一次，循环里的 ${POLY_LOOP_VALU} 条各执行 ${poly.trips} 次：一共 ${POLY_VALU.executed} 条。` },
-  { label: '三万多：32 个 lane 各算一次', why: `计数器数的是指令：一条 v_ 指令 32 个 lane 一起算，只记 1 条。${POLY_VALU.executed} × 32 = ${POLY_VALU.executed * 32} 是 lane 上做的运算次数。` },
+  { label: '三万多：32 个 lane 各算一次', why: `计数器数的是指令：一条 v_ 指令 32 个 lane 一起算，只记 1 条。$${POLY_VALU.executed} \\times 32 = ${POLY_VALU.executed * 32}$ 是 lane 上做的运算次数。` },
   { label: '我不确定', why: '不确定也没关系，下面拖动滑块，看一圈圈转下来执行了多少条。' },
 ]
 
 const pAgent = [
   { label: '照它的结论办：读的一样多，去查 chunks 算了什么', why: 'FETCH_SIZE、TCP_REQ 两边都是 0。kernel 读了几十 MiB，读数却是 0，是没测到；两个没测到的数比不出「一样多」。' },
-  { label: '先核对：0 是没测到，这两个计数器不能拿来比；改看指令追踪的访存周期', correct: true, why: `SQ_WAVES_sum 对得上（${N} ÷ 1024 = ${N / 1024}），说明工具是通的；FETCH_SIZE、TCP_REQ 不可能是 0。换一样能用的证据：指令追踪里每个 wave 花在访存上的周期，或者在能改功耗模式的机器上重读。` },
+  { label: '先核对：0 是没测到，这两个计数器不能拿来比；改看指令追踪的访存周期', correct: true, why: `SQ_WAVES_sum 对得上（$${N} / 1024 = ${N / 1024}$），说明工具是通的；FETCH_SIZE、TCP_REQ 不可能是 0。换一样能用的证据：指令追踪里每个 wave 花在访存上的周期，或者在能改功耗模式的机器上重读。` },
   { label: '多读几遍取平均，0 就没了', why: 'auto 功耗模式下，那几个模块的计数器没开时钟，读几遍都是 0。' },
 ]
 
@@ -116,12 +116,12 @@ const checkpoint = [
     q: '一个 kernel 每组 64 个线程，启动 1000 组。rocprofv3 读到 SQ_WAVES_sum = 1000，你原以为是 wave32。怎么解读？',
     options: [
       { label: '有一半的组没跑：少了 1000 个 wave', why: '真有组没跑，输出就有一半没写，校验过不了。读数正好等于组数，更像每组只有一个 wave。' },
-      { label: '这个 kernel 是按 wave64 编的：对照要按实际的 wave 大小算', correct: true, why: 'RDNA4 支持 wave32 和 wave64，用哪种在编译时决定。按 wave64 算，1000 组 × 64 ÷ 64 = 1000，对得上。对不上时，先查自己算对照用的配置。' },
+      { label: '这个 kernel 是按 wave64 编的：对照要按实际的 wave 大小算', correct: true, why: 'RDNA4 支持 wave32 和 wave64，用哪种在编译时决定。按 wave64 算，$1000 \\text{ 组} \\times 64 / 64 = 1000$，对得上。对不上时，先查自己算对照用的配置。' },
       { label: '这台机器的计数器坏了，一个也不能用', why: '读数正好是组数的整数倍，说明它在认真数。对不上的是你的对照，不是计数器。' },
     ],
   },
   {
-    q: '一个 kernel 一共 8192 个 wave。指令追踪说每个 wave 平均 5000 个周期，GPU 跑在 2.5 GHz。同事算：8192 × 5000 ÷ 2.5 GHz ≈ 16 ms，说这就是 kernel 的耗时。哪里不对？',
+    q: '一个 kernel 一共 8192 个 wave。指令追踪说每个 wave 平均 5000 个周期，GPU 跑在 2.5 GHz。同事算：$\\frac{8192 \\times 5000}{2.5 \\times 10^9} \\approx 0.016$ 秒，也就是 16 ms，说这就是 kernel 的耗时。哪里不对？',
     options: [
       { label: '没错：每个 wave 的周期加起来就是 kernel 的时间', why: 'wave 不是一个接一个跑的：几十个 CU 一起跑，每条 SIMD 上还同时住着好几个 wave。它们的周期叠在一起，加起来远比耗时长。' },
       { label: 'wave 是同时跑的，周期叠在一起；耗时要计时', correct: true, why: '追踪里的周期是一个 wave 从开始到结束，同一时刻别的 wave 也在跑。kernel 多久跑完，只能计时（hg.compare）；追踪回答的是一个 wave 的时间花在哪。' },
@@ -160,7 +160,7 @@ const checkpoint = [
 
 ## 热身：读数是 0，说明什么
 
-还是 {{ FIRST.code }} 关的 vector add：读 a、b 两个数组，写 out。n = 2²⁴ 时，一个数组 64 MiB。
+还是 {{ FIRST.code }} 关的 vector add：读 `a`、`b` 两个数组，写 `out`。$n = 2^{24}$ 时，一个数组 64 MiB。
 
 <Predict :stage="S" id="tr3-p-zero" question="rocprofv3 读这个 kernel 的 FETCH_SIZE（从显存读进来多少 KB），3 次启动读到的都是 0。这说明什么？" :options="pZero">
 
@@ -184,7 +184,7 @@ const checkpoint = [
 
 这几个 0，最可能的原因是[功耗模式](/handbook/#performance-level)。AMD 的 <a :href="PERF_DOC">rocprofv3 文档</a>写着：RDNA3、RDNA4 在 auto 模式下关掉了一部分硬件模块的计数器时钟，那些计数器给不出有意义的读数；切到 profile_standard（`amd-smi` 里叫 STABLE_STD）才都开。参考运行时是 {{ RUN.perfLevel }}（`hg.check_profiler()` 的最后一行），切换要管理员权限，这台机器上没有，所以没有切过来重读对照，切换以后这几个读数是多少，[待实测]。
 
-Notebook 里的 `hg.counters` 默认读的就是这四个计数器，每个都配了能核对的数：`SQ_WAVES_sum` 对启动配置，`SQ_INSTS_VALU` 对 `hg.isa` 数的向量运算条数，`FETCH_SIZE` 对 a、b 各读一遍的量，`TCP_REQ` 查是不是 0。不可能是 0 的读到 0，表里直接标「0：没测到」。哪些对得上、哪些是 0，以你这张卡的输出为准。
+Notebook 里的 `hg.counters` 默认读的就是这四个计数器，每个都配了能核对的数：`SQ_WAVES_sum` 对启动配置，`SQ_INSTS_VALU` 对 `hg.isa` 数的向量运算条数，`FETCH_SIZE` 对 `a`、`b` 各读一遍的量，`TCP_REQ` 查是不是 0。不可能是 0 的读到 0，表里直接标「0：没测到」。哪些对得上、哪些是 0，以你这张卡的输出为准。
 
 ## 探索二：指令追踪：一个 wave 的周期花在哪
 
@@ -232,9 +232,9 @@ for (int k = 0; k < 1024; ++k) y = y * x + 0.5f;  // 1024 次乘加，后一次�
 
 **计数器**：poly 每个 wave 执行 {{ POLY_VALU.executed }} 条 v_，是 vector add 的 {{ VALU_TIMES }} 倍（都按汇编算：参考运行在 {{ RUN.perfLevel }} 功耗模式下读 `SQ_INSTS_VALU`，poly 和 vector add 都读到 0，没测到）。读写的字节一点没多。
 
-**指令追踪**：周期从 `s_wait_loadcnt` 挪到了运算上。参考运行追踪 poly（n = 2²⁰）：追踪到 {{ H.poly.waves }} 个 wave，每个 wave 平均 {{ H.poly.cycles }} 个周期，按类别看，向量运算占 {{ H.poly.valu }}，等访存只剩 {{ H.poly.wait }}（vector add 是 {{ ADD_WAITING }}）。每条乘加都要等上一条的结果，AMD 列的 Idle 原因里就有「等寄存器」；发射的机会还要和同一条 SIMD 上别的 wave 轮着用（{{ MICRO.code }} 关的发射）。周期最多的一条反而是开头算下标的 `{{ H.poly.top.op }}`：每个 wave {{ H.poly.top.cycles }} 个周期、占 {{ H.poly.top.share }}，全记在 Idle 里；AMD 列的三种原因是哪一种，stats 表分不出来。在你的卡上，把 Notebook 里 poly 的追踪贴进上面的查看器看。
+**指令追踪**：周期从 `s_wait_loadcnt` 挪到了运算上。参考运行追踪 poly（$n = 2^{20}$）：追踪到 {{ H.poly.waves }} 个 wave，每个 wave 平均 {{ H.poly.cycles }} 个周期，按类别看，向量运算占 {{ H.poly.valu }}，等访存只剩 {{ H.poly.wait }}（vector add 是 {{ ADD_WAITING }}）。每条乘加都要等上一条的结果，AMD 列的 Idle 原因里就有「等寄存器」；发射的机会还要和同一条 SIMD 上别的 wave 轮着用（{{ MICRO.code }} 关的发射）。周期最多的一条反而是开头算下标的 `{{ H.poly.top.op }}`：每个 wave {{ H.poly.top.cycles }} 个周期、占 {{ H.poly.top.share }}，全记在 Idle 里；AMD 列的三种原因是哪一种，stats 表分不出来。在你的卡上，把 Notebook 里 poly 的追踪贴进上面的查看器看。
 
-**计时**：{{ ROOF.code }} 关的<a :href="ROOF_HREF">参考记录</a>里，同样 2²⁴ 个数的加法（`torch.add`）在 {{ REF.name }} 上要 {{ ADD_MS }} ms。poly 每读写一个字节要做 {{ POLY_INTENSITY }} 次浮点运算，在这张卡的拐点（{{ RIDGE }} FLOP/字节）右边。按同一条记录里的 FMA 峰值 {{ PEAK_TFLOPS }} TFLOPS 算，它最快也要 {{ POLY_MIN_MS }} ms，是加法的 {{ POLY_TIMES }} 倍。这还是下限：poly 的汇编里全是单发的 `v_fma_f32`，没有 {{ MICRO.code }} 关讲的 VOPD（`v_dual_` 开头的指令）。这一关的<a :href="RUN_HREF">参考运行</a>实测：vector_add {{ H.heavy.vector_add }} ms，poly {{ H.heavy.poly }} ms，慢了 {{ POLY_SLOWER }} 倍。
+**计时**：{{ ROOF.code }} 关的<a :href="ROOF_HREF">参考记录</a>里，同样 $2^{24}$ 个数的加法（`torch.add`）在 {{ REF.name }} 上要 {{ ADD_MS }} ms。poly 每读写一个字节要做 {{ POLY_INTENSITY }} 次浮点运算，在这张卡的拐点（{{ RIDGE }} FLOP/字节）右边。按同一条记录里的 FMA 峰值 {{ PEAK_TFLOPS }} TFLOPS 算，它最快也要 {{ POLY_MIN_MS }} ms，是加法的 {{ POLY_TIMES }} 倍。这还是下限：poly 的汇编里全是单发的 `v_fma_f32`，没有 {{ MICRO.code }} 关讲的 VOPD（`v_dual_` 开头的指令）。这一关的<a :href="RUN_HREF">参考运行</a>实测：vector_add {{ H.heavy.vector_add }} ms，poly {{ H.heavy.poly }} ms，慢了 {{ POLY_SLOWER }} 倍。
 
 三样证据指向同一处：执行的运算多了，周期花在运算上，字节一样耗时却长了，poly 慢在算。只拿其中一样都还有别的解释：活多了不一定慢，慢了也可能是读得乱。挑战里的 chunks 就是后一种。
 
@@ -299,9 +299,9 @@ Linux 上在 `/sys/class/drm/card<N>/device/power_dpm_force_performance_level` �
 int i = wave * 1024 + lane * 32 + r;  // 第 r 圈：lane 0 管第 0–31 个，lane 1 管第 32–63 个……
 ```
 
-它比 vector_add 慢得多，读写的字节却一样多。追踪它，先看「执行」那一列：循环里的指令每个 wave 执行 {{ chunks.trips }} 次（上面「写了几条，执行了几条」里换成 chunks，就是这个循环）。再看「按类别」，周期的大头落在哪一类。同一圈里 lane 0 读第 1024w + r 个数，lane 1 读第 1024w + 32 + r 个：一条读指令的 32 个 lane 散在 32 处（{{ COALESCING.code }} 关讲过这样为什么慢）。
+它比 vector_add 慢得多，读写的字节却一样多。追踪它，先看「执行」那一列：循环里的指令每个 wave 执行 {{ chunks.trips }} 次（上面「写了几条，执行了几条」里换成 chunks，就是这个循环）。再看「按类别」，周期的大头落在哪一类。同一圈里 lane 0 读第 $1024w + r$ 个数，lane 1 读第 $1024w + 32 + r$ 个：一条读指令的 32 个 lane 散在 32 处（{{ COALESCING.code }} 关讲过这样为什么慢）。
 
-**改一行，再拿证据**：改 `mine` 里标了 TODO 的那一行。每个 wave 还管那 1024 个数，每个线程还转 32 圈，只换第 r 圈谁读哪个数。七个长度全对是 ★1。再拿 chunks 和 mine 比三样证据：计数器说活一样多（`SQ_WAVES_sum`、`SQ_INSTS_VALU` 几乎一样）；指令追踪说每个 wave 花在访存上的周期少了多少，★2 要求不到 chunks 的三分之一；计时说和 vector_add 差多少，★3 要求不超过它的 1.25 倍。
+**改一行，再拿证据**：改 `mine` 里标了 TODO 的那一行。每个 wave 还管那 1024 个数，每个线程还转 32 圈，只换第 $r$ 圈谁读哪个数。七个长度全对是 ★1。再拿 chunks 和 mine 比三样证据：计数器说活一样多（`SQ_WAVES_sum`、`SQ_INSTS_VALU` 几乎一样）；指令追踪说每个 wave 花在访存上的周期少了多少，★2 要求不到 chunks 的三分之一；计时说和 vector_add 差多少，★3 要求不超过它的 1.25 倍。
 
 三颗星都是相对的：比的是同一张卡上、同一次运行里的几个 kernel，和你的卡多快无关。卡做不了指令追踪就拿不到 ★2，凭证照样能交。
 

@@ -9,6 +9,7 @@
  */
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import HintLadder from '@kit/HintLadder.vue'
+import RichText from '@kit/RichText.vue'
 import { useChallenge } from '@course/useChallenge.ts'
 import { useProgress } from '@course/useProgress.ts'
 import IssueGantt from './IssueGantt.vue'
@@ -27,7 +28,7 @@ const challenge = useChallenge({
   id: 'reorder',
   hints: {
     direction: '数一数这个 wave 睡了几回：每条 s_wait 都让它睡到数据回来。两次读能不能一起在路上？',
-    location: `看读 y[i] 的那条 global_load_b32：它前面那条 s_wait_loadcnt 让它等 x[i] 回来才发出去。再看 ${INSTRS.a0.op}：它要等参数吗？`,
+    location: `看读 \`y[i]\` 的那条 global_load_b32：它前面那条 s_wait_loadcnt 让它等 \`x[i]\` 回来才发出去。再看 ${INSTRS.a0.op}：它要等参数吗？`,
     answer: `${INSTRS.a0.op} 挪到 s_wait_kmcnt 前面；两条 global_load_b32 连着发，再接两条 s_wait_loadcnt；最后 v_add_f32、global_store_b32。`,
     answerCode: ANSWER_CODE,
   },
@@ -104,7 +105,7 @@ const chartLabel = computed(() => `一个 wave 按现在的顺序跑：${run.val
       <span class="ic__tag">模拟</span>
     </header>
     <p class="ic__rules">
-      还是 z[i] = x[i] + y[i]。一个 wave{{ WAVE_SIZE }} 独占一条 SIMD，没有别的 wave 来填空。示意的延迟：标量读 {{ LATENCY.km }} 个周期，向量读 {{ LATENCY.load }} 个周期。头两行和最后一行固定；中间八行只能换顺序，不能加、删。
+      还是 <code>z[i] = x[i] + y[i]</code>。一个 wave{{ WAVE_SIZE }} 独占一条 SIMD，没有别的 wave 来填空。示意的延迟：标量读 {{ LATENCY.km }} 个周期，向量读 {{ LATENCY.load }} 个周期。头两行和最后一行固定；中间八行只能换顺序，不能加、删。
     </p>
 
     <ol ref="list" class="ic__lines">
@@ -112,7 +113,7 @@ const chartLabel = computed(() => `一个 wave 按现在的顺序跑：${run.val
         <span class="ic__no">{{ line.at + 1 }}</span>
         <span class="ic__text">
           <code class="ic__asm">{{ asmLine(line.instr) }}</code>
-          <span class="ic__note">{{ UNITS[line.instr.unit].tag }} · {{ line.instr.note }}</span>
+          <span class="ic__note">{{ UNITS[line.instr.unit].tag }} · <RichText :text="line.instr.note" /></span>
         </span>
         <span v-if="line.slot < 0" class="ic__fixed">固定</span>
         <span v-else class="ic__moves">
@@ -141,7 +142,7 @@ const chartLabel = computed(() => `一个 wave 按现在的顺序跑：${run.val
       <button type="button" class="ic-button is-primary" @click="runIt">运行</button>
       <button type="button" class="ic-button" @click="reset">恢复起点的顺序</button>
     </div>
-    <p class="ic__status" role="status">{{ status }}</p>
+    <p class="ic__status" role="status"><RichText :text="status" /></p>
 
     <HintLadder :challenge="challenge" />
   </section>

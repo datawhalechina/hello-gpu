@@ -10,6 +10,7 @@
 import { computed, onMounted, ref, useId, watch } from 'vue'
 import { withBase } from 'vitepress'
 import HintLadder from '@kit/HintLadder.vue'
+import RichText from '@kit/RichText.vue'
 import { archiveHref } from '@course/labArchive.ts'
 import { stageById } from '@course/outline.ts'
 import { useChallenge } from '@course/useChallenge.ts'
@@ -95,7 +96,7 @@ function reset() {
       <span class="rc__tag">参考机器上测的 · 网页判星</span>
     </header>
     <p class="rc__rules">
-      {{ scan?.code }} 关 HIP 参考运行的末尾，同一个前缀和的 mine 拆开来比：「{{ BASE_WAY }}」那一行每个 lane 一个数、一组一个 wave，另外三行各改一样或两样都改。数是 copy 的耗时 ÷ 这一行的，越大越快。三行都和「{{ BASE_WAY }}」那一行比，门槛 {{ thresholdText() }}。
+      {{ scan?.code }} 关 HIP 参考运行的末尾，同一个前缀和的 mine 拆开来比：「{{ BASE_WAY }}」那一行每个 lane 一个数、一组一个 wave，另外三行各改一样或两样都改。数是 <RichText text="$\text{copy 的耗时} / \text{这一行的耗时}$，" />越大越快。三行都和「{{ BASE_WAY }}」那一行比，门槛 {{ thresholdText() }}。
       <a :href="href">档案原文</a>
     </p>
 
@@ -104,7 +105,7 @@ function reset() {
       <thead>
         <tr>
           <th scope="col">写法</th>
-          <th v-for="s in table.shapes" :key="s.name" scope="col">{{ s.name }}<span class="rc__note">{{ s.note }}</span></th>
+          <th v-for="s in table.shapes" :key="s.name" scope="col">{{ s.name }}<span class="rc__note"><RichText :text="s.note" /></span></th>
         </tr>
       </thead>
       <tbody>

@@ -9,6 +9,9 @@ __pycache__/
 package-lock.json
 .superpowers/
 
+# 首页显卡模型的贴图和渲染结果，由 scripts/gpu-card/ 重新生成
+scripts/gpu-card/build/
+
 # GPU Atlas 单文件页面在教程构建前复制；只提交 apps/ 下的 index.html。
 apps/gpu-atlas/amd/*
 !apps/gpu-atlas/amd/index.html

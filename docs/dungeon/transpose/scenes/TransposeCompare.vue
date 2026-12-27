@@ -13,6 +13,7 @@ import LangCode from '@kit/LangCode.vue'
 import MemoryView from '@kit/MemoryView.vue'
 import { highlight, type Tone } from '@kit/sandbox/highlight.ts'
 import { buildRequest } from '@kit/sandbox/run.ts'
+import RichText from '@kit/RichText.vue'
 import { createSimClient, type SimClient } from '@sim/client.ts'
 import type { RunResult } from '@sim/lockstep.ts'
 import type { Lang } from '@sim/syntax/ast.ts'
@@ -90,7 +91,7 @@ const readout = computed(() => {
       <strong :id="titleId" class="tc__title">读和写，哪一侧跨行</strong>
       <span class="tc__tag">模拟</span>
     </header>
-    <p class="tc__rules">两种排法只差下面两行。切换排法，看小队第一次读 a、第一次写 b 各搬几车。</p>
+    <p class="tc__rules">两种排法只差下面两行。切换排法，看小队第一次读 <code>a</code>、第一次写 <code>b</code> 各搬几车。</p>
 
     <div class="tc__knobs">
       <Knob label="排法" :options="ORDERS" v-model="order" />
@@ -108,7 +109,7 @@ const readout = computed(() => {
     </div>
 
     <p v-if="problem" class="tc__problem" role="alert">{{ problem }}</p>
-    <p class="tc__readout" aria-live="polite">{{ readout }}</p>
+    <p class="tc__readout" aria-live="polite"><RichText :text="readout" /></p>
 
     <div v-if="rows.length" class="tc__table-wrap">
       <table class="tc__table">
@@ -116,14 +117,14 @@ const readout = computed(() => {
         <thead>
           <tr>
             <th scope="col">排法</th>
-            <th scope="col">读 a</th>
-            <th scope="col">写 b</th>
+            <th scope="col">读 <code>a</code></th>
+            <th scope="col">写 <code>b</code></th>
             <th scope="col">一共</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="row in rows" :key="row.value" :class="{ 'is-current': row.value === order }">
-            <th scope="row">{{ row.label }}</th>
+            <th scope="row"><RichText :text="row.label" /></th>
             <td>{{ row.cars.read }} 车</td>
             <td>{{ row.cars.write }} 车</td>
             <td>{{ row.cars.read + row.cars.write }} 车</td>
@@ -140,11 +141,11 @@ const readout = computed(() => {
 
     <div class="tc__views">
       <div class="tc__view">
-        <p class="tc__side">读的这一侧：a</p>
+        <p class="tc__side">读的这一侧：<code>a</code></p>
         <MemoryView :result="result" :launch="LAUNCH" array="a" :controls="false" :knobs="false" empty-text="模拟器准备中……" />
       </div>
       <div class="tc__view">
-        <p class="tc__side">写的这一侧：b</p>
+        <p class="tc__side">写的这一侧：<code>b</code></p>
         <MemoryView :result="result" :launch="LAUNCH" array="b" :controls="false" :knobs="false" empty-text="模拟器准备中……" />
       </div>
     </div>

@@ -15,7 +15,7 @@ import { BLOCK_LEVELS, EXERCISE_ID, EXPECTED, FEWEST, LAUNCH, LEVELS, MERGE_CAP,
 // 关卡编号由大纲生成（04 第 1 节），正文里提到关卡时从大纲取。
 const LDS = stageById('novice-lds-sync')
 const REDUCTION = stageById('novice-reduction')
-const GOAL = `派 ${LAUNCH.grid} 组、每组 ${LAUNCH.block} 个线程，数出每一档亮度各有几个像素：一个都不能丢，hist 前的队要短。`
+const GOAL = `派 ${LAUNCH.grid} 组、每组 ${LAUNCH.block} 个线程，数出每一档亮度各有几个像素：一个都不能丢，\`hist\` 前的队要短。`
 // 像素最多的那一档：直接往 hist 上加时，它前面的队最长
 const BUSIEST = EXPECTED.indexOf(Math.max(...EXPECTED))
 </script>
@@ -26,9 +26,9 @@ const BUSIEST = EXPECTED.indexOf(Math.max(...EXPECTED))
 
 <PixelImage />
 
-数一数每一档各有几个像素，写进 hist[0]～hist[{{ LEVELS - 1 }}]。这 {{ LEVELS }} 个数就是这张图的直方图（histogram）：修图软件里那块起伏的图，画的就是它。
+数一数每一档各有几个像素，写进 `hist[0]`～`hist[{{ LEVELS - 1 }}]`。这 {{ LEVELS }} 个数就是这张图的直方图（histogram）：修图软件里那块起伏的图，画的就是它。
 
-每个线程管一个像素：读出它的亮度 a[i]，给 hist 的这一格加 1。{{ PIXELS }} 个线程往 {{ LEVELS }} 格里加，同一格常有几十个线程要加。好几个线程同时改同一格，就是冲突。
+每个线程管一个像素：读出它的亮度 `a[i]`，给 `hist` 的这一格加 1。{{ PIXELS }} 个线程往 {{ LEVELS }} 格里加，同一格常有几十个线程要加。好几个线程同时改同一格，就是冲突。
 
 这道题练第 {{ LDS.code }}、{{ REDUCTION.code }} 关的两件事：原子加，和车间里的货架。
 
@@ -36,9 +36,9 @@ const BUSIEST = EXPECTED.indexOf(Math.max(...EXPECTED))
 
 ## 挑战
 
-补三个空：数之前货架清不清零，数一个像素时加在哪、怎么加，数完以后怎么合进 hist。两次同步已经写好了。
+补三个空：数之前货架清不清零，数一个像素时加在哪、怎么加，数完以后怎么合进 `hist`。两次同步已经写好了。
 
-运行以后，下面画出 hist 的 {{ LEVELS }} 档，还有每组往 hist 的每一格原子加了几次（模拟）。
+运行以后，下面画出 `hist` 的 {{ LEVELS }} 档，还有每组往 `hist` 的每一格原子加了几次（模拟）。
 
 <StarGoals :stage="EXERCISE_ID" :stars="STAR_LABELS" :heads="['数对', '先在货架上数', '只合并数到的档']" note="没过不扣分：没过 2 次给方向，4 次给位置，6 次可以看答案。" />
 
@@ -48,7 +48,7 @@ const BUSIEST = EXPECTED.indexOf(Math.max(...EXPECTED))
 
 <Solution>
 
-每组先在自己的货架上数，数完只把数到的那几档合进 hist，每档一次。
+每组先在自己的货架上数，数完只把数到的那几档合进 `hist`，每档一次。
 
 <LangCode>
 <template #hip>
@@ -88,15 +88,15 @@ def histogram(a, hist, n):
 为什么这样写：
 
 - **数的时候用原子加。** `+=` 要做三件事：读出这一格、加 1、写回去。同一支小队里，同一档的线程同时读到同一个旧值，写回去只留下一个。原子加把三件事一口气做完，同一格的线程一个一个来。
-- **先在货架上数。** 直接往 hist 加，{{ PIXELS }} 个像素就在显存上排 {{ PIXELS }} 次队，hist[{{ BUSIEST }}] 一格前面就有 {{ EXPECTED[BUSIEST] }} 个。货架就在车间里，每组各数各的，最后每组每档只往 hist 加一次。
+- **先在货架上数。** 直接往 `hist` 加，{{ PIXELS }} 个像素就在显存上排 {{ PIXELS }} 次队，`hist[{{ BUSIEST }}]` 一格前面就有 {{ EXPECTED[BUSIEST] }} 个。货架就在车间里，每组各数各的，最后每组每档只往 `hist` 加一次。
 - **货架先清零，再同步。** 真卡上货架不会自己清零（第 {{ LDS.code }} 关）。清零以后同步，大家才开始数；数完再同步，前 {{ LEVELS }} 个线程才去合并。
-- **只合并数到的档。** block 0 管的是天空，只有 {{ BLOCK_LEVELS[0].join('、') }} 两档。另外 {{ LEVELS - BLOCK_LEVELS[0].length }} 档的 box 是 0，加进 hist 也不变，用不着去排队。
+- **只合并数到的档。** block 0 管的是天空，只有 {{ BLOCK_LEVELS[0].join('、') }} 两档。另外 {{ LEVELS - BLOCK_LEVELS[0].length }} 档的 `box` 是 0，加进 `hist` 也不变，用不着去排队。
 
-三种写法，hist 前一共排几次队（模拟）：
+三种写法，`hist` 前一共排几次队（模拟）：
 
-| 写法 | hist 前排队 |
+| 写法 | `hist` 前排队 |
 | --- | --- |
-| 每个像素直接往 hist 原子加 | {{ PIXELS }} 次 |
+| 每个像素直接往 `hist` 原子加 | {{ PIXELS }} 次 |
 | 先在货架上数，每组每档合并一次 | {{ MERGE_CAP }} 次 |
 | 先在货架上数，只合并数到的档 | {{ FEWEST }} 次 |
 
@@ -105,7 +105,7 @@ def histogram(a, hist, n):
 - HIP 文档：原子函数是「读出、修改、写回」一次做完的操作；好几个线程对同一个位置做原子操作时，按不确定的顺序一个一个来。原子操作既能用在共享内存（LDS）上，也能用在显存上（[Atomic functions](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#atomic-functions)）。
 - HIP 文档：`__shared__` 声明的变量，只有同一个线程块的线程能访问，寿命和这个线程块一样长（[`__shared__`](https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_cpp_language_extensions.html#shared)）。所以每组数好的数，要在这一组做完之前合进显存。
 - rocPRIM 的 block_histogram 也把一组的直方图放在共享内存里：例子先用 init_histogram 把计数清零，同步，再往上加。它的 using_atomic 做法用原子加更新计数；文档的性能说明写着，很多线程同时更新同一个计数时，性能会下降（[rocPRIM Histogram](https://rocm.docs.amd.com/projects/rocPRIM/en/latest/block_ops/ops_classes/histogram.html)）。
-- 「排队」只数原子加的次数，不算时间：排一次队要等多久，模拟器没有算。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），2²⁴ 个像素、每组 64 个线程，亮度随机时，每个像素直接加要 {{ REAL.hist.random.direct }} ms；先在货架上数，合并 8 档 {{ REAL.hist.random.all }} ms，只合并数到的 {{ REAL.hist.random.some }} ms，快十倍上下。每组只有两档亮度、更多线程挤同一格时，直接加慢到 {{ REAL.hist.two_levels.direct }} ms，另外两种都是 {{ REAL.hist.two_levels.some }} ms 上下。少合并几档，在这里量不出差别：时间主要花在读像素和往货架上加。
+- 「排队」只数原子加的次数，不算时间：排一次队要等多久，模拟器没有算。真卡上（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>），$2^{24}$ 个像素、每组 64 个线程，亮度随机时，每个像素直接加要 {{ REAL.hist.random.direct }} ms；先在货架上数，合并 8 档 {{ REAL.hist.random.all }} ms，只合并数到的 {{ REAL.hist.random.some }} ms，快十倍上下。每组只有两档亮度、更多线程挤同一格时，直接加慢到 {{ REAL.hist.two_levels.direct }} ms，另外两种都是 {{ REAL.hist.two_levels.some }} ms 上下。少合并几档，在这里量不出差别：时间主要花在读像素和往货架上加。
 
 </DeepDive>
 
@@ -119,4 +119,4 @@ def histogram(a, hist, n):
 
 </Solution>
 
-<EvidenceCard kind="simulated">这道题的结果来自浏览器里的模拟器：hist 数对了没有、往 hist 原子加了几次、有没有数据竞争，都是模拟器照着你的代码跑出来的，不计时，也不是实测。组一个接一个跑、货架一开始是 0，是模拟器为了每次都看到同样的结果定的规则；真卡上几组同时跑，货架也不会自己清零。</EvidenceCard>
+<EvidenceCard kind="simulated">这道题的结果来自浏览器里的模拟器：<code>hist</code> 数对了没有、往 <code>hist</code> 原子加了几次、有没有数据竞争，都是模拟器照着你的代码跑出来的，不计时，也不是实测。组一个接一个跑、货架一开始是 0，是模拟器为了每次都看到同样的结果定的规则；真卡上几组同时跑，货架也不会自己清零。</EvidenceCard>

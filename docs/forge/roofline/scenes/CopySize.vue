@@ -9,6 +9,8 @@
  */
 import { computed, ref, useId } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
+import { plainText } from '@course/richText.ts'
 import { bytesText } from '../../trusted-timing/timing.ts'
 import { COPY_EXPONENTS, COPY_EXPONENT_DEFAULT, COPY_OVERHEAD_MS, copyCase, msText, percentText, powerText, sig } from '../roofline.ts'
 import PeakSource from './PeakSource.vue'
@@ -62,7 +64,7 @@ const readout = computed(() => {
       <Knob label="每块缓冲区" code="src" :options="OPTIONS" v-model="exponent" />
     </div>
 
-    <div class="cs__bars" role="img" :aria-label="readout">
+    <div class="cs__bars" role="img" :aria-label="plainText(readout)">
       <div class="cs__line">
         <span class="cs__name">一次拷贝</span>
         <span class="cs__value">{{ msText(copy.ms) }}</span>
@@ -87,7 +89,7 @@ const readout = computed(() => {
     <p class="cs__cache" :class="copy.cache ? 'is-in' : 'is-out'">
       <span class="cs__badge">{{ copy.cache ? '缓存装得下' : '缓存装不下' }}</span>{{ cacheText }}
     </p>
-    <p class="cs__readout" aria-live="polite">{{ readout }}</p>
+    <p class="cs__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="cs__verdict">拷贝要够大：固定开销摊得薄，数据装不进缓存，量到的才是显存的速度。</p>
     <p class="cs__note">固定开销是示意值；缓存只看装不装得下，按本书那张卡的 L2 和 Infinity Cache 算，没算缓存快多少。</p>
   </section>

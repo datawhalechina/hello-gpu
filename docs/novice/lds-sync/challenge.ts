@@ -427,7 +427,7 @@ export function labText(wait: WaitAt, result: RunResult): string {
   const bad = expected.filter((v, k) => out[k] !== v).length
   const races = shelfRaces(result)
   if (!bad && !races.total) {
-    return `两支小队都放好了才取：out 的 ${out.length} 个数全倒过来了，一处数据竞争也没有（模拟）。先走到同步的小队停在那里，等另一支也放好。`
+    return `两支小队都放好了才取：\`out\` 的 ${out.length} 个数全倒过来了，一处数据竞争也没有（模拟）。先走到同步的小队停在那里，等另一支也放好。`
   }
   const lead = wait === 'before' ? '同步写在放之前，等于没等：整组到齐了才开始放，放完没等就取。' : '删掉同步：放完马上就取。'
   const earlySlots = [...new Set(races.early.map((r) => r.index))]
@@ -447,9 +447,9 @@ export const STAR_LABELS = [
 
 export const HINTS: Hints = {
   direction: '先看每支小队在同步处等了几次。两次同步里，哪一次护住了「先放好、再取」？另一次等的时候，货架上还什么都没有。',
-  location: '只改三个虚线框：放之前那一行、放和取之间那一行、取第几格。对面那一格要跟着每组的人数变：每组几个线程，写在 blockDim.x 里。',
+  location: '只改三个虚线框：放之前那一行、放和取之间那一行、取第几格。对面那一格要跟着每组的人数变：每组几个线程，写在 `blockDim.x` 里。',
   answer: `放之前那一行不等（删掉，或者写成注释），放和取之间留着同步；取第 ${BEST_TAKE} 格。`
-    + `每组 ${SHELF} 个线程时就是第 63 - t 格，每组 ${WAVE} 个线程时是第 31 - t 格。`,
+    + `每组 ${SHELF} 个线程时就是第 \`63 - t\` 格，每组 ${WAVE} 个线程时是第 \`31 - t\` 格。`,
 }
 
 /** 同步写在哪：没有同步、都在放之前，或者别的位置。 */
@@ -495,9 +495,9 @@ function wrongFlip(run: SandboxRun): ChallengeError | null {
     return {
       symptom: `有 ${outside.length} 次取到了货架外面。比如第一次：${who} 要第 ${d.index} 格，货架只有第 0～${SHELF - 1} 格（模拟器里取到 0）。`,
       cause: firstFine
-        ? 'block 0 取对了，后面的组却取到了货架外面：每组有自己的货架，格子都从 0 数起，不能按全局下标 i 去数。'
+        ? 'block 0 取对了，后面的组却取到了货架外面：每组有自己的货架，格子都从 0 数起，不能按全局下标 `i` 去数。'
         : '算出来的格子超出了货架范围。',
-      fix: `第 t 个线程要的是这一组对面那个线程放的数：按组内编号 t 算，落在第 0～${B - 1} 格里。`,
+      fix: `第 \`t\` 个线程要的是这一组对面那个线程放的数：按组内编号 \`t\` 算，落在第 0～${B - 1} 格里。`,
       raw,
     }
   }
@@ -505,8 +505,8 @@ function wrongFlip(run: SandboxRun): ChallengeError | null {
     const r = races.early[0] ?? races.lucky[0] ?? races.other[0]
     const place = syncPlace(result.events)
     const seen = bad.length
-      ? `out 有 ${bad.length} 个数不对，模拟器还记下 ${races.total} 处数据竞争。`
-      : `out 碰巧全对，可模拟器记下 ${races.total} 处数据竞争。`
+      ? `\`out\` 有 ${bad.length} 个数不对，模拟器还记下 ${races.total} 处数据竞争。`
+      : `\`out\` 碰巧全对，可模拟器记下 ${races.total} 处数据竞争。`
     return {
       symptom: `${seen}比如${raceText(r, launch.grid)}`,
       cause: place === 'none'
@@ -521,9 +521,9 @@ function wrongFlip(run: SandboxRun): ChallengeError | null {
   if (bad.length) {
     const k = bad[0]
     return {
-      symptom: `out 有 ${bad.length} 个数不对：比如 out[${k}] 是 ${out[k]}，应该是 ${expected[k]}。`,
-      cause: '取的不是对面那一格：第 t 个线程要的，是这一组对面那个线程放的数。',
-      fix: `每组 ${B} 个线程：线程 0 取第 ${B - 1} 格，线程 1 取第 ${B - 2} 格……线程 t 取的那一格，加上 t 正好是 ${B - 1}。`,
+      symptom: `\`out\` 有 ${bad.length} 个数不对：比如 \`out[${k}]\` 是 ${out[k]}，应该是 ${expected[k]}。`,
+      cause: '取的不是对面那一格：第 `t` 个线程要的，是这一组对面那个线程放的数。',
+      fix: `每组 ${B} 个线程：线程 0 取第 ${B - 1} 格，线程 1 取第 ${B - 2} 格……线程 \`t\` 取的那一格，加上 \`t\` 正好是 ${B - 1}。`,
       raw,
     }
   }
@@ -541,8 +541,8 @@ function variantProblem(run: SandboxRun): string | null {
   if (bad.length) {
     const k = bad[0]
     const out = result.arrays.out ?? []
-    return `${lead}：out[${k}] 是 ${out[k]}，应该是 ${flipExpected(run.launch)[k]}。对面那一格要跟着每组的人数变：`
-      + `每组 ${block} 个线程时，线程 0 要第 ${block - 1} 格。每组几个线程，写在 blockDim.x 里。`
+    return `${lead}：\`out[${k}]\` 是 ${out[k]}，应该是 ${flipExpected(run.launch)[k]}。对面那一格要跟着每组的人数变：`
+      + `每组 ${block} 个线程时，线程 0 要第 ${block - 1} 格。每组几个线程，写在 \`blockDim.x\` 里。`
   }
   if (error) return `${lead}：${error.symptom}`
   const waits = waitsOf(result.events)
@@ -581,7 +581,7 @@ export function runSummary(run: SandboxRun): string {
   if (!result.ok) return `${lead}：程序没有跑完。`
   const bad = wrongCells(run).length
   const races = shelfRaces(result).total
-  const outText = bad ? `out 有 ${bad} 个数不对` : '每组都倒过来了'
+  const outText = bad ? `\`out\` 有 ${bad} 个数不对` : '每组都倒过来了'
   const raceTail = races ? `${races} 处数据竞争` : '没有数据竞争'
   return `${lead}：${outText}，${raceTail}，每支小队在同步处等了 ${waitsOf(result.events)} 次（模拟）。`
 }

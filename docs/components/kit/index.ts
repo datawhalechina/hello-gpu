@@ -9,6 +9,7 @@ import LangCode from './LangCode.vue'
 import Mascot from './Mascot.vue'
 import Mission from './Mission.vue'
 import Predict from './Predict.vue'
+import RichText from './RichText.vue'
 import RouteBlock from './RouteBlock.vue'
 import Solution from './Solution.vue'
 import StarGoals from './StarGoals.vue'
@@ -36,6 +37,7 @@ export function registerKit(app: App) {
   app.component('Mission', Mission)
   app.component('StarGoals', StarGoals)
   app.component('Predict', Predict)
+  app.component('RichText', RichText)
   app.component('Knob', Knob)
   app.component('DeepDive', DeepDive)
   app.component('ScenePlayer', ScenePlayer)

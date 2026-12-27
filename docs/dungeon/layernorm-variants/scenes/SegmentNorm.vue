@@ -8,6 +8,7 @@
  */
 import { computed, ref, useId, watch } from 'vue'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { GROUPS, LANES, NOTEBOOK_COLS, SEGMENT, ROW, laneValues, segmentsOf, waveSum } from '../segments.ts'
 
 const titleId = `${useId()}-title`
@@ -46,12 +47,12 @@ const readout = computed(() => {
   const s = current.value
   const each = length.value / LANES
   return `第 ${s.index} 段有 ${length.value} 个数（第 ${s.start}～${s.start + length.value - 1} 列），一队 ${LANES} 个 lane 每人拿 ${each} 个。`
-    + `先各加各的，再隔 2 个、隔 1 个两两相加，${LANES} 个 lane 都拿到这一段的和 ${num(total.value)}，μ = ${num(s.mean)}。`
-    + `再在寄存器里走一遍，把 (x − μ)² 照样合一次，σ² = ${num(s.variance)}。`
+    + `先各加各的，再隔 2 个、隔 1 个两两相加，${LANES} 个 lane 都拿到这一段的和 ${num(total.value)}，$\\mu = ${num(s.mean)}$。`
+    + `再在寄存器里走一遍，把 $(x - \\mu)^2$ 照样合一次，$\\sigma^2 = ${num(s.variance)}$。`
 })
 
 const rowLabel = computed(() => {
-  const parts = segments.value.map((s) => `第 ${s.index} 段 μ = ${num(s.mean)}、σ² = ${num(s.variance)}`).join('；')
+  const parts = segments.value.map((s) => `第 ${s.index} 段均值 ${num(s.mean)}、方差 ${num(s.variance)}`).join('；')
   return `这一行：${ROW.join('、')}。切成 ${groups.value} 段：${parts}。输出依次是 ${cells.value.map((c) => c.out).join('、')}。`
 })
 </script>
@@ -63,7 +64,7 @@ const rowLabel = computed(() => {
       <strong :id="titleId" class="sn__title">一行切成几段，各算各的</strong>
       <span class="sn__tag">示意</span>
     </header>
-    <p class="sn__rules">这一行 {{ ROW.length }} 个数，前 8 个在 2 上下，后 8 个在 10 上下。每段各算均值 μ、方差 σ²，再把每个数换成 (x − μ) / √(σ² + ε)；示意里 w 取 1、b 取 0。格里上面是 x，下面是输出。</p>
+    <p class="sn__rules">这一行 {{ ROW.length }} 个数，前 8 个在 2 上下，后 8 个在 10 上下。每段各算均值 <RichText text="$\mu$、" />方差 <RichText text="$\sigma^2$，" />再把每个数换成 <RichText text="$\frac{x - \mu}{\sqrt{\sigma^2 + \varepsilon}}$；" />示意里 <RichText text="$w$" /> 取 1、<RichText text="$b$" /> 取 0。格里上面是 <RichText text="$x$，" />下面是输出。</p>
 
     <div class="sn__knobs">
       <Knob label="切成几段" :options="GROUPS" v-model="groups" />
@@ -86,12 +87,12 @@ const rowLabel = computed(() => {
 
     <ul class="sn__stats" aria-hidden="true">
       <li v-for="s in segments" :key="s.index" :class="{ 'is-picked': s.index === pick - 1 }">
-        第 {{ s.index }} 段：μ = {{ num(s.mean) }}，σ² = {{ num(s.variance) }}
+        第 {{ s.index }} 段：<RichText :text="`$\\mu = ${num(s.mean)}$，`" /><RichText :text="`$\\sigma^2 = ${num(s.variance)}$`" />
       </li>
     </ul>
 
     <div class="sn__wave">
-      <p class="sn__step">第 {{ pick - 1 }} 段交给一队 {{ LANES }} 个 lane：lane l 拿这一段的第 l、l + {{ LANES }}、……个数</p>
+      <p class="sn__step">第 {{ pick - 1 }} 段交给一队 {{ LANES }} 个 lane：lane <RichText text="$l$" /> 拿这一段的第 <RichText text="$l$、" /><RichText :text="`$l + ${LANES}$、`" />……个数</p>
       <ul class="sn__list">
         <li v-for="l in lanes" :key="l.lane">lane {{ l.lane }}：手里 <code>{{ l.held }}</code>，先加起来 {{ num(l.partial) }}</li>
       </ul>
@@ -101,7 +102,7 @@ const rowLabel = computed(() => {
       </template>
     </div>
 
-    <p class="sn__readout" aria-live="polite">{{ readout }}</p>
+    <p class="sn__readout" aria-live="polite"><RichText :text="readout" /></p>
     <p class="sn__note">示意：一行 {{ ROW.length }} 个数，一队 {{ LANES }} 个 lane。Notebook 里一行 {{ NOTEBOOK_COLS }} 个数，每 {{ SEGMENT }} 个一段；一队 32 个 lane 时每人拿 {{ SEGMENT / 32 }} 个，64 个 lane 时每人拿 {{ SEGMENT / 64 }} 个。切成 1 段就是 LayerNorm：整行一起减均值，前一半全变成负的，后一半全是正的。</p>
   </section>
 </template>

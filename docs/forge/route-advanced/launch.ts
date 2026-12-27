@@ -281,7 +281,7 @@ export const LAUNCH_CASES: Readonly<Record<Route, readonly LaunchCase[]>> = {
     {
       id: 'ok',
       label: '配置对',
-      code: 'vector_add<<<⌈n / 256⌉, 256, 0, side>>>(…)',
+      code: 'vector_add<<<(n + 255) / 256, 256, 0, side>>>(…)',
       steps: ['ok', 'ok', 'ok', 'ok', 'ok'],
       seen: 'torch.equal 是 True。',
       why: '启动交出去就返回，CPU 接着往下走；同步时等 GPU 算完，才读得到结果。',
@@ -289,7 +289,7 @@ export const LAUNCH_CASES: Readonly<Record<Route, readonly LaunchCase[]>> = {
     {
       id: 'block',
       label: 'block = 2048',
-      code: 'vector_add<<<⌈n / 2048⌉, 2048, 0, side>>>(…)',
+      code: 'vector_add<<<(n + 2047) / 2048, 2048, 0, side>>>(…)',
       steps: ['ok', 'error', 'skip', 'skip', 'skip'],
       seen: `报错 block must be between 1 and ${HIP_MAX_THREADS} on this GPU，kernel 没有启动。`,
       why: `hello_gpu 启动前用 hipDeviceGetAttribute 查出这张卡一组最多几个线程（HIP 文档：通常是 ${HIP_MAX_THREADS} 个），超了就不启动。`,
@@ -354,7 +354,7 @@ export const LAUNCH_CASES: Readonly<Record<Route, readonly LaunchCase[]>> = {
       label: '读到没分配的地址',
       code: '# kernel 里的偏移算错，读到没分配的地址',
       steps: ['ok', 'ok', 'ok', 'fault', 'ok'],
-      seen: '哪一步都不报错，结果却是错的。参考机器上偏移多加了 2³⁶ 个元素，读到的还是原来那个位置的数。',
+      seen: '哪一步都不报错，结果却是错的。参考机器上偏移多加了 $2^{36}$ 个元素，读到的还是原来那个位置的数。',
       why: 'Triton 3.8.0 的 AMD 后端默认把读写编成 buffer 指令（2-2 关讲过），越界的读不出错。设环境变量 AMDGCN_USE_BUFFER_OPS=0 关掉它再跑，就和 HIP 版一样：GPU 读到没分配的地址，进程被结束。',
       fix: '不报错的错只能靠校验查出来：多换几种长度和参考答案比（hg.check），越界写加上护栏（guard=True）。',
     },

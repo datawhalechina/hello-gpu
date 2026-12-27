@@ -26,6 +26,7 @@
  *   和 MemoryView 联动：<RobotGrid … @select="(t) => (picked = t)" />、<MemoryView … :thread="picked" />。
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import RichText from '@kit/RichText.vue'
 import { useData } from 'vitepress'
 import type { RunResult } from '@sim/lockstep.ts'
 import { contentError } from './contentError.ts'
@@ -491,7 +492,7 @@ onBeforeUnmount(() => {
 
     <div class="hg-rgrid__head">
       <span class="hg-rgrid__label">派出的线程</span>
-      <span class="hg-rgrid__meta">{{ launch.grid }} 组 × 每组 {{ launch.block }} 个 = {{ threads }} 个{{ launch.grid > 1 ? '（各组同时并行）' : basics ? '' : '（整队锁步并行）' }}</span>
+      <span class="hg-rgrid__meta"><RichText :text="`$${launch.grid} \\text{ 组} \\times \\text{每组 } ${launch.block} \\text{ 个} = ${threads} \\text{ 个}$`" />{{ launch.grid > 1 ? '（各组同时并行）' : basics ? '' : '（整队锁步并行）' }}</span>
       <span class="hg-rgrid__note">{{ tierNote }}</span>
     </div>
 
@@ -571,7 +572,7 @@ onBeforeUnmount(() => {
       <span v-if="dense" class="hg-rgrid__note">格子多，换成小方块：每行 {{ columns }} 格，行首是这一行第一格的下标</span>
     </div>
 
-    <p v-if="!source" class="hg-rgrid__empty">{{ emptyText }}</p>
+    <p v-if="!source" class="hg-rgrid__empty"><RichText :text="emptyText" /></p>
 
     <div v-else class="hg-rgrid__memory">
       <ol v-if="!dense" class="hg-rgrid__cells" :aria-label="`数组 ${arrayName} 的 ${length} 个格子`">

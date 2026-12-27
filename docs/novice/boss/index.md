@@ -39,10 +39,10 @@ const FIRST_AGENT = stageById('novice-first-agent')
 const OOB = FIXES.oob
 const FORK_LANE = percent(CHECKUPS.fork.laneUse)
 
-const Q_WRONG = '三张原样跑一遍：算出来的 c（第二张还有 d）里，有几张有错数？'
+const Q_WRONG = '三张原样跑一遍：算出来的 `c`（第二张还有 `d`）里，有几张有错数？'
 const pWrong = [
   { label: '三张都有：都是坏工作单', why: '坏不一定坏在数上：三张算出来的数，一个都没错。' },
-  { label: `一张：第一张多派了一个线程`, why: `多派的那个线程写到了 c 外面，可 c 里的 ${OOB.n} 个数都对：它写坏的是别处。` },
+  { label: `一张：第一张多派了一个线程`, why: `多派的那个线程写到了 \`c\` 外面，可 \`c\` 里的 ${OOB.n} 个数都对：它写坏的是别处。` },
   { label: '一张都没有', correct: true, why: '三张的数都对。第一张有线程写到了数组外面；第二、三张没写错一个数，坏在慢。' },
   { label: '我不确定', why: '不确定也没关系，下面给它们体检。' },
 ]
@@ -66,11 +66,11 @@ const checkpoint = [
     ],
   },
   {
-    q: '200 个数，派 4 组、每组 64 个线程，写入前的条件写成 i < 256。会怎样？',
+    q: '200 个数，派 4 组、每组 64 个线程，写入前的条件写成 `i < 256`。会怎样？',
     options: [
-      { label: '有 56 个数算错', why: 'c 的 200 个数照样都对：坏在数组外面。' },
-      { label: '多出来的 56 个线程写到了 c 外面', correct: true, why: '256 是派出的线程数，不是 c 有几格。i 是 200～255 的线程都过了条件，写到了 c[200]～c[255]：越界。条件要和 n 比。' },
-      { label: '没问题：一共只派了 256 个线程', why: '派了几个线程和数组有几格是两回事：c 只有 200 格。' },
+      { label: '有 56 个数算错', why: '`c` 的 200 个数照样都对：坏在数组外面。' },
+      { label: '多出来的 56 个线程写到了 `c` 外面', correct: true, why: '256 是派出的线程数，不是 `c` 有几格。`i` 是 200～255 的线程都过了条件，写到了 `c[200]`～`c[255]`：越界。条件要和 `n` 比。' },
+      { label: '没问题：一共只派了 256 个线程', why: '派了几个线程和数组有几格是两回事：`c` 只有 200 格。' },
     ],
   },
 ]
@@ -141,7 +141,7 @@ if i < n: c[i] = a[i] + b[i]
 
 <Checkup />
 
-三张各有一项不对劲：第一张有线程写到了 c 外面；第二张 lane 利用率只有 {{ FORK_LANE }}；第三张搬了 {{ CHECKUPS.stride.transactions }} 车，理想只要 {{ CHECKUPS.stride.ideal }} 车（模拟）。看出是哪一项，就知道回哪一关去修。
+三张各有一项不对劲：第一张有线程写到了 `c` 外面；第二张 lane 利用率只有 {{ FORK_LANE }}；第三张搬了 {{ CHECKUPS.stride.transactions }} 车，理想只要 {{ CHECKUPS.stride.ideal }} 车（模拟）。看出是哪一项，就知道回哪一关去修。
 
 ## 探索二：一份提速报告
 
@@ -153,11 +153,11 @@ if i < n: c[i] = a[i] + b[i]
 
 ## 原理：越界和假加速
 
-数都对，也可能出了事：第一张多派的那个线程，写到了 c 外面。这叫越界。
+数都对，也可能出了事：第一张多派的那个线程，写到了 `c` 外面。这叫越界。
 
 <ConceptCard term="out-of-bounds" code="if (i < n)">
 
-第一张差了一个：条件写成 `i <= n`，i 等于 {{ OOB.n }} 的线程照样写 c[{{ OOB.n }}]，可 c 的最后一格是 c[{{ OOB.n - 1 }}]。写到外面不一定马上报错，所以要在运行的时候数一数越界次数，别只看数对不对。
+第一张差了一个：条件写成 `i <= n`，`i` 等于 {{ OOB.n }} 的线程照样写 `c[{{ OOB.n }}]`，可 `c` 的最后一格是 `c[{{ OOB.n - 1 }}]`。写到外面不一定马上报错，所以要在运行的时候数一数越界次数，别只看数对不对。
 
 </ConceptCard>
 
@@ -195,17 +195,17 @@ if i < n: c[i] = a[i] + b[i]
 
 <DeepDive title="真卡上修前修后">
 
-照题目的大小（63～128 个数），六种都是 {{ REAL.boss.smallUs }} µs 上下，看不出差别：时间几乎全是启动的开销。换成 2²⁴ 个数（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>）：
+照题目的大小（63～128 个数），六种都是 {{ REAL.boss.smallUs }} µs 上下，看不出差别：时间几乎全是启动的开销。换成 $2^{24}$ 个数（{{ REAL.where }}，<a :href="REAL.href">原始数据</a>）：
 
 | 工作单 | 修前 | 修后 |
 | --- | --- | --- |
 | 第一张：越界 | {{ REAL.boss.oob.before }} ms | {{ REAL.boss.oob.after }} ms |
 | 第二张：分支发散 | {{ REAL.boss.fork.before }} ms | {{ REAL.boss.fork.after }} ms |
-| 第二张，每个数多算 2000 步（2²⁰ 个数） | {{ REAL.boss.heavy.before }} ms | {{ REAL.boss.heavy.after }} ms |
+| 第二张，每个数多算 2000 步（$2^{20}$ 个数） | {{ REAL.boss.heavy.before }} ms | {{ REAL.boss.heavy.after }} ms |
 | 第三张：非合并访存 | {{ REAL.boss.stride.before }} ms | {{ REAL.boss.stride.after }} ms |
 
 - 第一张一样快：越界是对错的问题，用时看不出来。
-- 第二张只算一次加减时，修好反而慢。修前，同一支小队的两半线程读的是同一批 a、b，很可能只从显存搬了一次；修后算和、算差的小队离得很远，a、b 要各搬两次。每个数要算很多步、几乎不碰显存时，修好快近一倍：发散浪费的是计算，时间花在计算上才看得出来。
+- 第二张只算一次加减时，修好反而慢。修前，同一支小队的两半线程读的是同一批 `a`、`b`，很可能只从显存搬了一次；修后算和、算差的小队离得很远，`a`、`b` 要各搬两次。每个数要算很多步、几乎不碰显存时，修好快近一倍：发散浪费的是计算，时间花在计算上才看得出来。
 - 第三张修好快 {{ (REAL.boss.stride.before / REAL.boss.stride.after).toFixed(1) }} 倍。
 
 </DeepDive>
@@ -218,7 +218,7 @@ if i < n: c[i] = a[i] + b[i]
 
 ### 第一张：越界
 
-c 只有 {{ OOB.n }} 格，最后一格是 c[{{ OOB.n - 1 }}]。改写入前的条件，拦住多出来的那个线程。
+`c` 只有 {{ OOB.n }} 格，最后一格是 `c[{{ OOB.n - 1 }}]`。改写入前的条件，拦住多出来的那个线程。
 
 <FixSandbox part="oob" :boss="boss" />
 

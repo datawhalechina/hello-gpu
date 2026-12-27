@@ -17,7 +17,7 @@ export function useShell() {
   // 解构出来的那份引用停在替换之前的空档上，不会跟着更新。
   const { state, loaded } = useProgress()
 
-  /** 简洁模式（01 第 4 节、04 第 8 节）：收起点阵底纹，顺带关掉动效。 */
+  /** 简洁模式（01 第 4 节、04 第 8 节）：收起背景的柔光和插画，顺带关掉动效。 */
   const plain = computed(() => state.prefs.plain)
 
   /**

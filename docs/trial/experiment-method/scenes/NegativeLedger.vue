@@ -10,6 +10,7 @@
 import { computed, ref, useId } from 'vue'
 import { withBase } from 'vitepress'
 import Knob from '@kit/Knob.vue'
+import RichText from '@kit/RichText.vue'
 import { archiveHref } from '@course/labArchive.ts'
 import { stageById } from '@course/outline.ts'
 import { data } from '../evidence.data.ts'
@@ -89,13 +90,13 @@ const records = computed(() => data.negatives
           <dt>和谁比</dt>
           <dd>{{ r.against }}</dd>
           <dt>在哪量的</dt>
-          <dd>{{ r.where }}</dd>
+          <dd><RichText :text="r.where" /></dd>
           <dt>量到</dt>
           <dd>{{ r.measured }}</dd>
           <dt>结论</dt>
-          <dd>{{ r.verdict }}</dd>
+          <dd><RichText :text="r.verdict" /></dd>
           <dt>别推广到</dt>
-          <dd>{{ r.boundary }}</dd>
+          <dd><RichText :text="r.boundary" /></dd>
         </dl>
       </li>
     </ul>

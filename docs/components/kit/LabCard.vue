@@ -33,6 +33,7 @@ import { data as archive } from '@course/labArchive.data.ts'
 import { archiveHref, archiveReference, compareEntries, type ArchiveSummary } from '@course/labArchive.ts'
 import { CLOUD_PLATFORMS, platformLink, SETUP_PAGE, setupHref, stepParts } from '@course/labPlatforms.ts'
 import { XP_WATCH, type Route } from '@course/progress.ts'
+import { plainText } from '@course/richText.ts'
 import { useLab } from '@course/useLab.ts'
 import { useProgress } from '@course/useProgress.ts'
 import type { Hints } from '@course/useChallenge.ts'
@@ -40,6 +41,7 @@ import { contentError } from './contentError.ts'
 import { placeDir } from '@course/notebookPath.ts'
 import HintLadder from './HintLadder.vue'
 import LabReplay from './LabReplay.vue'
+import RichText from './RichText.vue'
 
 /** 分路线的关卡只有这两条路线，「换成另一条」就是这张表。 */
 const OTHER_ROUTE = { hip: 'triton', triton: 'hip' } as const
@@ -203,7 +205,7 @@ const outcome = computed(() => {
   if (r.restored) return '这是你上次导入的成绩，存在这台设备上；星和经验值在导入时已经发过了。'
   const lines: string[] = []
   if (!r.passed) {
-    lines.push(`★1 没有达到：「${r.verdicts[0]?.text ?? '结果正确'}」是拿星的前提，这次没有发星。改好以后重新运行「交成绩」单元，再导入一次。`)
+    lines.push(`★1 没有达到：「${plainText(r.verdicts[0]?.text ?? '结果正确')}」是拿星的前提，这次没有发星。改好以后重新运行「交成绩」单元，再导入一次。`)
   } else if (r.awarded.length) {
     lines.push(`新拿到 ${r.awarded.map((i) => `★${i + 1}`).join('、')}${r.xp > 0 ? `，经验值 +${r.xp}` : ''}。`)
   } else if (!r.capped.length) {
@@ -375,8 +377,8 @@ const watchStatus = computed(() => {
         <li v-for="(v, i) in result.verdicts" :key="i" class="hg-lab__star" :class="{ 'is-earned': v.earned }">
           <span class="hg-lab__glyph" aria-hidden="true">{{ v.earned ? '★' : '☆' }}</span>
           <span class="hg-lab__rule">
-            <span class="hg-lab__rule-text">★{{ i + 1 }} {{ v.text }}</span>
-            <span class="hg-lab__detail">{{ v.detail }}</span>
+            <span class="hg-lab__rule-text">★{{ i + 1 }} <RichText :text="v.text" /></span>
+            <span class="hg-lab__detail"><RichText :text="v.detail" /></span>
           </span>
           <span class="hg-lab__state">{{ v.earned ? '达到' : '没达到' }}</span>
         </li>
