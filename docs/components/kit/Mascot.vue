@@ -6,6 +6,7 @@
  *   <Mascot />                              默认表情，装扮跟随所在区域
  *   <Mascot mood="hint" outfit="helmet" />  给提示 + 铸造城的安全帽
  *   <Mascot mood="cheer" size="lg">太棒了，三颗星到手。</Mascot>   带对话气泡
+ *   <Mascot mood="sleep" />                 陪学用的四种：sleep 睡着、think 在想、talk 在说、oops 出岔子
  *
  * 装扮的解析顺序：outfit 属性 → 页面 frontmatter 的 zone → 最近的 [data-zone] 祖先（由 CSS 完成）。
  * 服务端渲染读不到 DOM，所以祖先区域只用 CSS 判断，水合前后的 HTML 完全一致。
@@ -13,11 +14,11 @@
 import { computed, onMounted, ref, useId } from 'vue'
 import { useData } from 'vitepress'
 
-type Mood = 'default' | 'hint' | 'cheer'
+type Mood = 'default' | 'hint' | 'cheer' | 'sleep' | 'think' | 'talk' | 'oops'
 type Outfit = 'default' | 'helmet' | 'visor'
 
 const props = withDefaults(defineProps<{
-  /** 表情（设计稿的三种）：default 默认、hint 给提示（头顶小灯泡）、cheer 庆祝（眯眼笑 + 星星）。 */
+  /** 表情（设计稿的三种）：default 默认、hint 给提示（头顶小灯泡）、cheer 庆祝（眯眼笑 + 星星）。另外四种给陪学用。 */
   mood?: Mood
   /** 装扮：default 默认款、helmet 黄色安全帽、visor 青色护目镜；auto（默认）跟随所在区域。 */
   outfit?: Outfit | 'auto'
@@ -30,6 +31,10 @@ const MOOD_TEXT: Record<Mood, string> = {
   default: '安静地陪在旁边',
   hint: '给你一个提示',
   cheer: '庆祝一下',
+  sleep: '睡着了',
+  think: '在想',
+  talk: '在说话',
+  oops: '出了点岔子',
 }
 const OUTFIT_TEXT: Record<Outfit, string> = {
   default: '默认款',
@@ -78,7 +83,7 @@ if (import.meta.env.DEV) {
 </script>
 
 <template>
-  <div class="hg-mascot" :class="`hg-mascot--${outfit ?? 'auto'}`">
+  <div class="hg-mascot" :class="[`hg-mascot--${outfit ?? 'auto'}`, `is-${mood}`]">
     <div v-if="$slots.default" class="hg-mascot__speech">
       <p ref="line" class="hg-mascot__line"><slot /></p>
     </div>
@@ -121,7 +126,7 @@ if (import.meta.env.DEV) {
         <!-- 屏幕脸 -->
         <rect class="m-outline" x="33" y="35" width="54" height="38" rx="11" :fill="`url(#${screenId})`" stroke-width="2" />
 
-        <g v-if="mood === 'default'" class="hg-mascot__eyes">
+        <g v-if="mood === 'default' || mood === 'talk'" class="hg-mascot__eyes">
           <rect class="m-eye" x="45" y="45" width="8" height="13" rx="4" />
           <rect class="m-eye" x="67" y="45" width="8" height="13" rx="4" />
           <rect class="m-glint" x="47" y="47" width="2.5" height="3.5" rx="1.2" />
@@ -133,6 +138,14 @@ if (import.meta.env.DEV) {
           <rect class="m-glint" x="51" y="44" width="2.5" height="3.5" rx="1.2" />
           <rect class="m-glint" x="71" y="44" width="2.5" height="3.5" rx="1.2" />
         </g>
+        <g v-else-if="mood === 'think'" class="hg-mascot__eyes">
+          <rect class="m-eye" x="49" y="41" width="8" height="12" rx="4" />
+          <rect class="m-eye" x="71" y="41" width="8" height="12" rx="4" />
+          <rect class="m-glint" x="52.5" y="42.5" width="2.5" height="3.5" rx="1.2" />
+          <rect class="m-glint" x="74.5" y="42.5" width="2.5" height="3.5" rx="1.2" />
+        </g>
+        <path v-else-if="mood === 'sleep'" class="m-eye-line" d="M44 51 Q49 56 54 51 M66 51 Q71 56 76 51" stroke-width="3" stroke-linecap="round" />
+        <path v-else-if="mood === 'oops'" class="m-eye-line" d="M45 45.5 L52.5 50 L45 54.5 M75 45.5 L67.5 50 L75 54.5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
         <g v-else>
           <path class="m-eye-line" d="M44 54 Q49 46 54 54 M66 54 Q71 46 76 54" stroke-width="3" stroke-linecap="round" />
         </g>
@@ -141,12 +154,17 @@ if (import.meta.env.DEV) {
         <circle class="m-blush" cx="80" cy="63" r="2.6" />
 
         <path
-          v-if="mood === 'hint'"
+          v-if="mood === 'hint' || mood === 'sleep'"
           class="m-eye-line"
-          d="M55 64 H65"
+          :d="mood === 'sleep' ? 'M57.5 64.5 H62.5' : 'M55 64 H65'"
           stroke-width="2.5"
           stroke-linecap="round"
         />
+        <g v-else-if="mood === 'think'" class="m-eye">
+          <circle v-for="i in 3" :key="i" class="hg-mascot__dot" :cx="46 + i * 7" cy="64" r="2" :style="{ animationDelay: `${i * 0.18}s` }" />
+        </g>
+        <ellipse v-else-if="mood === 'talk'" class="m-eye hg-mascot__mouth" cx="60" cy="64.5" rx="5" ry="3.6" />
+        <path v-else-if="mood === 'oops'" class="m-eye-line" d="M53 65.5 q2.4 -3.4 4.7 0 t4.7 0 t4.7 0" stroke-width="2.5" stroke-linecap="round" />
         <path
           v-else
           class="m-eye-line"
@@ -180,6 +198,13 @@ if (import.meta.env.DEV) {
           <path class="m-wire" d="M93 26 H99" stroke-width="2" stroke-linecap="round" />
           <path class="m-bulb-ray" d="M96 12 V18" stroke-width="2" stroke-linecap="round" />
         </g>
+
+        <!-- 睡着：头顶飘两个 z；出岔子：一滴汗 -->
+        <g v-if="mood === 'sleep'" class="m-zzz">
+          <path class="hg-mascot__z" d="M92 20 h7 l-7 8 h7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <path class="hg-mascot__z hg-mascot__z--late" d="M104 7 h5.5 l-5.5 6.5 h5.5" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+        <path v-if="mood === 'oops'" class="m-spark" d="M101 30 q6.5 8.5 0 12.5 q-6.5 -4 0 -12.5 z" stroke-width="1.6" stroke-linejoin="round" />
 
         <!-- 庆祝：星星和小火花 -->
         <g v-if="mood === 'cheer'">
@@ -248,6 +273,12 @@ if (import.meta.env.DEV) {
   display: block;
 }
 
+/* 睡着时灯是灭的，屏幕暗一点；放在换装后面，三个区域都一样。 */
+.hg-mascot.is-sleep {
+  --m-antenna: var(--hg-art-led-off);
+  --m-eye: var(--hg-art-led-off);
+}
+
 /* ---------- 插画配色：组件里不写十六进制值 ---------- */
 .m-body-a { stop-color: var(--m-body-a); }
 .m-body-b { stop-color: var(--m-body-b); }
@@ -275,6 +306,7 @@ if (import.meta.env.DEV) {
 .m-bulb-ray { fill: none; stroke: var(--hg-art-antenna); }
 .m-star { fill: var(--hg-art-amber); stroke: var(--hg-art-line); }
 .m-spark { fill: var(--hg-art-spark); stroke: var(--hg-art-line); }
+.m-zzz { fill: none; stroke: var(--hg-art-zzz); }
 
 /* ---------- 对话气泡：台词不超过 30 字 ---------- */
 .hg-mascot__speech {
@@ -323,6 +355,21 @@ if (import.meta.env.DEV) {
   95% { transform: scaleY(0.12); }
 }
 
+@keyframes hg-mascot-dot {
+  0%, 60%, 100% { opacity: 0.25; }
+  30% { opacity: 1; }
+}
+
+@keyframes hg-mascot-talk {
+  0%, 100% { transform: scaleY(0.45); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes hg-mascot-doze {
+  0%, 100% { transform: translateY(1px); opacity: 0.35; }
+  50% { transform: translateY(-1.5px); opacity: 1; }
+}
+
 @keyframes hg-mascot-twinkle {
   0%, 100% { transform: scale(1); opacity: 1; }
   50% { transform: scale(0.82); opacity: 0.65; }
@@ -348,21 +395,35 @@ if (import.meta.env.DEV) {
   animation-delay: 0.6s;
 }
 
+.hg-mascot__dot {
+  animation: hg-mascot-dot 1.2s var(--motion-ease-in-out) infinite;
+}
+
+.hg-mascot__mouth {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: hg-mascot-talk 0.42s var(--motion-ease-in-out) infinite;
+}
+
+.hg-mascot__z {
+  animation: hg-mascot-doze 3.2s var(--motion-ease-in-out) infinite;
+}
+
+.hg-mascot__z--late {
+  animation-delay: 0.8s;
+}
+
 /*
  * 减弱动效（02 第 4 节）：系统设置和站点设置（布局根元素的 data-hg-motion="reduce"）
  * 都要关掉位移、缩放和循环动画；自定义 @keyframes 不受时长 token 影响，这里单独处理。
  */
 @media (prefers-reduced-motion: reduce) {
-  .hg-mascot__breathe,
-  .hg-mascot__eyes,
-  .hg-mascot__spark {
+  .hg-mascot__art * {
     animation: none;
   }
 }
 
-[data-hg-motion='reduce'] .hg-mascot__breathe,
-[data-hg-motion='reduce'] .hg-mascot__eyes,
-[data-hg-motion='reduce'] .hg-mascot__spark {
+[data-hg-motion='reduce'] .hg-mascot__art * {
   animation: none;
 }
 </style>

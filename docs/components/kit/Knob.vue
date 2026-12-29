@@ -13,8 +13,9 @@
  * 模式不写时自己判断：给了 options 是分段，modelValue 是布尔值是开关，其余是步进器。
  * 键盘：分段和步进用 ← → ↑ ↓ 换值、Home / End 跳到两端，开关用空格或回车。
  */
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { plainText } from '@course/richText.ts'
+import { knobs } from './knobs.ts'
 import RichText from './RichText.vue'
 
 type Mode = 'seg' | 'step' | 'switch'
@@ -130,10 +131,15 @@ function onStepKey(event: KeyboardEvent) {
   else return
   event.preventDefault()
 }
+
+/** 向登记处报到（knobs.ts），陪学的小核才找得到、拨得动这个旋钮。 */
+const root = ref<HTMLElement | null>(null)
+onMounted(() => knobs.set(root.value!, { props, mode, items, set }))
+onBeforeUnmount(() => knobs.delete(root.value!))
 </script>
 
 <template>
-  <div class="hg-knob" :class="[`is-${mode}`, { 'is-disabled': disabled }]">
+  <div ref="root" class="hg-knob" :class="[`is-${mode}`, { 'is-disabled': disabled }]">
     <span class="hg-knob__label">
       <span><RichText :text="label" /></span>
       <code v-if="code">{{ code }}</code>

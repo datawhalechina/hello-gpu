@@ -126,7 +126,8 @@ export function texNumber(value: number | string) {
 
 // ── 公式的纯文字写法 ──────────────────────────────────────────────────
 
-const SYMBOLS: Record<string, string> = {
+/** TeX 命令 → 字符；companion/mathml.ts 反过来用。 */
+export const SYMBOLS: Record<string, string> = {
   alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', eta: 'η', theta: 'θ', lambda: 'λ', mu: 'μ', pi: 'π',
   sigma: 'σ', tau: 'τ', phi: 'φ', omega: 'ω', Delta: 'Δ', Sigma: 'Σ', Omega: 'Ω',
   times: ' × ', cdot: '·', div: ' ÷ ', pm: ' ± ', le: ' ≤ ', leq: ' ≤ ', ge: ' ≥ ', geq: ' ≥ ', ne: ' ≠ ', neq: ' ≠ ', approx: ' ≈ ',
