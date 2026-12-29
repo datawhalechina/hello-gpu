@@ -6,18 +6,20 @@
  * - 等级卡：等级圈（本级经验条）和距下一级、星 / 通关 / 术语 / 徽章、经验值来源（定级给的那部分写「定级」），
  *   14 天没导出存档时温和地提一句；下半张是各区域的完成度和星，数法和世界地图的区域卡片相同（journey.ts 的 zoneProgress）。
  * - 徽章墙：badges.json 的每一枚，没拿到的写获得条件，不画成锁。
+ * - 小核陪学（companion/CompanionHome.vue，挂载以后才下载）：接上大模型、翻以前聊过的；小窗里的链接跳到 #companion。
  * - 我的 GPU 卡片（L-07）：全局注册的 DeviceCard，导入 hg.device_card() 的导入码，1-2 的全景图跟着换成读者的卡；
  *   外层的 #gpu-card 给全景图「在『我的成长』里导入」的链接跳过来（DeviceCard 是异步组件，锚点放在马上就有的外层上）。
- * - 图鉴（已收集的术语，点回第一次学到它的关卡，见 growth.ts）和存档：导出文件、复制存档码、导入（先校验，
+ * - 图鉴：已收集的术语，点回第一次学到它的关卡，见 growth.ts。
+ * - 存档：导出文件、复制存档码、导入（先校验，
  *   列出「这份存档 / 这台设备现在」的对照，确认覆盖才写入），以及存在哪、浏览器会不会清理、上次什么时候导出。
- * - 设置：写法、路线（和关卡状态栏上的切换是同一项）、简洁模式、减弱动效，清空进度（二次确认；GPU 卡片留着）。
+ * - 设置：写法、路线（和关卡状态栏上的切换是同一项）、简洁模式、减弱动效，清空进度（二次确认；GPU 卡片和小核的东西留着）。
  * 页面不手写关卡、徽章和术语：全部来自进度存档和 outline.json、badges.json、glossary.json。
- * 小核不出场：这一页全是数据（01 第 5 节：小核不出现在数据结论和表格旁边）。
+ * 小核只在它自己那张卡片里，不站到数据旁边（01 第 5 节）。
  *
  * 存档要等 onMounted 之后才读得到（09 第 3 节）：读出来之前按空存档画，数字写短横，按钮先禁用，
  * 结构和读出来以后一样，服务端渲染和水合一致（同 HgLevelChip）。
  */
-import { computed, nextTick, onMounted, ref, useId } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useId, type Component } from 'vue'
 import { withBase } from 'vitepress'
 import PrefSwitch from './PrefSwitch.vue'
 import { BADGES } from '@course/badges.ts'
@@ -84,6 +86,12 @@ const FALLBACK_ICON = ['m7.5 12.5 3 3 6-7']
 
 const badges = computed(() => BADGES.map((b) => ({ ...b, at: state.badges[b.id] ?? 0, paths: ICONS[b.icon] ?? FALLBACK_ICON })))
 const badgeCount = computed(() => badges.value.filter((b) => b.at).length)
+
+// ── 小核陪学 ──────────────────────────────────────────────────────────
+
+const companion = shallowRef<Component | null>(null)
+const companionLost = ref(false)
+onMounted(() => import('./companion/CompanionHome.vue').then((m) => { companion.value = m.default }, () => { companionLost.value = true }))
 
 // ── 图鉴 ──────────────────────────────────────────────────────────────
 
@@ -253,7 +261,7 @@ async function closeClear() {
 
 async function confirmClear() {
   progress.resetAll()
-  settingsMsg.value = '进度已经清空，设置和 GPU 卡片留着。'
+  settingsMsg.value = '进度已经清空，设置、GPU 卡片、小核的 Key 和聊天留着。'
   await closeClear()
 }
 </script>
@@ -349,127 +357,131 @@ async function confirmClear() {
       </ul>
     </section>
 
+    <section id="companion" class="me-card me-companion" :class="{ 'is-waiting': !companion && !companionLost }" :aria-labelledby="`${uid}-companion`">
+      <h2 :id="`${uid}-companion`">小核陪学</h2>
+      <component :is="companion" v-if="companion" />
+      <p v-else-if="companionLost" class="me-empty">小核没下载下来，刷新一下页面试试。</p>
+    </section>
+
     <div id="gpu-card" class="me-device">
       <DeviceCard :level="2" />
     </div>
 
-    <div class="me-pair">
-      <section class="me-card" :aria-labelledby="`${uid}-codex`">
-        <div class="me-card__head">
-          <h2 :id="`${uid}-codex`">图鉴</h2>
-          <span class="me-count">{{ show(codex.length) }} / {{ TERM_TOTAL }}</span>
-        </div>
-        <ul v-if="codex.length" class="me-terms">
-          <li v-for="t in codex" :key="t.key">
-            <a v-if="t.href && t.stage" class="me-term" :href="t.href" :title="plainText(t.short)">
-              {{ t.name }}<span class="me-term__stage" aria-hidden="true">{{ t.stage.code }}</span><span class="me-hidden">，回到 {{ t.stage.code }} {{ t.stage.title }}</span>
-            </a>
-            <span v-else class="me-term is-soon" :title="plainText(t.short)">
-              {{ t.name }}<template v-if="t.stage"><span class="me-term__stage" aria-hidden="true">{{ t.stage.code }}</span><span class="me-hidden">，{{ t.stage.code }} {{ t.stage.title }}还在建设中</span></template>
-            </span>
-          </li>
-        </ul>
-        <p v-else class="me-empty">
-          <template v-if="loaded">还没有收集到术语。关卡里第一次出现的新术语卡（NEW TERM），读到就会收进这里。</template>
-        </p>
-        <p class="me-card__note">
-          <template v-if="codexLinked">点一个词，回到第一次学到它的关卡复习。</template><template v-if="codexSoon">虚线框的词，那一关还在建设中。</template>收齐一个区域的新术语，拿「图鉴收集家」徽章：{{ zoneTerms }}。
-        </p>
-      </section>
+    <section class="me-card" :aria-labelledby="`${uid}-codex`">
+      <div class="me-card__head">
+        <h2 :id="`${uid}-codex`">图鉴</h2>
+        <span class="me-count">{{ show(codex.length) }} / {{ TERM_TOTAL }}</span>
+      </div>
+      <ul v-if="codex.length" class="me-terms">
+        <li v-for="t in codex" :key="t.key">
+          <a v-if="t.href && t.stage" class="me-term" :href="t.href" :title="plainText(t.short)">
+            {{ t.name }}<span class="me-term__stage" aria-hidden="true">{{ t.stage.code }}</span><span class="me-hidden">，回到 {{ t.stage.code }} {{ t.stage.title }}</span>
+          </a>
+          <span v-else class="me-term is-soon" :title="plainText(t.short)">
+            {{ t.name }}<template v-if="t.stage"><span class="me-term__stage" aria-hidden="true">{{ t.stage.code }}</span><span class="me-hidden">，{{ t.stage.code }} {{ t.stage.title }}还在建设中</span></template>
+          </span>
+        </li>
+      </ul>
+      <p v-else class="me-empty">
+        <template v-if="loaded">还没有收集到术语。关卡里第一次出现的新术语卡（NEW TERM），读到就会收进这里。</template>
+      </p>
+      <p class="me-card__note">
+        <template v-if="codexLinked">点一个词，回到第一次学到它的关卡复习。</template><template v-if="codexSoon">虚线框的词，那一关还在建设中。</template>收齐一个区域的新术语，拿「图鉴收集家」徽章：{{ zoneTerms }}。
+      </p>
+    </section>
 
-      <section :id="`${uid}-save`" class="me-card" :aria-labelledby="`${uid}-save-title`" tabindex="-1">
-        <h2 :id="`${uid}-save-title`">存档与换设备</h2>
-        <ul class="me-lines">
-          <li v-for="line in saveLines" :key="line.text" class="me-line" :class="`is-${line.tone}`">
-            <span class="me-dot" aria-hidden="true" /><span>{{ line.text }}</span>
-          </li>
-        </ul>
+    <section :id="`${uid}-save`" class="me-card" :aria-labelledby="`${uid}-save-title`" tabindex="-1">
+      <h2 :id="`${uid}-save-title`">存档与换设备</h2>
+      <ul class="me-lines">
+        <li v-for="line in saveLines" :key="line.text" class="me-line" :class="`is-${line.tone}`">
+          <span class="me-dot" aria-hidden="true" /><span>{{ line.text }}</span>
+        </li>
+      </ul>
 
+      <div class="me-actions">
+        <button type="button" class="me-btn is-primary" :disabled="!loaded" @click="exportFile">导出存档文件</button>
+        <button type="button" class="me-btn" :disabled="!loaded" @click="copyCode">复制存档码</button>
+        <button
+          ref="importBtn"
+          type="button"
+          class="me-btn"
+          :disabled="!loaded"
+          :aria-expanded="importOpen"
+          :aria-controls="importOpen ? `${uid}-import` : undefined"
+          @click="toggleImport"
+        >
+          导入存档
+        </button>
+      </div>
+      <p class="me-msg" role="status">{{ saveMsg }}</p>
+      <textarea
+        v-if="manualCode"
+        ref="manualEl"
+        class="me-code"
+        readonly
+        rows="3"
+        aria-label="存档码"
+        :value="manualCode"
+        @focus="($event.target as HTMLTextAreaElement).select()"
+      />
+
+      <div v-if="importOpen" :id="`${uid}-import`" class="me-import">
+        <p class="me-import__lead">选一个存档文件，或者粘贴存档码。写入之前，会先列出存档里有什么。</p>
         <div class="me-actions">
-          <button type="button" class="me-btn is-primary" :disabled="!loaded" @click="exportFile">导出存档文件</button>
-          <button type="button" class="me-btn" :disabled="!loaded" @click="copyCode">复制存档码</button>
-          <button
-            ref="importBtn"
-            type="button"
-            class="me-btn"
-            :disabled="!loaded"
-            :aria-expanded="importOpen"
-            :aria-controls="importOpen ? `${uid}-import` : undefined"
-            @click="toggleImport"
-          >
-            导入存档
-          </button>
+          <button type="button" class="me-btn" @click="fileInput?.click()">选择存档文件</button>
+          <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onFile" />
         </div>
-        <p class="me-msg" role="status">{{ saveMsg }}</p>
+        <label class="me-import__label" :for="`${uid}-code`">或者粘贴存档码</label>
         <textarea
-          v-if="manualCode"
-          ref="manualEl"
+          :id="`${uid}-code`"
+          ref="codeEl"
+          v-model="codeText"
           class="me-code"
-          readonly
           rows="3"
-          aria-label="存档码"
-          :value="manualCode"
-          @focus="($event.target as HTMLTextAreaElement).select()"
+          spellcheck="false"
+          autocomplete="off"
         />
+        <div class="me-actions">
+          <button type="button" class="me-btn" :disabled="!codeText.trim()" @click="inspect(codeText)">检查存档码</button>
+        </div>
+        <p v-if="importError" class="me-import__error" role="alert">{{ importError }}</p>
 
-        <div v-if="importOpen" :id="`${uid}-import`" class="me-import">
-          <p class="me-import__lead">选一个存档文件，或者粘贴存档码。写入之前，会先列出存档里有什么。</p>
+        <div
+          v-if="pending"
+          class="me-confirm"
+          role="group"
+          :aria-labelledby="`${uid}-import-title`"
+          @keydown.escape="cancelImport"
+        >
+          <p :id="`${uid}-import-title`" ref="confirmEl" class="me-confirm__title" tabindex="-1">
+            这份存档是 {{ dateText(pending.exportedAt) }} 导出的，要用它覆盖这台设备上的进度吗？
+          </p>
+          <table class="me-compare">
+            <thead>
+              <tr>
+                <th scope="col"><span class="me-hidden">项目</span></th>
+                <th scope="col">这份存档</th>
+                <th scope="col">这台设备现在</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in COMPARE" :key="row.key">
+                <th scope="row">{{ row.label }}</th>
+                <td>{{ row.pre }}{{ pending.summary[row.key] }}{{ row.post }}</td>
+                <td>{{ row.pre }}{{ summary[row.key] }}{{ row.post }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="me-confirm__warn">{{ pending.warning }}</p>
           <div class="me-actions">
-            <button type="button" class="me-btn" @click="fileInput?.click()">选择存档文件</button>
-            <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onFile" />
-          </div>
-          <label class="me-import__label" :for="`${uid}-code`">或者粘贴存档码</label>
-          <textarea
-            :id="`${uid}-code`"
-            ref="codeEl"
-            v-model="codeText"
-            class="me-code"
-            rows="3"
-            spellcheck="false"
-            autocomplete="off"
-          />
-          <div class="me-actions">
-            <button type="button" class="me-btn" :disabled="!codeText.trim()" @click="inspect(codeText)">检查存档码</button>
-          </div>
-          <p v-if="importError" class="me-import__error" role="alert">{{ importError }}</p>
-
-          <div
-            v-if="pending"
-            class="me-confirm"
-            role="group"
-            :aria-labelledby="`${uid}-import-title`"
-            @keydown.escape="cancelImport"
-          >
-            <p :id="`${uid}-import-title`" ref="confirmEl" class="me-confirm__title" tabindex="-1">
-              这份存档是 {{ dateText(pending.exportedAt) }} 导出的，要用它覆盖这台设备上的进度吗？
-            </p>
-            <table class="me-compare">
-              <thead>
-                <tr>
-                  <th scope="col"><span class="me-hidden">项目</span></th>
-                  <th scope="col">这份存档</th>
-                  <th scope="col">这台设备现在</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in COMPARE" :key="row.key">
-                  <th scope="row">{{ row.label }}</th>
-                  <td>{{ row.pre }}{{ pending.summary[row.key] }}{{ row.post }}</td>
-                  <td>{{ row.pre }}{{ summary[row.key] }}{{ row.post }}</td>
-                </tr>
-              </tbody>
-            </table>
-            <p class="me-confirm__warn">{{ pending.warning }}</p>
-            <div class="me-actions">
-              <button type="button" class="me-btn is-primary" @click="confirmImport">覆盖并导入</button>
-              <button type="button" class="me-btn" @click="cancelImport">取消</button>
-            </div>
+            <button type="button" class="me-btn is-primary" @click="confirmImport">覆盖并导入</button>
+            <button type="button" class="me-btn" @click="cancelImport">取消</button>
           </div>
         </div>
+      </div>
 
-        <p class="me-card__note">存档里有经验值、星、徽章、图鉴、GPU 卡片和设置。挑战里写到一半的代码只留在这台设备上，不进存档。</p>
-      </section>
-    </div>
+      <p class="me-card__note">存档里有经验值、星、徽章、图鉴、GPU 卡片和设置。挑战里写到一半的代码、小核的 Key 和聊天只留在这台设备上，不进存档。</p>
+    </section>
 
     <section class="me-card" :aria-labelledby="`${uid}-settings`">
       <h2 :id="`${uid}-settings`">设置</h2>
@@ -510,7 +522,7 @@ async function confirmClear() {
         <li class="me-setting">
           <div class="me-setting__text">
             <p class="me-setting__name">清空进度</p>
-            <p class="me-setting__desc">删掉这台设备上的经验值、星、徽章、图鉴和挑战草稿，从头开始。上面的设置和「我的 GPU 卡片」留着。</p>
+            <p class="me-setting__desc">删掉这台设备上的经验值、星、徽章、图鉴和挑战草稿，从头开始。上面的设置、「我的 GPU 卡片」、小核的 Key 和聊天留着。</p>
           </div>
           <button
             ref="clearBtn"
@@ -966,13 +978,22 @@ async function confirmClear() {
   font-size: 12px;
 }
 
-/* ---------- 图鉴和存档：桌面并排，窄屏上下排 ---------- */
+/* ---------- 小核陪学：里面的样式在 companion/companion.css ---------- */
 
-.me-pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  gap: 20px;
+.me-companion {
+  background:
+    radial-gradient(460px 260px at 0 0, color-mix(in srgb, var(--hg-light-1) 20%, transparent), transparent),
+    radial-gradient(420px 220px at 100% 100%, color-mix(in srgb, var(--hg-light-2) 14%, transparent), transparent),
+    var(--hg-surface);
+  scroll-margin-top: 80px;
 }
+
+/* 还没下载好时先占着差不多的高度，下面的卡片不会跳一大截 */
+.me-companion.is-waiting {
+  min-height: 330px;
+}
+
+/* ---------- 图鉴和存档 ---------- */
 
 .me-terms {
   display: flex;

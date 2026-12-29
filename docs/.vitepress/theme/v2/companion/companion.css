@@ -1,0 +1,1613 @@
+/*
+ * 陪学的小核：角落里的小核、浮窗、缩成的一条、走到页面上的小核和圈、「问小核」，和「我的成长」里它的那张卡片。
+ * 除了那张卡片，全部浮在页面上面（fixed / absolute），不占正文的位置；类名都以 .hg-cp 开头，颜色只用 tokens.css。
+ */
+
+.hg-cp {
+  color: var(--hg-ink);
+  font-family: var(--hg-font-body);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.hg-cp :is(p, h3, h4, ul, ol, blockquote, fieldset, legend) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.hg-cp button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+/* 长得像按钮、像一行的链接：「我的成长」的正文样式给链接加了颜色和下划线，这里去掉 */
+.hg-cp a:where(.hg-cp__main, .hg-cp__chip, .hg-cp__icon, .hg-cp__demo, .hg-cp__more, .hg-cp__chat > a, h4 > a) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.hg-cp :is(button, a, summary):focus-visible,
+.hg-cp label:has(input:is([type='radio'], [type='checkbox']):focus-visible) {
+  outline: 2px solid var(--hg-accent-ink);
+  outline-offset: 2px;
+}
+
+.hg-cp code {
+  padding: 1px 5px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-tag);
+  background: var(--hg-surface-2);
+  font-family: var(--hg-font-mono);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 角落里的小核 ---------- */
+
+.hg-cp .hg-cp__corner {
+  position: fixed;
+  right: 22px;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 22px;
+  transition: transform var(--motion-fast) var(--motion-ease-out-back);
+}
+
+.hg-cp .hg-cp__corner:hover {
+  transform: translateY(-3px);
+}
+
+.hg-cp__label {
+  margin-top: -7px;
+  padding: 1px 11px 2px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-surface);
+  box-shadow: var(--hg-shadow);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hg-cp__corner:hover .hg-cp__label {
+  border-color: var(--hg-accent);
+  color: var(--hg-accent-ink);
+}
+
+.hg-cp__corner.is-asleep .hg-cp__label {
+  color: var(--hg-ink-2);
+}
+
+/* 两边没有空白的窄屏幕：只从屏幕右边探出半个身子，不挡正文；有话说时才整个出来。 */
+@media (max-width: 1080px) {
+  .hg-cp .hg-cp__corner {
+    right: 0;
+    bottom: 104px;
+  }
+
+  .hg-cp:not(.is-plain) .hg-cp__corner:not(.is-calling) {
+    transform: translateX(48%);
+  }
+
+  .hg-cp:not(.is-plain) .hg-cp__corner .hg-cp__label {
+    display: none;
+  }
+
+  .hg-cp.is-plain .hg-cp__corner {
+    right: 10px;
+    bottom: 18px;
+  }
+}
+
+/* ---------- 说话的气泡 ---------- */
+
+.hg-cp .hg-cp__bubble {
+  position: absolute;
+  right: -4px;
+  bottom: calc(100% + 7px);
+  width: max-content;
+  max-width: 166px;
+  padding: 7px 12px 8px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: 14px;
+  background: var(--hg-surface);
+  box-shadow: var(--hg-shadow);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-wrap: balance;
+  animation: hg-cp-pop var(--motion-base) var(--motion-ease-out-back) both;
+}
+
+.hg-cp__bubble::after {
+  content: '';
+  position: absolute;
+  right: 32px;
+  bottom: -5.5px;
+  width: 9px;
+  height: 9px;
+  border-right: var(--hg-border-width) solid var(--hg-border-strong);
+  border-bottom: var(--hg-border-width) solid var(--hg-border-strong);
+  background: var(--hg-surface);
+  transform: rotate(45deg);
+}
+
+/* ---------- 走到页面上的小核和圈 ---------- */
+
+.hg-cp__walker {
+  position: absolute;
+  z-index: 13;
+  width: 72px;
+  height: 72px;
+  margin: -72px 0 0 -36px;
+  pointer-events: none;
+}
+
+.hg-cp__walker .hg-mascot__eyes {
+  translate: 2.5px 0;
+}
+
+/* 层级比正文里最高的（6）高，比吸顶的顶栏（20）低 */
+.hg-cp__ring {
+  position: absolute;
+  z-index: 12;
+  border: 2px solid var(--hg-accent);
+  border-radius: calc(var(--hg-radius-card) + 5px);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--hg-accent) 16%, transparent);
+  pointer-events: none;
+  animation: hg-cp-ring 1.1s var(--motion-ease-out) 2 both;
+  transition: left var(--motion-base) var(--motion-ease-in-out), top var(--motion-base) var(--motion-ease-in-out), width var(--motion-base) var(--motion-ease-in-out), height var(--motion-base) var(--motion-ease-in-out);
+}
+
+/* 小核没地方站时，那句话挂在圈的左上角 */
+.hg-cp__tag {
+  position: absolute;
+  top: -15px;
+  left: 16px;
+  max-width: calc(100% - 32px);
+  padding: 2px 12px 3px;
+  border: var(--hg-border-width) solid var(--hg-accent);
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-surface);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- 选中文字时的「问小核」 ---------- */
+
+.hg-cp .hg-cp__pill {
+  position: absolute;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px 5px 8px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-surface);
+  box-shadow: var(--hg-shadow-float);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: hg-cp-fade var(--motion-fast) var(--motion-ease-out) both;
+}
+
+.hg-cp .hg-cp__pill:hover {
+  border-color: var(--hg-accent);
+  color: var(--hg-accent-ink);
+}
+
+/* ---------- 小窗 ---------- */
+
+.hg-cp__panel {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  height: min(var(--tall), calc(100dvh - var(--low) - 44px));
+  outline: 0;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: 20px;
+  background:
+    radial-gradient(130% 128px at 10% 0, color-mix(in srgb, var(--hg-light-1) 22%, transparent), transparent),
+    var(--hg-surface);
+  box-shadow: var(--hg-shadow-float);
+  transform-origin: 100% 100%;
+  animation: hg-cp-in var(--motion-base) var(--motion-ease-out) both;
+  transition: height var(--motion-base) var(--motion-ease-out);
+}
+
+.hg-cp__panel.is-dragging {
+  transition: none;
+}
+
+.hg-cp__grip {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.hg-cp__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 50px;
+  padding: 8px 10px 2px 92px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: padding var(--motion-base) var(--motion-ease-out);
+}
+
+.hg-cp__head:active {
+  cursor: grabbing;
+}
+
+/* 小核坐在小窗的左上角，头探出去一截；它走开时名字往左挪，占上它的位子。 */
+.hg-cp__seat {
+  position: absolute;
+  top: -22px;
+  left: 18px;
+  width: 64px;
+  height: 64px;
+}
+
+.hg-cp__head.is-away,
+.is-plain .hg-cp__head {
+  padding-left: 18px;
+}
+
+.hg-cp .hg-cp__name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.hg-cp__name strong {
+  font-family: var(--hg-font-display);
+  font-size: 15.5px;
+}
+
+.hg-cp__name span {
+  overflow: hidden;
+  color: var(--hg-ink-3);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hg-cp .hg-cp__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--hg-radius-control);
+  color: var(--hg-ink-2);
+}
+
+.hg-cp .hg-cp__icon:hover,
+.hg-cp .hg-cp__icon[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--hg-ink) 7%, transparent);
+  color: var(--hg-ink);
+}
+
+.hg-cp__rail {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 18px 8px;
+  color: var(--hg-ink-3);
+  font-family: var(--hg-font-mono);
+  font-size: 11.5px;
+}
+
+.hg-cp__rail i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--hg-border);
+}
+
+.hg-cp__rail i.is-past {
+  background: color-mix(in srgb, var(--hg-accent) 55%, var(--hg-border));
+}
+
+.hg-cp__rail i.is-now {
+  background: var(--hg-accent);
+}
+
+.hg-cp__rail span {
+  margin-left: 6px;
+}
+
+.hg-cp__body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 18px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hg-border-strong) transparent;
+  /* 滚上去的字在标题栏下面淡出 */
+  mask-image: linear-gradient(transparent, #000 12px);
+}
+
+/* 第一项的上边距也算进高度，窗口才量得准 */
+.hg-cp__inner {
+  display: flow-root;
+}
+
+/* ---------- 还没聊：能做的几件事 ---------- */
+
+.hg-cp__hello h3 {
+  margin: 6px 0 12px;
+  font-family: var(--hg-font-display);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.hg-cp__hello h4 {
+  display: flex;
+  justify-content: space-between;
+  margin: 18px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hg-ink-2);
+}
+
+.hg-cp .hg-cp__hello h4 button {
+  color: var(--hg-accent-ink);
+  font-weight: 500;
+}
+
+/* 还没接上大模型：一句话、一个去处、一段示例 */
+.hg-cp__hello > p:not([class]) {
+  margin: -5px 0 14px;
+  color: var(--hg-ink-2);
+}
+
+.hg-cp__hello > .hg-cp__main {
+  width: 100%;
+}
+
+.hg-cp .hg-cp__hello > .hg-cp__demo {
+  margin: 10px 0 4px;
+}
+
+/* ---------- 聊过的：一段一行 ---------- */
+
+.hg-cp__chat {
+  display: flex;
+  align-items: center;
+  margin: 0 -8px;
+  border-radius: var(--hg-radius-control);
+}
+
+.hg-cp__chat:hover,
+.hg-cp__chat:focus-within {
+  background: color-mix(in srgb, var(--hg-ink) 5%, transparent);
+}
+
+.hg-cp__chat.is-on {
+  background: var(--hg-accent-soft);
+}
+
+.hg-cp .hg-cp__chat > :first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px 7px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.hg-cp__chat svg {
+  flex: none;
+  color: var(--hg-accent-ink);
+}
+
+.hg-cp__chat strong {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hg-cp__chat.is-on strong {
+  font-weight: 650;
+}
+
+.hg-cp__chat time {
+  flex: none;
+  color: var(--hg-ink-3);
+  font-size: 12px;
+}
+
+.hg-cp .hg-cp__chat .hg-cp__icon {
+  width: 26px;
+  height: 26px;
+  margin-right: 5px;
+}
+
+.hg-cp__chat .hg-cp__icon svg {
+  color: var(--hg-ink-3);
+}
+
+/* 能用鼠标指的地方，叉只在指到这一行时出来，名字可以写长一点 */
+@media (hover: hover) {
+  .hg-cp__chat:not(:hover, :focus-within) .hg-cp__icon {
+    display: none;
+  }
+}
+
+.hg-cp .hg-cp__sure {
+  flex: none;
+  margin-right: 5px;
+  padding: 1px 10px 2px;
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-error-soft);
+  color: var(--hg-error-ink);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.hg-cp__past h3 {
+  margin: 6px 0 8px;
+  font-family: var(--hg-font-display);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.hg-cp .hg-cp__more {
+  display: inline-block;
+  padding: 5px 0 2px;
+  color: var(--hg-accent-ink);
+  font-size: 13px;
+}
+
+.hg-cp .hg-cp__more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hg-cp__starters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.hg-cp .hg-cp__starters button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  align-content: start;
+  gap: 1px 7px;
+  min-width: 0;
+  padding: 11px 12px 12px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: 14px;
+  background: var(--hg-surface);
+  box-shadow: var(--hg-shadow);
+  transition: transform var(--motion-fast) var(--motion-ease-out), border-color var(--motion-fast) var(--motion-ease-out);
+}
+
+.hg-cp .hg-cp__starters button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.hg-cp .hg-cp__starters button:hover {
+  border-color: var(--hg-accent);
+  transform: translateY(-2px);
+}
+
+.hg-cp__starters svg {
+  color: var(--hg-accent-ink);
+}
+
+.hg-cp__starters strong {
+  font-weight: 650;
+}
+
+.hg-cp__starters span {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--hg-ink-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.hg-cp .hg-cp__weak {
+  display: flex;
+  align-items: center;
+}
+
+.hg-cp .hg-cp__weak > button:first-child {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.hg-cp .hg-cp__weak > button:first-child:hover {
+  color: var(--hg-accent-ink);
+}
+
+.hg-cp__weak b {
+  margin-left: auto;
+  color: var(--hg-ink-3);
+  font-family: var(--hg-font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* ---------- 聊天 ---------- */
+
+.hg-cp__me {
+  width: fit-content;
+  max-width: 88%;
+  margin: 16px 0 12px auto;
+  padding: 8px 14px 9px;
+  border: var(--hg-border-width) solid color-mix(in srgb, var(--hg-accent) 26%, var(--hg-border));
+  border-radius: 16px 16px 5px 16px;
+  background: var(--hg-accent-soft);
+  overflow-wrap: anywhere;
+}
+
+.hg-cp__me p {
+  white-space: pre-wrap;
+}
+
+.hg-cp .hg-cp__quote {
+  display: -webkit-box;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 5px;
+  padding: 3px 9px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--hg-ink) 6%, transparent);
+  color: var(--hg-ink-2);
+  font-size: 13px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.hg-cp .hg-cp__quote code {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.hg-cp__it {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 6px;
+}
+
+.hg-cp__say {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.hg-cp__say :is(p, ul, ol, pre) + :is(p, ul, ol, pre) {
+  margin-top: 8px;
+}
+
+.hg-cp .hg-cp__say :is(ul, ol) {
+  padding-left: 20px;
+}
+
+.hg-cp__say ul {
+  list-style: disc;
+}
+
+.hg-cp__say ol {
+  list-style: decimal;
+}
+
+.hg-cp__say a {
+  color: var(--hg-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hg-cp__say pre {
+  margin: 0;
+  padding: 11px 14px;
+  overflow-x: auto;
+  border-radius: 12px;
+  background: var(--hg-code-bg);
+}
+
+.hg-cp__say pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hg-code-ink);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: normal;
+}
+
+.hg-cp__say .katex-display {
+  margin: 8px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* 做过的事：一行一件，点了再去看 */
+.hg-cp .hg-cp__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 3px 12px 4px 9px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-surface-2);
+  color: var(--hg-ink-2);
+  font-size: 13px;
+}
+
+.hg-cp__step > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hg-cp .hg-cp__step code {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.hg-cp__step svg {
+  flex: none;
+  color: var(--hg-accent-ink);
+}
+
+.hg-cp button.hg-cp__step:hover {
+  border-color: var(--hg-accent);
+  color: var(--hg-ink);
+}
+
+.hg-cp__step.is-running svg {
+  animation: hg-cp-turn 0.8s var(--motion-ease-in-out) infinite alternate;
+}
+
+/* 题 */
+.hg-cp__quiz {
+  width: 100%;
+  padding: 13px 14px 14px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: 16px;
+  background: var(--hg-surface-2);
+}
+
+.hg-cp__ask {
+  font-weight: 650;
+}
+
+.hg-cp__quiz ul {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+  list-style: none;
+}
+
+.hg-cp .hg-cp__option {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 12px 8px 9px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: 11px;
+  background: var(--hg-surface);
+}
+
+.hg-cp .hg-cp__option:not([aria-disabled='true']):hover {
+  border-color: var(--hg-accent);
+}
+
+.hg-cp .hg-cp__option[aria-disabled='true'] {
+  cursor: default;
+}
+
+.hg-cp__option small {
+  display: block;
+  margin-top: 2px;
+  color: var(--hg-ink-2);
+  font-size: 13px;
+}
+
+.hg-cp__letter {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--hg-ink) 7%, transparent);
+  color: var(--hg-ink-2);
+  font-family: var(--hg-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hg-cp__option.is-right {
+  border-color: var(--hg-right);
+  background: var(--hg-right-soft);
+}
+
+.hg-cp__option.is-right .hg-cp__letter {
+  background: var(--hg-right);
+  color: var(--hg-on-right);
+}
+
+.hg-cp__option.is-wrong {
+  border-color: var(--hg-error);
+  background: var(--hg-error-soft);
+}
+
+.hg-cp__option.is-wrong .hg-cp__letter {
+  background: var(--hg-error);
+  color: var(--hg-surface);
+}
+
+.hg-cp .hg-cp__skipped {
+  margin-top: 8px;
+  color: var(--hg-ink-3);
+  font-size: 13px;
+}
+
+/* 出了问题 */
+.hg-cp__problem {
+  width: 100%;
+  padding: 10px 14px 12px;
+  border: var(--hg-border-width) solid color-mix(in srgb, var(--hg-amber) 50%, var(--hg-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--hg-amber) 8%, var(--hg-surface));
+  font-size: 13.5px;
+}
+
+.hg-cp__problem strong {
+  display: block;
+  font-size: 14.5px;
+}
+
+.hg-cp__problem summary,
+.hg-cp__fine summary {
+  color: var(--hg-ink-2);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.hg-cp__problem code {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hg-ink-2);
+}
+
+.hg-cp .hg-cp__acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.hg-cp__dots {
+  display: flex;
+  gap: 5px;
+  height: 24px;
+  align-items: center;
+}
+
+.hg-cp__dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hg-accent);
+  animation: hg-cp-dot 1.1s var(--motion-ease-in-out) infinite;
+}
+
+.hg-cp__dots i:nth-child(2) { animation-delay: 0.16s; }
+.hg-cp__dots i:nth-child(3) { animation-delay: 0.32s; }
+
+.hg-cp .hg-cp__fine {
+  margin-top: 12px;
+  color: var(--hg-ink-2);
+  font-size: 12.5px;
+}
+
+.hg-cp__fine p {
+  margin-top: 6px;
+}
+
+/* ---------- 底部：快捷和输入 ---------- */
+
+.hg-cp__foot {
+  padding: 4px 12px 12px;
+}
+
+.hg-cp .hg-cp__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 4px 4px 9px;
+}
+
+.hg-cp .hg-cp__chip {
+  display: inline-block;
+  padding: 3px 13px 4px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: var(--hg-radius-pill);
+  background: var(--hg-surface);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.hg-cp .hg-cp__chip:hover {
+  border-color: var(--hg-accent);
+  color: var(--hg-accent-ink);
+}
+
+.hg-cp .hg-cp__chip.is-main {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent-ink);
+}
+
+.hg-cp__box {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0 6px;
+  padding: 5px 5px 5px 14px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: 16px;
+  background: var(--hg-surface);
+}
+
+.hg-cp__box:focus-within {
+  border-color: var(--hg-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hg-accent) 16%, transparent);
+}
+
+.hg-cp__box .hg-cp__quote {
+  grid-column: 1 / -1;
+  margin: 4px 0 2px -5px;
+  padding-right: 34px;
+}
+
+.hg-cp .hg-cp__quote .hg-cp__icon {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  width: 26px;
+  height: 26px;
+}
+
+.hg-cp__box textarea {
+  max-height: 132px;
+  padding: 6px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  resize: none;
+}
+
+.hg-cp__box textarea::placeholder {
+  color: var(--hg-ink-3);
+}
+
+.hg-cp .hg-cp__send {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--hg-ink);
+  color: var(--hg-surface);
+}
+
+.hg-cp .hg-cp__send:disabled {
+  background: color-mix(in srgb, var(--hg-ink) 12%, transparent);
+  color: var(--hg-ink-3);
+  cursor: default;
+}
+
+/* ---------- 示例 ---------- */
+
+.hg-cp .hg-cp__demo {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  margin: 6px 0 16px;
+  padding: 10px 14px 11px;
+  border: var(--hg-border-width) solid color-mix(in srgb, var(--hg-accent) 40%, var(--hg-border));
+  border-radius: 14px;
+  background: var(--hg-accent-soft);
+}
+
+.hg-cp .hg-cp__demo:hover {
+  border-color: var(--hg-accent);
+}
+
+.hg-cp__demo svg {
+  flex: none;
+  color: var(--hg-accent-ink);
+}
+
+.hg-cp__demo span {
+  color: var(--hg-ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.hg-cp__demo strong {
+  display: block;
+  color: var(--hg-ink);
+  font-size: 14.5px;
+}
+
+/* ---------- 接上大模型的表单 ---------- */
+
+.hg-cp__setup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.hg-cp__setup h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 15.5px;
+  font-weight: 650;
+}
+
+/* Key 和模型并排；自己加的一家：名称窄，地址宽 */
+.hg-cp__cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px 18px;
+}
+
+.hg-cp__cols.is-own {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 9fr) minmax(0, 9fr);
+}
+
+.hg-cp .hg-cp__setup h3 button {
+  color: var(--hg-accent-ink);
+  font-family: var(--hg-font-body);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hg-cp .hg-cp__setup h3 button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hg-cp__vendors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 6px;
+}
+
+.hg-cp__group {
+  flex: 1 0 100%;
+  color: var(--hg-ink-3);
+  font-size: 12.5px;
+}
+
+.hg-cp .hg-cp__vendor {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 10px 4px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: 10px;
+  background: var(--hg-surface);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hg-cp__vendor:hover {
+  border-color: var(--hg-accent);
+}
+
+.hg-cp__vendor.is-on {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent-ink);
+  box-shadow: inset 0 0 0 1px var(--hg-accent);
+}
+
+.hg-cp .hg-cp__vendor.is-more:not(.is-on) {
+  border-style: dashed;
+  color: var(--hg-ink-2);
+  font-weight: 500;
+}
+
+.hg-cp__vendor input,
+.hg-cp__wires input,
+.hg-cp__models input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hg-cp__field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.hg-cp__field > span,
+.hg-cp__field legend {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hg-cp__field > span {
+  margin-bottom: 0;
+}
+
+.hg-cp .hg-cp__field span button {
+  color: var(--hg-ink-2);
+  font-weight: 500;
+}
+
+.hg-cp .hg-cp__field span button:hover {
+  color: var(--hg-error-ink);
+}
+
+.hg-cp__field a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--hg-accent-ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.hg-cp__field a:hover {
+  text-decoration: underline;
+}
+
+.hg-cp__field input:not([hidden], [type='radio']) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 13px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: 12px;
+  background: var(--hg-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.hg-cp__field input[type='password']:not(:placeholder-shown) {
+  font-family: system-ui, sans-serif;
+  letter-spacing: 1px;
+}
+
+.hg-cp__field input:focus {
+  border-color: var(--hg-accent);
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hg-accent) 16%, transparent);
+}
+
+.hg-cp__field input[aria-invalid='true'] {
+  border-color: var(--hg-error);
+}
+
+.hg-cp__field em {
+  color: var(--hg-error-ink);
+  font-size: 13px;
+  font-style: normal;
+}
+
+.hg-cp .hg-cp__note {
+  color: var(--hg-ink-2);
+  font-size: 13px;
+}
+
+.hg-cp__wires {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--hg-ink) 6%, transparent);
+}
+
+.hg-cp__wires label {
+  position: relative;
+  flex: 1 1 auto;
+  padding: 5px 6px 6px;
+  border-radius: 9px;
+  color: var(--hg-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hg-cp__wires label:hover {
+  color: var(--hg-ink);
+}
+
+.hg-cp__wires label.is-on {
+  background: var(--hg-surface);
+  color: var(--hg-accent-ink);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--hg-ink) 18%, transparent);
+}
+
+/* 模型：框和「获取模型」连成一个 */
+.hg-cp__row {
+  display: flex;
+  gap: 8px;
+}
+
+.hg-cp__row input {
+  flex: 1;
+}
+
+.hg-cp .hg-cp__row button {
+  flex: none;
+  padding: 0 14px;
+  border: var(--hg-border-width) solid var(--hg-accent);
+  border-radius: 12px;
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent-ink);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.hg-cp .hg-cp__row button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--hg-accent) 22%, var(--hg-surface));
+}
+
+.hg-cp .hg-cp__row button:disabled {
+  cursor: progress;
+}
+
+.hg-cp__models {
+  max-height: 176px;
+  overflow-y: auto;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: 12px;
+  background: var(--hg-surface-2);
+  scrollbar-width: thin;
+}
+
+.hg-cp__models label {
+  display: block;
+  position: relative;
+  padding: 5px 13px;
+  overflow-wrap: anywhere;
+  font-family: var(--hg-font-mono);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.hg-cp__models label:hover {
+  background: color-mix(in srgb, var(--hg-ink) 5%, transparent);
+}
+
+.hg-cp__models label.is-on {
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent-ink);
+  font-weight: 700;
+}
+
+.hg-cp .hg-cp__models p {
+  padding: 8px 13px;
+  color: var(--hg-ink-2);
+  font-size: 13px;
+}
+
+.hg-cp .hg-cp__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.hg-cp .hg-cp__setup > .hg-cp__fine {
+  margin-top: 0;
+}
+
+.hg-cp__keep {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: 6px;
+  border-radius: var(--hg-radius-tag);
+  color: var(--hg-ink-2);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.hg-cp__keep input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--hg-accent-ink);
+}
+
+.hg-cp .hg-cp__main {
+  display: inline-grid;
+  place-items: center;
+  min-height: 42px;
+  padding: 0 24px;
+  border-radius: 12px;
+  background: var(--hg-ink);
+  color: var(--hg-surface);
+  font-weight: 650;
+}
+
+.hg-cp__foot .hg-cp__main {
+  display: grid;
+}
+
+.hg-cp .hg-cp__main:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.hg-cp .hg-cp__go .hg-cp__chip {
+  padding: 8px 16px 9px;
+  border-radius: 12px;
+}
+
+/* ---------- 「我的成长」里的小核 ---------- */
+
+.hg-cp__home {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* 小核在左，它的事在右；睡着时陪着表单，醒了就在旁边说话 */
+.hg-cp__desk {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 26px;
+}
+
+.is-plain .hg-cp__desk {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.hg-cp__on {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.hg-cp .hg-cp__hi {
+  position: relative;
+  max-width: 100%;
+  padding: 7px 15px 8px;
+  border: var(--hg-border-width) solid var(--hg-border-strong);
+  border-radius: 14px;
+  background: var(--hg-surface);
+  box-shadow: var(--hg-shadow);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hg-cp__hi::before {
+  content: '';
+  position: absolute;
+  top: 15px;
+  left: -5.5px;
+  width: 9px;
+  height: 9px;
+  border-bottom: var(--hg-border-width) solid var(--hg-border-strong);
+  border-left: var(--hg-border-width) solid var(--hg-border-strong);
+  background: var(--hg-surface);
+  transform: rotate(45deg);
+}
+
+.is-plain .hg-cp__hi::before {
+  display: none;
+}
+
+.hg-cp .hg-cp__plug {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+  font-size: 15px;
+}
+
+.hg-cp__plug span {
+  color: var(--hg-ink-2);
+  font-size: 13.5px;
+}
+
+.hg-cp__shelf h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+  font-size: 15.5px;
+  font-weight: 650;
+}
+
+.hg-cp__shelf h3 small {
+  margin-right: auto;
+  color: var(--hg-ink-2);
+  font-family: var(--hg-font-body);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.hg-cp .hg-cp__shelf h3 button {
+  color: var(--hg-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hg-cp .hg-cp__shelf h3 .hg-cp__sure {
+  margin: 0;
+  color: var(--hg-error-ink);
+}
+
+/* 一页一张小卡片：只聊过一页时占满一行，多了自己排成两列、三列 */
+.hg-cp__pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+}
+
+.hg-cp__page {
+  min-width: 0;
+  padding: 10px 16px 9px;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: 14px;
+  background: var(--hg-surface);
+}
+
+.hg-cp__page h4 {
+  margin-bottom: 3px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hg-cp__page h4 a:hover {
+  color: var(--hg-accent-ink);
+}
+
+.hg-cp__page h4 b {
+  margin-right: 7px;
+  color: var(--hg-accent-ink);
+  font-family: var(--hg-font-mono);
+  font-size: 12.5px;
+}
+
+/* ---------- 缩成一条 ---------- */
+
+.hg-cp__mini {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  min-height: 62px;
+  padding: 6px 7px 6px 0;
+  border: var(--hg-border-width) solid var(--hg-border);
+  border-radius: 18px;
+  background: var(--hg-surface);
+  box-shadow: var(--hg-shadow-float);
+  animation: hg-cp-in var(--motion-base) var(--motion-ease-out) both;
+}
+
+.hg-cp .hg-cp__minitext {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 2px 4px 2px 12px;
+}
+
+.hg-cp__miniseat {
+  flex: none;
+  width: 46px;
+  height: 46px;
+}
+
+.hg-cp__latest {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* ---------- 手机：从底部升起来的一张 ---------- */
+
+@media (max-width: 767px) {
+  .hg-cp__panel {
+    right: 0 !important;
+    bottom: var(--kb, 0) !important;
+    left: 0;
+    width: auto !important;
+    height: min(var(--tall), 74dvh, calc(100dvh - var(--kb, 0px) - 40px));
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .hg-cp__grip {
+    display: none;
+  }
+
+  .hg-cp__mini {
+    right: 12px !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    left: 12px;
+    width: auto !important;
+  }
+
+  /* 卡片窄：小核站到标题右边，表单一列 */
+  .hg-cp__home {
+    position: relative;
+  }
+
+  .hg-cp__desk,
+  .hg-cp__cols,
+  .hg-cp__cols.is-own {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 坐在卡片的上边，头探出去一截 */
+  .hg-cp__desk > .hg-mascot {
+    position: absolute;
+    top: -71px;
+    right: 0;
+    scale: 0.54;
+    transform-origin: 100% 0;
+  }
+
+  .hg-cp__desk > .hg-cp__on {
+    align-items: stretch;
+  }
+
+  .hg-cp .hg-cp__hi {
+    align-self: flex-start;
+  }
+
+  .hg-cp__shelf h3 small {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .hg-cp__shelf h3 button {
+    margin-left: auto;
+  }
+
+  .hg-cp__hi::before {
+    display: none;
+  }
+
+  .hg-cp__home .hg-cp__main {
+    flex: 1 1 100%;
+  }
+
+  .hg-cp__keep {
+    margin-left: 0;
+  }
+
+  /* 小于 16px 时 iPhone 点进输入框会把整页放大 */
+  .hg-cp__box textarea,
+  .hg-cp__field input:not([hidden], [type='radio']) {
+    font-size: 16px;
+  }
+}
+
+@media print {
+  .hg-cp {
+    display: none;
+  }
+}
+
+/* ---------- 动效 ---------- */
+
+@keyframes hg-cp-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+}
+
+@keyframes hg-cp-fade {
+  from { opacity: 0; }
+}
+
+@keyframes hg-cp-pop {
+  from { opacity: 0; transform: scale(0.8); }
+}
+
+@keyframes hg-cp-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--hg-accent) 40%, transparent); }
+  100% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--hg-accent) 16%, transparent); }
+}
+
+@keyframes hg-cp-turn {
+  from { transform: rotate(-38deg); }
+  to { transform: rotate(38deg); }
+}
+
+@keyframes hg-cp-dot {
+  0%, 70%, 100% { opacity: 0.3; transform: translateY(0); }
+  35% { opacity: 1; transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hg-cp :is(.hg-cp__panel, .hg-cp__mini, .hg-cp__pill, .hg-cp__bubble, .hg-cp__ring, .hg-cp__head, .hg-cp__corner, .hg-cp__step svg, .hg-cp__dots i) {
+    animation: none;
+    transition: none;
+  }
+}
+
+.hg-cp[data-hg-motion='reduce'] :is(.hg-cp__panel, .hg-cp__mini, .hg-cp__pill, .hg-cp__bubble, .hg-cp__ring, .hg-cp__head, .hg-cp__corner, .hg-cp__step svg, .hg-cp__dots i) {
+  animation: none;
+  transition: none;
+}

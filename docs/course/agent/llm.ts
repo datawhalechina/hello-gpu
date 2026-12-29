@@ -18,6 +18,7 @@ import { MAX_STEPS, runAgent, sameAction, TOOLS, type AgentEnv, type AgentStep, 
 import { rulePolicy } from './rules.ts'
 import { describeConfig, type TuneTask } from './tasks.ts'
 import { validateAction } from './tools.ts'
+import { checkBase, checkKey, isLoopback, providerMessage, shown } from '../llmShared.ts'
 
 export type LlmProvider = 'openai' | 'anthropic'
 
@@ -51,8 +52,6 @@ const ANTHROPIC_VERSION = '2023-06-01'
 const ANTHROPIC_MAX_TOKENS = 1024
 /** 一条想法最多留多少字（和 1-14 的 Python Agent 一样） */
 const MAX_THOUGHT_CHARS = 500
-/** 原话最多留多少字，太长的页面上放不下 */
-const MAX_RAW_CHARS = 2000
 
 // ── 设置：检查、请求地址 ────────────────────────────────────────────────────
 
@@ -68,31 +67,6 @@ export interface SettingsCheck {
   endpoint: string | null
   /** 每个框的问题，按框的先后排 */
   issues: SettingsIssue[]
-}
-
-/** 本机的地址（localhost、127.x.x.x、[::1]）：只有它们可以用 http://（本地代理、本地模型）。 */
-function isLoopback(url: URL): boolean {
-  const host = url.hostname
-  return host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || /^127(\.\d{1,3}){3}$/.test(host)
-}
-
-function checkBase(baseUrl: string, key: string): { url: URL | null; message: string } {
-  const text = baseUrl.trim()
-  if (!text) return { url: null, message: '还没填地址（base URL）：照服务商的文档填。' }
-  if (key && text.includes(key)) return { url: null, message: '地址里出现了 Key：Key 只填在下面的 Key 框里，地址会出现在浏览器的网络记录里。' }
-  let url: URL
-  try {
-    url = new URL(text)
-  } catch {
-    return { url: null, message: '地址要写成完整的网址，以 https:// 开头。' }
-  }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return { url: null, message: '地址要以 https:// 开头。' }
-  if (url.protocol === 'http:' && !isLoopback(url)) {
-    return { url: null, message: '只有本机的地址（localhost、127.0.0.1）可以用 http://；别的地址要用 https://，不然 Key 会不加密地经过网络。' }
-  }
-  if (url.username || url.password) return { url: null, message: '地址里不要写用户名和密码。' }
-  if (text.includes('?') || text.includes('#')) return { url: null, message: '地址不要带 ? 或 # 后面的部分。' }
-  return { url, message: '' }
 }
 
 /**
@@ -118,9 +92,8 @@ export function checkSettings(s: LlmSettings): SettingsCheck {
   if (!model) issues.push({ field: 'model', message: '还没填模型名：照服务商的文档填。' })
   else if (key && model.includes(key)) issues.push({ field: 'model', message: '模型名里出现了 Key：Key 只填在 Key 框里。' })
   else if (/\s/.test(model) || model.length > 200) issues.push({ field: 'model', message: '模型名里不能有空格，照服务商的文档原样填。' })
-  if (!key) issues.push({ field: 'key', message: '还没填 Key：本站不提供 Key，要用你自己在服务商那里申请的。' })
-  else if (/^bearer\s/i.test(key)) issues.push({ field: 'key', message: 'Key 前面不用写 Bearer，只填 Key 本身。' })
-  else if (!/^[\x21-\x7e]+$/.test(key)) issues.push({ field: 'key', message: 'Key 里有空格、换行或者中文字符，多半是复制时多带了东西：重新复制一次。' })
+  const keyMessage = checkKey(key)
+  if (keyMessage) issues.push({ field: 'key', message: keyMessage })
   return { endpoint: base.url ? endpointOf(s.provider, base.url) : null, issues }
 }
 
@@ -303,42 +276,6 @@ export interface LlmProblem {
   fix: string
   /** 原文：服务商或大模型的原话、浏览器的报错，Key 已经抹掉；没有是空字符串 */
   raw: string
-}
-
-/**
- * 给读者看的原文：先抹掉 Key（整段 Key、服务商回显的半截 Key，例如 sk-abc*****wxyz、****wxyz，还有 sk- 开头的长串），
- * 再截到 max 个字。
- */
-function shown(text: string, key: string, max = MAX_RAW_CHARS): string {
-  let out = text
-  const k = key.trim()
-  if (k.length >= 4) out = out.split(k).join('***')
-  // 半截 Key 里的点只算夹在字母数字中间的，句末的句号留着
-  out = out.replace(/[\w-]*(?:\.[\w-]+)*\*{3,}[\w-]*(?:\.[\w-]+)*/g, '***').replace(/\bsk-[\w-]{8,}/g, 'sk-***')
-  return out.length > max ? `${out.slice(0, max)}……` : out
-}
-
-/** 服务商报错里的那句话：各家的 JSON 不一样（error.message、message、detail、数组……），找不到就用原文。 */
-function providerMessage(body: string): string {
-  const find = (v: unknown, depth: number): string | null => {
-    if (depth > 4 || v === null || v === undefined) return null
-    if (typeof v === 'string') return v
-    if (Array.isArray(v)) return v.length ? find(v[0], depth + 1) : null
-    if (typeof v === 'object') {
-      const o = v as Record<string, unknown>
-      for (const k of ['message', 'detail', 'error', 'msg']) {
-        const m = Object.hasOwn(o, k) ? find(o[k], depth + 1) : null
-        if (m) return m
-      }
-    }
-    return null
-  }
-  const t = body.trim()
-  try {
-    return find(JSON.parse(t), 0) ?? t
-  } catch {
-    return t
-  }
 }
 
 function httpProblem(status: number, body: string, key: string): LlmProblem {

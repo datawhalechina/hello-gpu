@@ -10,6 +10,7 @@ import UiIcon from './UiIcon.vue'
 import HgLayout from './v2/HgLayout.vue'
 import StageLayout from './v2/StageLayout.vue'
 import DungeonLayout from './v2/DungeonLayout.vue'
+import CompanionHost from './v2/companion/host.ts'
 import { registerKit } from '../../components/kit/index.ts'
 import { loadTex, prepareTex } from '../../components/kit/tex.ts'
 
@@ -61,7 +62,8 @@ export default {
   Layout() {
     const { frontmatter } = useData()
     const v2 = v2Layouts[frontmatter.value.layout]
-    if (v2) return h(v2)
+    // 新版页面旁边坐着陪学的小核；放在布局外面，换一种布局时它不重建，聊天还在。
+    if (v2) return [h(v2), h(CompanionHost)]
     return h(DefaultTheme.Layout, null, {
       'layout-top': () => [h(Announcement), h(SidebarToggle)],
       'nav-bar-title-after': () => h('span', { class: 'hg-nav-tagline' }, '从理解到优化'),
