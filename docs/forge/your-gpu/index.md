@@ -216,7 +216,7 @@ $n$ 从 32 开始往大改。矩阵乘要算 $2n^3$ 次浮点运算，只搬 $3n
 | [AUP Learning Cloud](/handbook/setup/#aup-learning-cloud) | {{ AUP_GPU }}（核显） | GitHub 账号，或者管理员发的账号 |
 | [本地](/handbook/setup/#local) | 本书用 {{ LOCAL_GPU }} | 一块 ROCm 支持的 AMD GPU 和 Linux |
 
-AUP Learning Cloud 的 {{ AUP_GPU }} 和本书的 {{ HW.name }} 不是同一款，Radeon Cloud 上是哪款 [待实测]。换了卡，计算单元数、wave 大小、显存都要重新读，这正是这一关要练的。
+两个云平台的 GPU 和本书的 {{ HW.name }} 都不是同一款。换了卡，计算单元数、wave 大小、显存都要重新读，这正是这一关要练的。
 
 打开实验室，从上往下运行。第一节「准备」是一键检查：
 

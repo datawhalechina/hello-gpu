@@ -4,7 +4,12 @@
     "radeon-cloud-images": {
       "title": "选择镜像（AMD Radeon Cloud 文档）",
       "url": "https://amd-aim.github.io/radeon-cloud-docs/zh-cn/guides/images/",
-      "checked": "2026-11-10"
+      "checked": "2026-12-31"
+    },
+    "hello-rocm-radeon-cloud": {
+      "title": "AMD Radeon Cloud 使用指南（hello-rocm）",
+      "url": "https://datawhalechina.github.io/hello-rocm/zh/cloud/amd-radeon-cloud",
+      "checked": "2026-12-31"
     },
     "aup-values": {
       "title": "AUP Learning Cloud 源码：runtime/values.yaml（默认部署配置）",
@@ -38,22 +43,37 @@
       "name": "AMD Radeon Cloud",
       "kind": "cloud",
       "facts": {
-        "gpu": { "label": "GPU", "value": "[待实测]" },
-        "gfx": { "label": "gfx 架构", "value": "[待实测]" },
+        "gpu": {
+          "label": "GPU",
+          "value": "AMD Radeon PRO W7900D",
+          "source": "hello-rocm-radeon-cloud",
+          "where": "开头的平台介绍：底层显卡主要是 AMD Radeon PRO W7900D。实际分到的卡以 hg.device_card() 打印的为准"
+        },
+        "gfx": {
+          "label": "gfx 架构",
+          "value": "gfx1100",
+          "source": "rocm-gpu-specs",
+          "where": "AMD Radeon PRO GPUs 表，Radeon PRO W7900D 一行的 LLVM target name 列"
+        },
         "rocm": {
           "label": "ROCm",
-          "value": "10",
+          "value": "10.1.0",
           "source": "radeon-cloud-images",
-          "where": "镜像列表说明 › 通用镜像：rocm10-pytorch 是「基于 ROCm 10 的官方 rocm/pytorch 镜像」，「Hello GPU 这个 Notebook 用的就是它」；没写小版本"
+          "where": "镜像列表，PyTorch · Latest 一行（HELLO GPU 模板用的镜像）。镜像会滚动更新，以 hg.device_card() 打印的为准"
         },
-        "torch": { "label": "PyTorch", "value": "[待实测]" },
+        "torch": {
+          "label": "PyTorch",
+          "value": "2.14.0",
+          "source": "radeon-cloud-images",
+          "where": "镜像列表，PyTorch · Latest 一行（HELLO GPU 模板用的镜像）。镜像会滚动更新，以 hg.device_card() 打印的为准"
+        },
         "triton": { "label": "Triton", "value": "[待实测]" }
       },
       "open": {
-        "label": "打开 Radeon Cloud",
-        "link": "https://developer.amd.com.cn/radeon/",
+        "label": "打开 HELLO GPU 模板",
+        "link": "https://developer.amd.com.cn/radeon/templates/5845/preview?source=91kadjjnI",
         "steps": [
-          "登录后在「模板库」里搜 Hello GPU，点「启动」；实例就绪后点「打开 Notebook」。",
+          "登录后点「一键启动」；实例就绪后点「打开 JUPYTERLAB」。",
           "模板先打开旧版第 0 章。在左边的文件浏览器里回到仓库根目录，打开 `{path}`。"
         ]
       }

@@ -1,35 +1,19 @@
 ---
 title: 云算力资源
-description: AMD GPU 云算力平台汇总与使用指南
+description: 可以运行本教程的 AMD GPU 云平台
 ---
 
-# ☁️ AMD 云算力资源
+# AMD 云算力资源
 
-> 无需本地环境，浏览器登录即可上手 AMD GPU 实战。
+手边没有 AMD 显卡时，可以在下面两个云平台上运行本教程的 Notebook。
 
-本节汇总两个 AMD GPU 云算力平台，覆盖数据中心级专业显卡与端侧 APU 两类硬件场景，均提供开箱即用的开发环境。
+| 平台 | 硬件 | 适合 |
+| --- | --- | --- |
+| [AMD Radeon Cloud](./amd-radeon-cloud/) | Radeon PRO W7900D 独立显卡 | 用现成的 HELLO GPU 模板直接开始 |
+| [AUP Learning Cloud](./aup-learning-cloud/)（内测） | Ryzen™ AI APU 的核显 | 体验端侧 APU 开发 |
 
-## 平台概览
-
-| 平台 | 硬件 | 定位 | 入口 |
-|------|------|------|------|
-| **AUP Learning Cloud** | AMD Ryzen™ AI APU（Strix Halo / Strix Point） | 端侧 APU 远程 JupyterHub / Code Server 环境（内测阶段） | [查看详情](./aup-learning-cloud/) |
-| **AMD Radeon Cloud** | AMD Radeon PRO W7900D 等专业级 GPU | 中国区官方云算力平台，注册即送 100 小时算力 | [查看详情](./amd-radeon-cloud/) |
-
-
-## 快速选择
-
-- **想了解端侧 APU（CPU/GPU/NPU 集成）开发**：推荐 [AUP Learning Cloud](./aup-learning-cloud/)，基于 Ryzen™ AI 构建
-- **想快速体验 GPU 在 ROCm + PyTorch 训练推理**：推荐 [AMD Radeon Cloud](./amd-radeon-cloud/)，提供 W7900D(48G) 云端GPU资源，免费 100 小时起步
-
-
-## 配套教程对应关系
-
-本仓库的算子优化教程可在云算力平台上运行，建议选择内置 ROCm + HIP 开发环境的工作区模板。
+从启动到跑通环境检查的步骤，见[实验环境指南](/handbook/setup/)。平台本身的完整教程在 hello-rocm 维护，两个平台页里都有链接。
 
 ---
 
-**导航**：
-- [AUP Learning Cloud 使用教程](./aup-learning-cloud/)
-- [AMD Radeon Cloud 使用教程](./amd-radeon-cloud/)
-- [← 返回首页](/)
+[← 返回首页](/)
