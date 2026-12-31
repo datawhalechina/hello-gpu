@@ -29,7 +29,7 @@ const LOCAL_GFX = platformFact(platformById('local'), 'gfx').text
 
 | 环境 | 要准备什么 | 怎么打开 Notebook |
 | --- | --- | --- |
-| [AMD Radeon Cloud](#radeon-cloud) | AMD AI 开发者计划的账号，开发者积分换算力 | 模板库里的「Hello GPU」一键启动，自带本教程仓库 |
+| [AMD Radeon Cloud](#radeon-cloud) | AMD AI 开发者计划的账号，开发者积分换算力 | 作品集里的「HELLO GPU」一键启动，自带本教程仓库 |
 | [AUP Learning Cloud](#aup-learning-cloud) | GitHub 账号，或者管理员发的账号 | 一条链接打开启动页，启动时克隆本教程仓库 |
 | [本地](#local) | 一块 ROCm 支持的 AMD GPU 和 Linux | 仓库里的脚本装好环境、启动 JupyterLab |
 
@@ -57,26 +57,22 @@ hg.device_card()
 
 ## AMD Radeon Cloud {#radeon-cloud}
 
-AMD 的 GPU 云。中国站用 AMD AI 开发者计划的账号登录，开发者积分换成平台积分，实例运行时每块 GPU 每小时扣 1 积分。模板库里的「Hello GPU」模板在启动时克隆本教程仓库，环境不用自己装。
+AMD 的 GPU 云，用 AMD AI 开发者计划的账号登录，用积分开实例。作品集里的「HELLO GPU」模板在启动时克隆本教程仓库，环境不用自己装。这里只写跑本教程要做的几步，平台的完整用法见 hello-rocm 的 [AMD Radeon Cloud 使用指南](https://datawhalechina.github.io/hello-rocm/zh/cloud/amd-radeon-cloud)。
 
 <PlatformFacts id="radeon-cloud" />
 
-平台文档没写 GPU 型号和 PyTorch 版本，以你在第 3 步打印的卡片为准。
+平台会滚动更新镜像，实际版本以你在第 3 步打印的卡片为准。
 
 ### 1. 注册，换好积分
 
-1. 打开 [developer.amd.com.cn](https://developer.amd.com.cn/) 注册或登录。可以用手机号或邮箱收验证码，也可以用魔搭、CSDN、GitHub 账号。部分新账号要先通过审核。
-2. 在开发者计划的「兑取算力」里，用开发者积分换一串优惠码：1 个开发者积分换 1 小时，每天最多换 20 个。
-3. 打开 [Radeon Cloud 控制台](https://developer.amd.com.cn/radeon/)，在右上角账号菜单的「积分与用量」里点「兑换积分」，粘贴整串优惠码。
+[登录或注册](https://developer.amd.com.cn/login?source=91kadjjnI)，把开发者积分换成云平台积分。兑换步骤、有效期和扣费规则见[算力获取](https://datawhalechina.github.io/hello-rocm/zh/cloud/radeon-compute-credits)。
 
-新成员默认有多少开发者积分、优惠码多久过期，以[开发者计划的说明](https://amd-aim.github.io/radeon-cloud-docs/zh-cn/guides/developer-program/)为准。
+### 2. 启动「HELLO GPU」模板
 
-### 2. 启动「Hello GPU」模板
+1. 打开 [HELLO GPU 模板](https://developer.amd.com.cn/radeon/templates/5845/preview?source=91kadjjnI)，点「一键启动」。每个账号同时只能运行一个实例，有旧实例先销毁。
+2. 实例就绪后点「打开 JUPYTERLAB」，JupyterLab 在新标签页打开。
 
-1. 在控制台打开「模板库」，搜 Hello GPU，点「启动」。每个账号同时只能运行一个实例，有旧实例先销毁。
-2. 实例就绪后点「打开 Notebook」，JupyterLab 在新标签页打开。
-
-这个模板用 rocm10-pytorch 镜像，启动时克隆仓库的 main 分支，先打开旧版第 0 章 `notebooks/part0-intro/chapter0/chapter0.ipynb`。出处：[从模板库启动](https://amd-aim.github.io/radeon-cloud-docs/zh-cn/guides/gallery/)、[选择镜像](https://amd-aim.github.io/radeon-cloud-docs/zh-cn/guides/images/)和平台公开的[模板列表](https://developer.amd.com.cn/radeon/api/templates)（2026-11-10 查看）。
+这个模板用 PyTorch · Latest 镜像，启动时克隆仓库的 dev 分支，先打开旧版第 0 章 `notebooks/part0-intro/chapter0/chapter0.ipynb`。出处：平台公开的[模板列表](https://developer.amd.com.cn/radeon/api/templates)（2026-12-31 查看）。
 
 ### 3. 跑环境检查
 
@@ -84,11 +80,11 @@ AMD 的 GPU 云。中国站用 AMD AI 开发者计划的账号登录，开发者
 
 ### 4. 用完销毁实例
 
-实例只要还在，就按 GPU 小时扣积分，闲置也扣。做完在控制台的实例卡片上点「销毁实例」。临时工作区里的文件随实例删除，要留的文件先下载（在文件上右键，选 Download）。规则见[积分](https://amd-aim.github.io/radeon-cloud-docs/zh-cn/guides/credits/)和[保存数据](https://amd-aim.github.io/radeon-cloud-docs/zh-cn/guides/storage/)。
+实例只要还在就扣积分，闲置也扣。做完在控制台的实例卡片上点「销毁实例」。临时工作区里的文件随实例删除，要留的文件先下载（在文件上右键，选 Download）。持久化存储和 SSH 见[容器启动](https://datawhalechina.github.io/hello-rocm/zh/cloud/radeon-containers)。
 
 ## AUP Learning Cloud {#aup-learning-cloud}
 
-AMD Research 开源的 JupyterHub 学习平台，GPU 是 APU 里的核显 {{ AUP_GPU }}。下面的链接打开填好本教程仓库的启动页，服务器启动时把仓库克隆到你的主目录。
+AMD Research 开源的 JupyterHub 学习平台，GPU 是 APU 里的核显 {{ AUP_GPU }}。下面的链接打开填好本教程仓库的启动页，服务器启动时把仓库克隆到你的主目录。Code Server、端口转发等平台用法见 hello-rocm 的 [AUP Learning Cloud 使用指南](https://datawhalechina.github.io/hello-rocm/zh/cloud/aup-learning-cloud)。
 
 <PlatformFacts id="aup-learning-cloud" />
 
@@ -197,7 +193,7 @@ git clone https://github.com/datawhalechina/hello-gpu.git
 很多 JupyterHub 用 [nbgitpuller](https://nbgitpuller.readthedocs.io/en/latest/use.html) 的 git-pull 链接一键拉取仓库，这两个平台都用不上：
 
 - AUP Learning Cloud 的开源镜像没有装 nbgitpuller（见 [Dockerfile.rocm](https://github.com/AMDResearch/aup-learning-cloud/blob/main/dockerfiles/Base/Dockerfile.rocm)）。平台自带的「启动时克隆 Git 仓库」做的是同一件事，上面的启动链接用的就是它。
-- AMD Radeon Cloud 每次启动的是一台新的 JupyterLab 实例，网页没法预先知道它的地址，给不出固定的 git-pull 链接。模板库的模板在启动时克隆仓库，作用相同。
+- AMD Radeon Cloud 每次启动的是一台新的 JupyterLab 实例，网页没法预先知道它的地址，给不出固定的 git-pull 链接。作品集的模板在启动时克隆仓库，作用相同。
 
 <style scoped>
 /* 段落、代码、平台卡片都占满版心，右边对齐；表格在宽屏上也撑满，窄屏照样在表格里横向滚动。 */
